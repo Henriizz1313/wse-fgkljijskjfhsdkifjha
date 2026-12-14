@@ -1,7 +1,7 @@
 package net.henrysmod.mixin;
 
 import net.henrysmod.HenrysItemState;
-import net.minecraft.client.render.entity.state.ItemStackEntityRenderState;
+import net.minecraft.client.item.ItemModelManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
