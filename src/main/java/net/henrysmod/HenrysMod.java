@@ -46,7 +46,7 @@ public class HenrysMod implements ClientModInitializer {
 		AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
 			MinecraftClient mc = MinecraftClient.getInstance();
 			Config cfg = Config.get();
-			if (world.isClient && cfg.enabled && player == mc.player && entity instanceof LivingEntity le) {
+			if (world.isClient() && cfg.enabled && player == mc.player && entity instanceof LivingEntity le) {
 				boolean mace = player.getMainHandStack().isOf(Items.MACE);
 				int idx = mace ? cfg.fxMace : cfg.fxHit;
 				if (idx > 0 && idx <= Fx.DEFS.length) Fx.spawnWorld(Fx.DEFS[idx - 1], le, 1f);
