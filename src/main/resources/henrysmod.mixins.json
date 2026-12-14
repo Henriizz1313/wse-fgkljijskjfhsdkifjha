@@ -1,0 +1,15 @@
+{
+	"required": true,
+	"package": "net.henrysmod.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [],
+	"client": [
+		"ClientPlayerEntityMixin",
+		"ClientPlayerInteractionManagerMixin",
+		"GameRendererMixin",
+		"HandledScreenAccessor",
+		"HeldItemRendererMixin",
+		"ItemEntityRendererMixin",
+		"ItemStackEntityRenderStateMixin"
+	]
+}

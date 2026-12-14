@@ -1,0 +1,22 @@
+{
+	"schemaVersion": 1,
+	"id": "henrysmod",
+	"version": "${version}",
+	"name": "Henriizz Mod",
+	"description": "Henriizz Mod - Menü mit Drop Protection, Effects, Item-Größen, Totem Pop Size und InvSee.",
+	"authors": ["Henriizz"],
+	"license": "MIT",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["net.henrysmod.HenrysMod"]
+	},
+	"mixins": [
+		{ "config": "henrysmod.mixins.json", "environment": "client" }
+	],
+	"depends": {
+		"fabricloader": ">=0.18.0",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
