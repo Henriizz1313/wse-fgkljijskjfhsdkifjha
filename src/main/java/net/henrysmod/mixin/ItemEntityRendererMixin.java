@@ -1,6 +1,6 @@
 package net.henrysmod.mixin;
 
-import net.henrysmod.Config;
+import net.henrysmod.HenrysItemState;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.ItemEntityRenderer;
