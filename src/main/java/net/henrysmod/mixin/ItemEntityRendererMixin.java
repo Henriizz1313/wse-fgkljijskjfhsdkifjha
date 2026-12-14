@@ -1,11 +1,14 @@
 package net.henrysmod.mixin;
 
+import net.henrysmod.Config;
 import net.henrysmod.HenrysItemState;
-import net.minecraft.client.item.ItemModelManager;
-import net.minecraft.client.render.entity.state.ItemStackEntityRenderState;
-import net.minecraft.entity.Entity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
+import net.minecraft.client.render.OverlayTexture;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
+import net.minecraft.client.render.entity.ItemEntityRenderer;
+import net.minecraft.client.render.entity.state.ItemEntityRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
+import net.minecraft.client.util.math.MatrixStack;
+import org.joml.Quaternionf;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -35,14 +38,12 @@ public class ItemEntityRendererMixin {
 		if (mode == 0 && Math.abs(scale - 1f) < 0.001f) return;
 
 		if (mode == 0) {
-			// Vanilla-Darstellung, nur andere Größe
 			matrices.push();
 			matrices.scale(scale, scale, scale);
 			henrys$pushed = true;
 			return;
 		}
 
-		// Eigene Darstellung (flach / statisch / nur drehen)
 		matrices.push();
 		matrices.scale(scale, scale, scale);
 		if (mode == 1) {
