@@ -41,6 +41,7 @@ public class HenrysMod implements ClientModInitializer {
 
 	private static LivingEntity lastTarget;
 	private static long lastHitMs;
+	private static long lastSwingMs;
 
 	private static int pvX, pvY, pvW, pvH;
 	private static boolean pvShown;
@@ -59,20 +60,14 @@ public class HenrysMod implements ClientModInitializer {
 			}
 			killCheck();
 			Giveaway.tick();
+			Fx.tick();
+			hitFallback(mc);
 		});
 
 		// Hit- / Mace-Effekte und Sounds
 		AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
 			MinecraftClient mc = MinecraftClient.getInstance();
-			Config cfg = Config.get();
-			if (world.isClient() && cfg.enabled && player == mc.player && entity instanceof LivingEntity le) {
-				boolean mace = player.getMainHandStack().isOf(Items.MACE);
-				int idx = mace ? cfg.fxMace : cfg.fxHit;
-				if (idx > 0 && idx <= Fx.DEFS.length) Fx.spawnWorld(Fx.DEFS[idx - 1], le, 1f);
-				SoundMixer.playEvent(mace ? "mace" : "hit");
-				lastTarget = le;
-				lastHitMs = Util.getMeasuringTimeMs();
-			}
+			if (world.isClient() && player == mc.player && entity instanceof LivingEntity le) onHit(le);
 			return ActionResult.PASS;
 		});
 
@@ -187,6 +182,34 @@ public class HenrysMod implements ClientModInitializer {
 		cfg.activeSnap = idx;
 	}
 
+	/** Löst Effekt, Shockwave und Sound für einen eigenen Treffer aus. */
+	private static void onHit(LivingEntity le) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		Config cfg = Config.get();
+		long now = Util.getMeasuringTimeMs();
+		if (!cfg.enabled || mc.player == null) return;
+		if (le == lastTarget && now - lastHitMs < 250) return;
+		boolean mace = mc.player.getMainHandStack().isOf(Items.MACE);
+		int idx = mace ? cfg.fxMace : cfg.fxHit;
+		if (idx > 0 && idx <= Fx.DEFS.length) Fx.spawnWorld(Fx.DEFS[idx - 1], le, 1f);
+		if (mace && cfg.shockwave) Fx.shockwave(le);
+		SoundMixer.playEvent(mace ? "mace" : "hit");
+		lastTarget = le;
+		lastHitMs = now;
+	}
+
+	/** Falls der Angriff-Hook nicht greift (z.B. durch den Client): Treffer am Verletzungs-Zustand des Ziels erkennen. */
+	private static void hitFallback(MinecraftClient mc) {
+		if (mc.player == null) return;
+		long now = Util.getMeasuringTimeMs();
+		if (mc.player.handSwinging && mc.player.handSwingTicks == 0) lastSwingMs = now;
+		if (now - lastSwingMs > 500) return;
+		if (mc.targetedEntity instanceof LivingEntity le && le != mc.player && le.maxHurtTime > 0
+			&& le.hurtTime >= le.maxHurtTime - 1) {
+			onHit(le);
+		}
+	}
+
 	private static void killCheck() {
 		if (lastTarget == null) return;
 		long now = Util.getMeasuringTimeMs();
@@ -198,6 +221,7 @@ public class HenrysMod implements ClientModInitializer {
 			Config cfg = Config.get();
 			int idx = cfg.fxKill;
 			if (cfg.enabled && idx > 0 && idx <= Fx.DEFS.length) Fx.spawnWorld(Fx.DEFS[idx - 1], lastTarget, 1.6f);
+			if (cfg.enabled && cfg.killLightning) Fx.lightning(lastTarget);
 			if (cfg.enabled) SoundMixer.playEvent("kill");
 			lastTarget = null;
 		}

@@ -34,8 +34,11 @@ public class Config {
 	public float totemSize = 1.0f;
 
 	public int fxMace = 1;
-	public int fxHit = 0;
-	public int fxKill = 0;
+	public int fxHit = 2;
+	public int fxKill = 3;
+	public boolean shockwave = true;
+	public float shockAlpha = 0.7f;
+	public boolean killLightning = true;
 
 	public String lastInvSee = "";
 	public List<Snap> snaps = new ArrayList<>();
