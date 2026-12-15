@@ -1,33 +1,61 @@
 package net.henrysmod.gui;
 
-import net.minecraft.client.MinecraftClient;
+import net.henrysmod.Config;
+import net.henrysmod.SoundMixer;
+import net.henrysmod.Themes;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.registry.Registries;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.util.Identifier;
+import net.minecraft.util.Util;
 
 public final class Ui {
-	/** Der Klick-Sound: heller UI-Klick, darüber ein kurzer Kristall-Ton. */
+	/** Cremiger Klick-Sound (oder der im Sound Mixer gewählte). */
 	public static void click() {
-		play("ui.button.click", 1.6f, 0.7f);
-		play("block.amethyst_block.chime", 1.9f, 0.45f);
-	}
-
-	private static void play(String id, float pitch, float volume) {
-		SoundEvent e = Registries.SOUND_EVENT.get(Identifier.ofVanilla(id));
-		if (e != null) MinecraftClient.getInstance().getSoundManager().play(PositionedSoundInstance.ui(e, pitch, volume));
+		SoundMixer.menuClick();
 	}
 
 	public static int alpha(int color, int a) {
-		return (a << 24) | (color & 0xFFFFFF);
+		return (Math.max(0, Math.min(255, a)) << 24) | (color & 0xFFFFFF);
 	}
 
-	/** Abgerundetes Rechteck. */
+	public static int lerp(int a, int b, float t) {
+		t = Math.max(0f, Math.min(1f, t));
+		int r = (int) (((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t);
+		int g = (int) (((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t);
+		int bl = (int) ((a & 255) * (1 - t) + (b & 255) * t);
+		return 0xFF000000 | (r << 16) | (g << 8) | bl;
+	}
+
+	/** Abgerundetes Rechteck mit kleinem Radius. */
 	public static void rr(DrawContext c, int x, int y, int w, int h, int col) {
-		c.fill(x + 2, y, x + w - 2, y + h, col);
-		c.fill(x + 1, y + 1, x + w - 1, y + h - 1, col);
-		c.fill(x, y + 2, x + w, y + h - 2, col);
+		Config cfg = Config.get();
+		rrad(c, x, y, w, h, cfg.enabled ? Math.max(2f, cfg.roundRadius) : 2f, col);
+	}
+
+	/** Abgerundetes Rechteck mit beliebigem Radius. */
+	public static void rrad(DrawContext c, int x, int y, int w, int h, float radius, int col) {
+		int r = Math.max(0, Math.min((int) radius, Math.min(w, h) / 2));
+		if (r == 0) {
+			c.fill(x, y, x + w, y + h, col);
+			return;
+		}
+		for (int dy = 0; dy < h; dy++) {
+			int d = dy < r ? r - dy : (dy >= h - r ? dy - (h - r - 1) : 0);
+			int inset = 0;
+			if (d > 0) inset = r - (int) Math.round(Math.sqrt(Math.max(0, r * r - (d - 0.5) * (d - 0.5))));
+			c.fill(x + inset, y + dy, x + w - inset, y + dy + 1, col);
+		}
+	}
+
+	public static void outline(DrawContext c, int x, int y, int w, int h, int col) {
+		c.fill(x, y, x + w, y + 1, col);
+		c.fill(x, y + h - 1, x + w, y + h, col);
+		c.fill(x, y, x + 1, y + h, col);
+		c.fill(x + w - 1, y, x + w, y + h, col);
+	}
+
+	/** Hervorgehobener Rand beim Überfahren mit der Maus (zweilagiger Glow). */
+	public static void glow(DrawContext c, int x, int y, int w, int h, int accent) {
+		outline(c, x - 2, y - 2, w + 4, h + 4, alpha(accent, 0x44));
+		outline(c, x - 1, y - 1, w + 2, h + 2, alpha(accent, 0xFF));
 	}
 
 	/** Kleines Schloss (7x9 Pixel). */
@@ -39,5 +67,112 @@ public final class Ui {
 		c.fill(x, y + 4, x + 7, y + 9, dark);
 		c.fill(x + 1, y + 5, x + 6, y + 8, gold);
 		c.fill(x + 3, y + 6, x + 4, y + 7, dark);
+	}
+
+	/** Geschenk (12x12 Pixel). */
+	public static void gift(DrawContext c, int x, int y) {
+		int box = 0xFFD32F3C, dark = 0xFF8E1B24, ribbon = 0xFFFFD54A;
+		c.fill(x, y + 4, x + 12, y + 12, dark);
+		c.fill(x + 1, y + 5, x + 11, y + 11, box);
+		c.fill(x - 1, y + 3, x + 13, y + 6, dark);
+		c.fill(x, y + 4, x + 12, y + 5, box);
+		c.fill(x + 5, y + 3, x + 7, y + 12, ribbon);
+		c.fill(x + 1, y + 7, x + 11, y + 8, ribbon);
+		c.fill(x + 2, y + 1, x + 6, y + 3, ribbon);
+		c.fill(x + 6, y + 1, x + 10, y + 3, ribbon);
+	}
+
+	private static float hash(int n) {
+		n = (n << 13) ^ n;
+		return (((n * (n * n * 15731 + 789221) + 1376312589) & 0x7fffffff)) / 2147483647f;
+	}
+
+	/** Zeichnet Design-Dekoration (Schnee, Eiszapfen, Lichter, Sterne, ...) in ein Rechteck. */
+	public static void decorate(DrawContext c, int x, int y, int w, int h, Themes.Theme th, boolean mini) {
+		long t = Util.getMeasuringTimeMs();
+		String fx = th.fx();
+		if (!fx.isEmpty()) {
+			int n = mini ? 16 : 56;
+			for (int i = 0; i < n; i++) {
+				float fx0 = hash(i * 31 + 7);
+				double sp = 0.00003 + hash(i * 17 + 3) * 0.00005;
+				double ph = (t * sp + hash(i * 5 + 11)) % 1.0;
+				int px, py, size = (i % 4 == 0) ? 2 : 1;
+				int col = 0xDDFFFFFF;
+				switch (fx) {
+					case "snow" -> {
+						py = y + (int) (ph * h);
+						px = x + 2 + (int) (fx0 * (w - 4) + Math.sin(t / 800.0 + i) * 3);
+					}
+					case "embers" -> {
+						py = y + h - (int) (ph * h);
+						px = x + 2 + (int) (fx0 * (w - 4) + Math.sin(t / 500.0 + i) * 4);
+						col = alpha(i % 2 == 0 ? th.accent() : th.accent2(), (int) (255 * (1 - ph)));
+					}
+					case "bubbles" -> {
+						py = y + h - (int) (ph * h);
+						px = x + 2 + (int) (fx0 * (w - 4) + Math.sin(t / 700.0 + i) * 3);
+						col = alpha(th.accent2(), 0xAA);
+						size = 3;
+					}
+					case "end" -> {
+						py = y + (int) (hash(i * 3 + 1) * h + Math.sin(t / 900.0 + i) * 5);
+						px = x + (int) (fx0 * w + Math.cos(t / 1100.0 + i) * 5);
+						col = alpha(i % 2 == 0 ? th.accent() : th.accent2(), (int) (120 + 120 * Math.sin(t / 600.0 + i)));
+					}
+					default -> { // stars
+						py = y + 2 + (int) (hash(i * 3 + 1) * (h - 4));
+						px = x + 2 + (int) (fx0 * (w - 4));
+						col = alpha(i % 5 == 0 ? th.accent2() : 0xFFFFFF, (int) (130 + 125 * Math.sin(t / 500.0 + i * 1.7)));
+					}
+				}
+				px = Math.max(x, Math.min(x + w - size, px));
+				py = Math.max(y, Math.min(y + h - size, py));
+				if (fx.equals("bubbles")) {
+					outline(c, px, py, size, size, col);
+				} else c.fill(px, py, px + size, py + size, col);
+			}
+			if (fx.equals("stars")) {
+				rr(c, x + w / 5, y + h / 3, w / 2, h / 4, alpha(th.accent(), 0x14));
+				rr(c, x + w / 2, y + h / 2, w / 3, h / 4, alpha(th.accent2(), 0x14));
+			}
+			if (fx.equals("embers")) {
+				for (int k = 0; k < 6; k++) c.fill(x + 2, y + h - 2 - k * 2, x + w - 2, y + h - k * 2, alpha(th.accent(), 0x12 + 0x0E * (6 - k)));
+			}
+		}
+		if (fx.equals("snow")) {
+			for (int bx = 0; bx < w; bx += 4) {
+				int hh = mini ? 1 + (int) (hash(bx * 3 + 5) * 2) : 2 + (int) (hash(bx * 3 + 5) * 3);
+				c.fill(x + bx, y - 1, Math.min(x + bx + 4, x + w), y + hh, 0xFFFFFFFF);
+			}
+		}
+		if (th.icicles()) {
+			int step = mini ? 13 : 20;
+			for (int ix = 8; ix < w - 8; ix += step) {
+				int len = (mini ? 4 : 7) + (int) (hash(ix * 7) * (mini ? 4 : 10));
+				int wd = mini ? 3 : 5;
+				for (int k = 0; k < len; k++) {
+					int cw = Math.max(1, wd * (len - k) / len);
+					int x0 = x + ix + (wd - cw) / 2;
+					c.fill(x0, y + 2 + k, x0 + cw, y + 3 + k, k < len / 2 ? 0xFFEAF8FF : 0xFFA8DFFF);
+				}
+			}
+		}
+		if (th.lights()) {
+			int[] cols = {0xFFFF4040, 0xFF40D060, 0xFFFFD040, 0xFF40A0FF};
+			int step = mini ? 14 : 18;
+			for (int lx = 14; lx < w - 8; lx += step) {
+				int idx = lx / step;
+				int drop = 3 + (idx % 2) * 2;
+				boolean on = ((t / 500) + idx) % 2 == 0;
+				int col = on ? cols[idx % 4] : lerp(cols[idx % 4], 0xFF101010, 0.65f);
+				c.fill(x + lx + 1, y, x + lx + 2, y + drop, 0xFF222222);
+				c.fill(x + lx, y + drop, x + lx + 3, y + drop + 4, col);
+			}
+		}
+	}
+
+	public static int accent() {
+		return Config.get().accent();
 	}
 }

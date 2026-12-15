@@ -1,6 +1,7 @@
 package net.henrysmod.gui;
 
 import net.henrysmod.Config;
+import net.henrysmod.Themes;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -8,6 +9,7 @@ import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -21,6 +23,7 @@ public abstract class BaseScreen extends Screen {
 	protected int vw, vh, mx, my;
 	protected int px, py, pw = 460, ph = 250;
 	protected String dragId;
+	protected int iconKind;
 	protected TextFieldWidget field;
 	private int fx, fy, fw, fh;
 	private final List<int[]> rects = new ArrayList<>();
@@ -61,12 +64,20 @@ public abstract class BaseScreen extends Screen {
 		my = Math.round(mouseY / s);
 		rects.clear();
 		runs.clear();
-		c.fill(0, 0, width, height, 0x99000000);
+		Themes.Theme th = Themes.get(cfg.theme);
 		c.getMatrices().pushMatrix();
 		c.getMatrices().scale(s, s);
-		Ui.rr(c, px - 1, py - 1, pw + 2, ph + 2, Ui.alpha(cfg.accent(), 0x77));
-		Ui.rr(c, px, py, pw, ph, 0xF00B0B13);
+		Ui.rr(c, px - 1, py - 1, pw + 2, ph + 2, Ui.alpha(th.accent(), 0x88));
+		Ui.rr(c, px, py, pw, ph, th.bg());
+		Ui.decorate(c, px, py, pw, ph, th, false);
 		draw(c, delta);
+		for (int i = rects.size() - 1; i >= 0; i--) {
+			int[] r = rects.get(i);
+			if (mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3]) {
+				Ui.glow(c, r[0], r[1], r[2], r[3], th.accent());
+				break;
+			}
+		}
 		c.getMatrices().popMatrix();
 	}
 
@@ -103,6 +114,18 @@ public abstract class BaseScreen extends Screen {
 	public boolean mouseScrolled(double x, double y, double h, double v) {
 		onScroll(v);
 		return true;
+	}
+
+	@Override
+	public void onFilesDropped(List<Path> paths) {
+		filesDropped(paths);
+	}
+
+	protected void filesDropped(List<Path> paths) {
+	}
+
+	protected void toggle(DrawContext c, int x, int y, int w, int h, String label, boolean val, Runnable r) {
+		btn(c, x, y, w, h, label + ": " + (val ? "AN" : "AUS"), r);
 	}
 
 	@Override
@@ -178,9 +201,10 @@ public abstract class BaseScreen extends Screen {
 			c.getMatrices().popMatrix();
 		} else {
 			c.getMatrices().pushMatrix();
-			c.getMatrices().translate(x + w / 2f - 11f, y + 6f);
+			c.getMatrices().translate(x + w / 2f - (iconKind == 1 ? 18f : 11f), y + 6f);
 			c.getMatrices().scale(3f, 3f);
-			Ui.lock(c, 0, 0);
+			if (iconKind == 1) Ui.gift(c, 0, 0);
+			else Ui.lock(c, 0, 0);
 			c.getMatrices().popMatrix();
 		}
 		c.drawCenteredTextWithShadow(textRenderer, l1, x + w / 2, y + h - 24, 0xFFFFFFFF);

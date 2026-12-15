@@ -1,0 +1,40 @@
+package net.henrysmod.gui;
+
+import net.henrysmod.Config;
+import net.henrysmod.Themes;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+
+public class ThemeScreen extends BaseScreen {
+	public ThemeScreen(Screen parent) {
+		super("Design", parent);
+		ph = 322;
+	}
+
+	@Override
+	protected void draw(DrawContext c, float delta) {
+		header(c, "Design");
+		int cw = 140, ch = 60, gap = 8;
+		int x0 = px + (pw - (3 * cw + 2 * gap)) / 2;
+		int y0 = py + 38;
+		for (int i = 0; i < Themes.ALL.length; i++) {
+			Themes.Theme th = Themes.ALL[i];
+			int x = x0 + (i % 3) * (cw + gap);
+			int y = y0 + (i / 3) * (ch + gap);
+			boolean sel = cfg.theme == i;
+			if (sel) Ui.rr(c, x - 2, y - 2, cw + 4, ch + 4, th.accent());
+			Ui.rr(c, x, y, cw, ch, 0xFF000000 | (th.bg() & 0xFFFFFF));
+			Ui.decorate(c, x, y, cw, ch, th, true);
+			// Mini-Vorschau: Titel und zwei Kacheln
+			c.drawCenteredTextWithShadow(textRenderer, "Henriizz Mod", x + cw / 2, y + 14, th.accent());
+			Ui.rr(c, x + 14, y + 28, 50, 14, Ui.alpha(0xFFFFFF, 0x1C));
+			Ui.rr(c, x + cw - 64, y + 28, 50, 14, Ui.alpha(th.accent(), 0x55));
+			c.drawCenteredTextWithShadow(textRenderer, th.name() + (sel ? " ✔" : ""), x + cw / 2, y + ch - 12, 0xFFFFFFFF);
+			final int idx = i;
+			add(x, y, cw, ch, () -> {
+				cfg.theme = idx;
+				Config.save();
+			});
+		}
+	}
+}

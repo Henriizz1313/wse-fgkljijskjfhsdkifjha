@@ -4,10 +4,12 @@
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [],
 	"client": [
+		"AbstractSoundInstanceMixin",
 		"ClientPlayerEntityMixin",
 		"ClientPlayerInteractionManagerMixin",
 		"GameRendererMixin",
 		"HandledScreenAccessor",
+		"PressableWidgetMixin",
 		"HeldItemRendererMixin",
 		"ItemEntityRendererMixin",
 		"ItemStackEntityRenderStateMixin"

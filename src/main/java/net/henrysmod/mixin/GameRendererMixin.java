@@ -17,6 +17,7 @@ public class GameRendererMixin {
 	private void henrys$totem(ItemStack stack, CallbackInfo ci) {
 		if (Config.get().enabled && stack.isOf(Items.TOTEM_OF_UNDYING)) {
 			TotemAnim.start(stack);
+			net.henrysmod.SoundMixer.playEvent("totem");
 			ci.cancel();
 		}
 	}

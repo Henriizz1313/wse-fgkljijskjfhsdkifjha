@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(ItemEntityRenderer.class)
+@Mixin(value = ItemEntityRenderer.class, priority = 100)
 public class ItemEntityRendererMixin {
 	@Unique
 	private static final String HENRYS_RENDER =
@@ -38,12 +38,14 @@ public class ItemEntityRendererMixin {
 		if (mode == 0 && Math.abs(scale - 1f) < 0.001f) return;
 
 		if (mode == 0) {
+			// Vanilla-Darstellung, nur andere Größe
 			matrices.push();
 			matrices.scale(scale, scale, scale);
 			henrys$pushed = true;
 			return;
 		}
 
+		// Eigene Darstellung (flach / statisch / nur drehen)
 		matrices.push();
 		matrices.scale(scale, scale, scale);
 		if (mode == 1) {

@@ -14,7 +14,7 @@ import java.util.Locale;
 
 /** Item-Auswahl mit Suchleiste. LOCK = Drop Protection, SCALE = Größe am Boden. */
 public class ItemPickerScreen extends BaseScreen {
-	public enum Mode { LOCK, SCALE }
+	public enum Mode { LOCK, SCALE, CLEAN }
 
 	private static final int COLS = 19, ROWS = 8, CELL = 22;
 	private static List<Item> ALL;
@@ -27,7 +27,7 @@ public class ItemPickerScreen extends BaseScreen {
 	private String lastQuery = "";
 
 	public ItemPickerScreen(Screen parent, Mode mode) {
-		super(mode == Mode.LOCK ? "Drop Protection" : "Dropped Item Scale", parent);
+		super(mode == Mode.LOCK ? "Drop Protection" : mode == Mode.CLEAN ? "Clean Hit" : "Dropped Item Scale", parent);
 		this.mode = mode;
 		pw = 460;
 		ph = 304;
@@ -74,7 +74,7 @@ public class ItemPickerScreen extends BaseScreen {
 
 	@Override
 	protected void draw(DrawContext c, float delta) {
-		header(c, mode == Mode.LOCK ? "Drop Protection" : "Dropped Item Scale");
+		header(c, mode == Mode.LOCK ? "Drop Protection" : mode == Mode.CLEAN ? "Clean Hit" : "Dropped Item Scale");
 		search.render(c, mx, my, delta);
 
 		int gx = px + (pw - COLS * CELL) / 2;
@@ -88,12 +88,13 @@ public class ItemPickerScreen extends BaseScreen {
 				int cx = gx + col * CELL, cy = gy + r * CELL;
 				boolean hv = hit(cx, cy, CELL - 1, CELL - 1);
 				String id = idOf(it);
-				boolean locked = mode == Mode.LOCK && cfg.lockedItems.contains(id);
+				boolean locked = (mode == Mode.LOCK && cfg.lockedItems.contains(id)) || (mode == Mode.CLEAN && cfg.cleanHit.contains(id));
 				boolean sel = it == selected;
 				int bg = locked ? 0xAA2E7D32 : sel ? Ui.alpha(cfg.accent(), 0x99) : hv ? 0xCC2A2A3A : 0x88181824;
 				Ui.rr(c, cx, cy, CELL - 1, CELL - 1, bg);
 				c.drawItem(it.getDefaultStack(), cx + 3, cy + 3);
-				if (locked) Ui.lock(c, cx + CELL - 9, cy);
+				if (locked && mode == Mode.LOCK) Ui.lock(c, cx + CELL - 9, cy);
+				else if (locked) c.fill(cx + CELL - 7, cy + 1, cx + CELL - 3, cy + 5, 0xFF4ADE80);
 				if (mode == Mode.SCALE && cfg.lootScale.containsKey(id)) c.fill(cx + 1, cy + 1, cx + 4, cy + 4, cfg.accent());
 				if (hv) hover = it;
 				final Item f = it;
@@ -104,6 +105,8 @@ public class ItemPickerScreen extends BaseScreen {
 		int iy = gy + ROWS * CELL + 6;
 		if (hover != null) {
 			centered(c, hover.getName().getString(), px + pw / 2, iy, 0xFFFFFFFF);
+		} else if (mode == Mode.CLEAN) {
+			centered(c, "Gewählte Items schlagen ohne Schwing-Animation nach vorne (wie Bedrock) · Aktiv: " + cfg.cleanHit.size(), px + pw / 2, iy, 0xFF9999AA);
 		} else if (mode == Mode.LOCK) {
 			centered(c, "Klick sperrt/entsperrt ein Item · Gesperrt: " + cfg.lockedItems.size(), px + pw / 2, iy, 0xFF9999AA);
 		} else {
@@ -130,6 +133,9 @@ public class ItemPickerScreen extends BaseScreen {
 		if (mode == Mode.LOCK) {
 			String id = idOf(it);
 			if (!cfg.lockedItems.remove(id)) cfg.lockedItems.add(id);
+		} else if (mode == Mode.CLEAN) {
+			String id = idOf(it);
+			if (!cfg.cleanHit.remove(id)) cfg.cleanHit.add(id);
 		} else {
 			selected = it;
 		}
