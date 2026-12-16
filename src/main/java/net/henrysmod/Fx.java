@@ -139,14 +139,48 @@ public final class Fx {
 		return new double[]{w / 2.0 + xc / (zc * tanH) * w / 2.0, h / 2.0 - yc / (zc * tanV) * h / 2.0, zc};
 	}
 
+	/** Höchstzahl an Zeichenaufrufen pro Bild, damit die FPS stabil bleiben. */
+	private static final int BUDGET = 2200;
+	private static int budget;
+
+	private static void f(DrawContext c, int x0, int y0, int x1, int y1, int col) {
+		if (budget-- <= 0) return;
+		c.fill(x0, y0, x1, y1, col);
+	}
+
+	/** Runde, weiche Kugel aus nur 4-5 Rechtecken (sieht rund aus, kostet wenig). */
+	private static void disc(DrawContext c, int x, int y, int r, int col, int glow) {
+		if (r <= 1) {
+			f(c, x - 1, y - 1, x + 1, y + 1, col);
+			return;
+		}
+		int g = r * 2, q = Math.max(1, r / 2);
+		if (glow != 0) {
+			f(c, x - g + q, y - g, x + g - q, y + g, glow);
+			f(c, x - g, y - g + q, x + g, y + g - q, glow);
+		}
+		int k = Math.max(1, r / 3);
+		f(c, x - r + k, y - r, x + r - k, y + r, col);
+		f(c, x - r, y - r + k, x + r, y + r - k, col);
+	}
+
 	/** Linie mit Dicke (für Funken und Ringe). */
 	private static void line(DrawContext c, double x0, double y0, double x1, double y1, int t, int col) {
+		line(c, x0, y0, x1, y1, t, col, 8);
+	}
+
+	/** Linie aus wenigen, leicht überlappenden Rechtecken (maxSteps begrenzt die Kosten). */
+	private static void line(DrawContext c, double x0, double y0, double x1, double y1, int t, int col, int maxSteps) {
 		double dx = x1 - x0, dy = y1 - y0;
-		int steps = (int) Math.max(1, Math.min(600, Math.max(Math.abs(dx), Math.abs(dy))));
+		double len = Math.max(Math.abs(dx), Math.abs(dy));
+		int steps = (int) Math.max(1, Math.min(maxSteps, len / Math.max(1, t)));
+		double seg = len / steps;
 		int h = t / 2;
-		for (int i = 0; i <= steps; i++) {
-			int x = (int) Math.round(x0 + dx * i / steps), y = (int) Math.round(y0 + dy * i / steps);
-			c.fill(x - h, y - h, x - h + t, y - h + t, col);
+		for (int i = 0; i < steps; i++) {
+			double a = (double) i / steps, b = (double) (i + 1) / steps;
+			int xa = (int) Math.round(x0 + dx * a), ya = (int) Math.round(y0 + dy * a);
+			int xb = (int) Math.round(x0 + dx * b), yb = (int) Math.round(y0 + dy * b);
+			f(c, Math.min(xa, xb) - h, Math.min(ya, yb) - h, Math.max(xa, xb) + t - h, Math.max(ya, yb) + t - h, col);
 		}
 	}
 
@@ -169,25 +203,27 @@ public final class Fx {
 			Math.tan(Math.toRadians(mc.options.getFov().getValue()) / 2.0)};
 		int w = c.getScaledWindowWidth(), h = c.getScaledWindowHeight();
 		float fxa = Math.max(0.05f, Math.min(1f, Config.get().fxAlpha));
+		budget = BUDGET;
 
 		for (Ring r : RINGS) {
 			float t = Math.min(1f, (r.age + partial) / r.life);
 			double rad = r.maxR * (1 - Math.pow(1 - t, 3));
 			float a = (float) Math.pow(1 - t, 1.4) * fxa;
-			int seg = 72;
+			int seg = 40;
 			double[] prev = null;
 			for (int i = 0; i <= seg; i++) {
 				double ang = Math.PI * 2 * i / seg;
 				double[] q = project(r.x + Math.cos(ang) * rad, r.y, r.z + Math.sin(ang) * rad, w, h);
 				if (q != null && prev != null) {
-					line(c, prev[0], prev[1], q[0], q[1], Math.round(r.thick * 3), argb(r.color, a * 0.18f));
-					line(c, prev[0], prev[1], q[0], q[1], Math.max(1, Math.round(r.thick)), argb(r.color, a));
+					line(c, prev[0], prev[1], q[0], q[1], Math.round(r.thick * 3), argb(r.color, a * 0.18f), 2);
+					line(c, prev[0], prev[1], q[0], q[1], Math.max(1, Math.round(r.thick)), argb(r.color, a), 4);
 				}
 				prev = q;
 			}
 		}
 
 		for (P p : PARTS) {
+			if (budget <= 0) break;
 			double px = p.x + p.vx * partial, py = p.y + p.vy * partial, pz = p.z + p.vz * partial;
 			double[] q = project(px, py, pz, w, h);
 			if (q == null) continue;
@@ -204,15 +240,13 @@ public final class Fx {
 					double[] e = project(px - p.vx * 2.5, py - p.vy * 2.5, pz - p.vz * 2.5, w, h);
 					if (e == null) e = new double[]{sx, sy};
 					int th = Math.max(1, half / 2);
-					line(c, e[0], e[1], sx, sy, th + 2, argb(p.s.color(), a * 0.25f));
-					line(c, e[0], e[1], sx, sy, th, col);
+					line(c, e[0], e[1], sx, sy, th + 2, argb(p.s.color(), a * 0.25f), 2);
+					line(c, e[0], e[1], sx, sy, th, col, 3);
 				}
 				case 2 -> heart(c, sx, sy, Math.max(1, Math.round(size / 4)), col);
 				default -> {
 					// weiche, runde Kugel mit Glow
-					if (half >= 2) net.henrysmod.gui.Ui.rrad(c, sx - half * 2, sy - half * 2, half * 4, half * 4, half * 2, argb(p.s.color(), a * 0.18f));
-					net.henrysmod.gui.Ui.rrad(c, sx - half, sy - half, half * 2, half * 2, half, col);
-					if (half >= 3) net.henrysmod.gui.Ui.rrad(c, sx - half / 2, sy - half / 2, half, half, half / 2, argb(0xFFFFFFFF, a * 0.6f));
+					disc(c, sx, sy, half, col, half >= 3 ? argb(p.s.color(), a * 0.16f) : 0);
 				}
 			}
 		}
@@ -245,7 +279,8 @@ public final class Fx {
 		}
 
 		void p(Style s, double px, double py, double pz, double vx, double vy, double vz) {
-			if (PARTS.size() > 3500) return;
+			if (PARTS.size() > 1200) return;
+			if (R.nextFloat() > Config.get().fxDensity) return;
 			P p = new P();
 			p.x = px;
 			p.y = py;

@@ -80,6 +80,67 @@ public final class Textures {
 	};
 
 	private static final Map<String, BufferedImage> CACHE = new HashMap<>();
+	private static final Map<String, java.util.Set<String>> ZIP_INDEX = new HashMap<>();
+
+	/** Alle Packs im resourcepacks-Ordner (aktiviert oder nicht), als "file/Name". */
+	public static List<String> folderPacks() {
+		List<String> out = new ArrayList<>();
+		try (Stream<Path> st = Files.list(MinecraftClient.getInstance().getResourcePackDir())) {
+			st.forEach(p -> {
+				String n = p.getFileName().toString();
+				if (n.equals(MIX_NAME)) return;
+				if (Files.isDirectory(p) && Files.exists(p.resolve("pack.mcmeta"))) out.add("file/" + n);
+				else if (n.toLowerCase().endsWith(".zip")) out.add("file/" + n);
+			});
+		} catch (Exception ignored) {
+		}
+		out.sort(String::compareToIgnoreCase);
+		return out;
+	}
+
+	private static Path packPath(String packId) {
+		return MinecraftClient.getInstance().getResourcePackDir().resolve(packId.substring(5));
+	}
+
+	private static boolean hasDisk(String packId, String entry) {
+		try {
+			Path p = packPath(packId);
+			if (Files.isDirectory(p)) return Files.exists(p.resolve(entry));
+			java.util.Set<String> idx = ZIP_INDEX.get(packId);
+			if (idx == null) {
+				idx = new java.util.HashSet<>();
+				try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(p.toFile())) {
+					var en = z.entries();
+					while (en.hasMoreElements()) idx.add(en.nextElement().getName());
+				}
+				ZIP_INDEX.put(packId, idx);
+			}
+			return idx.contains(entry);
+		} catch (Exception e) {
+			return false;
+		}
+	}
+
+	private static byte[] readDisk(String packId, String entry) {
+		try {
+			if (!hasDisk(packId, entry)) return null;
+			Path p = packPath(packId);
+			if (Files.isDirectory(p)) return Files.readAllBytes(p.resolve(entry));
+			try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(p.toFile())) {
+				var e = z.getEntry(entry);
+				if (e == null) return null;
+				try (InputStream in = z.getInputStream(e)) {
+					return in.readAllBytes();
+				}
+			}
+		} catch (Exception e) {
+			return null;
+		}
+	}
+
+	private static String entry(String path) {
+		return "assets/minecraft/textures/" + path + ".png";
+	}
 	private static final BufferedImage MISSING = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
 
 	private static ResourceManager rm() {
@@ -106,20 +167,26 @@ public final class Textures {
 		return n;
 	}
 
-	/** Alle Packs, die die Haupt-Textur der Kategorie liefern. */
+	/** Alle Packs (auch nicht aktivierte im Ordner), die die Haupt-Textur der Kategorie liefern. */
 	public static List<Variant> variants(Cat c) {
 		List<Variant> out = new ArrayList<>();
+		String main = c.paths()[0];
 		try {
-			for (Resource r : rm().getAllResources(id(c.paths()[0]))) {
+			for (Resource r : rm().getAllResources(id(main))) {
 				String p = r.getPackId();
-				if (p.equals(MIX_ID) || p.equals("fabric") || p.startsWith("fabric-")) continue;
+				if (p.equals("vanilla")) out.add(new Variant(p, label(p)));
+			}
+			for (String pid : folderPacks()) if (hasDisk(pid, entry(main))) out.add(new Variant(pid, label(pid)));
+			for (Resource r : rm().getAllResources(id(main))) {
+				String p = r.getPackId();
+				if (p.equals("vanilla") || p.startsWith("file/") || p.startsWith("fabric")) continue;
 				boolean dup = false;
 				for (Variant v : out) if (v.packId().equals(p)) dup = true;
 				if (!dup) out.add(new Variant(p, label(p)));
 			}
 		} catch (Exception ignored) {
 		}
-		if (Config.get().customs.contains(c.paths()[0]) && Files.exists(customFile(c.paths()[0]))) out.add(new Variant("custom", label("custom")));
+		if (Config.get().customs.contains(main) && Files.exists(customFile(main))) out.add(new Variant("custom", label("custom")));
 		return out;
 	}
 
@@ -132,6 +199,9 @@ public final class Textures {
 			if (packId.equals("custom")) {
 				Path f = customFile(path);
 				if (Files.exists(f)) img = ImageIO.read(f.toFile());
+			} else if (packId.startsWith("file/") && !packId.equals(MIX_ID)) {
+				byte[] b = readDisk(packId, entry(path));
+				if (b != null) img = ImageIO.read(new java.io.ByteArrayInputStream(b));
 			} else {
 				for (Resource r : rm().getAllResources(id(path))) {
 					if (r.getPackId().equals(packId)) {
@@ -149,6 +219,16 @@ public final class Textures {
 	}
 
 	/** Die Textur, die gerade im Spiel aktiv ist (oberstes Pack). */
+	public static BufferedImage effectiveCached(String path) {
+		String key = "eff|" + path;
+		BufferedImage img = CACHE.get(key);
+		if (img == null) {
+			img = effective(path);
+			CACHE.put(key, img == null ? MISSING : img);
+		}
+		return img == MISSING ? null : img;
+	}
+
 	public static BufferedImage effective(String path) {
 		try {
 			List<Resource> rs = rm().getAllResources(id(path));
@@ -202,6 +282,16 @@ public final class Textures {
 			}
 			return;
 		}
+		if (packId.startsWith("file/")) {
+			byte[] b = readDisk(packId, entry(path));
+			if (b != null) {
+				Files.createDirectories(out.getParent());
+				Files.write(out, b);
+				byte[] meta = readDisk(packId, entry(path) + ".mcmeta");
+				if (meta != null) Files.write(root.resolve(entry(path) + ".mcmeta"), meta);
+			}
+			return;
+		}
 		for (Resource r : rm().getAllResources(id(path))) {
 			if (!r.getPackId().equals(packId)) continue;
 			Files.createDirectories(out.getParent());
@@ -243,6 +333,7 @@ public final class Textures {
 			if (!covered || "custom".equals(cfg.mix.get(catOf(p)))) copy("custom", p, root);
 		}
 		CACHE.clear();
+		ZIP_INDEX.clear();
 	}
 
 	private static String catOf(String path) {

@@ -91,8 +91,18 @@ public abstract class BaseScreen extends Screen {
 		Themes.Theme th = Themes.get(cfg.theme);
 		c.getMatrices().pushMatrix();
 		c.getMatrices().scale(s, s);
-		Ui.rr(c, px - 1, py - 1, pw + 2, ph + 2, Ui.alpha(th.accent(), 0x88));
-		Ui.rr(c, px, py, pw, ph, th.bg());
+		int top = Ui.alpha(Ui.lerp(th.bg(), th.accent(), 0.08f), 0xF2);
+		int bottom = Ui.alpha(Ui.lerp(th.bg(), 0xFF000000, 0.35f), 0xF4);
+		// weicher Schatten
+		Ui.rrad(c, px - 7, py - 4, pw + 14, ph + 14, 16, 0x18000000);
+		Ui.rrad(c, px - 4, py - 2, pw + 8, ph + 9, 14, 0x26000000);
+		// Rand mit Akzent, dann Verlauf
+		Ui.rrad(c, px - 1, py - 1, pw + 2, ph + 2, 11, Ui.alpha(th.accent(), 0x90));
+		Ui.rrad(c, px, py, pw, ph, 10, top);
+		c.fillGradient(px + 4, py + 4, px + pw - 4, py + ph - 4, top, bottom);
+		// Glanzlinie oben und Trennlinie unter dem Titel
+		c.fill(px + 12, py + 1, px + pw - 12, py + 2, 0x22FFFFFF);
+		c.fill(px + 16, py + 31, px + pw - 16, py + 32, Ui.alpha(th.accent(), 0x40));
 		Ui.decorate(c, px, py, pw, ph, th, false);
 		draw(c, delta);
 		for (int i = rects.size() - 1; i >= 0; i--) {
@@ -208,35 +218,55 @@ public abstract class BaseScreen extends Screen {
 		return f;
 	}
 
+	public static final String[] FONTS = {"Standard", "Glatt (Unifont)", "Fett", "Kursiv", "Glatt + Fett"};
+
+	/** Text in der gewählten Schriftart. */
+	public static net.minecraft.text.Text styled(String s, int font) {
+		net.minecraft.text.Style st = net.minecraft.text.Style.EMPTY;
+		if (font == 1 || font == 4)
+			st = st.withFont(new net.minecraft.text.StyleSpriteSource.Font(net.minecraft.util.Identifier.ofVanilla("uniform")));
+		if (font == 2 || font == 4) st = st.withBold(true);
+		if (font == 3) st = st.withItalic(true);
+		return net.minecraft.text.Text.literal(s).setStyle(st);
+	}
+
+	protected net.minecraft.text.Text tx(String s) {
+		return styled(Lang.t(s), cfg.font);
+	}
+
 	protected void text(DrawContext c, String t, int x, int y, int color) {
-		c.drawTextWithShadow(textRenderer, Lang.t(t), x, y, color);
+		c.drawTextWithShadow(textRenderer, tx(t), x, y, color);
 	}
 
 	protected void centered(DrawContext c, String t, int cx, int y, int color) {
-		c.drawCenteredTextWithShadow(textRenderer, Lang.t(t), cx, y, color);
+		c.drawCenteredTextWithShadow(textRenderer, tx(t), cx, y, color);
 	}
 
 	protected void bigCentered(DrawContext c, String t, int cx, int y, float scale, int color) {
 		c.getMatrices().pushMatrix();
 		c.getMatrices().translate(cx, y);
 		c.getMatrices().scale(scale, scale);
-		c.drawCenteredTextWithShadow(textRenderer, Lang.t(t), 0, 0, color);
+		c.drawCenteredTextWithShadow(textRenderer, tx(t), 0, 0, color);
 		c.getMatrices().popMatrix();
 	}
 
 	protected void btn(DrawContext c, int x, int y, int w, int h, String label, Runnable r) {
 		boolean hv = hit(x, y, w, h);
-		if (hv) Ui.rr(c, x - 1, y - 1, w + 2, h + 2, Ui.alpha(cfg.accent(), 0xAA));
-		Ui.rr(c, x, y, w, h, hv ? 0xEE262636 : 0xCC15151F);
-		c.drawCenteredTextWithShadow(textRenderer, Lang.t(label), x + w / 2, y + (h - 8) / 2, 0xFFFFFFFF);
+		int rad = Math.min(7, h / 2);
+		Ui.rrad(c, x - 1, y - 1, w + 2, h + 2, rad + 1, hv ? Ui.alpha(cfg.accent(), 0xDD) : 0x30FFFFFF);
+		Ui.rrad(c, x, y, w, h, rad, hv ? 0xF02A2A3C : 0xE818181F);
+		c.fillGradient(x + 2, y + 1, x + w - 2, y + h / 2, 0x16FFFFFF, 0x00FFFFFF);
+		c.drawCenteredTextWithShadow(textRenderer, tx(label), x + w / 2, y + (h - 8) / 2, 0xFFFFFFFF);
 		add(x, y, w, h, r);
 	}
 
 	/** Große Kachel mit Item-Icon und zwei Textzeilen. */
 	protected void tile(DrawContext c, int x, int y, int w, int h, ItemStack icon, String l1, String l2, Runnable r) {
 		boolean hv = hit(x, y, w, h);
-		if (hv) Ui.rr(c, x - 1, y - 1, w + 2, h + 2, Ui.alpha(cfg.accent(), 0xAA));
-		Ui.rr(c, x, y, w, h, hv ? 0xEE222232 : 0xCC13131D);
+		Ui.rrad(c, x - 1, y - 1, w + 2, h + 2, 9, hv ? Ui.alpha(cfg.accent(), 0xDD) : 0x26FFFFFF);
+		Ui.rrad(c, x, y, w, h, 8, hv ? 0xF0262636 : 0xE616161E);
+		c.fillGradient(x + 3, y + 2, x + w - 3, y + h / 2, hv ? 0x22FFFFFF : 0x12FFFFFF, 0x00FFFFFF);
+		if (tileEnabled) c.fill(x + w / 2 - 12, y + h - 3, x + w / 2 + 12, y + h - 2, Ui.alpha(cfg.accent(), hv ? 0xFF : 0x99));
 		if (icon != null) {
 			c.getMatrices().pushMatrix();
 			c.getMatrices().translate(x + w / 2f - 16f, y + 6f);
@@ -252,11 +282,11 @@ public abstract class BaseScreen extends Screen {
 			else Ui.lock(c, 0, 0);
 			c.getMatrices().popMatrix();
 		}
-		c.drawCenteredTextWithShadow(textRenderer, Lang.t(l1), x + w / 2, y + h - 24, 0xFFFFFFFF);
-		if (l2 != null) c.drawCenteredTextWithShadow(textRenderer, Lang.t(l2), x + w / 2, y + h - 13, 0xFFFFFFFF);
+		c.drawCenteredTextWithShadow(textRenderer, tx(l1), x + w / 2, y + h - 24, 0xFFFFFFFF);
+		if (l2 != null) c.drawCenteredTextWithShadow(textRenderer, tx(l2), x + w / 2, y + h - 13, 0xFFFFFFFF);
 		if (!tileEnabled) {
-			Ui.rr(c, x, y, w, h, 0xC0202024);
-			c.drawCenteredTextWithShadow(textRenderer, "AUS", x + w / 2, y + h / 2 - 4, 0xFF999999);
+			Ui.rrad(c, x, y, w, h, 8, 0xC81A1A20);
+			c.drawCenteredTextWithShadow(textRenderer, tx("AUS"), x + w / 2, y + h / 2 - 4, 0xFF999999);
 		}
 		add(x, y, w, h, r);
 	}

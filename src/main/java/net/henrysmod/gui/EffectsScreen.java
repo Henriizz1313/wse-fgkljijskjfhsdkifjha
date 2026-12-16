@@ -41,6 +41,8 @@ public class EffectsScreen extends BaseScreen {
 		}
 		slider(c, "fxa", px + 20, py + 262, 206, "Transparenz (alle Effekte)", 0.1f, 1.0f, cfg.fxAlpha,
 			v -> cfg.fxAlpha = v, Screens::pctF);
+		slider(c, "fxd", px + 240, py + 262, 200, "Effekt-Menge (weniger = mehr FPS)", 0.2f, 1.0f, cfg.fxDensity,
+			v -> cfg.fxDensity = v, Screens::pctF);
 		text(c, "Shockwave und Blitzschlag findest du in der Effekt-Auswahl (◀ ▶).", px + 20, py + 296, 0xFF777788);
 		// Vorschau-Box mit deinem Skin
 		Ui.rr(c, bx, by, bw, bh, 0xCC10101A);

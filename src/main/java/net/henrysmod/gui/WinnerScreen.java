@@ -69,8 +69,13 @@ public class WinnerScreen extends BaseScreen {
 			Ui.rr(c, cx, sy, CW, sh, 0xEE16161F);
 			head(c, cards.get(i), cx + 19, sy + 8);
 			String nm = cards.get(i);
-			if (nm.length() > 10) nm = nm.substring(0, 10);
-			c.drawCenteredTextWithShadow(textRenderer, nm, cx + CW / 2, sy + 62, 0xFFFFFFFF);
+			int tw = textRenderer.getWidth(nm);
+			float ts = tw > CW - 6 ? (CW - 6) / (float) tw : 1f;
+			c.getMatrices().pushMatrix();
+			c.getMatrices().translate(cx + CW / 2f, sy + 62);
+			c.getMatrices().scale(ts, ts);
+			c.drawCenteredTextWithShadow(textRenderer, nm, 0, 0, 0xFFFFFFFF);
+			c.getMatrices().popMatrix();
 		}
 		// Markierung in der Mitte
 		int mid = sx + sw / 2;
@@ -85,15 +90,12 @@ public class WinnerScreen extends BaseScreen {
 		}
 	}
 
+	/** Skin-Kopf: echter Skin, wenn der Spieler online ist, sonst der Standard-Skin passend zum Namen. */
 	private void head(DrawContext c, String name, int x, int y) {
 		PlayerListEntry e = client.getNetworkHandler() != null ? client.getNetworkHandler().getPlayerListEntry(name) : null;
-		if (e != null) {
-			PlayerSkinDrawer.draw(c, e.getSkinTextures(), x, y, 32);
-		} else {
-			int col = 0xFF000000 | (name.hashCode() & 0x7F7F7F) + 0x303030;
-			c.fill(x, y, x + 32, y + 32, col);
-			c.drawCenteredTextWithShadow(textRenderer, name.substring(0, 1).toUpperCase(), x + 16, y + 12, 0xFFFFFFFF);
-		}
+		net.minecraft.entity.player.SkinTextures tex = e != null ? e.getSkinTextures()
+			: net.minecraft.client.util.DefaultSkinHelper.getSkinTextures(net.minecraft.util.Uuids.getOfflinePlayerUuid(name));
+		PlayerSkinDrawer.draw(c, tex, x, y, 32);
 	}
 
 	@Override

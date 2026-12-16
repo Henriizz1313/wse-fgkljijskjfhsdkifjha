@@ -78,6 +78,8 @@ public class GiveawayScreen extends BaseScreen {
 	}
 
 	private void simulate() {
-		client.setScreen(new WinnerScreen(List.of("Steve", "Alex", "Notch", "Herobrine", "Dream", "Kai", "Mika", "Lena", "Finn", "Jonas", "Luca", "Emma"), this));
+		java.util.List<String> names = new java.util.ArrayList<>(List.of("Steve", "Alex", "Notch", "Dream", "Technoblade", "Jeb_", "Dinnerbone", "Grumm"));
+		if (client.player != null) names.add(client.player.getName().getString());
+		client.setScreen(new WinnerScreen(names, this));
 	}
 }

@@ -22,6 +22,7 @@ public class Config {
 	public Map<String, Boolean> modules = new HashMap<>();
 	public boolean cleanAll = true;
 	public String lang = "de";
+	public int font = 0;
 	public Map<String, String> mix = new HashMap<>();
 	public Set<String> customs = new LinkedHashSet<>();
 	public float lockScale = 1.0f;
@@ -56,6 +57,7 @@ public class Config {
 	public boolean shockwave = true;
 	public float shockAlpha = 0.7f;
 	public float fxAlpha = 1.0f;
+	public float fxDensity = 0.6f;
 	public boolean killLightning = true;
 
 	public String lastInvSee = "";
