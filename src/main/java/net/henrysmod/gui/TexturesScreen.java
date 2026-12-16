@@ -5,6 +5,8 @@ import net.henrysmod.Textures;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.util.Util;
+import net.minecraft.client.gui.screen.ingame.InventoryScreen;
+import net.henrysmod.HenrysMod;
 
 import java.awt.image.BufferedImage;
 import java.util.HashMap;
@@ -33,11 +35,20 @@ public class TexturesScreen extends BaseScreen {
 	protected void onScroll(double v) {
 		int d = -(int) Math.signum(v);
 		if (mx < px + 160) {
-			catScroll = Math.max(0, Math.min(Math.max(0, Textures.CATS.length - ROWS), catScroll + d));
+			catScroll = Math.max(0, Math.min(Math.max(0, Textures.CATS.length + Textures.GROUPS.length - ROWS), catScroll + d));
 		} else {
 			int rows = (vars(Textures.CATS[catIdx]).size() + COLS - 1) / COLS;
 			varScroll = Math.max(0, Math.min(Math.max(0, rows - VIS), varScroll + d));
 		}
+	}
+
+	/** Kategorie-Bild als echte Textur (scharf, nicht aus Pixel-Kacheln). */
+	private static void icon(DrawContext c, String path, int x, int y, int size) {
+		BufferedImage im = Textures.effectiveCached(path);
+		if (im == null) return;
+		int tw = im.getWidth(), th = im.getHeight();
+		c.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, net.minecraft.util.Identifier.of("minecraft", "textures/" + path + ".png"),
+			x, y, 0f, 0f, size, size, tw, Math.min(tw, th), tw, th);
 	}
 
 	private static BufferedImage img(String pack, String path) {
@@ -69,31 +80,53 @@ public class TexturesScreen extends BaseScreen {
 		};
 	}
 
-	/** Zeichnet die Vorschau einer Variante in ein Rechteck (Bühne mit Schatten, drehendes Objekt). */
+	/** Zeichnet die Vorschau einer Variante (glatt vorgerendert, ein Zeichenaufruf pro Bild). */
 	private void preview(DrawContext c, Textures.Cat cat, String pack, int x, int y, int w, int h, int maxN) {
-		double t = Util.getMeasuringTimeMs() / 1000.0;
-		float cx = x + w / 2f;
-		float floor = y + h * 0.78f;
-		Ui.rrad(c, (int) (cx - w * 0.3f), (int) floor - 3, (int) (w * 0.6f), 6, 3, 0x55000000);
-		float unit = Math.min(w, h) * 0.30f;
+		Ui.rrad(c, x + w / 2 - (int) (w * 0.3f), (int) (y + h * 0.80f) - 3, (int) (w * 0.6f), 6, 3, 0x55000000);
+		String key = cat.name() + "|" + pack + "|" + w + "x" + h;
 		if (cat.name().equals("End Crystal")) {
 			Mini3D.Face ob = Mini3D.Face.full(img(pack, "block/obsidian"));
-			Mini3D.cube(c, cx, floor - unit * 0.45f, unit * 0.95f, Math.toRadians(45), Math.toRadians(28), new Mini3D.Face[]{ob, ob, ob, ob, ob, ob}, maxN, 1f);
-			float bob = (float) Math.sin(t * 2.0) * unit * 0.12f;
-			Mini3D.crystal(c, cx, floor - unit * 1.75f + bob, unit * 1.05f, t, img(pack, cat.paths()[0]), maxN);
+			Previews.draw(c, key, Previews.CRYSTAL, null, new Mini3D.Face[]{ob, ob, ob, ob, ob, ob}, img(pack, cat.paths()[0]), x, y, w, h);
 		} else if (isBlock(cat)) {
-			Mini3D.cube(c, cx, floor - unit * 0.9f, unit * 1.25f, t * 0.8, Math.toRadians(26), blockFaces(cat, pack), maxN, 1f);
+			Previews.draw(c, key, Previews.BLOCK, blockFaces(cat, pack), null, null, x, y, w, h);
 		} else {
-			BufferedImage im = img(pack, cat.paths()[0]);
-			float bob = (float) Math.sin(t * 2.0) * unit * 0.1f;
-			float spin = (float) Math.abs(Math.cos(t * 1.2));
-			int s = (int) (unit * 1.7f);
-			c.getMatrices().pushMatrix();
-			c.getMatrices().translate(cx, floor - s * 0.65f + bob);
-			c.getMatrices().scale(Math.max(0.15f, spin), 1f);
-			Textures.draw(c, im, -s / 2, -s / 2, s);
-			c.getMatrices().popMatrix();
+			Previews.draw(c, key, Previews.ITEM, new Mini3D.Face[]{Mini3D.Face.full(img(pack, cat.paths()[0]))}, null, null, x, y, w, h);
 		}
+	}
+
+	// --- Glint-Vorschau: Spieler mit verzauberter Rüstung, mit der Maus drehbar
+	private net.minecraft.client.network.OtherClientPlayerEntity dummy;
+	private float rot;
+	private int lastMx;
+	private int gx, gy, gw, gh;
+
+	private void ensureDummy() {
+		if (dummy != null || client.world == null || client.player == null) return;
+		dummy = new net.minecraft.client.network.OtherClientPlayerEntity(client.world, client.player.getGameProfile());
+		net.minecraft.item.Item[] armor = {net.minecraft.item.Items.DIAMOND_HELMET, net.minecraft.item.Items.DIAMOND_CHESTPLATE,
+			net.minecraft.item.Items.DIAMOND_LEGGINGS, net.minecraft.item.Items.DIAMOND_BOOTS};
+		net.minecraft.entity.EquipmentSlot[] slots = {net.minecraft.entity.EquipmentSlot.HEAD, net.minecraft.entity.EquipmentSlot.CHEST,
+			net.minecraft.entity.EquipmentSlot.LEGS, net.minecraft.entity.EquipmentSlot.FEET};
+		for (int i = 0; i < 4; i++) {
+			net.minecraft.item.ItemStack st = new net.minecraft.item.ItemStack(armor[i]);
+			st.set(net.minecraft.component.DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
+			dummy.equipStack(slots[i], st);
+		}
+		net.minecraft.item.ItemStack sword = new net.minecraft.item.ItemStack(net.minecraft.item.Items.NETHERITE_SWORD);
+		sword.set(net.minecraft.component.DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
+		dummy.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND, sword);
+	}
+
+	@Override
+	protected void afterDraw(DrawContext c, int mouseX, int mouseY, float delta) {
+		if (gw <= 0) return;
+		ensureDummy();
+		if (dummy == null) return;
+		int cxr = real(gx + gw / 2);
+		float fake = cxr + Math.max(-140f, Math.min(140f, rot));
+		InventoryScreen.drawEntity(c, real(gx), real(gy), real(gx + gw), real(gy + gh), Math.round(62 * s), 0.0625f,
+			fake, (float) real(gy + gh / 3), dummy);
+		gw = 0;
 	}
 
 	@Override
@@ -102,20 +135,33 @@ public class TexturesScreen extends BaseScreen {
 		btn(c, px + pw - 160, py + 8, 100, 18, "Selber pixeln", () ->
 			client.setScreen(new ItemPickerScreen(this, ItemPickerScreen.Mode.PIXEL)));
 
-		// Kategorien links, mit Bild
+		// Kategorien links, in Gruppen, mit Bild
+		java.util.List<Object> rows = new java.util.ArrayList<>();
+		for (String[] g : Textures.GROUPS) {
+			rows.add(g[0]);
+			for (int k = 1; k < g.length; k++) rows.add(Textures.cat(g[k]));
+		}
 		for (int r = 0; r < ROWS; r++) {
 			int i = catScroll + r;
-			if (i >= Textures.CATS.length) break;
+			if (i >= rows.size()) break;
 			int y = py + 34 + r * 21;
-			boolean sel = i == catIdx;
+			Object o = rows.get(i);
+			if (o instanceof String head) {
+				text(c, head, px + 12, y + 8, cfg.accent());
+				c.fill(px + 12, y + 18, px + 150, y + 19, Ui.alpha(cfg.accent(), 0x55));
+				continue;
+			}
+			Textures.Cat ct = (Textures.Cat) o;
+			int idx = java.util.Arrays.asList(Textures.CATS).indexOf(ct);
+			boolean sel = idx == catIdx;
 			boolean hv = hit(px + 10, y, 140, 19);
 			Ui.rr(c, px + 10, y, 140, 19, sel ? Ui.alpha(cfg.accent(), 0xAA) : hv ? 0xEE262636 : 0xAA13131D);
-			Textures.draw(c, Textures.effectiveCached(Textures.CATS[i].paths()[0]), px + 13, y + 2, 15);
-			text(c, Textures.CATS[i].name(), px + 33, y + 6, 0xFFFFFFFF);
-			String chosen = cfg.mix.get(Textures.CATS[i].name());
+			icon(c, ct.paths()[0], px + 13, y + 2, 15);
+			text(c, ct.name(), px + 33, y + 6, 0xFFFFFFFF);
+			String chosen = cfg.mix.get(ct.name());
 			if (chosen != null && !chosen.isEmpty()) c.fill(px + 142, y + 8, px + 146, y + 12, 0xFF4ADE80);
-			final int idx = i;
 			add(px + 10, y, 140, 19, () -> {
+				if (catIdx != idx) Previews.clear();
 				catIdx = idx;
 				varScroll = 0;
 			});
@@ -159,7 +205,16 @@ public class TexturesScreen extends BaseScreen {
 		c.fillGradient(rx + 3, ry + 3, rx + 157, ry + 200, 0xFF30303A, 0xFF1E1C22);
 		text(c, "Vorschau", rx + 8, ry + 6, 0xFF8888A0);
 		Textures.Variant pv = hovered != null ? hovered : vs.stream().filter(v -> v.packId().equals(selected)).findFirst().orElse(vs.isEmpty() ? null : vs.get(0));
-		if (pv != null) {
+		if (cat.name().equals("Effects")) {
+			gx = rx;
+			gy = ry + 14;
+			gw = 160;
+			gh = 186;
+			if (hit(rx, ry, 160, 200) && HenrysMod.leftDown(client)) rot += mx - lastMx;
+			lastMx = mx;
+			c.drawTextWithShadow(textRenderer, "Ziehen = drehen", rx + 8, ry + 236, 0xFF777788);
+			c.drawTextWithShadow(textRenderer, "Glint aus aktivem Pack", rx + 8, ry + 246, 0xFF777788);
+		} else if (pv != null) {
 			preview(c, cat, pv.packId(), rx, ry + 14, 160, 186, 16);
 			String lab = pv.label();
 			while (textRenderer.getWidth(lab) > 148 && lab.length() > 3) lab = lab.substring(0, lab.length() - 2);
@@ -173,6 +228,7 @@ public class TexturesScreen extends BaseScreen {
 		});
 		btn(c, px + pw - 170, py + ph - 38, 160, 22, "Alles anwenden", () -> {
 			Config.save();
+			Previews.clear();
 			status = Textures.applyAndReload();
 		});
 		if (!status.isEmpty()) text(c, status, px + 10, py + ph - 14, 0xFF9CFFB0);

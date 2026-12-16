@@ -7,6 +7,29 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.util.Util;
 
 public final class Ui {
+	private static net.minecraft.util.Identifier gui(String n) {
+		return net.minecraft.util.Identifier.of("henrysmod", "textures/gui/" + n + ".png");
+	}
+
+	public static final net.minecraft.util.Identifier CIRCLE = gui("circle"), GLOW = gui("glow"), HEART = gui("heart"),
+		LOCK = gui("lock"), GIFT = gui("gift");
+
+	/** Ganze Textur (tw x th) weich skaliert in ein Rechteck zeichnen, mit Farbe/Transparenz. */
+	public static void tex(DrawContext c, net.minecraft.util.Identifier id, int x, int y, int w, int h, int tw, int th, int color) {
+		c.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, id, x, y, 0f, 0f, w, h, tw, th, tw, th, color);
+	}
+
+	/** Weicher, runder Leuchtpunkt. */
+	public static void glowDot(DrawContext c, int cx, int cy, int size, int color) {
+		if (size < 1) return;
+		tex(c, GLOW, cx - size / 2, cy - size / 2, size, size, 64, 64, color);
+	}
+
+	/** Glatter, kantengeglätteter Kreis. */
+	public static void dot(DrawContext c, int cx, int cy, int size, int color) {
+		if (size < 1) return;
+		tex(c, CIRCLE, cx - size / 2, cy - size / 2, size, size, 128, 128, color);
+	}
 	/** Cremiger Klick-Sound (oder der im Sound Mixer gewählte). */
 	public static void click() {
 		SoundMixer.menuClick();
@@ -37,12 +60,14 @@ public final class Ui {
 			c.fill(x, y, x + w, y + h, col);
 			return;
 		}
-		for (int dy = 0; dy < h; dy++) {
-			int d = dy < r ? r - dy : (dy >= h - r ? dy - (h - r - 1) : 0);
-			int inset = 0;
-			if (d > 0) inset = r - (int) Math.round(Math.sqrt(Math.max(0, r * r - (d - 0.5) * (d - 0.5))));
-			c.fill(x + inset, y + dy, x + w - inset, y + dy + 1, col);
-		}
+		c.fill(x + r, y, x + w - r, y + h, col);
+		c.fill(x, y + r, x + r, y + h - r, col);
+		c.fill(x + w - r, y + r, x + w, y + h - r, col);
+		var p = net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED;
+		c.drawTexture(p, CIRCLE, x, y, 0f, 0f, r, r, 64, 64, 128, 128, col);
+		c.drawTexture(p, CIRCLE, x + w - r, y, 64f, 0f, r, r, 64, 64, 128, 128, col);
+		c.drawTexture(p, CIRCLE, x, y + h - r, 0f, 64f, r, r, 64, 64, 128, 128, col);
+		c.drawTexture(p, CIRCLE, x + w - r, y + h - r, 64f, 64f, r, r, 64, 64, 128, 128, col);
 	}
 
 	public static void outline(DrawContext c, int x, int y, int w, int h, int col) {
@@ -67,61 +92,14 @@ public final class Ui {
 		c.getMatrices().popMatrix();
 	}
 
-	/** Schloss (9x12 Pixel): rotes Gehäuse mit Glanz, silberner Bügel. */
+	/** Schloss (9x12), glatte Textur. */
 	public static void lock(DrawContext c, int x, int y) {
-		int light = 0xFFEEF1F6, mid = 0xFFB9C0CB, dark = 0xFF7B8390;
-		int outline = 0xFF3A0707, hi = 0xFFFF6B6B, main = 0xFFE02B2B, shade = 0xFF9E1515, key = 0xFF2A0505;
-		// Bügel
-		c.fill(x + 2, y, x + 7, y + 1, light);
-		c.fill(x + 1, y + 1, x + 3, y + 6, mid);
-		c.fill(x + 6, y + 1, x + 8, y + 6, mid);
-		c.fill(x + 1, y + 1, x + 2, y + 6, light);
-		c.fill(x + 7, y + 1, x + 8, y + 6, dark);
-		// Gehäuse
-		c.fill(x, y + 5, x + 9, y + 12, outline);
-		c.fill(x + 1, y + 6, x + 8, y + 11, main);
-		c.fill(x + 1, y + 6, x + 8, y + 7, hi);
-		c.fill(x + 1, y + 7, x + 2, y + 10, hi);
-		c.fill(x + 1, y + 10, x + 8, y + 11, shade);
-		c.fill(x + 7, y + 7, x + 8, y + 10, shade);
-		// Schlüsselloch
-		c.fill(x + 3, y + 7, x + 6, y + 9, key);
-		c.fill(x + 4, y + 9, x + 5, y + 11, key);
-		c.fill(x + 4, y + 7, x + 5, y + 8, 0xFF5A1010);
+		tex(c, LOCK, x, y, 9, 12, 96, 128, 0xFFFFFFFF);
 	}
 
-	/** Geschenk (16x16 Pixel): rotes Paket, goldene Schleife und Band, mit Licht und Schatten. */
+	/** Geschenk (16x16), glatte Textur. */
 	public static void gift(DrawContext c, int x, int y) {
-		int outline = 0xFF4A0F14, red = 0xFFE0313B, redHi = 0xFFFF6670, redSh = 0xFFA81F28, lid = 0xFFEA3E49;
-		int gold = 0xFFFFD54A, goldHi = 0xFFFFF2A8, goldSh = 0xFFD6A21A, goldOut = 0xFF8A5E0A;
-		c.fill(x + 1, y + 15, x + 15, y + 16, 0x55000000);
-		// Körper
-		c.fill(x + 1, y + 7, x + 15, y + 15, outline);
-		c.fill(x + 2, y + 8, x + 14, y + 14, red);
-		c.fill(x + 2, y + 8, x + 4, y + 14, redHi);
-		c.fill(x + 11, y + 8, x + 14, y + 14, redSh);
-		c.fill(x + 2, y + 13, x + 14, y + 14, redSh);
-		// Deckel
-		c.fill(x, y + 4, x + 16, y + 8, outline);
-		c.fill(x + 1, y + 5, x + 15, y + 7, lid);
-		c.fill(x + 1, y + 5, x + 15, y + 6, redHi);
-		c.fill(x + 1, y + 6, x + 15, y + 7, redSh);
-		// Band
-		c.fill(x + 6, y + 4, x + 10, y + 15, goldOut);
-		c.fill(x + 7, y + 4, x + 9, y + 15, gold);
-		c.fill(x + 7, y + 4, x + 8, y + 15, goldHi);
-		c.fill(x + 8, y + 8, x + 9, y + 15, goldSh);
-		// Schleife
-		c.fill(x + 2, y + 1, x + 8, y + 5, goldOut);
-		c.fill(x + 8, y + 1, x + 14, y + 5, goldOut);
-		c.fill(x + 3, y + 2, x + 7, y + 4, gold);
-		c.fill(x + 9, y + 2, x + 13, y + 4, gold);
-		c.fill(x + 3, y + 2, x + 7, y + 3, goldHi);
-		c.fill(x + 9, y + 2, x + 13, y + 3, goldHi);
-		c.fill(x + 4, y + 3, x + 6, y + 4, 0xFF6B1A20);
-		c.fill(x + 10, y + 3, x + 12, y + 4, 0xFF6B1A20);
-		c.fill(x + 7, y + 2, x + 9, y + 6, goldSh);
-		c.fill(x + 7, y + 2, x + 8, y + 5, gold);
+		tex(c, GIFT, x, y, 16, 16, 128, 128, 0xFFFFFFFF);
 	}
 
 	private static float hash(int n) {
@@ -172,7 +150,7 @@ public final class Ui {
 				py = Math.max(y, Math.min(y + h - size, py));
 				if (fx.equals("bubbles")) {
 					outline(c, px, py, size, size, col);
-				} else c.fill(px, py, px + size, py + size, col);
+				} else glowDot(c, px, py, size * 3 + 1, col);
 			}
 			if (fx.equals("stars")) {
 				rr(c, x + w / 5, y + h / 3, w / 2, h / 4, alpha(th.accent(), 0x14));

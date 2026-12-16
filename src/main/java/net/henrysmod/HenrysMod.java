@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
@@ -72,6 +73,13 @@ public class HenrysMod implements ClientModInitializer {
 	public void onInitializeClient() {
 		Config.get();
 
+		// Cosmetics am Spieler-Modell
+		LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, ctx) -> {
+			if (renderer instanceof net.minecraft.client.render.entity.PlayerEntityRenderer) {
+				helper.register(new CosmeticFeature((net.minecraft.client.render.entity.feature.FeatureRendererContext) renderer));
+			}
+		});
+
 		openKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
 			"key.henrysmod.open", GLFW.GLFW_KEY_RIGHT_SHIFT,
 			KeyBinding.Category.create(Identifier.of("henrysmod", "main"))));
@@ -85,6 +93,8 @@ public class HenrysMod implements ClientModInitializer {
 			Fx.tick();
 			hitFallback(mc);
 			Config cfg = Config.get();
+			if (Config.on("cosmetics") && !cfg.cosAura.isEmpty() && mc.player != null
+				&& !mc.options.getPerspective().isFirstPerson() && mc.player.age % 3 == 0) Fx.aura(mc.player, cfg.cosAura);
 			long now = Util.getMeasuringTimeMs();
 			if (cfg.ipAuto && InvSeePlus.visible() && !InvSeePlus.who().isEmpty() && mc.currentScreen == null
 				&& now - lastAuto > cfg.ipInterval * 1000L) {

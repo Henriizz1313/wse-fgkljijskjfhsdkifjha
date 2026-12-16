@@ -26,6 +26,23 @@ public final class Textures {
 
 	public record Variant(String packId, String label) {}
 
+	/** Gruppen für die Liste links: Name und Kategorien in dieser Reihenfolge. */
+	public static final String[][] GROUPS = {
+		{"Crystal PvP", "End Crystal", "Obsidian", "Respawn Anchor", "Glowstone"},
+		{"Mace", "Mace", "Wind Charge", "Breeze Rod"},
+		{"Waffen & Werkzeuge", "Sword", "Axe", "Spear", "Pickaxe", "Shovel"},
+		{"Rüstung", "Helmet", "Chestplate", "Leggings", "Boots", "Elytra", "Shield"},
+		{"Fernkampf", "Bow", "Arrows", "Crossbow", "Trident"},
+		{"Heilung & Items", "Totem", "Golden Apple", "Ench. Golden Apple", "Ender Pearl", "Potions", "XP Bottle"},
+		{"Welt", "Cobweb", "Fire", "TNT"},
+		{"Oberfläche", "Inventory", "Hotbar", "Particles", "Effects"},
+	};
+
+	public static Cat cat(String name) {
+		for (Cat c : CATS) if (c.name().equals(name)) return c;
+		return CATS[0];
+	}
+
 	public static final String MIX_NAME = "Henriizz Mix";
 	public static final String MIX_ID = "file/" + MIX_NAME;
 
@@ -45,7 +62,6 @@ public final class Textures {
 			"block/respawn_anchor_side0", "block/respawn_anchor_side1", "block/respawn_anchor_side2", "block/respawn_anchor_side3", "block/respawn_anchor_side4"),
 		new Cat("Glowstone", "block/glowstone"),
 		new Cat("TNT", "block/tnt_side", "block/tnt_top", "block/tnt_bottom"),
-		new Cat("Minecart", "item/minecart", "entity/minecart"),
 		new Cat("Mace", "item/mace"),
 		new Cat("Wind Charge", "item/wind_charge"),
 		new Cat("Breeze Rod", "item/breeze_rod"),

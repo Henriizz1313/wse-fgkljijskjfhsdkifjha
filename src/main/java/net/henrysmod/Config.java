@@ -23,6 +23,10 @@ public class Config {
 	public boolean cleanAll = true;
 	public String lang = "de";
 	public int font = 0;
+	public String cosCape = "";
+	public String cosWings = "";
+	public String cosHead = "";
+	public String cosAura = "";
 	public Map<String, String> mix = new HashMap<>();
 	public Set<String> customs = new LinkedHashSet<>();
 	public float lockScale = 1.0f;

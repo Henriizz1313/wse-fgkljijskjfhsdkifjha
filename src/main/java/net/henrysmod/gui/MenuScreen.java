@@ -30,7 +30,8 @@ public class MenuScreen extends BaseScreen {
 		new Mod("sound", "Sound", "Mixer", Items.JUKEBOX, 0, () -> new SoundMixerScreen(null)),
 		new Mod("tracker", "Player", "Tracker", Items.PLAYER_HEAD, 0, () -> new TrackerScreen(null)),
 		new Mod("invseeplus", "INVSEE+", "Info-Fenster", Items.SPYGLASS, 0, () -> new ItemPickerScreen(null, ItemPickerScreen.Mode.INVSEE)),
-		new Mod("textures", "Texturen", null, Items.GRASS_BLOCK, 0, () -> new TexturesScreen(null))
+		new Mod("textures", "Texturen", null, Items.GRASS_BLOCK, 0, () -> new TexturesScreen(null)),
+		new Mod("cosmetics", "Cosmetics", null, Items.ELYTRA, 0, () -> new CosmeticsScreen(null))
 	);
 	private int rowOffset;
 	private static final int COLS = 4, VIS_ROWS = 2;
@@ -71,10 +72,10 @@ public class MenuScreen extends BaseScreen {
 		c.getMatrices().popMatrix();
 
 		String cr = "Credits: ";
-		int cw = textRenderer.getWidth(cr + "Henriizz");
-		int cxs = px + pw / 2 - cw / 2;
+		int w1 = textRenderer.getWidth(tx(cr)), w2 = textRenderer.getWidth(tx("Henriizz"));
+		int cxs = px + pw / 2 - (w1 + 4 + w2) / 2;
 		text(c, cr, cxs, py + 46, 0xFFAAAAB8);
-		text(c, "Henriizz", cxs + textRenderer.getWidth(cr), py + 46, cfg.accent());
+		text(c, "Henriizz", cxs + w1 + 4, py + 46, cfg.accent());
 
 		btn(c, px + pw - 30, py + 10, 20, 20, "×", () -> client.setScreen(null));
 		btn(c, px + 10, py + 10, 20, 20, "⚙", () -> client.setScreen(new SettingsScreen(this)));

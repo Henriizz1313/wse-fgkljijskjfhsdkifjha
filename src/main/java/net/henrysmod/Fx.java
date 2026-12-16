@@ -148,20 +148,13 @@ public final class Fx {
 		c.fill(x0, y0, x1, y1, col);
 	}
 
-	/** Runde, weiche Kugel aus nur 4-5 Rechtecken (sieht rund aus, kostet wenig). */
+	/** Weiche, runde Kugel: Glow-Textur + glatter Kreis + heller Kern (3 Zeichenaufrufe). */
 	private static void disc(DrawContext c, int x, int y, int r, int col, int glow) {
-		if (r <= 1) {
-			f(c, x - 1, y - 1, x + 1, y + 1, col);
-			return;
-		}
-		int g = r * 2, q = Math.max(1, r / 2);
-		if (glow != 0) {
-			f(c, x - g + q, y - g, x + g - q, y + g, glow);
-			f(c, x - g, y - g + q, x + g, y + g - q, glow);
-		}
-		int k = Math.max(1, r / 3);
-		f(c, x - r + k, y - r, x + r - k, y + r, col);
-		f(c, x - r, y - r + k, x + r, y + r - k, col);
+		if (budget <= 0) return;
+		budget -= 3;
+		if (glow != 0) net.henrysmod.gui.Ui.glowDot(c, x, y, r * 5, glow);
+		net.henrysmod.gui.Ui.dot(c, x, y, Math.max(2, r * 2), col);
+		net.henrysmod.gui.Ui.glowDot(c, x, y, Math.max(2, r), 0x99FFFFFF & col | 0x00FFFFFF);
 	}
 
 	/** Linie mit Dicke (für Funken und Ringe). */
@@ -214,9 +207,12 @@ public final class Fx {
 			for (int i = 0; i <= seg; i++) {
 				double ang = Math.PI * 2 * i / seg;
 				double[] q = project(r.x + Math.cos(ang) * rad, r.y, r.z + Math.sin(ang) * rad, w, h);
-				if (q != null && prev != null) {
-					line(c, prev[0], prev[1], q[0], q[1], Math.round(r.thick * 3), argb(r.color, a * 0.18f), 2);
-					line(c, prev[0], prev[1], q[0], q[1], Math.max(1, Math.round(r.thick)), argb(r.color, a), 4);
+				if (q != null && prev != null && budget > 0) {
+					budget -= 3;
+					int mxp = (int) ((q[0] + prev[0]) / 2), myp = (int) ((q[1] + prev[1]) / 2);
+					net.henrysmod.gui.Ui.glowDot(c, mxp, myp, Math.round(r.thick * 7), argb(r.color, a * 0.35f));
+					net.henrysmod.gui.Ui.dot(c, (int) q[0], (int) q[1], Math.max(2, Math.round(r.thick * 1.8f)), argb(r.color, a));
+					net.henrysmod.gui.Ui.dot(c, mxp, myp, Math.max(2, Math.round(r.thick * 1.8f)), argb(r.color, a));
 				}
 				prev = q;
 			}
@@ -240,10 +236,13 @@ public final class Fx {
 					double[] e = project(px - p.vx * 2.5, py - p.vy * 2.5, pz - p.vz * 2.5, w, h);
 					if (e == null) e = new double[]{sx, sy};
 					int th = Math.max(1, half / 2);
-					line(c, e[0], e[1], sx, sy, th + 2, argb(p.s.color(), a * 0.25f), 2);
-					line(c, e[0], e[1], sx, sy, th, col, 3);
+					line(c, e[0], e[1], sx, sy, th, argb(p.s.color(), a * 0.7f), 3);
+					if (budget-- > 0) net.henrysmod.gui.Ui.glowDot(c, sx, sy, Math.max(4, half * 4), argb(p.s.color(), a * 0.6f));
 				}
-				case 2 -> heart(c, sx, sy, Math.max(1, Math.round(size / 4)), col);
+				case 2 -> {
+					int hs = Math.max(4, Math.round(size * 1.6f));
+					if (budget-- > 0) net.henrysmod.gui.Ui.tex(c, net.henrysmod.gui.Ui.HEART, sx - hs / 2, sy - hs / 2, hs, hs, 64, 64, col);
+				}
 				default -> {
 					// weiche, runde Kugel mit Glow
 					disc(c, sx, sy, half, col, half >= 3 ? argb(p.s.color(), a * 0.16f) : 0);
@@ -582,6 +581,23 @@ public final class Fx {
 		dx /= len;
 		dz /= len;
 		d.fn().play(new Ctx(e.getX(), e.getY(), e.getZ(), Math.max(1.0, e.getHeight()), dz, -dx, mult));
+	}
+
+	/** Aura-Cosmetic: ein paar Funken rund um den Spieler. */
+	public static void aura(Entity e, String kind) {
+		if (e == null) return;
+		Style st = switch (kind) {
+			case "fire" -> FIRE;
+			case "soul" -> SFIRE;
+			case "magic" -> ENCH;
+			default -> ROD;
+		};
+		Ctx c = new Ctx(e.getX(), e.getY(), e.getZ(), Math.max(1.0, e.getHeight()), 1, 0, 1f);
+		for (int i = 0; i < 2; i++) {
+			double a = R.nextDouble() * Math.PI * 2;
+			c.p(st, e.getX() + Math.cos(a) * 0.7, e.getY() + R.nextDouble() * e.getHeight(), e.getZ() + Math.sin(a) * 0.7,
+				-Math.sin(a) * 0.03, 0.03, Math.cos(a) * 0.03);
+		}
 	}
 
 	public static Def byName(String n) {
