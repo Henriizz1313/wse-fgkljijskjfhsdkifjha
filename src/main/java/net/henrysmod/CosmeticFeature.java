@@ -25,6 +25,35 @@ public class CosmeticFeature extends FeatureRenderer {
 		super(ctx);
 	}
 
+	// Weich nachgezogene Bewegungswerte (Grad bzw. Bogenmaß), damit nichts springt oder zittert.
+	private static float capeSwing, capeSide, wingSpeed = 2f;
+	private static double wingPhase, lastT = -1;
+
+	private static void updateMotion(MinecraftClient mc, double t) {
+		double dt = lastT < 0 ? 0 : Math.max(0, Math.min(0.1, t - lastT));
+		lastT = t;
+		if (dt <= 0) return;
+		net.minecraft.util.math.Vec3d v = mc.player.getVelocity();
+		double yaw = Math.toRadians(mc.player.bodyYaw);
+		double fwd = -v.x * Math.sin(yaw) + v.z * Math.cos(yaw);
+		double side = v.x * Math.cos(yaw) + v.z * Math.sin(yaw);
+		double horiz = Math.sqrt(v.x * v.x + v.z * v.z);
+		double vy = mc.player.isOnGround() ? 0 : v.y;
+
+		// Cape: vorwärts laufen hebt das Cape nach hinten, fallen hebt es etwas, rückwärts legt es an.
+		float targetSwing = (float) (Math.max(0, fwd) * 190 + Math.max(0, -vy) * 35 + (mc.player.isSneaking() ? 12 : 0));
+		targetSwing = Math.max(0f, Math.min(70f, targetSwing));
+		float targetSide = (float) Math.max(-8, Math.min(8, side * 45));
+		float k = (float) (1 - Math.exp(-dt * 6));
+		capeSwing += (targetSwing - capeSwing) * k;
+		capeSide += (targetSide - capeSide) * k;
+
+		// Flügel: ruhiger Schlag, beim Laufen etwas schneller. Die Phase läuft durch, deshalb keine Sprünge.
+		float targetSpeed = (float) (2.0 + Math.min(1.0, horiz / 0.28) * 1.6);
+		wingSpeed += (targetSpeed - wingSpeed) * (float) (1 - Math.exp(-dt * 2));
+		wingPhase = (wingPhase + dt * wingSpeed) % (Math.PI * 2);
+	}
+
 	private static Identifier tex(String name) {
 		return Identifier.of("henrysmod", "textures/cosmetic/" + name + ".png");
 	}
@@ -37,22 +66,24 @@ public class CosmeticFeature extends FeatureRenderer {
 		Config cfg = Config.get();
 		BipedEntityModel model = (BipedEntityModel) this.getContextModel();
 		double t = Util.getMeasuringTimeMs() / 1000.0;
+		// Hinweis: die letzten beiden Parameter von render() sind Kopf-Drehung und Blickwinkel, NICHT die Laufgeschwindigkeit.
+		// Bewegung daher direkt aus der Geschwindigkeit des Spielers berechnen und weich nachziehen.
+		updateMotion(mc, t);
 
 		String cape = Cosmetics.tex(Cosmetics.CAPES, cfg.cosCape);
 		if (cape != null) {
 			m.push();
 			model.body.applyTransform(m);
-			m.translate(0f, 0f, 0.14f);
-			float ang = (float) Math.toRadians(8 + Math.min(1f, limbDistance) * 55 + Math.sin(t * 1.5) * 2);
-			m.multiply(new Quaternionf().rotationX(ang));
-			quad(queue, m, tex(cape), -0.3125f, 0f, 0.3125f, 1.0f, 0f, 0xFFFFFFFF, light, false);
+			boolean chest = !mc.player.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST).isEmpty();
+			m.translate(0f, 0f, chest ? 0.19f : 0.135f);
+			m.multiply(new Quaternionf().rotationZ((float) Math.toRadians(capeSide)));
+			wavyCape(queue, m, tex(cape), t, light);
 			m.pop();
 		}
 
 		String wings = Cosmetics.tex(Cosmetics.WINGS, cfg.cosWings);
 		if (wings != null) {
-			float speed = 2.2f + Math.min(1f, limbDistance) * 5f;
-			float flap = (float) Math.toRadians(22 + Math.sin(t * speed) * 22);
+			float flap = (float) Math.toRadians(24 + Math.sin(wingPhase) * 16);
 			for (int side = -1; side <= 1; side += 2) {
 				m.push();
 				model.body.applyTransform(m);
@@ -82,6 +113,45 @@ public class CosmeticFeature extends FeatureRenderer {
 
 	private static void vtx(VertexConsumer vc, MatrixStack.Entry e, float x, float y, float z, float u, float v, int col, int light) {
 		vc.vertex(e, x, y, z).color(col).texture(u, v).overlay(OverlayTexture.DEFAULT_UV).light(light & 0xFFFF, (light >> 16) & 0xFFFF).normal(0f, 1f, 0f);
+	}
+
+	/**
+	 * Cape wie bei "Wavy Capes": 16 Streifen, die oben am Rücken hängen. Jeder Streifen knickt etwas weiter ab
+	 * und eine Welle läuft verzögert von oben nach unten durch den Stoff. Beim Laufen wird die Welle stärker.
+	 */
+	private static void wavyCape(OrderedRenderCommandQueue q, MatrixStack m, Identifier tex, double t, int light) {
+		final int n = 16;
+		final float seg = 1f / n, hw = 0.3125f;
+		float move = Math.min(1f, capeSwing / 45f);
+		float amp = 2.5f + move * 7f;              // Wellenhöhe in Grad
+		double speed = 2.4 + move * 4.0;           // Wellentempo
+		float[] ys = new float[n + 1], zs = new float[n + 1];
+		float base = 5f + capeSwing;
+		for (int i = 0; i < n; i++) {
+			float f = (float) i / n;
+			// unten hängt das Cape etwas mehr nach hinten (Luftwiderstand), dazu die laufende Welle
+			float a = base * (0.75f + 0.5f * f) + (float) Math.sin(t * speed - i * 0.55) * amp * (0.25f + f);
+			a = Math.max(0f, Math.min(95f, a));
+			double r = Math.toRadians(a);
+			ys[i + 1] = ys[i] + seg * (float) Math.cos(r);
+			zs[i + 1] = zs[i] + seg * (float) Math.sin(r);
+		}
+		q.getBatchingQueue(0).submitCustom(m, RenderLayers.entityTranslucent(tex), (e, vc) -> {
+			for (int i = 0; i < n; i++) {
+				float v0 = (float) i / n, v1 = (float) (i + 1) / n;
+				float y0 = ys[i], z0 = zs[i], y1 = ys[i + 1], z1 = zs[i + 1];
+				// Außenseite
+				vtx(vc, e, -hw, y0, z0, 0f, v0, 0xFFFFFFFF, light);
+				vtx(vc, e, -hw, y1, z1, 0f, v1, 0xFFFFFFFF, light);
+				vtx(vc, e, hw, y1, z1, 1f, v1, 0xFFFFFFFF, light);
+				vtx(vc, e, hw, y0, z0, 1f, v0, 0xFFFFFFFF, light);
+				// Innenseite
+				vtx(vc, e, hw, y0, z0, 1f, v0, 0xFFFFFFFF, light);
+				vtx(vc, e, hw, y1, z1, 1f, v1, 0xFFFFFFFF, light);
+				vtx(vc, e, -hw, y1, z1, 0f, v1, 0xFFFFFFFF, light);
+				vtx(vc, e, -hw, y0, z0, 0f, v0, 0xFFFFFFFF, light);
+			}
+		});
 	}
 
 	/** Senkrechtes Rechteck (x0..x1, y0..y1) auf Höhe z, beidseitig. flipU spiegelt die Textur. */

@@ -13,9 +13,15 @@ import net.minecraft.util.Identifier;
 public class CosmeticsScreen extends BaseScreen {
 	private static final String[] TABS = {"Capes", "Flügel", "Kopf", "Auren"};
 	private int tab;
-	private float rot;
+	private float rot = 150f; // leicht von hinten, damit Cape und Flügel sofort sichtbar sind
 	private int lastMx;
 	private int bx, by, bw, bh;
+	private int scroll, maxScroll;
+
+	@Override
+	protected void onScroll(double amount) {
+		scroll = Math.max(0, Math.min(maxScroll, scroll - (int) Math.round(amount * 40)));
+	}
 
 	public CosmeticsScreen(Screen parent) {
 		super("Cosmetics", parent);
@@ -58,23 +64,37 @@ public class CosmeticsScreen extends BaseScreen {
 			final int t = i;
 			int x = px + 14 + i * 88;
 			if (tab == i) Ui.rrad(c, x - 1, py + 37, 84, 22, 8, cfg.accent());
-			btn(c, x, py + 38, 82, 20, TABS[i], () -> tab = t);
+			btn(c, x, py + 38, 82, 20, TABS[i], () -> { tab = t; scroll = 0; });
 		}
 		Cosmetics.Item[] items = list();
 		String cur = current();
 		int cw = 112, ch = 112;
+		int top = py + 66, bottom = py + ph - 40;
+		int rows = (items.length + 2) / 3;
+		maxScroll = Math.max(0, rows * (ch + 8) - 8 - (bottom - top - 2));
+		scroll = Math.max(0, Math.min(maxScroll, scroll));
+		c.enableScissor(px + 10, top, px + 14 + 3 * (cw + 8), bottom);
 		for (int i = 0; i < items.length; i++) {
 			Cosmetics.Item it = items[i];
-			int x = px + 14 + (i % 3) * (cw + 8), y = py + 68 + (i / 3) * (ch + 8);
+			int x = px + 14 + (i % 3) * (cw + 8), y = top + 2 + (i / 3) * (ch + 8) - scroll;
+			if (y + ch < top || y > bottom) continue;
 			boolean sel = it.id().equals(cur);
-			boolean hv = hit(x, y, cw, ch);
+			boolean hv = hit(x, y, cw, ch) && my >= top && my < bottom;
 			Ui.rrad(c, x - 1, y - 1, cw + 2, ch + 2, 9, sel ? 0xFF5EE6B4 : hv ? Ui.alpha(cfg.accent(), 0xCC) : 0x30FFFFFF);
 			Ui.rrad(c, x, y, cw, ch, 8, 0xFF1C1C22);
 			c.fillGradient(x + 3, y + 3, x + cw - 3, y + ch - 30, 0xFF2E2E36, 0xFF1E1C22);
 			icon(c, it, x + cw / 2, y + 40);
 			c.drawTextWithShadow(textRenderer, tx(it.name()), x + 8, y + ch - 24, 0xFFFFFFFF);
 			c.drawTextWithShadow(textRenderer, tx(sel ? "Angelegt" : "Klick = anlegen"), x + 8, y + ch - 12, sel ? 0xFF5EE6B4 : 0xFF9999AA);
-			add(x, y, cw, ch, () -> set(sel ? "" : it.id()));
+			int ay = Math.max(y, top), ah = Math.min(y + ch, bottom) - ay;
+			if (ah > 0) add(x, ay, cw, ah, () -> set(sel ? "" : it.id()));
+		}
+		c.disableScissor();
+		if (maxScroll > 0) {
+			int trackH = bottom - top, barH = Math.max(20, trackH * trackH / (trackH + maxScroll));
+			int barY = top + (trackH - barH) * scroll / maxScroll;
+			c.fill(px + 377, top, px + 380, bottom, 0x30FFFFFF);
+			c.fill(px + 377, barY, px + 380, barY + barH, Ui.alpha(cfg.accent(), 0xCC));
 		}
 		btn(c, px + 14, py + ph - 34, 160, 22, "Alles ausziehen", () -> {
 			cfg.cosCape = "";
@@ -93,8 +113,7 @@ public class CosmeticsScreen extends BaseScreen {
 		Ui.rrad(c, bx, by, bw, bh, 9, 0xFF1C1C22);
 		c.fillGradient(bx + 3, by + 3, bx + bw - 3, by + bh - 3, 0xFF30303A, 0xFF18161C);
 		text(c, "Ziehen = drehen", bx + 8, by + bh - 14, 0xFF777788);
-		if (hit(bx, by, bw, bh) && HenrysMod.leftDown(client)) rot += mx - lastMx;
-		lastMx = mx;
+		if (hit(bx, by, bw, bh) && HenrysMod.leftDown(client)) rot = (rot + (mx - lastMx) * 1.5f) % 360f;		lastMx = mx;
 	}
 
 	private void icon(DrawContext c, Cosmetics.Item it, int cx, int cy) {
@@ -138,9 +157,28 @@ public class CosmeticsScreen extends BaseScreen {
 	@Override
 	protected void afterDraw(DrawContext c, int mouseX, int mouseY, float delta) {
 		if (client.player == null) return;
-		int cxr = real(bx + bw / 2);
-		float fake = cxr + Math.max(-160f, Math.min(160f, rot));
-		InventoryScreen.drawEntity(c, real(bx), real(by + 10), real(bx + bw), real(by + bh - 20), Math.round(70 * s), 0.0625f,
-			fake, (float) real(by + bh / 3), client.player);
+		drawSpinning(c, real(bx), real(by + 10), real(bx + bw), real(by + bh - 20), Math.round(70 * s), rot, client.player);
+	}
+
+	/** Spieler frei um 360° gedreht zeichnen (yaw in Grad, 0 = Blick zu dir). */
+	static void drawSpinning(DrawContext c, int x1, int y1, int x2, int y2, int size, float yaw, net.minecraft.entity.LivingEntity e) {
+		float body = e.bodyYaw, y = e.getYaw(), pitch = e.getPitch(), lastHead = e.lastHeadYaw, head = e.headYaw;
+		float a = 180f + yaw;
+		e.bodyYaw = a;
+		e.setYaw(a);
+		e.setPitch(0f);
+		e.headYaw = a;
+		e.lastHeadYaw = a;
+		float sc = e.getScale();
+		org.joml.Vector3f off = new org.joml.Vector3f(0f, e.getHeight() / 2f + 0.0625f * sc, 0f);
+		org.joml.Quaternionf q = new org.joml.Quaternionf().rotateZ((float) Math.PI);
+		org.joml.Quaternionf cam = new org.joml.Quaternionf().rotateX((float) Math.toRadians(-8));
+		q.mul(cam);
+		InventoryScreen.drawEntity(c, x1, y1, x2, y2, size / sc, off, q, cam, e);
+		e.bodyYaw = body;
+		e.setYaw(y);
+		e.setPitch(pitch);
+		e.lastHeadYaw = lastHead;
+		e.headYaw = head;
 	}
 }

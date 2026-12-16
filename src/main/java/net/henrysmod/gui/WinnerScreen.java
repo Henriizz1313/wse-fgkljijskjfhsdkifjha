@@ -55,8 +55,9 @@ public class WinnerScreen extends BaseScreen {
 		}
 		if (t >= 1f && !finished) {
 			finished = true;
-			SoundMixer.playVanilla("entity.player.levelup", 1.0f, 1.0f);
-			SoundMixer.playVanilla("ui.toast.challenge_complete", 1.0f, 0.8f);
+			// kleiner, leiser "Blub" beim Aufploppen des Gewinners
+			SoundMixer.playVanilla("block.bubble_column.bubble_pop", 1.15f, 0.6f);
+			SoundMixer.playVanilla("entity.item.pickup", 1.7f, 0.2f);
 		}
 
 		int first = Math.max(0, (int) (offset / STEP) - 1);

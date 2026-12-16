@@ -11,8 +11,7 @@ public final class Ui {
 		return net.minecraft.util.Identifier.of("henrysmod", "textures/gui/" + n + ".png");
 	}
 
-	public static final net.minecraft.util.Identifier CIRCLE = gui("circle"), GLOW = gui("glow"), HEART = gui("heart"),
-		LOCK = gui("lock"), GIFT = gui("gift");
+	public static final net.minecraft.util.Identifier CIRCLE = gui("circle"), GLOW = gui("glow"), HEART = gui("heart");
 
 	/** Ganze Textur (tw x th) weich skaliert in ein Rechteck zeichnen, mit Farbe/Transparenz. */
 	public static void tex(DrawContext c, net.minecraft.util.Identifier id, int x, int y, int w, int h, int tw, int th, int color) {
@@ -92,14 +91,54 @@ public final class Ui {
 		c.getMatrices().popMatrix();
 	}
 
-	/** Schloss (9x12), glatte Textur. */
+	/** Schloss (9x12): rot mit Glanz und silbernem Bügel (Pixel-Art wie vor dem Glatt-Update). */
 	public static void lock(DrawContext c, int x, int y) {
-		tex(c, LOCK, x, y, 9, 12, 96, 128, 0xFFFFFFFF);
+		int hi = -1117706, mid = -4603701, dark = -8682608, edge = -12974329;
+		int light = -38037, red = -2086101, shade = -6417131, hole = -14023419;
+		c.fill(x + 2, y, x + 7, y + 1, hi);
+		c.fill(x + 1, y + 1, x + 3, y + 6, mid);
+		c.fill(x + 6, y + 1, x + 8, y + 6, mid);
+		c.fill(x + 1, y + 1, x + 2, y + 6, hi);
+		c.fill(x + 7, y + 1, x + 8, y + 6, dark);
+		c.fill(x, y + 5, x + 9, y + 12, edge);
+		c.fill(x + 1, y + 6, x + 8, y + 11, red);
+		c.fill(x + 1, y + 6, x + 8, y + 7, light);
+		c.fill(x + 1, y + 7, x + 2, y + 10, light);
+		c.fill(x + 1, y + 10, x + 8, y + 11, shade);
+		c.fill(x + 7, y + 7, x + 8, y + 10, shade);
+		c.fill(x + 3, y + 7, x + 6, y + 9, hole);
+		c.fill(x + 4, y + 9, x + 5, y + 11, hole);
+		c.fill(x + 4, y + 7, x + 5, y + 8, -10874864);
 	}
 
-	/** Geschenk (16x16), glatte Textur. */
+	/** Geschenk (16x16): rote Box mit goldener Schleife (Pixel-Art wie vor dem Glatt-Update). */
 	public static void gift(DrawContext c, int x, int y) {
-		tex(c, GIFT, x, y, 16, 16, 128, 128, 0xFFFFFFFF);
+		int edge = -11923692, box = -2084549, boxLight = -39312, boxDark = -5759192, lid = -1425847;
+		int gold = -10934, goldLight = -3416, goldDark = -2711014, ribbonEdge = -7709174;
+		c.fill(x + 1, y + 15, x + 15, y + 16, 1426063360);
+		c.fill(x + 1, y + 7, x + 15, y + 15, edge);
+		c.fill(x + 2, y + 8, x + 14, y + 14, box);
+		c.fill(x + 2, y + 8, x + 4, y + 14, boxLight);
+		c.fill(x + 11, y + 8, x + 14, y + 14, boxDark);
+		c.fill(x + 2, y + 13, x + 14, y + 14, boxDark);
+		c.fill(x, y + 4, x + 16, y + 8, edge);
+		c.fill(x + 1, y + 5, x + 15, y + 7, lid);
+		c.fill(x + 1, y + 5, x + 15, y + 6, boxLight);
+		c.fill(x + 1, y + 6, x + 15, y + 7, boxDark);
+		c.fill(x + 6, y + 4, x + 10, y + 15, ribbonEdge);
+		c.fill(x + 7, y + 4, x + 9, y + 15, gold);
+		c.fill(x + 7, y + 4, x + 8, y + 15, goldLight);
+		c.fill(x + 8, y + 8, x + 9, y + 15, goldDark);
+		c.fill(x + 2, y + 1, x + 8, y + 5, ribbonEdge);
+		c.fill(x + 8, y + 1, x + 14, y + 5, ribbonEdge);
+		c.fill(x + 3, y + 2, x + 7, y + 4, gold);
+		c.fill(x + 9, y + 2, x + 13, y + 4, gold);
+		c.fill(x + 3, y + 2, x + 7, y + 3, goldLight);
+		c.fill(x + 9, y + 2, x + 13, y + 3, goldLight);
+		c.fill(x + 4, y + 3, x + 6, y + 4, -9758176);
+		c.fill(x + 10, y + 3, x + 12, y + 4, -9758176);
+		c.fill(x + 7, y + 2, x + 9, y + 6, goldDark);
+		c.fill(x + 7, y + 2, x + 8, y + 5, gold);
 	}
 
 	private static float hash(int n) {

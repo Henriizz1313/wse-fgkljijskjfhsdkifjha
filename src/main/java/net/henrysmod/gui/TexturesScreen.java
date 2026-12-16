@@ -84,7 +84,9 @@ public class TexturesScreen extends BaseScreen {
 	private void preview(DrawContext c, Textures.Cat cat, String pack, int x, int y, int w, int h, int maxN) {
 		Ui.rrad(c, x + w / 2 - (int) (w * 0.3f), (int) (y + h * 0.80f) - 3, (int) (w * 0.6f), 6, 3, 0x55000000);
 		String key = cat.name() + "|" + pack + "|" + w + "x" + h;
-		if (cat.name().equals("End Crystal")) {
+		if (cat.name().equals("Effects")) {
+			GlintPreview.draw(c, pack, cat.paths()[0], x, y, w, h);
+		} else if (cat.name().equals("End Crystal")) {
 			Mini3D.Face ob = Mini3D.Face.full(img(pack, "block/obsidian"));
 			Previews.draw(c, key, Previews.CRYSTAL, null, new Mini3D.Face[]{ob, ob, ob, ob, ob, ob}, img(pack, cat.paths()[0]), x, y, w, h);
 		} else if (isBlock(cat)) {
@@ -161,7 +163,10 @@ public class TexturesScreen extends BaseScreen {
 			String chosen = cfg.mix.get(ct.name());
 			if (chosen != null && !chosen.isEmpty()) c.fill(px + 142, y + 8, px + 146, y + 12, 0xFF4ADE80);
 			add(px + 10, y, 140, 19, () -> {
-				if (catIdx != idx) Previews.clear();
+				if (catIdx != idx) {
+					Previews.clear();
+					GlintPreview.clear();
+				}
 				catIdx = idx;
 				varScroll = 0;
 			});
@@ -205,15 +210,13 @@ public class TexturesScreen extends BaseScreen {
 		c.fillGradient(rx + 3, ry + 3, rx + 157, ry + 200, 0xFF30303A, 0xFF1E1C22);
 		text(c, "Vorschau", rx + 8, ry + 6, 0xFF8888A0);
 		Textures.Variant pv = hovered != null ? hovered : vs.stream().filter(v -> v.packId().equals(selected)).findFirst().orElse(vs.isEmpty() ? null : vs.get(0));
-		if (cat.name().equals("Effects")) {
-			gx = rx;
-			gy = ry + 14;
-			gw = 160;
-			gh = 186;
-			if (hit(rx, ry, 160, 200) && HenrysMod.leftDown(client)) rot += mx - lastMx;
-			lastMx = mx;
-			c.drawTextWithShadow(textRenderer, "Ziehen = drehen", rx + 8, ry + 236, 0xFF777788);
-			c.drawTextWithShadow(textRenderer, "Glint aus aktivem Pack", rx + 8, ry + 246, 0xFF777788);
+		if (cat.name().equals("Effects") && pv != null) {
+			// Mini-Skin mit dem Glint genau des Packs, über dem die Maus gerade ist
+			GlintPreview.draw(c, pv.packId(), cat.paths()[0], rx, ry + 18, 160, 180);
+			String lab = pv.label();
+			while (textRenderer.getWidth(lab) > 148 && lab.length() > 3) lab = lab.substring(0, lab.length() - 2);
+			c.drawTextWithShadow(textRenderer, lab, rx + 8, ry + 208, 0xFFFFFFFF);
+			c.drawTextWithShadow(textRenderer, "Enchanting Glint", rx + 8, ry + 220, 0xFF9999AA);
 		} else if (pv != null) {
 			preview(c, cat, pv.packId(), rx, ry + 14, 160, 186, 16);
 			String lab = pv.label();
@@ -229,6 +232,7 @@ public class TexturesScreen extends BaseScreen {
 		btn(c, px + pw - 170, py + ph - 38, 160, 22, "Alles anwenden", () -> {
 			Config.save();
 			Previews.clear();
+			GlintPreview.clear();
 			status = Textures.applyAndReload();
 		});
 		if (!status.isEmpty()) text(c, status, px + 10, py + ph - 14, 0xFF9CFFB0);
