@@ -6,10 +6,7 @@ import net.henrysmod.Themes;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -19,11 +16,19 @@ public final class GiveawayHud {
 	public record Row(String name, int x, int y, int w, int h) {}
 
 	public static final List<Row> ROWS = new ArrayList<>();
-	public static int rx, ry, rw, rh;
+	public static int rx, ry, rw, rh, ix, iy;
+
+	public static boolean overIcon(double mx, double my) {
+		return mx >= ix && mx < ix + 16 && my >= iy && my < iy + 16;
+	}
+
+	public static boolean inside(double mx, double my) {
+		return mx >= rx && mx < rx + rw && my >= ry && my < ry + rh;
+	}
 
 	public static void render(DrawContext c, boolean preview) {
 		Config cfg = Config.get();
-		if (!cfg.enabled) return;
+		if (!Config.on("giveaway")) return;
 		if (!preview && (!Giveaway.active || !cfg.gaHud)) return;
 		MinecraftClient mc = MinecraftClient.getInstance();
 		TextRenderer tr = mc.textRenderer;
@@ -47,14 +52,15 @@ public final class GiveawayHud {
 		Ui.rr(c, x - 1, y - 1, w + 2, h + 2, Ui.alpha(th.accent(), 0xAA));
 		Ui.rr(c, x, y, w, h, 0xE6101018);
 		Ui.decorate(c, x, y, w, h, th, true);
-		Ui.gift(c, x + 5, y + 4);
-		c.drawTextWithShadow(tr, "Giveaway", x + 22, y + 6, th.accent());
+		Ui.gift(c, x + 4, y + 2);
+		c.drawTextWithShadow(tr, "Giveaway", x + 24, y + 6, th.accent());
 
-		if (!cfg.gaItem.isEmpty()) {
-			Item item = Registries.ITEM.get(Identifier.of(cfg.gaItem));
-			ItemStack st = new ItemStack(item, Math.max(1, cfg.gaCount));
-			c.drawItem(st, x + w - 20, y + 3);
-			c.drawStackOverlay(tr, st, x + w - 20, y + 3);
+		ix = x + w - 20;
+		iy = y + 3;
+		ItemStack st = Giveaway.prize();
+		if (!st.isEmpty()) {
+			c.drawItem(st, ix, iy);
+			c.drawStackOverlay(tr, st, ix, iy);
 		}
 		long s = (preview ? cfg.gaDuration * 1000L : Giveaway.remainingMs()) / 1000;
 		String time = (s / 60) + ":" + String.format("%02d", s % 60);

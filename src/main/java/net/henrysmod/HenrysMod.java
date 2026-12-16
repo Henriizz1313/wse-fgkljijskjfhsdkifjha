@@ -9,15 +9,19 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.henrysmod.gui.BaseScreen;
 import net.henrysmod.gui.GiveawayHud;
+import net.henrysmod.gui.GiveawayRunScreen;
 import net.henrysmod.gui.MenuScreen;
 import net.henrysmod.gui.PositionScreen;
 import net.henrysmod.gui.RoundedUi;
 import net.henrysmod.gui.TotemScreen;
+import net.henrysmod.gui.TrackerScreen;
 import net.henrysmod.gui.Ui;
 import net.henrysmod.mixin.HandledScreenAccessor;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.client.option.KeyBinding;
@@ -37,14 +41,21 @@ import java.util.List;
 public class HenrysMod implements ClientModInitializer {
 	public static KeyBinding openKey;
 	public static String pendingInvSee;
+	public static String pendingKind = "invsee";
 	public static long pendingMs;
 
 	private static LivingEntity lastTarget;
 	private static long lastHitMs;
 	private static long lastSwingMs;
 
-	private static int pvX, pvY, pvW, pvH;
-	private static boolean pvShown;
+	private static int pvX, pvY, pvW, pvH, pvGrabX, pvGrabY;
+	private static boolean pvShown, pvDrag;
+	private static boolean ipDrag;
+	private static int ipGrabX, ipGrabY;
+
+	private static boolean isModScreen(Screen s) {
+		return s instanceof BaseScreen || s instanceof PositionScreen;
+	}
 
 	@Override
 	public void onInitializeClient() {
@@ -64,57 +75,93 @@ public class HenrysMod implements ClientModInitializer {
 			hitFallback(mc);
 		});
 
-		// Hit- / Mace-Effekte und Sounds
 		AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
 			MinecraftClient mc = MinecraftClient.getInstance();
 			if (world.isClient() && player == mc.player && entity instanceof LivingEntity le) onHit(le);
 			return ActionResult.PASS;
 		});
 
-		// Totem-Animation, Giveaway-Fenster, Hotbar
+		// HUD: eigene Effekte, Totem-Animation, Giveaway-Fenster, INVSEE+, runde Hotbar
+		HudElementRegistry.addLast(Identifier.of("henrysmod", "fx"), (ctx, tick) -> Fx.render(ctx));
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "totem"), (ctx, tick) -> {
-			MinecraftClient mc = MinecraftClient.getInstance();
-			if (mc.currentScreen instanceof TotemScreen) return;
+			if (MinecraftClient.getInstance().currentScreen instanceof TotemScreen) return;
 			TotemAnim.render(ctx, ctx.getScaledWindowWidth(), ctx.getScaledWindowHeight());
 		});
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "giveaway"), (ctx, tick) -> {
 			if (MinecraftClient.getInstance().currentScreen instanceof PositionScreen) return;
 			GiveawayHud.render(ctx, false);
 		});
+		HudElementRegistry.addLast(Identifier.of("henrysmod", "invseeplus"), (ctx, tick) -> InvSeePlus.render(ctx));
 		HudElementRegistry.replaceElement(VanillaHudElements.HOTBAR, original -> (ctx, tick) -> {
 			Config cfg = Config.get();
-			if (cfg.enabled && cfg.roundHotbar && cfg.roundRadius >= 0.5f) RoundedUi.hotbar(ctx);
+			if (Config.on("rounded") && cfg.roundHotbar && cfg.roundRadius >= 0.5f) RoundedUi.hotbar(ctx);
 			else original.render(ctx, tick);
 		});
 
-		// Zahlungen im Chat erkennen
-		ClientReceiveMessageEvents.GAME.register((message, overlay) -> Giveaway.onMessage(message.getString()));
-		ClientReceiveMessageEvents.CHAT.register((message, signed, sender, params, ts) -> Giveaway.onMessage(message.getString()));
+		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+			String t = message.getString();
+			Giveaway.onMessage(t);
+			Tracker.onMessage(t);
+		});
+		ClientReceiveMessageEvents.CHAT.register((message, signed, sender, params, ts) -> {
+			String t = message.getString();
+			Giveaway.onMessage(t);
+			Tracker.onMessage(t);
+		});
 
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
-			// Name im Giveaway-Fenster per Klick kopieren (in jedem Bildschirm mit Mauszeiger)
-			ScreenMouseEvents.allowMouseClick(screen).register((scr, ev) -> {
-				if (ev.button() != 0 || !Giveaway.active || !Config.get().gaCopy) return true;
-				double mx = client.mouse.getScaledX(client.getWindow());
-				double my = client.mouse.getScaledY(client.getWindow());
-				String n = GiveawayHud.nameAt(mx, my);
-				if (n == null) return true;
-				client.keyboard.setClipboard(n);
-				Ui.click();
-				if (client.player != null) client.player.sendMessage(Text.literal("§a[Giveaway] §f" + n + " kopiert"), true);
-				return false;
-			});
+			if (!isModScreen(screen)) {
+				// Klicks auf Giveaway-Fenster und INVSEE+-Fenster
+				ScreenMouseEvents.allowMouseClick(screen).register((scr, ev) -> {
+					if (ev.button() != 0) return true;
+					double mx = client.mouse.getScaledX(client.getWindow());
+					double my = client.mouse.getScaledY(client.getWindow());
+					if (InvSeePlus.overClose(mx, my)) {
+						InvSeePlus.close();
+						return false;
+					}
+					if (InvSeePlus.overTitle(mx, my)) {
+						ipDrag = true;
+						ipGrabX = (int) mx - InvSeePlus.wx;
+						ipGrabY = (int) my - InvSeePlus.wy;
+						return false;
+					}
+					if (Giveaway.active && Config.get().gaHud && Config.on("giveaway") && GiveawayHud.inside(mx, my)) {
+						String n = GiveawayHud.nameAt(mx, my);
+						if (n != null && Config.get().gaCopy) {
+							client.keyboard.setClipboard(n);
+							Ui.click();
+							if (client.player != null) client.player.sendMessage(Text.literal("§a[Giveaway] §f" + n + " kopiert"), true);
+						} else client.setScreen(new GiveawayRunScreen());
+						return false;
+					}
+					return true;
+				});
+				ScreenEvents.afterRender(screen).register((scr, ctx, mx, my, td) -> {
+					if (ipDrag) {
+						if (!client.mouse.wasLeftButtonClicked()) {
+							ipDrag = false;
+							Config.save();
+						} else {
+							Config.get().ipX = mx - ipGrabX;
+							Config.get().ipY = my - ipGrabY;
+						}
+					}
+					if (Giveaway.active && Config.get().gaHud && GiveawayHud.overIcon(mx, my)) {
+						ctx.drawItemTooltip(client.textRenderer, Giveaway.prize(), mx, my);
+					}
+				});
+			}
 
 			if (screen instanceof HandledScreen<?> hs) {
-				// Schloss auf gesperrten Items
 				ScreenEvents.afterRender(screen).register((scr, ctx, mx, my, td) -> {
 					Config cfg = Config.get();
-					if (!cfg.enabled || cfg.lockedItems.isEmpty() || client.player == null) return;
+					if (!Config.on("lock") || cfg.lockedItems.isEmpty() || client.player == null) return;
 					HandledScreenAccessor acc = (HandledScreenAccessor) hs;
 					PlayerInventory inv = client.player.getInventory();
 					for (Slot s : hs.getScreenHandler().slots) {
 						if (s.inventory == inv && Config.isLocked(s.getStack())) {
-							Ui.lock(ctx, acc.henrys$getX() + s.x + 9, acc.henrys$getY() + s.y - 1);
+							Ui.lock(ctx, acc.henrys$getX() + s.x + 7, acc.henrys$getY() + s.y - 1);
 						}
 					}
 				});
@@ -122,8 +169,22 @@ public class HenrysMod implements ClientModInitializer {
 			}
 
 			if (screen instanceof InventoryScreen inv) {
-				// Inventar-Vorschau neben dem eigenen Inventar (Mausrad = Größe)
-				ScreenEvents.afterRender(screen).register((scr, ctx, mx, my, td) -> drawPreview(ctx, inv, client));
+				ScreenEvents.afterRender(screen).register((scr, ctx, mx, my, td) -> drawPreview(ctx, inv, client, mx, my));
+				ScreenMouseEvents.allowMouseClick(screen).register((scr, ev) -> {
+					if (!pvShown) return true;
+					double mx = client.mouse.getScaledX(client.getWindow());
+					double my = client.mouse.getScaledY(client.getWindow());
+					if (mx < pvX || mx >= pvX + pvW || my < pvY || my >= pvY + pvH) return true;
+					if (ev.button() == 0) {
+						pvDrag = true;
+						pvGrabX = (int) mx - pvX;
+						pvGrabY = (int) my - pvY;
+					} else if (ev.button() == 1) {
+						Config.get().pvCustom = false;
+						Config.save();
+					}
+					return false;
+				});
 				ScreenMouseEvents.allowMouseScroll(screen).register((scr, x, y, hx, vy) -> {
 					if (pvShown && x >= pvX && x < pvX + pvW && y >= pvY && y < pvY + pvH) {
 						Config cfg = Config.get();
@@ -135,28 +196,49 @@ public class HenrysMod implements ClientModInitializer {
 				});
 			} else if (screen instanceof HandledScreen<?> hs2 && pendingInvSee != null
 				&& Util.getMeasuringTimeMs() - pendingMs < 8000) {
-				// InvSee-Fenster: Inhalt als Vorschau speichern
 				final String who = pendingInvSee;
+				final String kind = pendingKind;
+				pendingInvSee = null;
 				final int[] counter = {0};
 				ScreenEvents.afterTick(screen).register(s -> {
-					if (counter[0]++ % 10 == 1) captureInvSee(client, hs2, who);
+					if (counter[0]++ % 10 == 1) captureInvSee(client, hs2, who, kind);
 				});
+				if (kind.equals("ec")) {
+					ScreenEvents.remove(screen).register(s -> client.execute(() -> client.setScreen(new TrackerScreen(null))));
+				}
+				pendingKind = "invsee";
 			}
 		});
 	}
 
-	private static void drawPreview(DrawContext ctx, InventoryScreen inv, MinecraftClient mc) {
+	private static void drawPreview(DrawContext ctx, InventoryScreen inv, MinecraftClient mc, int mouseX, int mouseY) {
 		Config cfg = Config.get();
 		pvShown = false;
-		if (!cfg.enabled || !cfg.showPreview || cfg.activeSnap < 0 || cfg.activeSnap >= cfg.snaps.size()) return;
+		if (!(Config.on("invsave") || Config.on("invsee")) || !cfg.showPreview || cfg.activeSnap < 0 || cfg.activeSnap >= cfg.snaps.size()) return;
 		Snap s = cfg.snaps.get(cfg.activeSnap);
 		int[] size = InvPreview.size(s, cfg.previewScale);
 		HandledScreenAccessor acc = (HandledScreenAccessor) inv;
 		int x = acc.henrys$getX() + 176 + 8;
 		int y = acc.henrys$getY();
 		if (x + size[0] > ctx.getScaledWindowWidth()) x = Math.max(2, acc.henrys$getX() - size[0] - 8);
+		if (pvDrag) {
+			if (!mc.mouse.wasLeftButtonClicked()) {
+				pvDrag = false;
+				Config.save();
+			} else {
+				cfg.pvCustom = true;
+				cfg.pvX = mouseX - pvGrabX;
+				cfg.pvY = mouseY - pvGrabY;
+			}
+		}
+		if (cfg.pvCustom) {
+			x = cfg.pvX;
+			y = cfg.pvY;
+		}
+		x = Math.max(0, Math.min(x, ctx.getScaledWindowWidth() - size[0]));
+		y = Math.max(0, Math.min(y, ctx.getScaledWindowHeight() - size[1]));
 		InvPreview.draw(ctx, mc.textRenderer, s, x, y, cfg.previewScale);
-		ctx.drawTextWithShadow(mc.textRenderer, "Mausrad = Größe", x, y + size[1] + 3, 0xFF8888A0);
+		ctx.drawTextWithShadow(mc.textRenderer, "Ziehen = verschieben · Mausrad = Größe · Rechtsklick = zurück", x, y + size[1] + 3, 0xFF8888A0);
 		pvX = x;
 		pvY = y;
 		pvW = size[0];
@@ -164,12 +246,17 @@ public class HenrysMod implements ClientModInitializer {
 		pvShown = true;
 	}
 
-	private static void captureInvSee(MinecraftClient client, HandledScreen<?> hs, String who) {
+	private static void captureInvSee(MinecraftClient client, HandledScreen<?> hs, String who, String kind) {
 		if (client.player == null) return;
 		PlayerInventory own = client.player.getInventory();
 		List<Slot> list = new ArrayList<>();
 		for (Slot s : hs.getScreenHandler().slots) if (s.inventory != own) list.add(s);
 		if (list.isEmpty()) return;
+		if (kind.equals("ec")) {
+			Tracker.ec = Snap.fromSlots(list, "EC: " + who);
+			Tracker.ecName = who;
+			return;
+		}
 		Snap snap = Snap.fromSlots(list, "InvSee: " + who);
 		Config cfg = Config.get();
 		int idx = -1;
@@ -180,25 +267,24 @@ public class HenrysMod implements ClientModInitializer {
 			idx = cfg.snaps.size() - 1;
 		}
 		cfg.activeSnap = idx;
+		InvSeePlus.update(snap, who);
 	}
 
-	/** Löst Effekt, Shockwave und Sound für einen eigenen Treffer aus. */
 	private static void onHit(LivingEntity le) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		Config cfg = Config.get();
 		long now = Util.getMeasuringTimeMs();
-		if (!cfg.enabled || mc.player == null) return;
+		if (!Config.on("effects") && !Config.on("sound") || mc.player == null) return;
 		if (le == lastTarget && now - lastHitMs < 250) return;
 		boolean mace = mc.player.getMainHandStack().isOf(Items.MACE);
 		int idx = mace ? cfg.fxMace : cfg.fxHit;
-		if (idx > 0 && idx <= Fx.DEFS.length) Fx.spawnWorld(Fx.DEFS[idx - 1], le, 1f);
-		if (mace && cfg.shockwave) Fx.shockwave(le);
+		if (Config.on("effects") && idx > 0 && idx <= Fx.DEFS.length) Fx.spawnWorld(Fx.DEFS[idx - 1], le, 1f);
 		SoundMixer.playEvent(mace ? "mace" : "hit");
 		lastTarget = le;
 		lastHitMs = now;
 	}
 
-	/** Falls der Angriff-Hook nicht greift (z.B. durch den Client): Treffer am Verletzungs-Zustand des Ziels erkennen. */
+	/** Falls der Angriff-Hook nicht greift: Treffer am Verletzungs-Zustand des Ziels erkennen. */
 	private static void hitFallback(MinecraftClient mc) {
 		if (mc.player == null) return;
 		long now = Util.getMeasuringTimeMs();
@@ -220,9 +306,8 @@ public class HenrysMod implements ClientModInitializer {
 		if (lastTarget.isDead() || lastTarget.getHealth() <= 0f) {
 			Config cfg = Config.get();
 			int idx = cfg.fxKill;
-			if (cfg.enabled && idx > 0 && idx <= Fx.DEFS.length) Fx.spawnWorld(Fx.DEFS[idx - 1], lastTarget, 1.6f);
-			if (cfg.enabled && cfg.killLightning) Fx.lightning(lastTarget);
-			if (cfg.enabled) SoundMixer.playEvent("kill");
+			if (Config.on("effects") && idx > 0 && idx <= Fx.DEFS.length) Fx.spawnWorld(Fx.DEFS[idx - 1], lastTarget, 1.6f);
+			SoundMixer.playEvent("kill");
 			lastTarget = null;
 		}
 	}

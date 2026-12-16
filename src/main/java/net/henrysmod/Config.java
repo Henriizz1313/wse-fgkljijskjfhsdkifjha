@@ -19,6 +19,15 @@ public class Config {
 	public static final float[] UI_SCALES = {0.8f, 0.9f, 1.0f, 1.1f, 1.25f};
 
 	public boolean enabled = true;
+	public Map<String, Boolean> modules = new HashMap<>();
+	public boolean cleanAll = true;
+	public Set<String> ipItems = new LinkedHashSet<>(List.of("minecraft:totem_of_undying", "minecraft:end_crystal", "minecraft:enchanted_golden_apple",
+		"minecraft:golden_apple", "minecraft:ender_pearl", "minecraft:experience_bottle", "minecraft:cobweb", "minecraft:obsidian",
+		"minecraft:potion", "minecraft:firework_rocket", "minecraft:elytra"));
+	public int ipX = 6;
+	public int ipY = 40;
+	public boolean ipOpen = true;
+	public String trackerName = "";
 	public float uiScale = 1.0f;
 	public int theme = 0;
 
@@ -45,9 +54,13 @@ public class Config {
 	public int activeSnap = -1;
 	public boolean showPreview = true;
 	public float previewScale = 1.0f;
+	public boolean pvCustom = false;
+	public int pvX = 0;
+	public int pvY = 0;
 
 	// Giveaways
 	public String gaItem = "";
+	public String gaJson = "";
 	public int gaCount = 1;
 	public int gaDuration = 120;
 	public String gaFee = "1000";
@@ -56,7 +69,7 @@ public class Config {
 	public int gaY = 10;
 	public boolean gaCopy = true;
 	public boolean gaHud = true;
-	public String gaRegex = "(\\w{3,16})\\s+(?:hat dir|sent you|paid you|has paid you|bezahlte dir|hat Ihnen)\\D*?([\\d.,]+\\s*[kKmMbB]?)";
+	public String gaRegex = "Du hast \\$?(?<amount>[\\d.,]+\\s*[kKmMbB]?) von (?<name>\\w{3,16}) erhalten";
 
 	// Rounded UI
 	public float roundRadius = 4f;
@@ -91,7 +104,9 @@ public class Config {
 		if (instance.lootScale == null) instance.lootScale = new HashMap<>();
 		if (instance.snaps == null) instance.snaps = new ArrayList<>();
 		if (instance.sounds == null) instance.sounds = new HashMap<>();
-		if (instance.gaRegex == null || instance.gaRegex.isEmpty()) instance.gaRegex = new Config().gaRegex;
+		if (instance.gaRegex == null || instance.gaRegex.isEmpty() || instance.gaRegex.contains("hat dir|sent you")) instance.gaRegex = new Config().gaRegex;
+		if (instance.modules == null) instance.modules = new HashMap<>();
+		if (instance.ipItems == null) instance.ipItems = new LinkedHashSet<>();
 	}
 
 	public static void save() {
@@ -99,6 +114,13 @@ public class Config {
 			Files.writeString(path(), GSON.toJson(get()));
 		} catch (Exception ignored) {
 		}
+	}
+
+	/** Ist das Modul eingeschaltet (und die Mod insgesamt)? */
+	public static boolean on(String id) {
+		Config c = get();
+		Boolean b = c.modules.get(id);
+		return c.enabled && (b == null || b);
 	}
 
 	public int accent() {
@@ -111,14 +133,14 @@ public class Config {
 
 	public static boolean isLocked(ItemStack stack) {
 		Config c = get();
-		if (!c.enabled || c.lockedItems.isEmpty() || stack == null || stack.isEmpty()) return false;
+		if (!on("lock") || c.lockedItems.isEmpty() || stack == null || stack.isEmpty()) return false;
 		return c.lockedItems.contains(idOf(stack));
 	}
 
 	public static boolean isCleanHit(ItemStack stack) {
 		Config c = get();
-		if (!c.enabled || c.cleanHit.isEmpty() || stack == null || stack.isEmpty()) return false;
-		return c.cleanHit.contains(idOf(stack));
+		if (!on("clean") || stack == null || stack.isEmpty()) return false;
+		return c.cleanAll || c.cleanHit.contains(idOf(stack));
 	}
 
 	public float lootScaleFor(String id) {

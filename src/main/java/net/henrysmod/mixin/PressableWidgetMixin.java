@@ -17,7 +17,7 @@ public class PressableWidgetMixin {
 	@Inject(method = "renderWidget", at = @At("HEAD"), cancellable = true)
 	private void henrys$round(DrawContext ctx, int mouseX, int mouseY, float delta, CallbackInfo ci) {
 		Config cfg = Config.get();
-		if (!cfg.enabled || cfg.roundRadius < 0.5f) return;
+		if (!Config.on("rounded") || cfg.roundRadius < 0.5f) return;
 		MinecraftClient mc = MinecraftClient.getInstance();
 		boolean ok = mc.currentScreen != null
 			&& ((cfg.roundAllButtons) || (cfg.roundMenu && mc.currentScreen instanceof GameMenuScreen));

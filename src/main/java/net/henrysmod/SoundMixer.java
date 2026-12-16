@@ -18,14 +18,15 @@ import java.util.Set;
 
 /** Ersetzt/ergänzt Spielsounds. Presets bestehen nur aus Minecraft-eigenen Sounds, eigene Dateien (mp3/wav) kommen vom Spieler. */
 public final class SoundMixer {
-	public static final String[] EVENTS = {"mace", "hit", "totem", "kill", "click"};
-	public static final String[] EVENT_NAMES = {"Mace-Hit", "Normaler Schlag", "Totem Pop", "Kill", "Menü-Klick"};
+	public static final String[] EVENTS = {"mace", "hit", "totem", "kill", "click", "crystal", "place"};
+	public static final String[] EVENT_NAMES = {"Mace-Hit", "Normaler Schlag", "Totem Pop", "Kill", "Menü-Klick", "Explosion (Crystal)", "Block platzieren"};
 
 	public record Layer(String id, float pitch, float vol) {}
 
 	public record Preset(String name, Layer... layers) {}
 
 	public static final Preset[] PRESETS = {
+		new Preset("Original Klick", new Layer("ui.button.click", 1.6f, 0.7f), new Layer("block.amethyst_block.chime", 1.9f, 0.45f)),
 		new Preset("Clean Hit", new Layer("block.amethyst_block.chime", 2.0f, 0.7f), new Layer("entity.player.attack.weak", 1.5f, 0.5f)),
 		new Preset("Cremiger Klick", new Layer("block.amethyst_block.chime", 1.35f, 0.45f), new Layer("block.note_block.bell", 1.2f, 0.25f), new Layer("ui.button.click", 0.85f, 0.35f)),
 		new Preset("Metallrohr", new Layer("block.anvil.land", 1.8f, 0.6f), new Layer("block.iron_trapdoor.close", 0.6f, 0.8f)),
@@ -45,6 +46,28 @@ public final class SoundMixer {
 	private static final Set<String> TOTEM_IDS = Set.of("item.totem.use");
 
 	public static boolean busy;
+	private static final java.util.Set<Object> SEEN =
+		java.util.Collections.newSetFromMap(java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>()));
+
+	/** Für Sounds ohne eigenen Auslöser (Explosion, Block setzen): beim Start des Vanilla-Sounds den eigenen abspielen. */
+	public static void onGenericMuted(Object inst, Identifier id) {
+		String p = id.getPath();
+		String ev = p.equals("entity.generic.explode") ? "crystal" : (p.startsWith("block.") && p.endsWith(".place") ? "place" : null);
+		if (ev == null || !SEEN.add(inst)) return;
+		MinecraftClient.getInstance().execute(() -> playEvent(ev));
+	}
+	private static final java.util.Set<Object> MINE =
+		java.util.Collections.newSetFromMap(java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>()));
+
+	/** Gehört dieser Sound dem Mixer (darf nie stummgeschaltet werden)? */
+	public static boolean isMine(Object o) {
+		return MINE.contains(o);
+	}
+
+	public static Preset find(String name) {
+		for (Preset p : PRESETS) if (p.name().equals(name)) return p;
+		return PRESETS[0];
+	}
 
 	public static Path dir() {
 		return FabricLoader.getInstance().getConfigDir().resolve("henrysmod").resolve("sounds");
@@ -107,6 +130,7 @@ public final class SoundMixer {
 
 	/** Spielt den eigenen Sound für ein Ereignis ab (nur wenn einer gewählt ist). Gibt true zurück, wenn etwas gespielt wurde. */
 	public static boolean playEvent(String event) {
+		if (!Config.on("sound")) return false;
 		String k = selection(event);
 		if (k.isEmpty()) return false;
 		playKey(k);
@@ -132,9 +156,20 @@ public final class SoundMixer {
 		if (e == null) return;
 		busy = true;
 		try {
-			MinecraftClient.getInstance().getSoundManager().play(PositionedSoundInstance.ui(e, pitch, vol));
+			PositionedSoundInstance inst = PositionedSoundInstance.ui(e, pitch, vol);
+			MINE.add(inst);
+			MinecraftClient.getInstance().getSoundManager().play(inst);
 		} finally {
 			busy = false;
+		}
+	}
+
+	public static boolean mp3Available() {
+		try {
+			Class.forName("javazoom.jl.player.Player");
+			return true;
+		} catch (Throwable t) {
+			return false;
 		}
 	}
 
@@ -162,13 +197,15 @@ public final class SoundMixer {
 	/** Standard-Menüklick: weich und cremig. */
 	public static void menuClick() {
 		if (playEvent("click")) return;
-		playPreset(PRESETS[1]);
+		playPreset(find("Original Klick"));
 	}
 
 	/** Wird vom Mixin gefragt: soll dieser Vanilla-Sound stumm sein? */
 	public static boolean muted(Identifier id) {
-		if (id == null || busy) return false;
+		if (id == null || busy || !Config.on("sound")) return false;
 		String p = id.getPath();
+		if (p.equals("entity.generic.explode")) return custom("crystal");
+		if (p.startsWith("block.") && p.endsWith(".place")) return custom("place");
 		if (MACE_IDS.contains(p)) return custom("mace");
 		if (HIT_IDS.contains(p)) return custom("hit");
 		if (TOTEM_IDS.contains(p)) return custom("totem");

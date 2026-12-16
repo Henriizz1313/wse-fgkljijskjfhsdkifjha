@@ -2,21 +2,16 @@ package net.henrysmod;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.particle.ParticleManager;
-import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LightningEntity;
-import net.minecraft.particle.ParticleEffect;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.particle.TintedParticleEffect;
 import net.minecraft.util.Util;
+import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
 
+/** Eigene Effekt-Engine: unabhängig von den Vanilla-Partikeln, auch sichtbar wenn Partikel aus sind. */
 public final class Fx {
 	public enum Shape { BURST, RING, COLUMN, SPIRAL, SHOCK }
 
@@ -25,6 +20,29 @@ public final class Fx {
 	}
 
 	public record Def(String name, Effect fn, Shape shape, int c1, int c2) {}
+
+	/** kind: 0 = Quadrat mit Glow, 1 = Funken-Kreuz, 2 = Herz */
+	public record Style(int color, float size, int life, float gravity, int kind) {}
+
+	private static Style st(int c, float size, int life, float grav, int kind) {
+		return new Style(c, size, life, grav, kind);
+	}
+
+	static final Style FIRE = st(0xFFFF9A2A, 0.22f, 24, -0.003f, 0), SMOKE = st(0xAA666666, 0.32f, 30, -0.001f, 0),
+		HEARTS = st(0xFFFF4D7A, 0.30f, 34, -0.003f, 2), SOUL = st(0xFF8FB8FF, 0.20f, 36, -0.002f, 0),
+		SFIRE = st(0xFF3FD8FF, 0.20f, 26, -0.002f, 0), FW1 = st(0xFFFF4D6D, 0.18f, 30, 0.006f, 1),
+		FW2 = st(0xFFFFD166, 0.18f, 30, 0.006f, 1), PUFF = st(0xCCDDDDDD, 0.34f, 14, 0f, 0),
+		SNOW = st(0xFFEAF6FF, 0.16f, 40, 0.003f, 1), CLOUD = st(0x99FFFFFF, 0.40f, 18, 0f, 0),
+		BOOM = st(0xFFFFB347, 0.90f, 10, 0f, 0), TOT1 = st(0xFF7BE35A, 0.16f, 34, 0.012f, 1),
+		TOT2 = st(0xFFFFD84A, 0.16f, 34, 0.012f, 1), WITCH = st(0xFFB45CFF, 0.17f, 28, 0f, 0),
+		ROD = st(0xFFFFFFFF, 0.15f, 36, 0f, 1), ANG = st(0xFFFF3030, 0.30f, 20, -0.002f, 0),
+		ENCH = st(0xFFB9A5FF, 0.13f, 30, -0.002f, 1), SWEEP = st(0xFFFFFFFF, 0.90f, 8, 0f, 0),
+		SPARK = st(0xFF9FD8FF, 0.13f, 14, 0.004f, 1), CRIT = st(0xFFFFE066, 0.13f, 16, 0.010f, 1),
+		BOLT = st(0xFFFFFFFF, 0.20f, 8, 0f, 0), BOLT2 = st(0xFF9FC8FF, 0.34f, 8, 0f, 0);
+
+	private static Style tint(int argb) {
+		return st(argb, 0.13f, 24, 0f, 0);
+	}
 
 	public static final Def[] DEFS = {
 		new Def("Strahlenstern", Fx::rays, Shape.BURST, 0xFF8FD0FF, 0xFFFFFFFF),
@@ -41,6 +59,8 @@ public final class Fx {
 		new Def("Nova-Explosion", Fx::nova, Shape.SHOCK, 0xFFFFB347, 0xFFFF5A1F),
 		new Def("Galaxie-Wirbel", Fx::galaxy, Shape.SPIRAL, 0xFFB06CFF, 0xFF4FA8FF),
 		new Def("Kreuz-Slash", Fx::slash, Shape.BURST, 0xFFFFE066, 0xFFFFFFFF),
+		new Def("Shockwave", Fx::shockEffect, Shape.SHOCK, 0xFFA855F7, 0xFFE8E8E8),
+		new Def("Blitzschlag", Fx::boltEffect, Shape.COLUMN, 0xFFFFFFFF, 0xFF9FC8FF),
 	};
 
 	private static final Random R = new Random();
@@ -49,38 +69,113 @@ public final class Fx {
 		return idx <= 0 || idx > DEFS.length ? "Aus" : DEFS[idx - 1].name();
 	}
 
-	// ---------------- Zeitplan für mehrteilige Effekte ----------------
+	// ---------------- Zeitplan ----------------
 	private static long tickNow;
+	private static long lastTickMs;
 	private static final List<Object[]> TASKS = new ArrayList<>();
 
 	static void schedule(int ticks, Runnable r) {
 		TASKS.add(new Object[]{tickNow + Math.max(1, ticks), r});
 	}
 
+	// ---------------- Partikel ----------------
+	static final class P {
+		double x, y, z, vx, vy, vz;
+		Style s;
+		int age, life;
+	}
+
+	private static final List<P> PARTS = new ArrayList<>();
+
 	/** Einmal pro Client-Tick aufrufen. */
 	public static void tick() {
 		tickNow++;
-		if (TASKS.isEmpty()) return;
-		List<Runnable> due = new ArrayList<>();
-		Iterator<Object[]> it = TASKS.iterator();
+		lastTickMs = Util.getMeasuringTimeMs();
+		if (!TASKS.isEmpty()) {
+			List<Runnable> due = new ArrayList<>();
+			Iterator<Object[]> it = TASKS.iterator();
+			while (it.hasNext()) {
+				Object[] o = it.next();
+				if ((long) o[0] <= tickNow) {
+					due.add((Runnable) o[1]);
+					it.remove();
+				}
+			}
+			for (Runnable r : due) r.run();
+		}
+		Iterator<P> it = PARTS.iterator();
 		while (it.hasNext()) {
-			Object[] o = it.next();
-			if ((long) o[0] <= tickNow) {
-				due.add((Runnable) o[1]);
-				it.remove();
+			P p = it.next();
+			p.x += p.vx;
+			p.y += p.vy;
+			p.z += p.vz;
+			p.vy -= p.s.gravity();
+			p.vx *= 0.96;
+			p.vz *= 0.96;
+			if (++p.age >= p.life) it.remove();
+		}
+	}
+
+	/** Zeichnet alle Partikel als 2D-Overlay (Projektion der Weltposition auf den Bildschirm). */
+	public static void render(DrawContext c) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (PARTS.isEmpty() || mc.player == null) return;
+		float partial = Math.min(1f, (Util.getMeasuringTimeMs() - lastTickMs) / 50f);
+		Vec3d cam = mc.player.getCameraPosVec(partial);
+		double yaw = Math.toRadians(mc.player.getYaw(partial));
+		double pitch = Math.toRadians(mc.player.getPitch(partial));
+		double fx = -Math.sin(yaw) * Math.cos(pitch), fy = -Math.sin(pitch), fz = Math.cos(yaw) * Math.cos(pitch);
+		double rx = -Math.cos(yaw), rz = -Math.sin(yaw);
+		// up = right x forward (right hat y = 0)
+		double ux = -0.0 * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - 0.0 * fx;
+		int w = c.getScaledWindowWidth(), h = c.getScaledWindowHeight();
+		double tanV = Math.tan(Math.toRadians(mc.options.getFov().getValue()) / 2.0);
+		double tanH = tanV * w / (double) h;
+		for (P p : PARTS) {
+			double dx = p.x + p.vx * partial - cam.x, dy = p.y + p.vy * partial - cam.y, dz = p.z + p.vz * partial - cam.z;
+			double zc = dx * fx + dy * fy + dz * fz;
+			if (zc < 0.3) continue;
+			double xc = dx * rx + dz * rz;
+			double yc = dx * ux + dy * uy + dz * uz;
+			int sx = (int) (w / 2.0 + xc / (zc * tanH) * w / 2.0);
+			int sy = (int) (h / 2.0 - yc / (zc * tanV) * h / 2.0);
+			if (sx < -50 || sx > w + 50 || sy < -50 || sy > h + 50) continue;
+			float t = (p.age + partial) / p.life;
+			float size = (float) (p.s.size() / (zc * tanV) * h / 2.0);
+			size = Math.max(1.5f, Math.min(90f, size));
+			int a = (int) (((p.s.color() >>> 24) / 255f) * 255 * (1f - t * t));
+			int col = ((Math.max(0, Math.min(255, a))) << 24) | (p.s.color() & 0xFFFFFF);
+			int glow = ((Math.max(0, Math.min(255, a / 4))) << 24) | (p.s.color() & 0xFFFFFF);
+			int half = Math.max(1, Math.round(size / 2));
+			switch (p.s.kind()) {
+				case 1 -> {
+					c.fill(sx - half * 2, sy, sx + half * 2, sy + 1, col);
+					c.fill(sx, sy - half * 2, sx + 1, sy + half * 2, col);
+					c.fill(sx - half, sy - half, sx + half, sy + half, col);
+					c.fill(sx - half * 2, sy - half * 2, sx + half * 2, sy + half * 2, glow);
+				}
+				case 2 -> heart(c, sx, sy, Math.max(1, Math.round(size / 4)), col);
+				default -> {
+					c.fill(sx - half - 2, sy - half - 2, sx + half + 2, sy + half + 2, glow);
+					c.fill(sx - half, sy - half, sx + half, sy + half, col);
+				}
 			}
 		}
-		for (Runnable r : due) r.run();
+	}
+
+	private static void heart(DrawContext c, int cx, int cy, int px, int col) {
+		String[] rows = {"0110110", "1111111", "1111111", "0111110", "0011100", "0001000"};
+		for (int r = 0; r < rows.length; r++)
+			for (int k = 0; k < 7; k++)
+				if (rows[r].charAt(k) == '1') c.fill(cx + (k - 3) * px, cy + (r - 3) * px, cx + (k - 2) * px, cy + (r - 2) * px, col);
 	}
 
 	// ---------------- Kontext ----------------
 	public static final class Ctx {
-		final ParticleManager pm;
 		final double x, y, z, h, rx, rz;
 		final float mult;
 
-		Ctx(ParticleManager pm, double x, double y, double z, double h, double rx, double rz, float mult) {
-			this.pm = pm;
+		Ctx(double x, double y, double z, double h, double rx, double rz, float mult) {
 			this.x = x;
 			this.y = y;
 			this.z = z;
@@ -94,23 +189,32 @@ public final class Fx {
 			return Math.max(1, Math.round(base * mult));
 		}
 
-		void p(ParticleEffect e, double px, double py, double pz, double vx, double vy, double vz) {
-			pm.addParticle(e, px, py, pz, vx, vy, vz);
+		void p(Style s, double px, double py, double pz, double vx, double vy, double vz) {
+			if (PARTS.size() > 3500) return;
+			P p = new P();
+			p.x = px;
+			p.y = py;
+			p.z = pz;
+			p.vx = vx;
+			p.vy = vy;
+			p.vz = vz;
+			p.s = s;
+			p.life = Math.max(2, s.life() + R.nextInt(6) - 3);
+			PARTS.add(p);
 		}
 
-		/** Punkt in einer senkrechten Ebene, die dem Angreifer zugewandt ist. */
-		void plane(ParticleEffect e, double u, double v, double vu, double vv) {
+		void plane(Style e, double u, double v, double vu, double vv) {
 			p(e, x + rx * u, y + v, z + rz * u, rx * vu, vv, rz * vu);
 		}
 
-		void ring(ParticleEffect e, double r, int n, double yo, double out, double up) {
+		void ring(Style e, double r, int n, double yo, double out, double up) {
 			for (int i = 0; i < n; i++) {
 				double a = Math.PI * 2 * i / n;
 				p(e, x + Math.cos(a) * r, y + yo, z + Math.sin(a) * r, Math.cos(a) * out, up, Math.sin(a) * out);
 			}
 		}
 
-		void burst(ParticleEffect e, int n, double speed) {
+		void burst(Style e, int n, double speed) {
 			for (int i = 0; i < n; i++) {
 				double a = R.nextDouble() * Math.PI * 2;
 				double b = R.nextDouble() * Math.PI - Math.PI / 2;
@@ -119,7 +223,7 @@ public final class Fx {
 			}
 		}
 
-		void column(ParticleEffect e, int n, double rad, double up) {
+		void column(Style e, int n, double rad, double up) {
 			for (int i = 0; i < n; i++) {
 				p(e, x + (R.nextDouble() - 0.5) * rad, y + R.nextDouble() * h * 0.4, z + (R.nextDouble() - 0.5) * rad,
 					0, up * (0.7 + R.nextDouble() * 0.6), 0);
@@ -131,20 +235,16 @@ public final class Fx {
 		}
 	}
 
-	private static TintedParticleEffect tint(int argb) {
-		return TintedParticleEffect.create(ParticleTypes.ENTITY_EFFECT, argb);
-	}
-
 	// ---------------- Die Effekte ----------------
 	private static void rays(Ctx c) {
 		for (int a = 0; a < 8; a++) {
 			double ang = a * Math.PI / 4;
 			for (int k = 1; k <= 9; k++) {
 				double r = k * 0.2;
-				c.plane(ParticleTypes.ELECTRIC_SPARK, Math.cos(ang) * r, c.h * 0.55 + Math.sin(ang) * r, Math.cos(ang) * 0.1, Math.sin(ang) * 0.1);
+				c.plane(SPARK, Math.cos(ang) * r, c.h * 0.55 + Math.sin(ang) * r, Math.cos(ang) * 0.1, Math.sin(ang) * 0.1);
 			}
 		}
-		c.ring(ParticleTypes.CRIT, 1.0, c.n(24), 0.1, 0.25, 0.05);
+		c.ring(CRIT, 1.0, c.n(24), 0.1, 0.25, 0.05);
 	}
 
 	private static void tornado(Ctx c) {
@@ -154,10 +254,9 @@ public final class Fx {
 				for (int i = 0; i < 4; i++) {
 					double ang = tt * 0.7 + i * Math.PI / 2;
 					double r = 0.4 + tt * 0.1;
-					c.p(ParticleTypes.FLAME, c.x + Math.cos(ang) * r, c.y + tt * 0.14, c.z + Math.sin(ang) * r,
-						-Math.sin(ang) * 0.06, 0.05, Math.cos(ang) * 0.06);
+					c.p(FIRE, c.x + Math.cos(ang) * r, c.y + tt * 0.14, c.z + Math.sin(ang) * r, -Math.sin(ang) * 0.06, 0.05, Math.cos(ang) * 0.06);
 				}
-				if (tt % 3 == 0) c.p(ParticleTypes.LARGE_SMOKE, c.x, c.y + tt * 0.14, c.z, 0, 0.05, 0);
+				if (tt % 3 == 0) c.p(SMOKE, c.x, c.y + tt * 0.14, c.z, 0, 0.05, 0);
 			});
 		}
 	}
@@ -170,30 +269,31 @@ public final class Fx {
 			double v = 0.07 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
 			c.plane(tint(0xFFFF4D7A), u, c.h * 0.9 + 0.5 + v, 0, 0);
 		}
-		c.burst(ParticleTypes.HEART, c.n(6), 0.12);
-		c.column(ParticleTypes.HEART, c.n(5), 0.8, 0.12);
+		c.burst(HEARTS, c.n(6), 0.12);
+		c.column(HEARTS, c.n(5), 0.8, 0.12);
 	}
 
 	private static void souls(Ctx c) {
-		c.column(ParticleTypes.SOUL, c.n(14), 0.9, 0.1);
+		c.column(SOUL, c.n(14), 0.9, 0.1);
 		for (int t = 0; t < 14; t++) {
 			final int tt = t;
 			c.later(t, () -> {
 				for (int i = 0; i < 3; i++) {
 					double ang = tt * 0.55 + i * Math.PI * 2 / 3;
-					c.p(ParticleTypes.SOUL_FIRE_FLAME, c.x + Math.cos(ang) * 1.0, c.y + tt * 0.16, c.z + Math.sin(ang) * 1.0, 0, 0.03, 0);
+					c.p(SFIRE, c.x + Math.cos(ang) * 1.0, c.y + tt * 0.16, c.z + Math.sin(ang) * 1.0, 0, 0.03, 0);
 				}
 			});
 		}
 	}
 
 	private static void firework(Ctx c) {
-		c.burst(ParticleTypes.FIREWORK, c.n(70), 0.5);
-		c.burst(ParticleTypes.POOF, c.n(12), 0.2);
+		c.burst(FW1, c.n(40), 0.5);
+		c.burst(FW2, c.n(40), 0.4);
+		c.burst(PUFF, c.n(12), 0.2);
 		c.later(4, () -> {
 			for (int i = 0; i < c.n(50); i++) {
 				double a = R.nextDouble() * Math.PI * 2, b = R.nextDouble() * Math.PI - Math.PI / 2, sp = 0.3;
-				c.p(ParticleTypes.FIREWORK, c.x, c.y + c.h + 1.0, c.z, Math.cos(a) * Math.cos(b) * sp, Math.sin(b) * sp, Math.sin(a) * Math.cos(b) * sp);
+				c.p(i % 2 == 0 ? FW1 : FW2, c.x, c.y + c.h + 1.0, c.z, Math.cos(a) * Math.cos(b) * sp, Math.sin(b) * sp, Math.sin(a) * Math.cos(b) * sp);
 			}
 		});
 	}
@@ -203,12 +303,12 @@ public final class Fx {
 			final int tt = t;
 			c.later(t, () -> {
 				double r = 0.6 + tt * 0.45;
-				c.ring(ParticleTypes.SNOWFLAKE, r, 18 + tt * 3, 0.15, 0.06, 0.02);
-				c.ring(ParticleTypes.CLOUD, r, 8 + tt, 0.1, 0.02, 0.0);
+				c.ring(SNOW, r, 18 + tt * 3, 0.15, 0.06, 0.02);
+				c.ring(CLOUD, r, 8 + tt, 0.1, 0.02, 0.0);
 				c.ring(tint(0xCC9FDCFF), r, 14 + tt * 2, 0.1, 0.0, 0.0);
 			});
 		}
-		c.burst(ParticleTypes.SNOWFLAKE, c.n(40), 0.25);
+		c.burst(SNOW, c.n(40), 0.25);
 	}
 
 	private static void meteors(Ctx c) {
@@ -216,13 +316,13 @@ public final class Fx {
 			final double ox = (R.nextDouble() - 0.5) * 5, oz = (R.nextDouble() - 0.5) * 5;
 			final int delay = R.nextInt(8);
 			c.later(delay, () -> {
-				c.p(ParticleTypes.FLAME, c.x + ox, c.y + 7, c.z + oz, 0, -0.9, 0);
-				c.p(ParticleTypes.FLAME, c.x + ox, c.y + 7.4, c.z + oz, 0, -0.9, 0);
-				c.p(ParticleTypes.LARGE_SMOKE, c.x + ox, c.y + 7.8, c.z + oz, 0, -0.9, 0);
+				c.p(FIRE, c.x + ox, c.y + 7, c.z + oz, 0, -0.9, 0);
+				c.p(FIRE, c.x + ox, c.y + 7.4, c.z + oz, 0, -0.9, 0);
+				c.p(SMOKE, c.x + ox, c.y + 7.8, c.z + oz, 0, -0.9, 0);
 			});
 			c.later(delay + 7, () -> {
-				c.p(ParticleTypes.EXPLOSION, c.x + ox, c.y + 0.3, c.z + oz, 0, 0, 0);
-				for (int k = 0; k < 6; k++) c.p(ParticleTypes.FLAME, c.x + ox, c.y + 0.2, c.z + oz, (R.nextDouble() - 0.5) * 0.2, 0.15, (R.nextDouble() - 0.5) * 0.2);
+				c.p(BOOM, c.x + ox, c.y + 0.3, c.z + oz, 0, 0, 0);
+				for (int k = 0; k < 6; k++) c.p(FIRE, c.x + ox, c.y + 0.2, c.z + oz, (R.nextDouble() - 0.5) * 0.2, 0.15, (R.nextDouble() - 0.5) * 0.2);
 			});
 		}
 	}
@@ -232,7 +332,7 @@ public final class Fx {
 			c.later(t, () -> {
 				for (int i = 0; i < 8; i++) {
 					double a = R.nextDouble() * Math.PI * 2;
-					c.p(ParticleTypes.TOTEM_OF_UNDYING, c.x, c.y + 0.5, c.z, Math.cos(a) * 0.22, 0.5 + R.nextDouble() * 0.2, Math.sin(a) * 0.22);
+					c.p(i % 2 == 0 ? TOT1 : TOT2, c.x, c.y + 0.5, c.z, Math.cos(a) * 0.22, 0.5 + R.nextDouble() * 0.2, Math.sin(a) * 0.22);
 				}
 			});
 		}
@@ -246,11 +346,11 @@ public final class Fx {
 				double r = 2.8 - tt * 0.22;
 				for (int i = 0; i < 12; i++) {
 					double ang = tt * 0.6 + i * Math.PI / 6;
-					c.p(ParticleTypes.WITCH, c.x + Math.cos(ang) * r, c.y + 0.3 + tt * 0.08, c.z + Math.sin(ang) * r, 0, 0, 0);
+					c.p(WITCH, c.x + Math.cos(ang) * r, c.y + 0.3 + tt * 0.08, c.z + Math.sin(ang) * r, 0, 0, 0);
 				}
 			});
 		}
-		c.later(12, () -> c.burst(ParticleTypes.WITCH, c.n(40), 0.3));
+		c.later(12, () -> c.burst(WITCH, c.n(40), 0.3));
 	}
 
 	private static void star(Ctx c) {
@@ -265,10 +365,10 @@ public final class Fx {
 			int j = (i + 1) % 10;
 			for (int k = 0; k < 7; k++) {
 				double f = k / 7.0;
-				c.plane(ParticleTypes.END_ROD, ux[i] + (ux[j] - ux[i]) * f, c.h * 0.9 + 0.6 + vy[i] + (vy[j] - vy[i]) * f, 0, 0);
+				c.plane(ROD, ux[i] + (ux[j] - ux[i]) * f, c.h * 0.9 + 0.6 + vy[i] + (vy[j] - vy[i]) * f, 0, 0);
 			}
 		}
-		for (int i = 0; i < 18; i++) c.p(ParticleTypes.END_ROD, c.x, c.y + i * 0.15, c.z, 0, 0.2, 0);
+		for (int i = 0; i < 18; i++) c.p(ROD, c.x, c.y + i * 0.15, c.z, 0, 0.2, 0);
 	}
 
 	private static void anger(Ctx c) {
@@ -276,19 +376,19 @@ public final class Fx {
 			final int pp = pulse;
 			c.later(pulse * 4, () -> {
 				double r = 0.8 + pp * 0.7;
-				c.ring(ParticleTypes.ANGRY_VILLAGER, r, 8, c.h * 0.6, 0.0, 0.0);
+				c.ring(ANG, r, 8, c.h * 0.6, 0.0, 0.0);
 				c.ring(tint(0xDDFF3030), r, 26, 0.15, 0.0, 0.0);
-				if (pp == 0) c.burst(ParticleTypes.LARGE_SMOKE, c.n(12), 0.15);
+				if (pp == 0) c.burst(SMOKE, c.n(12), 0.15);
 			});
 		}
 	}
 
 	private static void nova(Ctx c) {
-		c.burst(ParticleTypes.EXPLOSION, 3, 0.25);
-		c.burst(ParticleTypes.FLAME, c.n(60), 0.55);
+		c.burst(BOOM, 3, 0.25);
+		c.burst(FIRE, c.n(60), 0.55);
 		for (int t = 0; t < 5; t++) {
 			final int tt = t;
-			c.later(t, () -> c.ring(ParticleTypes.CLOUD, 0.8 + tt * 0.6, 20 + tt * 4, 0.1, 0.15, 0.0));
+			c.later(t, () -> c.ring(CLOUD, 0.8 + tt * 0.6, 20 + tt * 4, 0.1, 0.15, 0.0));
 		}
 	}
 
@@ -300,8 +400,8 @@ public final class Fx {
 					double ang = tt * 0.5 + arm * Math.PI * 2 / 3;
 					double r = 0.5 + tt * 0.1;
 					double y = c.h * 0.5 + Math.sin(tt * 0.3) * 0.4;
-					c.p(ParticleTypes.END_ROD, c.x + Math.cos(ang) * r, c.y + y, c.z + Math.sin(ang) * r, 0, 0, 0);
-					c.p(ParticleTypes.ENCHANT, c.x + Math.cos(ang) * r, c.y + y + 0.2, c.z + Math.sin(ang) * r, 0, 0.02, 0);
+					c.p(ROD, c.x + Math.cos(ang) * r, c.y + y, c.z + Math.sin(ang) * r, 0, 0, 0);
+					c.p(ENCH, c.x + Math.cos(ang) * r, c.y + y + 0.2, c.z + Math.sin(ang) * r, 0, 0.02, 0);
 				}
 			});
 		}
@@ -313,18 +413,64 @@ public final class Fx {
 			double dir = line == 0 ? 1 : -1;
 			for (int k = -9; k <= 9; k++) {
 				double u = k * 0.14;
-				c.plane(ParticleTypes.CRIT, u, c.h * 0.6 + 0.2 + dir * u, 0.15 * Math.signum(u), 0.15 * Math.signum(u) * dir);
+				c.plane(CRIT, u, c.h * 0.6 + 0.2 + dir * u, 0.15 * Math.signum(u), 0.15 * Math.signum(u) * dir);
 			}
 		}
-		c.plane(ParticleTypes.SWEEP_ATTACK, 0, c.h * 0.6 + 0.2, 0, 0);
-		c.burst(ParticleTypes.CRIT, c.n(20), 0.35);
+		c.plane(SWEEP, 0, c.h * 0.6 + 0.2, 0, 0);
+		c.burst(CRIT, c.n(20), 0.35);
+	}
+
+	/** Flache Druckwelle am Boden; Transparenz aus dem Regler. */
+	private static void shockEffect(Ctx c) {
+		Config cfg = Config.get();
+		int a = (int) (Math.max(0.05f, Math.min(1f, cfg.shockAlpha)) * 255);
+		int col = (a << 24) | (cfg.accent() & 0xFFFFFF);
+		int white = (a << 24) | 0xE8E8E8;
+		for (int t = 0; t < 10; t++) {
+			final int tt = t;
+			c.later(t, () -> {
+				double r = 0.6 + tt * 0.38;
+				int n = 16 + tt * 6;
+				for (int i = 0; i < n; i++) {
+					double ang = Math.PI * 2 * i / n;
+					c.p(st(i % 2 == 0 ? col : white, 0.16f, 7, 0f, 0), c.x + Math.cos(ang) * r, c.y + 0.08, c.z + Math.sin(ang) * r,
+						Math.cos(ang) * 0.04, 0, Math.sin(ang) * 0.04);
+				}
+			});
+		}
+	}
+
+	/** Blitzeinschlag aus eigenen Partikeln. */
+	private static void boltEffect(Ctx c) {
+		double px = c.x, pz = c.z, y = c.y + 20;
+		while (y > c.y) {
+			double ny = y - 0.7;
+			double nx = px + (R.nextDouble() - 0.5) * 0.9, nz = pz + (R.nextDouble() - 0.5) * 0.9;
+			if (ny <= c.y) {
+				nx = c.x;
+				nz = c.z;
+				ny = c.y;
+			}
+			int steps = 5;
+			for (int i = 0; i < steps; i++) {
+				double f = i / (double) steps;
+				double bx = px + (nx - px) * f, by = y + (ny - y) * f, bz = pz + (nz - pz) * f;
+				c.p(BOLT2, bx, by, bz, 0, 0, 0);
+				c.p(BOLT, bx, by, bz, 0, 0, 0);
+			}
+			px = nx;
+			pz = nz;
+			y = ny;
+		}
+		c.ring(BOLT2, 0.8, 18, 0.1, 0.2, 0.0);
+		c.burst(BOLT, c.n(20), 0.3);
+		SoundMixer.playVanilla("entity.lightning_bolt.thunder", 1.3f, 0.8f);
 	}
 
 	// ---------------- Abspielen ----------------
 	public static void spawnWorld(Def d, Entity e, float mult) {
 		MinecraftClient mc = MinecraftClient.getInstance();
-		ParticleManager pm = mc.particleManager;
-		if (pm == null || mc.world == null || e == null || d == null) return;
+		if (mc.world == null || e == null || d == null) return;
 		double dx = 0, dz = 1;
 		if (mc.player != null) {
 			dx = e.getX() - mc.player.getX();
@@ -338,45 +484,12 @@ public final class Fx {
 		}
 		dx /= len;
 		dz /= len;
-		Ctx c = new Ctx(pm, e.getX(), e.getY(), e.getZ(), Math.max(1.0, e.getHeight()), dz, -dx, mult);
-		d.fn().play(c);
+		d.fn().play(new Ctx(e.getX(), e.getY(), e.getZ(), Math.max(1.0, e.getHeight()), dz, -dx, mult));
 	}
 
-	/** Flache Druckwelle am Boden (Mace). Die Transparenz steuert, wie deutlich sie zu sehen ist. */
-	public static void shockwave(Entity e) {
-		MinecraftClient mc = MinecraftClient.getInstance();
-		ParticleManager pm = mc.particleManager;
-		if (pm == null || mc.world == null || e == null) return;
-		Config cfg = Config.get();
-		float alpha = Math.max(0.05f, Math.min(1f, cfg.shockAlpha));
-		final double x = e.getX(), y = e.getY() + 0.08, z = e.getZ();
-		int a = (int) (alpha * 255);
-		int col = (a << 24) | (cfg.accent() & 0xFFFFFF);
-		int white = (a << 24) | 0xE8E8E8;
-		for (int t = 0; t < 10; t++) {
-			final int tt = t;
-			schedule(t + 1, () -> {
-				double r = 0.6 + tt * 0.38;
-				int n = 14 + tt * 5;
-				for (int i = 0; i < n; i++) {
-					double ang = Math.PI * 2 * i / n;
-					double cx = x + Math.cos(ang) * r, cz = z + Math.sin(ang) * r;
-					pm.addParticle(TintedParticleEffect.create(ParticleTypes.ENTITY_EFFECT, i % 2 == 0 ? col : white), cx, y, cz, 0, 0, 0);
-					if (R.nextFloat() < alpha * 0.5f) pm.addParticle(ParticleTypes.CLOUD, cx, y, cz, Math.cos(ang) * 0.05, 0.0, Math.sin(ang) * 0.05);
-				}
-			});
-		}
-	}
-
-	/** Blitzeinschlag (nur Optik und Ton, kein Schaden). */
-	public static void lightning(Entity e) {
-		MinecraftClient mc = MinecraftClient.getInstance();
-		ClientWorld w = mc.world;
-		if (w == null || e == null) return;
-		LightningEntity bolt = new LightningEntity(EntityType.LIGHTNING_BOLT, w);
-		bolt.refreshPositionAfterTeleport(e.getX(), e.getY(), e.getZ());
-		bolt.setCosmetic(true);
-		w.addEntity(bolt);
+	public static Def byName(String n) {
+		for (Def d : DEFS) if (d.name().equals(n)) return d;
+		return DEFS[0];
 	}
 
 	// ---- 2D-Vorschau im Menü ----

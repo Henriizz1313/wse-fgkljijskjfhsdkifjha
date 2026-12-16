@@ -39,6 +39,10 @@ public class PositionScreen extends Screen {
 	}
 
 	@Override
+	public void renderBackground(DrawContext c, int mouseX, int mouseY, float delta) {
+	}
+
+	@Override
 	public boolean mouseClicked(Click click, boolean doubled) {
 		if (click.button() == 0 && lmx >= GiveawayHud.rx && lmx < GiveawayHud.rx + GiveawayHud.rw
 			&& lmy >= GiveawayHud.ry && lmy < GiveawayHud.ry + GiveawayHud.rh) {

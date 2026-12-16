@@ -27,8 +27,6 @@ public abstract class HeldItemRendererMixin {
 			+ "Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;I)V";
 
 	@Unique
-	private boolean henrys$pushed;
-	@Unique
 	private boolean henrys$reentry;
 
 	@Shadow
@@ -52,27 +50,34 @@ public abstract class HeldItemRendererMixin {
 		ci.cancel();
 	}
 
-	@Inject(method = HENRYS_RENDER_ITEM, at = @At("HEAD"))
+	@Unique
+	private boolean henrys$itemReentry;
+
+	@Shadow
+	public abstract void renderItem(LivingEntity entity, ItemStack stack, ItemDisplayContext ctx, MatrixStack matrices,
+									OrderedRenderCommandQueue queue, int light);
+
+	/** Handgröße: der Aufruf wird umschlossen, damit push/pop immer ausgeglichen sind. */
+	@Inject(method = HENRYS_RENDER_ITEM, at = @At("HEAD"), cancellable = true)
 	private void henrys$head(LivingEntity entity, ItemStack stack, ItemDisplayContext ctx, MatrixStack matrices,
 							 OrderedRenderCommandQueue queue, int light, CallbackInfo ci) {
+		if (henrys$itemReentry) return;
 		Config cfg = Config.get();
-		if (!cfg.enabled || !ctx.isFirstPerson()) return;
+		if (!Config.on("hand") || !ctx.isFirstPerson()) return;
 		boolean left = ctx.isLeftHand();
 		MinecraftClient mc = MinecraftClient.getInstance();
 		boolean mainIsLeft = mc.player != null && mc.player.getMainArm() == Arm.LEFT;
 		float s = (left == mainIsLeft) ? cfg.handMain : cfg.handOff;
 		if (Math.abs(s - 1f) < 0.001f) return;
+		henrys$itemReentry = true;
 		matrices.push();
-		matrices.scale(s, s, s);
-		henrys$pushed = true;
-	}
-
-	@Inject(method = HENRYS_RENDER_ITEM, at = @At("RETURN"))
-	private void henrys$tail(LivingEntity entity, ItemStack stack, ItemDisplayContext ctx, MatrixStack matrices,
-							 OrderedRenderCommandQueue queue, int light, CallbackInfo ci) {
-		if (henrys$pushed) {
+		try {
+			matrices.scale(s, s, s);
+			renderItem(entity, stack, ctx, matrices, queue, light);
+		} finally {
 			matrices.pop();
-			henrys$pushed = false;
+			henrys$itemReentry = false;
 		}
+		ci.cancel();
 	}
 }

@@ -17,6 +17,9 @@ public class AbstractSoundInstanceMixin {
 	/** Schaltet Vanilla-Sounds stumm, wenn im Sound Mixer ein eigener Sound gewählt ist. */
 	@Inject(method = "getVolume", at = @At("RETURN"), cancellable = true)
 	private void henrys$mute(CallbackInfoReturnable<Float> cir) {
-		if (SoundMixer.muted(id)) cir.setReturnValue(0f);
+		if (!SoundMixer.isMine(this) && SoundMixer.muted(id)) {
+			SoundMixer.onGenericMuted(this, id);
+			cir.setReturnValue(0f);
+		}
 	}
 }

@@ -5,17 +5,16 @@ import net.henrysmod.Giveaway;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
+
+import java.util.List;
 
 public class GiveawayScreen extends BaseScreen {
 	private TextFieldWidget fee;
 
 	public GiveawayScreen(Screen parent) {
 		super("Giveaways", parent);
-		ph = 300;
+		ph = 306;
 	}
 
 	@Override
@@ -31,22 +30,23 @@ public class GiveawayScreen extends BaseScreen {
 	protected void draw(DrawContext c, float delta) {
 		header(c, "Giveaways");
 		if (cfg.gaItem.isEmpty()) {
-			int gx = px + pw / 2 - 36, gy = py + 70;
-			boolean hv = hit(gx - 10, gy - 10, 92, 92);
-			if (hv) Ui.rr(c, gx - 12, gy - 12, 96, 96, Ui.alpha(cfg.accent(), 0x55));
+			int gx = px + pw / 2 - 40, gy = py + 70;
+			boolean hv = hit(gx - 10, gy - 10, 100, 100);
+			if (hv) Ui.rr(c, gx - 12, gy - 12, 104, 104, Ui.alpha(cfg.accent(), 0x55));
 			c.getMatrices().pushMatrix();
 			c.getMatrices().translate(gx, gy);
-			c.getMatrices().scale(6f, 6f);
+			c.getMatrices().scale(5f, 5f);
 			Ui.gift(c, 0, 0);
 			c.getMatrices().popMatrix();
-			add(gx - 10, gy - 10, 92, 92, () -> client.setScreen(new InvItemPickerScreen(this)));
-			centered(c, "Klicke auf das Geschenk und wähle ein Item aus deinem Inventar", px + pw / 2, py + 180, 0xFFAAAAB8);
+			add(gx - 10, gy - 10, 100, 100, () -> client.setScreen(new InvItemPickerScreen(this)));
+			centered(c, "Klicke auf das Geschenk und wähle ein Item aus deinem Inventar", px + pw / 2, py + 190, 0xFFAAAAB8);
+			btn(c, px + pw / 2 - 90, py + 216, 180, 20, "Giveaway simulieren", this::simulate);
 			return;
 		}
-		Item item = Registries.ITEM.get(Identifier.of(cfg.gaItem));
-		ItemStack prize = new ItemStack(item, Math.max(1, cfg.gaCount));
+		ItemStack prize = Giveaway.prize();
 		c.drawItem(prize, px + 20, py + 38);
 		c.drawStackOverlay(textRenderer, prize, px + 20, py + 38);
+		if (hit(px + 20, py + 38, 16, 16)) tooltipStack = prize;
 		text(c, "Preis: " + prize.getName().getString() + " x" + cfg.gaCount, px + 42, py + 42, 0xFFFFFFFF);
 		btn(c, px + pw - 90, py + 38, 70, 18, "Ändern", () -> client.setScreen(new InvItemPickerScreen(this)));
 
@@ -60,19 +60,24 @@ public class GiveawayScreen extends BaseScreen {
 		toggle(c, px + 240, py + 112, 200, 18, "Name bei Klick kopieren", cfg.gaCopy, () -> cfg.gaCopy = !cfg.gaCopy);
 		toggle(c, px + 240, py + 134, 200, 18, "Overlay anzeigen", cfg.gaHud, () -> cfg.gaHud = !cfg.gaHud);
 		btn(c, px + 20, py + 160, 200, 20, "Overlay-Position  ✎", () -> client.setScreen(new PositionScreen(this)));
+		btn(c, px + 20, py + 186, 200, 20, "Giveaway simulieren", this::simulate);
 
 		if (Giveaway.active) {
-			btn(c, px + 240, py + 160, 200, 22, "Giveaway stoppen", Giveaway::stop);
-			long s = Giveaway.remainingMs() / 1000;
-			centered(c, "Läuft: " + (s / 60) + ":" + String.format("%02d", s % 60) + " · Teilnehmer: " + Giveaway.entrants.size() + "/" + cfg.gaMin, px + pw / 2, py + 202, cfg.accent());
+			btn(c, px + 240, py + 160, 200, 22, "Zum laufenden Giveaway", () -> client.setScreen(new GiveawayRunScreen()));
+			btn(c, px + 240, py + 186, 200, 20, "Giveaway stoppen", Giveaway::stop);
 		} else {
-			btn(c, px + 240, py + 160, 200, 22, "Giveaway starten", () -> {
+			btn(c, px + 240, py + 160, 200, 26, "Giveaway starten", () -> {
 				Config.save();
 				Giveaway.start();
-				client.setScreen(null);
+				client.setScreen(new GiveawayRunScreen());
 			});
 		}
-		text(c, "Zahlungen werden im Chat erkannt (Muster 'gaRegex' in config/henrysmod.json).", px + 20, py + 232, 0xFF777788);
-		text(c, "Die Überschrift-Fenster siehst du auch ohne offene Menüs als kleines Overlay.", px + 20, py + 246, 0xFF777788);
+		text(c, "Zahlungen werden im Chat erkannt: \"Du hast $1 von Name erhalten.\"", px + 20, py + 226, 0xFF777788);
+		text(c, "Anderes Format? Das Muster 'gaRegex' steht in config/henrysmod.json.", px + 20, py + 240, 0xFF777788);
+		text(c, "Klick auf das Overlay im Spiel öffnet das große Giveaway-Fenster.", px + 20, py + 254, 0xFF777788);
+	}
+
+	private void simulate() {
+		client.setScreen(new WinnerScreen(List.of("Steve", "Alex", "Notch", "Herobrine", "Dream", "Kai", "Mika", "Lena", "Finn", "Jonas", "Luca", "Emma"), this));
 	}
 }

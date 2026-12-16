@@ -10,7 +10,7 @@ public class EffectsScreen extends BaseScreen {
 
 	public EffectsScreen(Screen parent) {
 		super("Effects", parent);
-		ph = 338;
+		ph = 322;
 	}
 
 	private int get(int row) {
@@ -39,18 +39,30 @@ public class EffectsScreen extends BaseScreen {
 			btn(c, px + 202, y + 14, 24, 20, "▶", () -> set(r, get(r) + 1));
 			btn(c, px + 20, y + 38, 206, 18, "Effekt zeigen", () -> show(r, bx + bw / 2f, by + bh - 20f, 120f));
 		}
-		toggle(c, px + 20, py + 252, 206, 18, "Shockwave (Mace)", cfg.shockwave, () -> cfg.shockwave = !cfg.shockwave);
-		slider(c, "shock", px + 20, py + 278, 206, "Shockwave-Transparenz", 0.1f, 1.0f, cfg.shockAlpha,
+		slider(c, "shock", px + 20, py + 262, 206, "Shockwave-Transparenz", 0.1f, 1.0f, cfg.shockAlpha,
 			v -> cfg.shockAlpha = v, Screens::pctF);
-		toggle(c, px + 240, py + 252, 208, 18, "Blitzeinschlag bei Kill", cfg.killLightning, () -> cfg.killLightning = !cfg.killLightning);
-		text(c, "Transparenz = wie stark die Druckwelle am Boden zu sehen ist", px + 20, py + 312, 0xFF777788);
+		text(c, "Shockwave und Blitzschlag findest du in der Effekt-Auswahl (◀ ▶).", px + 20, py + 296, 0xFF777788);
 		// Vorschau-Box mit deinem Skin
 		Ui.rr(c, bx, by, bw, bh, 0xCC10101A);
 		text(c, "Vorschau", bx + 6, by + 4, 0xFF8888A0);
-		if (client.player != null) {
-			InventoryScreen.drawEntity(c, bx, by + 14, bx + bw, by + bh - 6, 58, 0.0625f, (float) mx, (float) my, client.player);
+		boxX = bx;
+		boxY = by;
+		boxW = bw;
+		boxH = bh;
+	}
+
+	private int boxX, boxY, boxW, boxH;
+
+	@Override
+	protected void afterDraw(DrawContext c, int mouseX, int mouseY, float delta) {
+		if (client.player != null && boxW > 0) {
+			InventoryScreen.drawEntity(c, real(boxX), real(boxY + 14), real(boxX + boxW), real(boxY + boxH - 6),
+				Math.round(58 * s), 0.0625f, (float) mouseX, (float) mouseY, client.player);
 		}
+		c.getMatrices().pushMatrix();
+		c.getMatrices().scale(s, s);
 		Fx.drawPreview(c);
+		c.getMatrices().popMatrix();
 	}
 
 	private void show(int row, float cx, float feetY, float h) {
@@ -60,8 +72,6 @@ public class EffectsScreen extends BaseScreen {
 		Fx.spawnPreview(Fx.DEFS[idx - 1], cx, feetY, h, mult);
 		if (client.player != null) {
 			Fx.spawnWorld(Fx.DEFS[idx - 1], client.player, mult);
-			if (row == 0 && cfg.shockwave) Fx.shockwave(client.player);
-			if (row == 2 && cfg.killLightning) Fx.lightning(client.player);
 		}
 	}
 }

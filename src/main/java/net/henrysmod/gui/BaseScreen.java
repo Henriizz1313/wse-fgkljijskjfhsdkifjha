@@ -17,17 +17,21 @@ import java.util.function.Function;
 
 /** Gemeinsame Basis: skalierbares Panel, Buttons, Slider, Klick-Sound. */
 public abstract class BaseScreen extends Screen {
-	protected final Screen parent;
+	protected Screen parent;
 	protected final Config cfg = Config.get();
 	protected float s = 1f;
 	protected int vw, vh, mx, my;
 	protected int px, py, pw = 460, ph = 250;
 	protected String dragId;
 	protected int iconKind;
+	protected net.minecraft.item.ItemStack tooltipStack;
 	protected TextFieldWidget field;
 	private int fx, fy, fw, fh;
 	private final List<int[]> rects = new ArrayList<>();
 	private final List<Runnable> runs = new ArrayList<>();
+	private final List<int[]> rects2 = new ArrayList<>();
+	private final List<Runnable> runs2 = new ArrayList<>();
+	protected boolean tileEnabled = true;
 
 	protected BaseScreen(String title, Screen parent) {
 		super(Text.literal(title));
@@ -48,9 +52,26 @@ public abstract class BaseScreen extends Screen {
 	protected void setup() {
 	}
 
+	public void setParent(Screen p) {
+		this.parent = p;
+	}
+
 	protected abstract void draw(DrawContext c, float delta);
 
 	protected void onScroll(double amount) {
+	}
+
+	/** Wird nach dem skalierten Zeichnen aufgerufen (echte Bildschirm-Koordinaten). */
+	protected void afterDraw(DrawContext c, int mouseX, int mouseY, float delta) {
+	}
+
+	protected void addR(int x, int y, int w, int h, Runnable r) {
+		rects2.add(new int[]{x, y, w, h});
+		runs2.add(r);
+	}
+
+	protected int real(int v) {
+		return Math.round(v * s);
 	}
 
 	@Override
@@ -64,6 +85,8 @@ public abstract class BaseScreen extends Screen {
 		my = Math.round(mouseY / s);
 		rects.clear();
 		runs.clear();
+		rects2.clear();
+		runs2.clear();
 		Themes.Theme th = Themes.get(cfg.theme);
 		c.getMatrices().pushMatrix();
 		c.getMatrices().scale(s, s);
@@ -79,10 +102,30 @@ public abstract class BaseScreen extends Screen {
 			}
 		}
 		c.getMatrices().popMatrix();
+		afterDraw(c, mouseX, mouseY, delta);
+		if (tooltipStack != null) {
+			c.drawItemTooltip(textRenderer, tooltipStack, mouseX, mouseY);
+			tooltipStack = null;
+		}
+	}
+
+	/** Kein Vanilla-Hintergrund (kein Blur, keine Abdunklung). */
+	@Override
+	public void renderBackground(DrawContext c, int mouseX, int mouseY, float delta) {
 	}
 
 	@Override
 	public boolean mouseClicked(Click click, boolean doubled) {
+		if (click.button() == 1) {
+			for (int i = rects2.size() - 1; i >= 0; i--) {
+				int[] r = rects2.get(i);
+				if (mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3]) {
+					Ui.click();
+					runs2.get(i).run();
+					return true;
+				}
+			}
+		}
 		if (click.button() == 0) {
 			for (int i = rects.size() - 1; i >= 0; i--) {
 				int[] r = rects.get(i);
@@ -201,14 +244,19 @@ public abstract class BaseScreen extends Screen {
 			c.getMatrices().popMatrix();
 		} else {
 			c.getMatrices().pushMatrix();
-			c.getMatrices().translate(x + w / 2f - (iconKind == 1 ? 18f : 11f), y + 6f);
-			c.getMatrices().scale(3f, 3f);
+			float sc = iconKind == 1 ? 1.75f : 2.4f;
+			c.getMatrices().translate(x + w / 2f - (iconKind == 1 ? 16f : 9f) * sc / 2f, y + 6f);
+			c.getMatrices().scale(sc, sc);
 			if (iconKind == 1) Ui.gift(c, 0, 0);
 			else Ui.lock(c, 0, 0);
 			c.getMatrices().popMatrix();
 		}
 		c.drawCenteredTextWithShadow(textRenderer, l1, x + w / 2, y + h - 24, 0xFFFFFFFF);
 		if (l2 != null) c.drawCenteredTextWithShadow(textRenderer, l2, x + w / 2, y + h - 13, 0xFFFFFFFF);
+		if (!tileEnabled) {
+			Ui.rr(c, x, y, w, h, 0xC0202024);
+			c.drawCenteredTextWithShadow(textRenderer, "AUS", x + w / 2, y + h / 2 - 4, 0xFF999999);
+		}
 		add(x, y, w, h, r);
 	}
 

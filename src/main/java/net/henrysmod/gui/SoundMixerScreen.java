@@ -15,7 +15,7 @@ public class SoundMixerScreen extends BaseScreen {
 
 	public SoundMixerScreen(Screen parent) {
 		super("Sound Mixer", parent);
-		ph = 320;
+		ph = 372;
 	}
 
 	private void cycle(String ev, int dir) {
@@ -40,7 +40,7 @@ public class SoundMixerScreen extends BaseScreen {
 
 		for (int i = 0; i < SoundMixer.EVENTS.length; i++) {
 			String ev = SoundMixer.EVENTS[i];
-			int y = py + 66 + i * 32;
+			int y = py + 62 + i * 30;
 			text(c, SoundMixer.EVENT_NAMES[i], px + 16, y + 6, 0xFFFFFFFF);
 			btn(c, px + 130, y, 22, 20, "◀", () -> cycle(ev, -1));
 			Ui.rr(c, px + 156, y, 150, 20, 0xCC15151F);
@@ -50,12 +50,12 @@ public class SoundMixerScreen extends BaseScreen {
 			btn(c, px + 310, y, 22, 20, "▶", () -> cycle(ev, 1));
 			btn(c, px + 338, y, 100, 20, "Testen", () -> {
 				String k = SoundMixer.selection(ev);
-				if (k.isEmpty() && ev.equals("click")) SoundMixer.playPreset(SoundMixer.PRESETS[1]);
+				if (k.isEmpty() && ev.equals("click")) SoundMixer.playPreset(SoundMixer.find("Original Klick"));
 				else SoundMixer.playKey(k);
 			});
 		}
 
-		int dy = py + 66 + 5 * 32 + 6;
+		int dy = py + 62 + SoundMixer.EVENTS.length * 30 + 4;
 		int dh = 52;
 		boolean hv = hit(px + 16, dy, pw - 32, dh);
 		Ui.rr(c, px + 16, dy, pw - 32, dh, hv ? 0xAA1E1E2C : 0x88131320);

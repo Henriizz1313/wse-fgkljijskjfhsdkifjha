@@ -22,8 +22,8 @@ public class WinnerScreen extends BaseScreen {
 	private int lastIdx = -1;
 	private boolean finished;
 
-	public WinnerScreen(List<String> names) {
-		super("Giveaway", null);
+	public WinnerScreen(List<String> names, net.minecraft.client.gui.screen.Screen parent) {
+		super("Giveaway", parent);
 		ph = 250;
 		Random r = new Random();
 		winner = names.get(r.nextInt(names.size()));
@@ -81,7 +81,7 @@ public class WinnerScreen extends BaseScreen {
 		if (finished) {
 			bigCentered(c, "Gewinner: " + winner, px + pw / 2, py + 170, 1.6f, th.accent());
 			btn(c, px + pw / 2 - 130, py + 206, 120, 22, "Name kopieren", () -> client.keyboard.setClipboard(winner));
-			btn(c, px + pw / 2 + 10, py + 206, 120, 22, "Schließen", () -> client.setScreen(null));
+			btn(c, px + pw / 2 + 10, py + 206, 120, 22, "Schließen", this::close);
 		}
 	}
 
@@ -98,6 +98,6 @@ public class WinnerScreen extends BaseScreen {
 
 	@Override
 	public void close() {
-		client.setScreen(null);
+		client.setScreen(parent);
 	}
 }

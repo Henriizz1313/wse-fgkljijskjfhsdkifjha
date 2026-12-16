@@ -15,7 +15,7 @@ public class GameRendererMixin {
 	/** Ersetzt die Vanilla-Totem-Animation durch die Version mit einstellbarer Größe. */
 	@Inject(method = "showFloatingItem", at = @At("HEAD"), cancellable = true)
 	private void henrys$totem(ItemStack stack, CallbackInfo ci) {
-		if (Config.get().enabled && stack.isOf(Items.TOTEM_OF_UNDYING)) {
+		if (Config.on("totem") && stack.isOf(Items.TOTEM_OF_UNDYING)) {
 			TotemAnim.start(stack);
 			net.henrysmod.SoundMixer.playEvent("totem");
 			ci.cancel();

@@ -1,11 +1,9 @@
 package net.henrysmod.gui;
 
-import net.henrysmod.Config;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -39,12 +37,10 @@ public class InvItemPickerScreen extends BaseScreen {
 			c.drawStackOverlay(textRenderer, st, x + 4, y + 4);
 			if (hv) hover = st;
 			add(x, y, cell - 2, cell - 2, () -> {
-				cfg.gaItem = Registries.ITEM.getId(st.getItem()).toString();
-				cfg.gaCount = st.getCount();
-				Config.save();
+				net.henrysmod.Giveaway.setPrize(st);
 				close();
 			});
 		}
-		if (hover != null) centered(c, hover.getName().getString(), px + pw / 2, py + ph - 20, 0xFFFFFFFF);
+		if (hover != null) tooltipStack = hover;
 	}
 }

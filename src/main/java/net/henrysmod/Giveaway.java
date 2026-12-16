@@ -2,7 +2,11 @@ package net.henrysmod;
 
 import net.henrysmod.gui.WinnerScreen;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 
 import java.util.ArrayList;
@@ -17,8 +21,33 @@ public final class Giveaway {
 	public static final List<String> entrants = new ArrayList<>();
 	private static String patSrc = "";
 	private static Pattern pat;
+	private static ItemStack live;
+
+	public static void setPrize(ItemStack st) {
+		live = st.copy();
+		Config c = Config.get();
+		c.gaItem = Registries.ITEM.getId(st.getItem()).toString();
+		c.gaCount = st.getCount();
+		c.gaJson = StackIo.encode(st);
+		Config.save();
+	}
+
+	/** Der Preis als kompletter Stack (mit Verzauberungen, wenn möglich). */
+	public static ItemStack prize() {
+		if (live != null) return live;
+		Config c = Config.get();
+		if (c.gaItem.isEmpty()) return ItemStack.EMPTY;
+		ItemStack d = StackIo.decode(c.gaJson);
+		if (d.isEmpty()) {
+			Item it = Registries.ITEM.get(Identifier.of(c.gaItem));
+			d = new ItemStack(it, Math.max(1, c.gaCount));
+		}
+		live = d;
+		return d;
+	}
 
 	public static void start() {
+		if (!Config.on("giveaway")) return;
 		Config c = Config.get();
 		active = true;
 		entrants.clear();
@@ -34,7 +63,6 @@ public final class Giveaway {
 		return Math.max(0, endMs - Util.getMeasuringTimeMs());
 	}
 
-	/** Wird für jede Chat-/Spielnachricht aufgerufen: erkennt Zahlungen. */
 	public static void onMessage(String text) {
 		if (!active || text == null) return;
 		try {
@@ -45,8 +73,15 @@ public final class Giveaway {
 			}
 			Matcher m = pat.matcher(text);
 			if (m.find()) {
-				String name = m.group(1);
-				double amt = Config.parseAmount(m.group(2));
+				String name, amount;
+				try {
+					name = m.group("name");
+					amount = m.group("amount");
+				} catch (IllegalArgumentException e) {
+					name = m.group(1);
+					amount = m.group(2);
+				}
+				double amt = Config.parseAmount(amount);
 				MinecraftClient mc = MinecraftClient.getInstance();
 				if (mc.player != null && name.equalsIgnoreCase(mc.player.getName().getString())) return;
 				if (amt >= fee && !entrants.contains(name)) entrants.add(name);
@@ -64,7 +99,7 @@ public final class Giveaway {
 				if (mc.player != null) mc.player.sendMessage(Text.literal("§e[Giveaway] §fZu wenige Teilnehmer (" + entrants.size() + "/" + c.gaMin + ")."), false);
 				return;
 			}
-			mc.setScreen(new WinnerScreen(new ArrayList<>(entrants)));
+			mc.setScreen(new WinnerScreen(new ArrayList<>(entrants), null));
 		}
 	}
 }

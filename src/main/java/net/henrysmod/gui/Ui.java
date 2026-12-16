@@ -27,7 +27,7 @@ public final class Ui {
 	/** Abgerundetes Rechteck mit kleinem Radius. */
 	public static void rr(DrawContext c, int x, int y, int w, int h, int col) {
 		Config cfg = Config.get();
-		rrad(c, x, y, w, h, cfg.enabled ? Math.max(2f, cfg.roundRadius) : 2f, col);
+		rrad(c, x, y, w, h, Math.max(5f, Config.on("rounded") ? cfg.roundRadius : 0f), col);
 	}
 
 	/** Abgerundetes Rechteck mit beliebigem Radius. */
@@ -58,28 +58,61 @@ public final class Ui {
 		outline(c, x - 1, y - 1, w + 2, h + 2, alpha(accent, 0xFF));
 	}
 
-	/** Kleines Schloss (7x9 Pixel). */
+	/** Schloss (9x12 Pixel): rotes Gehäuse mit Glanz, silberner Bügel. */
 	public static void lock(DrawContext c, int x, int y) {
-		int silver = 0xFFD8D8E0, dark = 0xFF4A3A0C, gold = 0xFFF2C14E;
-		c.fill(x + 1, y, x + 6, y + 1, silver);
-		c.fill(x + 1, y + 1, x + 2, y + 4, silver);
-		c.fill(x + 5, y + 1, x + 6, y + 4, silver);
-		c.fill(x, y + 4, x + 7, y + 9, dark);
-		c.fill(x + 1, y + 5, x + 6, y + 8, gold);
-		c.fill(x + 3, y + 6, x + 4, y + 7, dark);
+		int light = 0xFFEEF1F6, mid = 0xFFB9C0CB, dark = 0xFF7B8390;
+		int outline = 0xFF3A0707, hi = 0xFFFF6B6B, main = 0xFFE02B2B, shade = 0xFF9E1515, key = 0xFF2A0505;
+		// Bügel
+		c.fill(x + 2, y, x + 7, y + 1, light);
+		c.fill(x + 1, y + 1, x + 3, y + 6, mid);
+		c.fill(x + 6, y + 1, x + 8, y + 6, mid);
+		c.fill(x + 1, y + 1, x + 2, y + 6, light);
+		c.fill(x + 7, y + 1, x + 8, y + 6, dark);
+		// Gehäuse
+		c.fill(x, y + 5, x + 9, y + 12, outline);
+		c.fill(x + 1, y + 6, x + 8, y + 11, main);
+		c.fill(x + 1, y + 6, x + 8, y + 7, hi);
+		c.fill(x + 1, y + 7, x + 2, y + 10, hi);
+		c.fill(x + 1, y + 10, x + 8, y + 11, shade);
+		c.fill(x + 7, y + 7, x + 8, y + 10, shade);
+		// Schlüsselloch
+		c.fill(x + 3, y + 7, x + 6, y + 9, key);
+		c.fill(x + 4, y + 9, x + 5, y + 11, key);
+		c.fill(x + 4, y + 7, x + 5, y + 8, 0xFF5A1010);
 	}
 
-	/** Geschenk (12x12 Pixel). */
+	/** Geschenk (16x16 Pixel): rotes Paket, goldene Schleife und Band, mit Licht und Schatten. */
 	public static void gift(DrawContext c, int x, int y) {
-		int box = 0xFFD32F3C, dark = 0xFF8E1B24, ribbon = 0xFFFFD54A;
-		c.fill(x, y + 4, x + 12, y + 12, dark);
-		c.fill(x + 1, y + 5, x + 11, y + 11, box);
-		c.fill(x - 1, y + 3, x + 13, y + 6, dark);
-		c.fill(x, y + 4, x + 12, y + 5, box);
-		c.fill(x + 5, y + 3, x + 7, y + 12, ribbon);
-		c.fill(x + 1, y + 7, x + 11, y + 8, ribbon);
-		c.fill(x + 2, y + 1, x + 6, y + 3, ribbon);
-		c.fill(x + 6, y + 1, x + 10, y + 3, ribbon);
+		int outline = 0xFF4A0F14, red = 0xFFE0313B, redHi = 0xFFFF6670, redSh = 0xFFA81F28, lid = 0xFFEA3E49;
+		int gold = 0xFFFFD54A, goldHi = 0xFFFFF2A8, goldSh = 0xFFD6A21A, goldOut = 0xFF8A5E0A;
+		c.fill(x + 1, y + 15, x + 15, y + 16, 0x55000000);
+		// Körper
+		c.fill(x + 1, y + 7, x + 15, y + 15, outline);
+		c.fill(x + 2, y + 8, x + 14, y + 14, red);
+		c.fill(x + 2, y + 8, x + 4, y + 14, redHi);
+		c.fill(x + 11, y + 8, x + 14, y + 14, redSh);
+		c.fill(x + 2, y + 13, x + 14, y + 14, redSh);
+		// Deckel
+		c.fill(x, y + 4, x + 16, y + 8, outline);
+		c.fill(x + 1, y + 5, x + 15, y + 7, lid);
+		c.fill(x + 1, y + 5, x + 15, y + 6, redHi);
+		c.fill(x + 1, y + 6, x + 15, y + 7, redSh);
+		// Band
+		c.fill(x + 6, y + 4, x + 10, y + 15, goldOut);
+		c.fill(x + 7, y + 4, x + 9, y + 15, gold);
+		c.fill(x + 7, y + 4, x + 8, y + 15, goldHi);
+		c.fill(x + 8, y + 8, x + 9, y + 15, goldSh);
+		// Schleife
+		c.fill(x + 2, y + 1, x + 8, y + 5, goldOut);
+		c.fill(x + 8, y + 1, x + 14, y + 5, goldOut);
+		c.fill(x + 3, y + 2, x + 7, y + 4, gold);
+		c.fill(x + 9, y + 2, x + 13, y + 4, gold);
+		c.fill(x + 3, y + 2, x + 7, y + 3, goldHi);
+		c.fill(x + 9, y + 2, x + 13, y + 3, goldHi);
+		c.fill(x + 4, y + 3, x + 6, y + 4, 0xFF6B1A20);
+		c.fill(x + 10, y + 3, x + 12, y + 4, 0xFF6B1A20);
+		c.fill(x + 7, y + 2, x + 9, y + 6, goldSh);
+		c.fill(x + 7, y + 2, x + 8, y + 5, gold);
 	}
 
 	private static float hash(int n) {
