@@ -174,7 +174,7 @@ public class CosmeticsScreen extends BaseScreen {
 		org.joml.Quaternionf q = new org.joml.Quaternionf().rotateZ((float) Math.PI);
 		org.joml.Quaternionf cam = new org.joml.Quaternionf().rotateX((float) Math.toRadians(-8));
 		q.mul(cam);
-		InventoryScreen.drawEntity(c, x1, y1, x2, y2, size / sc, off, q, cam, e);
+		InventoryScreen.drawEntity(c, x1, y1, x2, y2, Math.round(size / sc), off, q, cam, e);
 		e.bodyYaw = body;
 		e.setYaw(y);
 		e.setPitch(pitch);
