@@ -174,7 +174,11 @@ public class CosmeticsScreen extends BaseScreen {
 		org.joml.Quaternionf q = new org.joml.Quaternionf().rotateZ((float) Math.PI);
 		org.joml.Quaternionf cam = new org.joml.Quaternionf().rotateX((float) Math.toRadians(-8));
 		q.mul(cam);
-		net.minecraft.client.render.entity.state.EntityRenderState st = InventoryScreen.drawEntity(e);
+		@SuppressWarnings({"rawtypes", "unchecked"})
+		net.minecraft.client.render.entity.EntityRenderer r = net.minecraft.client.MinecraftClient.getInstance().getEntityRenderDispatcher().getRenderer(e);
+		@SuppressWarnings("unchecked")
+		net.minecraft.client.render.entity.state.EntityRenderState st = r.getAndUpdateRenderState(e, 1.0f);
+		st.light = 0xF000F0;
 		c.addEntity(st, size / sc, off, q, cam, x1, y1, x2, y2);
 		e.bodyYaw = body;
 		e.setYaw(y);
