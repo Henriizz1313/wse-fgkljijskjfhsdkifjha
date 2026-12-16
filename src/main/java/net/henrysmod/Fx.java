@@ -87,6 +87,15 @@ public final class Fx {
 
 	private static final List<P> PARTS = new ArrayList<>();
 
+	/** Saubere Schallwelle am Boden: wird als glatte Linie gezeichnet, nicht als Partikel. */
+	static final class Ring {
+		double x, y, z, maxR;
+		int age, life, color;
+		float thick;
+	}
+
+	private static final List<Ring> RINGS = new ArrayList<>();
+
 	/** Einmal pro Client-Tick aufrufen. */
 	public static void tick() {
 		tickNow++;
@@ -103,6 +112,7 @@ public final class Fx {
 			}
 			for (Runnable r : due) r.run();
 		}
+		RINGS.removeIf(r -> ++r.age >= r.life);
 		Iterator<P> it = PARTS.iterator();
 		while (it.hasNext()) {
 			P p = it.next();
@@ -116,49 +126,93 @@ public final class Fx {
 		}
 	}
 
-	/** Zeichnet alle Partikel als 2D-Overlay (Projektion der Weltposition auf den Bildschirm). */
+	private static double[] CAM = new double[12];
+
+	/** Projiziert einen Weltpunkt auf den Bildschirm: {x, y, tiefe} oder null, wenn hinter der Kamera. */
+	private static double[] project(double x, double y, double z, int w, int h) {
+		double dx = x - CAM[0], dy = y - CAM[1], dz = z - CAM[2];
+		double zc = dx * CAM[3] + dy * CAM[4] + dz * CAM[5];
+		if (zc < 0.3) return null;
+		double xc = dx * CAM[6] + dz * CAM[7];
+		double yc = dx * CAM[8] + dy * CAM[9] + dz * CAM[10];
+		double tanV = CAM[11], tanH = tanV * w / (double) h;
+		return new double[]{w / 2.0 + xc / (zc * tanH) * w / 2.0, h / 2.0 - yc / (zc * tanV) * h / 2.0, zc};
+	}
+
+	/** Linie mit Dicke (für Funken und Ringe). */
+	private static void line(DrawContext c, double x0, double y0, double x1, double y1, int t, int col) {
+		double dx = x1 - x0, dy = y1 - y0;
+		int steps = (int) Math.max(1, Math.min(600, Math.max(Math.abs(dx), Math.abs(dy))));
+		int h = t / 2;
+		for (int i = 0; i <= steps; i++) {
+			int x = (int) Math.round(x0 + dx * i / steps), y = (int) Math.round(y0 + dy * i / steps);
+			c.fill(x - h, y - h, x - h + t, y - h + t, col);
+		}
+	}
+
+	private static int argb(int color, float alpha) {
+		int a = Math.max(0, Math.min(255, (int) (((color >>> 24) / 255f) * 255 * alpha)));
+		return (a << 24) | (color & 0xFFFFFF);
+	}
+
+	/** Zeichnet alle Effekte als weiches 2D-Overlay (Projektion der Weltposition auf den Bildschirm). */
 	public static void render(DrawContext c) {
 		MinecraftClient mc = MinecraftClient.getInstance();
-		if (PARTS.isEmpty() || mc.player == null) return;
+		if ((PARTS.isEmpty() && RINGS.isEmpty()) || mc.player == null) return;
 		float partial = Math.min(1f, (Util.getMeasuringTimeMs() - lastTickMs) / 50f);
 		Vec3d cam = mc.player.getCameraPosVec(partial);
 		double yaw = Math.toRadians(mc.player.getYaw(partial));
 		double pitch = Math.toRadians(mc.player.getPitch(partial));
 		double fx = -Math.sin(yaw) * Math.cos(pitch), fy = -Math.sin(pitch), fz = Math.cos(yaw) * Math.cos(pitch);
 		double rx = -Math.cos(yaw), rz = -Math.sin(yaw);
-		// up = right x forward (right hat y = 0)
-		double ux = -0.0 * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - 0.0 * fx;
+		CAM = new double[]{cam.x, cam.y, cam.z, fx, fy, fz, rx, rz, -rz * fy, rz * fx - rx * fz, rx * fy,
+			Math.tan(Math.toRadians(mc.options.getFov().getValue()) / 2.0)};
 		int w = c.getScaledWindowWidth(), h = c.getScaledWindowHeight();
-		double tanV = Math.tan(Math.toRadians(mc.options.getFov().getValue()) / 2.0);
-		double tanH = tanV * w / (double) h;
+		float fxa = Math.max(0.05f, Math.min(1f, Config.get().fxAlpha));
+
+		for (Ring r : RINGS) {
+			float t = Math.min(1f, (r.age + partial) / r.life);
+			double rad = r.maxR * (1 - Math.pow(1 - t, 3));
+			float a = (float) Math.pow(1 - t, 1.4) * fxa;
+			int seg = 72;
+			double[] prev = null;
+			for (int i = 0; i <= seg; i++) {
+				double ang = Math.PI * 2 * i / seg;
+				double[] q = project(r.x + Math.cos(ang) * rad, r.y, r.z + Math.sin(ang) * rad, w, h);
+				if (q != null && prev != null) {
+					line(c, prev[0], prev[1], q[0], q[1], Math.round(r.thick * 3), argb(r.color, a * 0.18f));
+					line(c, prev[0], prev[1], q[0], q[1], Math.max(1, Math.round(r.thick)), argb(r.color, a));
+				}
+				prev = q;
+			}
+		}
+
 		for (P p : PARTS) {
-			double dx = p.x + p.vx * partial - cam.x, dy = p.y + p.vy * partial - cam.y, dz = p.z + p.vz * partial - cam.z;
-			double zc = dx * fx + dy * fy + dz * fz;
-			if (zc < 0.3) continue;
-			double xc = dx * rx + dz * rz;
-			double yc = dx * ux + dy * uy + dz * uz;
-			int sx = (int) (w / 2.0 + xc / (zc * tanH) * w / 2.0);
-			int sy = (int) (h / 2.0 - yc / (zc * tanV) * h / 2.0);
-			if (sx < -50 || sx > w + 50 || sy < -50 || sy > h + 50) continue;
+			double px = p.x + p.vx * partial, py = p.y + p.vy * partial, pz = p.z + p.vz * partial;
+			double[] q = project(px, py, pz, w, h);
+			if (q == null) continue;
+			int sx = (int) q[0], sy = (int) q[1];
+			if (sx < -60 || sx > w + 60 || sy < -60 || sy > h + 60) continue;
 			float t = (p.age + partial) / p.life;
-			float size = (float) (p.s.size() / (zc * tanV) * h / 2.0);
-			size = Math.max(1.5f, Math.min(90f, size));
-			float fxa = Math.max(0.05f, Math.min(1f, Config.get().fxAlpha));
-			int a = (int) (((p.s.color() >>> 24) / 255f) * 255 * (1f - t * t) * fxa);
-			int col = ((Math.max(0, Math.min(255, a))) << 24) | (p.s.color() & 0xFFFFFF);
-			int glow = ((Math.max(0, Math.min(255, a / 4))) << 24) | (p.s.color() & 0xFFFFFF);
-			int half = Math.max(1, Math.round(size / 2));
+			float size = (float) (p.s.size() / (q[2] * CAM[11]) * h / 2.0);
+			int half = Math.max(1, Math.min(18, Math.round(size / 2)));
+			float a = (1f - t * t) * fxa;
+			int col = argb(p.s.color(), a);
 			switch (p.s.kind()) {
 				case 1 -> {
-					c.fill(sx - half * 2, sy, sx + half * 2, sy + 1, col);
-					c.fill(sx, sy - half * 2, sx + 1, sy + half * 2, col);
-					c.fill(sx - half, sy - half, sx + half, sy + half, col);
-					c.fill(sx - half * 2, sy - half * 2, sx + half * 2, sy + half * 2, glow);
+					// Funke: kurzer, leuchtender Strich in Flugrichtung
+					double[] e = project(px - p.vx * 2.5, py - p.vy * 2.5, pz - p.vz * 2.5, w, h);
+					if (e == null) e = new double[]{sx, sy};
+					int th = Math.max(1, half / 2);
+					line(c, e[0], e[1], sx, sy, th + 2, argb(p.s.color(), a * 0.25f));
+					line(c, e[0], e[1], sx, sy, th, col);
 				}
 				case 2 -> heart(c, sx, sy, Math.max(1, Math.round(size / 4)), col);
 				default -> {
-					c.fill(sx - half - 2, sy - half - 2, sx + half + 2, sy + half + 2, glow);
-					c.fill(sx - half, sy - half, sx + half, sy + half, col);
+					// weiche, runde Kugel mit Glow
+					if (half >= 2) net.henrysmod.gui.Ui.rrad(c, sx - half * 2, sy - half * 2, half * 4, half * 4, half * 2, argb(p.s.color(), a * 0.18f));
+					net.henrysmod.gui.Ui.rrad(c, sx - half, sy - half, half * 2, half * 2, half, col);
+					if (half >= 3) net.henrysmod.gui.Ui.rrad(c, sx - half / 2, sy - half / 2, half, half, half / 2, argb(0xFFFFFFFF, a * 0.6f));
 				}
 			}
 		}
@@ -421,37 +475,36 @@ public final class Fx {
 		c.burst(CRIT, c.n(20), 0.35);
 	}
 
-	/** Saubere, weiße Druckwelle am Boden. */
-	private static void shockEffect(Ctx c) {
-		Style ring = st(0xFFFFFFFF, 0.11f, 6, 0f, 0);
-		Style soft = st(0x66FFFFFF, 0.22f, 6, 0f, 0);
-		for (int t = 0; t < 12; t++) {
-			final int tt = t;
-			c.later(t, () -> {
-				double r = 0.5 + tt * 0.36;
-				int n = 36 + tt * 8;
-				for (int i = 0; i < n; i++) {
-					double ang = Math.PI * 2 * i / n;
-					double x = c.x + Math.cos(ang) * r, z = c.z + Math.sin(ang) * r;
-					c.p(ring, x, c.y + 0.06, z, 0, 0, 0);
-					if (i % 2 == 0) c.p(soft, x, c.y + 0.06, z, 0, 0, 0);
-				}
-			});
-		}
+	private static void ring(double x, double y, double z, double maxR, int life, int color, float thick) {
+		Ring r = new Ring();
+		r.x = x;
+		r.y = y;
+		r.z = z;
+		r.maxR = maxR;
+		r.life = life;
+		r.color = color;
+		r.thick = thick;
+		RINGS.add(r);
 	}
 
-	/** Blitz wie in Minecraft: grelle weiß-blaue Zickzack-Linie von oben, mit Ästen. Kein Sound. */
+	/** Schallwelle: zwei glatte, weiße Ringe, die über den Boden laufen. */
+	private static void shockEffect(Ctx c) {
+		ring(c.x, c.y + 0.05, c.z, 4.6, 14, 0xFFFFFFFF, 2f);
+		c.later(3, () -> ring(c.x, c.y + 0.05, c.z, 3.2, 12, 0xCCFFFFFF, 1.5f));
+		c.later(6, () -> ring(c.x, c.y + 0.05, c.z, 2.0, 10, 0x99FFFFFF, 1f));
+	}
+
+	/** Echter Minecraft-Blitz (nur Optik, kein Schaden, Ton stumm). */
 	private static void boltEffect(Ctx c) {
-		Style core = st(0xFFFFFFFF, 0.14f, 9, 0f, 0);
-		Style mid = st(0xCCD8D8FF, 0.30f, 9, 0f, 0);
-		Style glow = st(0x55A0A0FF, 0.62f, 9, 0f, 0);
-		bolt(c, c.x, c.y + 26, c.z, c.x, c.y, c.z, core, mid, glow, 0.8, 1);
-		for (int b = 0; b < 3; b++) {
-			double yy = c.y + 4 + R.nextDouble() * 18;
-			double bx = c.x + (R.nextDouble() - 0.5) * 2, bz = c.z + (R.nextDouble() - 0.5) * 2;
-			bolt(c, bx, yy, bz, bx + (R.nextDouble() - 0.5) * 6, yy - 5 - R.nextDouble() * 5, bz + (R.nextDouble() - 0.5) * 6, core, mid, glow, 0.5, 0);
-		}
-		c.ring(glow, 0.6, 14, 0.1, 0.18, 0.0);
+		MinecraftClient mc = MinecraftClient.getInstance();
+		net.minecraft.client.world.ClientWorld w = mc.world;
+		if (w == null) return;
+		SoundMixer.muteBoltUntil = Util.getMeasuringTimeMs() + 3000;
+		net.minecraft.entity.LightningEntity bolt = new net.minecraft.entity.LightningEntity(net.minecraft.entity.EntityType.LIGHTNING_BOLT, w);
+		bolt.refreshPositionAfterTeleport(c.x, c.y, c.z);
+		bolt.setCosmetic(true);
+		w.addEntity(bolt);
+		ring(c.x, c.y + 0.05, c.z, 2.5, 10, 0xFFCFE0FF, 1.5f);
 	}
 
 	private static void bolt(Ctx c, double x0, double y0, double z0, double x1, double y1, double z1, Style core, Style mid, Style glow, double jitter, int end) {

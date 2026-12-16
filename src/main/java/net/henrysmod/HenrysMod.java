@@ -52,6 +52,7 @@ public class HenrysMod implements ClientModInitializer {
 	private static int pvX, pvY, pvW, pvH, pvGrabX, pvGrabY;
 	private static boolean pvShown, pvDrag;
 	private static boolean ipDrag;
+	private static long lastAuto;
 	private static int ipGrabX, ipGrabY;
 
 	public static boolean leftDown(MinecraftClient mc) {
@@ -83,6 +84,13 @@ public class HenrysMod implements ClientModInitializer {
 			Giveaway.tick();
 			Fx.tick();
 			hitFallback(mc);
+			Config cfg = Config.get();
+			long now = Util.getMeasuringTimeMs();
+			if (cfg.ipAuto && InvSeePlus.visible() && !InvSeePlus.who().isEmpty() && mc.currentScreen == null
+				&& now - lastAuto > cfg.ipInterval * 1000L) {
+				lastAuto = now;
+				refresh(mc);
+			}
 		});
 
 		AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
@@ -102,6 +110,16 @@ public class HenrysMod implements ClientModInitializer {
 			GiveawayHud.render(ctx, false);
 		});
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "invseeplus"), (ctx, tick) -> InvSeePlus.render(ctx));
+		HudElementRegistry.addLast(Identifier.of("henrysmod", "locks"), (ctx, tick) -> {
+			MinecraftClient mc = MinecraftClient.getInstance();
+			Config cfg = Config.get();
+			if (!Config.on("lock") || !cfg.lockHotbar || mc.player == null || cfg.lockedItems.isEmpty()) return;
+			int w = ctx.getScaledWindowWidth(), h = ctx.getScaledWindowHeight();
+			PlayerInventory inv = mc.player.getInventory();
+			for (int i = 0; i < 9; i++) {
+				if (Config.isLocked(inv.getStack(i))) Ui.lockScaled(ctx, w / 2 - 81 + i * 20, h - 20, cfg.lockScale * 0.8f);
+			}
+		});
 		HudElementRegistry.replaceElement(VanillaHudElements.HOTBAR, original -> (ctx, tick) -> {
 			Config cfg = Config.get();
 			if (Config.on("rounded") && cfg.roundHotbar && cfg.roundRadius >= 0.5f) RoundedUi.hotbar(ctx);
@@ -114,6 +132,7 @@ public class HenrysMod implements ClientModInitializer {
 			if (p.length < 2) return;
 			String cmd = p[0].toLowerCase();
 			if (cmd.equals("invsee") || cmd.equals("invsee+") || cmd.equals("invc")) {
+				if (pendingKind.equals("refresh") && p[1].equalsIgnoreCase(pendingInvSee)) return;
 				pendingKind = "invsee";
 			} else if (cmd.equals("ecsee")) {
 				pendingKind = "ec";
@@ -142,6 +161,10 @@ public class HenrysMod implements ClientModInitializer {
 					double my = client.mouse.getScaledY(client.getWindow());
 					if (InvSeePlus.overClose(mx, my)) {
 						InvSeePlus.close();
+						return false;
+					}
+					if (InvSeePlus.overRefresh(mx, my)) {
+						refresh(client);
 						return false;
 					}
 					if (InvSeePlus.overPlus(mx, my)) {
@@ -184,6 +207,8 @@ public class HenrysMod implements ClientModInitializer {
 							Config.get().ipY = my - ipGrabY;
 						}
 					}
+					net.minecraft.item.ItemStack armor = InvSeePlus.hoverStack(mx, my);
+					if (!armor.isEmpty()) ctx.drawItemTooltip(client.textRenderer, armor, mx, my);
 					if (Giveaway.active && Config.get().gaHud && GiveawayHud.overIcon(mx, my)) {
 						ctx.drawItemTooltip(client.textRenderer, Giveaway.prize(), mx, my);
 					}
@@ -198,7 +223,7 @@ public class HenrysMod implements ClientModInitializer {
 					PlayerInventory inv = client.player.getInventory();
 					for (Slot s : hs.getScreenHandler().slots) {
 						if (s.inventory == inv && Config.isLocked(s.getStack())) {
-							Ui.lock(ctx, acc.henrys$getX() + s.x + 7, acc.henrys$getY() + s.y - 1);
+							Ui.lockScaled(ctx, acc.henrys$getX() + s.x + 7, acc.henrys$getY() + s.y - 1, cfg.lockScale);
 						}
 					}
 				});
@@ -238,7 +263,13 @@ public class HenrysMod implements ClientModInitializer {
 				pendingInvSee = null;
 				final int[] counter = {0};
 				ScreenEvents.afterTick(screen).register(s -> {
-					if (counter[0]++ % 10 == 1) captureInvSee(client, hs2, who, kind);
+					int n = counter[0]++;
+					if (kind.equals("refresh")) {
+						if (n == 4) {
+							captureInvSee(client, hs2, who, "invsee");
+							client.execute(() -> client.setScreen(null));
+						}
+					} else if (n % 10 == 1) captureInvSee(client, hs2, who, kind);
 				});
 				if (kind.equals("ec")) {
 					ScreenEvents.remove(screen).register(s -> client.execute(() -> client.setScreen(new TrackerScreen(null))));
@@ -246,6 +277,16 @@ public class HenrysMod implements ClientModInitializer {
 				pendingKind = "invsee";
 			}
 		});
+	}
+
+	/** INVSEE+ aktualisieren: /invsee erneut senden, Inhalt lesen, Fenster gleich wieder schließen. */
+	private static void refresh(MinecraftClient mc) {
+		String who = InvSeePlus.who();
+		if (who.isEmpty() || mc.player == null) return;
+		pendingKind = "refresh";
+		pendingInvSee = who;
+		pendingMs = Util.getMeasuringTimeMs();
+		mc.player.networkHandler.sendChatCommand("invsee " + who);
 	}
 
 	private static void drawPreview(DrawContext ctx, InventoryScreen inv, MinecraftClient mc, int mouseX, int mouseY) {

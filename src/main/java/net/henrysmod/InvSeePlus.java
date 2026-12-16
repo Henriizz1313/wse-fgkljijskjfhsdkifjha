@@ -80,6 +80,7 @@ public final class InvSeePlus {
 		Ui.rr(c, -1, -1, w0 + 2, h0 + 2, Ui.alpha(accent, 0x99));
 		Ui.rr(c, 0, 0, w0, h0, 0xE60E0E16);
 		c.drawTextWithShadow(tr, "INVSEE+  " + who, 5, 4, accent);
+		c.drawTextWithShadow(tr, "↻", w0 - 48, 4, 0xFF9CFFB0);
 		c.drawTextWithShadow(tr, "−", w0 - 34, 4, 0xFFDDDDEE);
 		c.drawTextWithShadow(tr, "+", w0 - 22, 4, 0xFFDDDDEE);
 		c.drawTextWithShadow(tr, "×", w0 - 10, 4, 0xFFFF6B6B);
@@ -135,7 +136,28 @@ public final class InvSeePlus {
 		if (!visible()) return false;
 		float s = sc();
 		double lx = (mx - wx) / s, ly = (my - wy) / s;
-		return ly >= 0 && ly < 14 && lx >= 0 && lx < ww / s - 38;
+		return ly >= 0 && ly < 14 && lx >= 0 && lx < ww / s - 52;
+	}
+
+	public static boolean overRefresh(double mx, double my) {
+		return titleZone(mx, my, 52, 14);
+	}
+
+	public static String who() {
+		return who;
+	}
+
+	/** Rüstungsteil unter der Maus (für den Verzauberungs-Tooltip). */
+	public static ItemStack hoverStack(double mx, double my) {
+		if (!visible()) return ItemStack.EMPTY;
+		float s = sc();
+		double lx = (mx - wx) / s, ly = (my - wy) / s;
+		int y = 16 + ROWS.size() * 20;
+		for (int k = 0; k < 4; k++) {
+			int ax = 12 + k * 40;
+			if (lx >= ax && lx < ax + 16 && ly >= y + 2 && ly < y + 18) return ARMOR[k];
+		}
+		return ItemStack.EMPTY;
 	}
 
 	public static void scaleBy(float d) {

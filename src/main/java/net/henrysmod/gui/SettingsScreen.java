@@ -1,0 +1,45 @@
+package net.henrysmod.gui;
+
+import net.henrysmod.Config;
+import net.henrysmod.Lang;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+
+public class SettingsScreen extends BaseScreen {
+	private float applied;
+
+	public SettingsScreen(Screen parent) {
+		super("Einstellungen", parent);
+		ph = 230;
+	}
+
+	@Override
+	protected void setup() {
+		applied = cfg.uiScale;
+	}
+
+	@Override
+	protected void onScroll(double v) {
+		cfg.uiScale = Math.max(0.5f, Math.min(1.5f, Math.round((cfg.uiScale + (float) Math.signum(v) * 0.05f) * 20f) / 20f));
+		Config.save();
+		client.setScreen(new SettingsScreen(parent));
+	}
+
+	@Override
+	protected void draw(DrawContext c, float delta) {
+		header(c, "Einstellungen");
+		slider(c, "ui", px + 30, py + 50, pw - 60, "Größe der Mod", 0.5f, 1.5f, cfg.uiScale, v -> cfg.uiScale = v, Screens::pctF);
+		text(c, "Mit dem Regler oder dem Mausrad einstellen", px + 30, py + 78, 0xFF777788);
+		btn(c, px + 30, py + 104, pw - 60, 24, "Design", () -> client.setScreen(new ThemeScreen(this)));
+		btn(c, px + 30, py + 134, pw - 60, 24, "Sprache: " + langName(), () -> client.setScreen(new LanguageScreen(this)));
+		if (dragId == null && Math.abs(cfg.uiScale - applied) > 0.001f) {
+			Config.save();
+			client.setScreen(new SettingsScreen(parent));
+		}
+	}
+
+	private String langName() {
+		for (int i = 0; i < Lang.CODES.length; i++) if (Lang.CODES[i].equals(cfg.lang)) return Lang.NAMES[i];
+		return "Deutsch";
+	}
+}

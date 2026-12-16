@@ -46,6 +46,7 @@ public final class SoundMixer {
 	private static final Set<String> TOTEM_IDS = Set.of("item.totem.use");
 
 	public static boolean busy;
+	public static long muteBoltUntil;
 	private static final java.util.Set<Object> SEEN =
 		java.util.Collections.newSetFromMap(java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>()));
 
@@ -202,8 +203,10 @@ public final class SoundMixer {
 
 	/** Wird vom Mixin gefragt: soll dieser Vanilla-Sound stumm sein? */
 	public static boolean muted(Identifier id) {
-		if (id == null || busy || !Config.on("sound")) return false;
+		if (id == null || busy) return false;
 		String p = id.getPath();
+		if (p.startsWith("entity.lightning_bolt.") && net.minecraft.util.Util.getMeasuringTimeMs() < muteBoltUntil) return true;
+		if (!Config.on("sound")) return false;
 		if (p.equals("entity.generic.explode")) return custom("crystal");
 		if (p.startsWith("block.") && p.endsWith(".place")) return custom("place");
 		if (MACE_IDS.contains(p)) return custom("mace");

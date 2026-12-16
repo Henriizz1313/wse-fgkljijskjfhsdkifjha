@@ -58,6 +58,15 @@ public final class Ui {
 		outline(c, x - 1, y - 1, w + 2, h + 2, alpha(accent, 0xFF));
 	}
 
+	/** Schloss mit einstellbarer Größe (Mitte oben rechts verankert). */
+	public static void lockScaled(DrawContext c, int x, int y, float scale) {
+		c.getMatrices().pushMatrix();
+		c.getMatrices().translate(x + 9, y);
+		c.getMatrices().scale(scale, scale);
+		lock(c, -9, 0);
+		c.getMatrices().popMatrix();
+	}
+
 	/** Schloss (9x12 Pixel): rotes Gehäuse mit Glanz, silberner Bügel. */
 	public static void lock(DrawContext c, int x, int y) {
 		int light = 0xFFEEF1F6, mid = 0xFFB9C0CB, dark = 0xFF7B8390;

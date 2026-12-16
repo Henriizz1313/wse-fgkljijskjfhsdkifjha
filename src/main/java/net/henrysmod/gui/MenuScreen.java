@@ -16,7 +16,7 @@ public class MenuScreen extends BaseScreen {
 	private record Mod(String id, String l1, String l2, Item icon, int kind, Supplier<Screen> open) {}
 
 	private final List<Mod> mods = List.of(
-		new Mod("lock", "Drop", "Protection", null, 0, () -> new ItemPickerScreen(null, ItemPickerScreen.Mode.LOCK)),
+		new Mod("lock", "Drop", "Protection", null, 0, () -> new DropProtectionScreen(null)),
 		new Mod("loot", "Dropped", "Loot", Items.DIAMOND, 0, () -> new DroppedLootScreen(null)),
 		new Mod("effects", "Effects", null, Items.NETHER_STAR, 0, () -> new EffectsScreen(null)),
 		new Mod("hand", "Handheld", "Items Size", Items.DIAMOND_SWORD, 0, () -> new HandheldScreen(null)),
@@ -29,7 +29,8 @@ public class MenuScreen extends BaseScreen {
 		new Mod("rounded", "Rounded", "UI", Items.PAINTING, 0, () -> new RoundedScreen(null)),
 		new Mod("sound", "Sound", "Mixer", Items.JUKEBOX, 0, () -> new SoundMixerScreen(null)),
 		new Mod("tracker", "Player", "Tracker", Items.PLAYER_HEAD, 0, () -> new TrackerScreen(null)),
-		new Mod("invseeplus", "INVSEE+", "Info-Fenster", Items.SPYGLASS, 0, () -> new ItemPickerScreen(null, ItemPickerScreen.Mode.INVSEE))
+		new Mod("invseeplus", "INVSEE+", "Info-Fenster", Items.SPYGLASS, 0, () -> new ItemPickerScreen(null, ItemPickerScreen.Mode.INVSEE)),
+		new Mod("textures", "Texturen", null, Items.GRASS_BLOCK, 0, () -> new TexturesScreen(null))
 	);
 	private int rowOffset;
 	private static final int COLS = 4, VIS_ROWS = 2;
@@ -37,7 +38,7 @@ public class MenuScreen extends BaseScreen {
 	public MenuScreen() {
 		super("Henriizz Mod", null);
 		pw = 460;
-		ph = 290;
+		ph = 250;
 	}
 
 	@Override
@@ -76,6 +77,7 @@ public class MenuScreen extends BaseScreen {
 		text(c, "Henriizz", cxs + textRenderer.getWidth(cr), py + 46, cfg.accent());
 
 		btn(c, px + pw - 30, py + 10, 20, 20, "×", () -> client.setScreen(null));
+		btn(c, px + 10, py + 10, 20, 20, "⚙", () -> client.setScreen(new SettingsScreen(this)));
 
 		int tw = 104, th2 = 58, gap = 8;
 		int x0 = px + (pw - (COLS * tw + (COLS - 1) * gap)) / 2;
@@ -109,16 +111,7 @@ public class MenuScreen extends BaseScreen {
 		}
 		centered(c, "Linksklick = an/aus · Rechtsklick = Einstellungen · Mausrad = mehr Module", px + pw / 2, y0 + VIS_ROWS * (th2 + 6) + 2, 0xFF8888A0);
 
-		int by = py + ph - 44;
-		btn(c, px + 40, by, 170, 20, "Scale  " + pct(cfg.uiScale), () -> {
-			int idx = 0;
-			for (int i = 0; i < Config.UI_SCALES.length; i++) if (Math.abs(Config.UI_SCALES[i] - cfg.uiScale) < 0.01f) idx = i;
-			cfg.uiScale = Config.UI_SCALES[(idx + 1) % Config.UI_SCALES.length];
-			Config.save();
-			client.setScreen(new MenuScreen());
-		});
-		btn(c, px + pw - 210, by, 170, 20, "Design  " + th.name(), () -> client.setScreen(new ThemeScreen(this)));
-		centered(c, "Henriizz Mod · v1.2.0", px + pw / 2, py + ph - 16, 0xFF8888A0);
+		centered(c, "Henriizz Mod · v1.3.0", px + pw / 2, py + ph - 16, 0xFF8888A0);
 	}
 
 	/** Untermenüs sollen mit „Zurück“ wieder hier landen. */

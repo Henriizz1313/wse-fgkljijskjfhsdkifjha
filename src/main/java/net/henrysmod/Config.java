@@ -21,6 +21,13 @@ public class Config {
 	public boolean enabled = true;
 	public Map<String, Boolean> modules = new HashMap<>();
 	public boolean cleanAll = true;
+	public String lang = "de";
+	public Map<String, String> mix = new HashMap<>();
+	public Set<String> customs = new LinkedHashSet<>();
+	public float lockScale = 1.0f;
+	public boolean lockHotbar = true;
+	public boolean ipAuto = false;
+	public int ipInterval = 30;
 	public Set<String> ipItems = new LinkedHashSet<>(List.of("minecraft:totem_of_undying", "minecraft:end_crystal", "minecraft:enchanted_golden_apple",
 		"minecraft:golden_apple", "minecraft:ender_pearl", "minecraft:experience_bottle", "minecraft:cobweb", "minecraft:obsidian",
 		"minecraft:potion", "minecraft:firework_rocket", "minecraft:elytra"));
@@ -108,6 +115,9 @@ public class Config {
 		if (instance.sounds == null) instance.sounds = new HashMap<>();
 		if (instance.gaRegex == null || instance.gaRegex.isEmpty() || instance.gaRegex.contains("hat dir|sent you")) instance.gaRegex = new Config().gaRegex;
 		if (instance.modules == null) instance.modules = new HashMap<>();
+		if (instance.mix == null) instance.mix = new HashMap<>();
+		if (instance.customs == null) instance.customs = new LinkedHashSet<>();
+		if (instance.lang == null) instance.lang = "de";
 		if (instance.ipItems == null) instance.ipItems = new LinkedHashSet<>();
 	}
 

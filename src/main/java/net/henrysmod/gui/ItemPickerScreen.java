@@ -14,7 +14,7 @@ import java.util.Locale;
 
 /** Item-Auswahl mit Suchleiste. LOCK = Drop Protection, SCALE = Größe am Boden. */
 public class ItemPickerScreen extends BaseScreen {
-	public enum Mode { LOCK, SCALE, CLEAN, INVSEE }
+	public enum Mode { LOCK, SCALE, CLEAN, INVSEE, PIXEL }
 
 	private static final int COLS = 19, ROWS = 8, CELL = 22;
 	private static List<Item> ALL;
@@ -24,6 +24,8 @@ public class ItemPickerScreen extends BaseScreen {
 	private List<Item> shown = new ArrayList<>();
 	private int scroll;
 	private Item selected;
+	private boolean popup;
+	private String note = "";
 	private String lastQuery = "";
 
 	public ItemPickerScreen(Screen parent, Mode mode) {
@@ -38,6 +40,7 @@ public class ItemPickerScreen extends BaseScreen {
 			case LOCK -> "Drop Protection";
 			case CLEAN -> "Clean Hit";
 			case INVSEE -> "INVSEE+ Anzeige";
+			case PIXEL -> "Selber pixeln";
 			default -> "Dropped Item Scale";
 		};
 	}
@@ -107,13 +110,15 @@ public class ItemPickerScreen extends BaseScreen {
 				if (mode == Mode.SCALE && cfg.lootScale.containsKey(id)) c.fill(cx + 1, cy + 1, cx + 4, cy + 4, cfg.accent());
 				if (hv) hover = it;
 				final Item f = it;
-				add(cx, cy, CELL - 1, CELL - 1, () -> pick(f));
+				if (!popup) add(cx, cy, CELL - 1, CELL - 1, () -> pick(f));
 			}
 		}
 
 		int iy = gy + ROWS * CELL + 6;
 		if (hover != null) {
 			centered(c, hover.getName().getString(), px + pw / 2, iy, 0xFFFFFFFF);
+		} else if (mode == Mode.PIXEL) {
+			centered(c, note.isEmpty() ? "Wähle ein Item, dessen Textur du selbst pixeln willst" : note, px + pw / 2, iy, 0xFF9999AA);
 		} else if (mode == Mode.INVSEE) {
 			centered(c, "Diese Items werden im INVSEE+ Fenster aufgelistet · Aktiv: " + cfg.ipItems.size(), px + pw / 2, iy, 0xFF9999AA);
 		} else if (mode == Mode.CLEAN) {
@@ -128,19 +133,41 @@ public class ItemPickerScreen extends BaseScreen {
 			toggle(c, px + pw / 2 - 100, iy + 16, 200, 18, "Alle Items", cfg.cleanAll, () -> cfg.cleanAll = !cfg.cleanAll);
 		}
 		if (mode == Mode.SCALE) {
-			int sy = iy + 16;
-			slider(c, "all", px + 14, sy, 206, "Alle Items", 0.25f, 3.0f, cfg.lootScaleAll,
+			slider(c, "all", px + pw / 2 - 103, iy + 16, 206, "Alle Items", 0.25f, 3.0f, cfg.lootScaleAll,
 				v -> cfg.lootScaleAll = v, Screens::pctF);
-			if (selected != null) {
-				String id = idOf(selected);
-				float cur = cfg.lootScaleFor(id);
-				slider(c, "sel", px + 240, sy, 150, selected.getName().getString(), 0.25f, 3.0f, cur,
-					v -> cfg.lootScale.put(id, v), Screens::pctF);
-				btn(c, px + 396, sy + 8, 50, 16, "Reset", () -> cfg.lootScale.remove(id));
-			} else {
-				text(c, "Kein Item gewählt", px + 240, sy + 4, 0xFF777788);
-			}
 		}
+		if (mode == Mode.INVSEE) {
+			toggle(c, px + 20, iy + 18, 200, 18, "Auto-Aktualisierung", cfg.ipAuto, () -> cfg.ipAuto = !cfg.ipAuto);
+			slider(c, "ipi", px + 240, iy + 14, 200, "Alle … Sekunden", 10f, 120f, cfg.ipInterval,
+				v -> cfg.ipInterval = Math.round(v), v -> Math.round(v) + " s");
+		}
+		if (popup && selected != null) drawPopup(c);
+	}
+
+	/** Kleines Fenster: Größe eines Items am Boden mit Vorschau. */
+	private void drawPopup(DrawContext c) {
+		int w = 300, h = 170, x = px + (pw - w) / 2, y = py + 70;
+		Ui.rr(c, x - 2, y - 2, w + 4, h + 4, cfg.accent());
+		Ui.rr(c, x, y, w, h, 0xF6101018);
+		add(x, y, w, h, () -> {
+		});
+		String id = idOf(selected);
+		text(c, selected.getName().getString(), x + 12, y + 10, 0xFFFFFFFF);
+		float cur = cfg.lootScaleFor(id);
+		slider(c, "sel", x + 12, y + 34, 150, "Größe am Boden", 0.25f, 3.0f, cur, v -> cfg.lootScale.put(id, v), Screens::pctF);
+		btn(c, x + 12, y + 70, 150, 18, "Zurücksetzen", () -> cfg.lootScale.remove(id));
+		btn(c, x + 12, y + h - 30, 150, 20, "Fertig", () -> popup = false);
+		// Vorschau: Item auf dem Boden
+		int bx = x + 176, by = y + 12, bw = 112, bh = h - 24;
+		Ui.rr(c, bx, by, bw, bh, 0xCC1A1A24);
+		int ground = by + bh - 24;
+		c.fill(bx + 8, ground, bx + bw - 8, ground + 4, 0xFF3A2E22);
+		float sc = 2.2f * cur;
+		c.getMatrices().pushMatrix();
+		c.getMatrices().translate(bx + bw / 2f, ground - 8f * sc);
+		c.getMatrices().scale(sc, sc);
+		c.drawItem(selected.getDefaultStack(), -8, -8);
+		c.getMatrices().popMatrix();
 	}
 
 	private void pick(Item it) {
@@ -153,8 +180,16 @@ public class ItemPickerScreen extends BaseScreen {
 		} else if (mode == Mode.CLEAN) {
 			String id = idOf(it);
 			if (!cfg.cleanHit.remove(id)) cfg.cleanHit.add(id);
+		} else if (mode == Mode.PIXEL) {
+			String id = idOf(it);
+			String p = id.substring(id.indexOf(':') + 1);
+			String path = net.henrysmod.Textures.exists("item/" + p) ? "item/" + p
+				: net.henrysmod.Textures.exists("block/" + p) ? "block/" + p : null;
+			if (path == null) note = "Für dieses Item wurde keine einfache Textur gefunden.";
+			else client.setScreen(new PixelEditorScreen(this, path));
 		} else {
 			selected = it;
+			popup = true;
 		}
 	}
 }

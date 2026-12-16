@@ -1,0 +1,268 @@
+package net.henrysmod;
+
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.resource.Resource;
+import net.minecraft.resource.ResourceManager;
+import net.minecraft.resource.ResourcePackManager;
+import net.minecraft.util.Identifier;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+
+/** Liest die Texturen aller geladenen Resource Packs und baut daraus das Pack "Henriizz Mix". */
+public final class Textures {
+	public record Cat(String name, String... paths) {}
+
+	public record Variant(String packId, String label) {}
+
+	public static final String MIX_NAME = "Henriizz Mix";
+	public static final String MIX_ID = "file/" + MIX_NAME;
+
+	private static String[] ex(String pattern, String... mats) {
+		String[] out = new String[mats.length];
+		for (int i = 0; i < mats.length; i++) out[i] = pattern.replace("%", mats[i]);
+		return out;
+	}
+
+	private static final String[] TOOLS = {"diamond", "netherite", "iron", "golden", "stone", "wooden", "copper"};
+	private static final String[] ARMOR = {"diamond", "netherite", "iron", "golden", "chainmail", "leather", "copper"};
+
+	public static final Cat[] CATS = {
+		new Cat("End Crystal", "entity/end_crystal/end_crystal", "item/end_crystal"),
+		new Cat("Obsidian", "block/obsidian"),
+		new Cat("Respawn Anchor", "block/respawn_anchor_top", "block/respawn_anchor_top_off", "block/respawn_anchor_bottom",
+			"block/respawn_anchor_side0", "block/respawn_anchor_side1", "block/respawn_anchor_side2", "block/respawn_anchor_side3", "block/respawn_anchor_side4"),
+		new Cat("Glowstone", "block/glowstone"),
+		new Cat("TNT", "block/tnt_side", "block/tnt_top", "block/tnt_bottom"),
+		new Cat("Minecart", "item/minecart", "entity/minecart"),
+		new Cat("Mace", "item/mace"),
+		new Cat("Wind Charge", "item/wind_charge"),
+		new Cat("Breeze Rod", "item/breeze_rod"),
+		new Cat("Sword", ex("item/%_sword", TOOLS)),
+		new Cat("Axe", ex("item/%_axe", TOOLS)),
+		new Cat("Spear", ex("item/%_spear", TOOLS)),
+		new Cat("Pickaxe", ex("item/%_pickaxe", TOOLS)),
+		new Cat("Shovel", ex("item/%_shovel", TOOLS)),
+		new Cat("Helmet", ex("item/%_helmet", ARMOR)),
+		new Cat("Chestplate", ex("item/%_chestplate", ARMOR)),
+		new Cat("Leggings", ex("item/%_leggings", ARMOR)),
+		new Cat("Boots", ex("item/%_boots", ARMOR)),
+		new Cat("Elytra", "item/elytra", "entity/equipment/wings/elytra"),
+		new Cat("Shield", "entity/shield/shield_base_nopattern", "entity/shield/shield_base"),
+		new Cat("Bow", "item/bow", "item/bow_pulling_0", "item/bow_pulling_1", "item/bow_pulling_2"),
+		new Cat("Arrows", "item/arrow", "item/spectral_arrow", "entity/projectiles/arrow"),
+		new Cat("Crossbow", "item/crossbow_standby", "item/crossbow_pulling_0", "item/crossbow_pulling_1", "item/crossbow_pulling_2", "item/crossbow_arrow", "item/crossbow_firework"),
+		new Cat("Trident", "item/trident", "entity/trident"),
+		new Cat("Totem", "item/totem_of_undying"),
+		new Cat("Golden Apple", "item/golden_apple"),
+		new Cat("Ench. Golden Apple", "item/enchanted_golden_apple", "item/golden_apple"),
+		new Cat("Ender Pearl", "item/ender_pearl"),
+		new Cat("Potions", "item/potion", "item/splash_potion", "item/lingering_potion", "item/glass_bottle"),
+		new Cat("XP Bottle", "item/experience_bottle"),
+		new Cat("Cobweb", "block/cobweb"),
+		new Cat("Fire", "block/fire_0", "block/fire_1"),
+		new Cat("Inventory", "gui/container/inventory"),
+		new Cat("Hotbar", "gui/sprites/hud/hotbar", "gui/sprites/hud/hotbar_selection", "gui/sprites/hud/heart/full", "gui/sprites/hud/heart/container",
+			"gui/sprites/hud/food_full", "gui/sprites/hud/food_empty"),
+		new Cat("Particles", "particle/flame", "particle/soul_fire_flame", "particle/heart", "particle/critical_hit", "particle/enchanted_hit"),
+		new Cat("Effects", "misc/enchanted_glint_item", "misc/enchanted_glint_entity"),
+	};
+
+	private static final Map<String, BufferedImage> CACHE = new HashMap<>();
+	private static final BufferedImage MISSING = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+
+	private static ResourceManager rm() {
+		return MinecraftClient.getInstance().getResourceManager();
+	}
+
+	private static Identifier id(String path) {
+		return Identifier.of("minecraft", "textures/" + path + ".png");
+	}
+
+	public static Path customDir() {
+		return FabricLoader.getInstance().getConfigDir().resolve("henrysmod").resolve("custom");
+	}
+
+	public static Path customFile(String path) {
+		return customDir().resolve(path.replace('/', '_') + ".png");
+	}
+
+	public static String label(String packId) {
+		if (packId.equals("vanilla")) return "Minecraft (Original)";
+		if (packId.equals("custom")) return "Meine eigene Textur";
+		String n = packId.startsWith("file/") ? packId.substring(5) : packId;
+		if (n.toLowerCase().endsWith(".zip")) n = n.substring(0, n.length() - 4);
+		return n;
+	}
+
+	/** Alle Packs, die die Haupt-Textur der Kategorie liefern. */
+	public static List<Variant> variants(Cat c) {
+		List<Variant> out = new ArrayList<>();
+		try {
+			for (Resource r : rm().getAllResources(id(c.paths()[0]))) {
+				String p = r.getPackId();
+				if (p.equals(MIX_ID) || p.equals("fabric") || p.startsWith("fabric-")) continue;
+				boolean dup = false;
+				for (Variant v : out) if (v.packId().equals(p)) dup = true;
+				if (!dup) out.add(new Variant(p, label(p)));
+			}
+		} catch (Exception ignored) {
+		}
+		if (Config.get().customs.contains(c.paths()[0]) && Files.exists(customFile(c.paths()[0]))) out.add(new Variant("custom", label("custom")));
+		return out;
+	}
+
+	public static BufferedImage image(String packId, String path) {
+		String key = packId + "|" + path;
+		BufferedImage img = CACHE.get(key);
+		if (img != null) return img == MISSING ? null : img;
+		img = MISSING;
+		try {
+			if (packId.equals("custom")) {
+				Path f = customFile(path);
+				if (Files.exists(f)) img = ImageIO.read(f.toFile());
+			} else {
+				for (Resource r : rm().getAllResources(id(path))) {
+					if (r.getPackId().equals(packId)) {
+						try (InputStream in = r.getInputStream()) {
+							img = ImageIO.read(in);
+						}
+					}
+				}
+			}
+		} catch (Exception ignored) {
+		}
+		if (img == null) img = MISSING;
+		CACHE.put(key, img);
+		return img == MISSING ? null : img;
+	}
+
+	/** Die Textur, die gerade im Spiel aktiv ist (oberstes Pack). */
+	public static BufferedImage effective(String path) {
+		try {
+			List<Resource> rs = rm().getAllResources(id(path));
+			if (!rs.isEmpty()) {
+				try (InputStream in = rs.get(rs.size() - 1).getInputStream()) {
+					return ImageIO.read(in);
+				}
+			}
+		} catch (Exception ignored) {
+		}
+		return null;
+	}
+
+	public static boolean exists(String path) {
+		try {
+			return !rm().getAllResources(id(path)).isEmpty();
+		} catch (Exception e) {
+			return false;
+		}
+	}
+
+	/** Zeichnet ein Bild (nur das erste Bild bei Animationen) als Pixel-Raster, höchstens 32x32 Zellen. */
+	public static void draw(DrawContext c, BufferedImage img, int x, int y, int size) {
+		if (img == null) {
+			c.fill(x, y, x + size, y + size, 0x33FFFFFF);
+			return;
+		}
+		int w = img.getWidth();
+		int fw = Math.min(w, img.getHeight() >= w ? w : img.getHeight());
+		int n = Math.min(32, fw);
+		float cell = size / (float) n;
+		int step = Math.max(1, fw / n);
+		for (int j = 0; j < n; j++) {
+			for (int i = 0; i < n; i++) {
+				int argb = img.getRGB(Math.min(w - 1, i * step), Math.min(img.getHeight() - 1, j * step));
+				if ((argb >>> 24) < 16) continue;
+				int x0 = x + Math.round(i * cell), y0 = y + Math.round(j * cell);
+				int x1 = x + Math.round((i + 1) * cell), y1 = y + Math.round((j + 1) * cell);
+				c.fill(x0, y0, Math.max(x1, x0 + 1), Math.max(y1, y0 + 1), argb | 0xFF000000);
+			}
+		}
+	}
+
+	private static void copy(String packId, String path, Path root) throws Exception {
+		Path out = root.resolve("assets/minecraft/textures/" + path + ".png");
+		if (packId.equals("custom")) {
+			Path f = customFile(path);
+			if (Files.exists(f)) {
+				Files.createDirectories(out.getParent());
+				Files.copy(f, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			}
+			return;
+		}
+		for (Resource r : rm().getAllResources(id(path))) {
+			if (!r.getPackId().equals(packId)) continue;
+			Files.createDirectories(out.getParent());
+			try (InputStream in = r.getInputStream()) {
+				Files.write(out, in.readAllBytes());
+			}
+		}
+		for (Resource r : rm().getAllResources(Identifier.of("minecraft", "textures/" + path + ".png.mcmeta"))) {
+			if (!r.getPackId().equals(packId)) continue;
+			try (InputStream in = r.getInputStream()) {
+				Files.write(root.resolve("assets/minecraft/textures/" + path + ".png.mcmeta"), in.readAllBytes());
+			}
+		}
+	}
+
+	/** Schreibt das Pack "Henriizz Mix" in den resourcepacks-Ordner. */
+	public static void build() throws Exception {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		Path root = mc.getResourcePackDir().resolve(MIX_NAME);
+		if (Files.exists(root)) {
+			try (Stream<Path> st = Files.walk(root)) {
+				st.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
+			}
+		}
+		Files.createDirectories(root);
+		Files.writeString(root.resolve("pack.mcmeta"),
+			"{\"pack\":{\"description\":\"Henriizz Mix\",\"pack_format\":75,\"min_format\":34,\"max_format\":99}}");
+		Config cfg = Config.get();
+		for (Cat cat : CATS) {
+			String pack = cfg.mix.get(cat.name());
+			if (pack == null || pack.isEmpty()) continue;
+			for (String p : cat.paths()) copy(pack, p, root);
+		}
+		for (String p : cfg.customs) {
+			Path f = customFile(p);
+			if (!Files.exists(f)) continue;
+			boolean covered = false;
+			for (Cat cat : CATS) if (cfg.mix.get(cat.name()) != null && java.util.Arrays.asList(cat.paths()).contains(p)) covered = true;
+			if (!covered || "custom".equals(cfg.mix.get(catOf(p)))) copy("custom", p, root);
+		}
+		CACHE.clear();
+	}
+
+	private static String catOf(String path) {
+		for (Cat c : CATS) if (java.util.Arrays.asList(c.paths()).contains(path)) return c.name();
+		return "";
+	}
+
+	/** Baut das Pack, aktiviert es und lädt die Ressourcen neu. */
+	public static String applyAndReload() {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		try {
+			build();
+			ResourcePackManager rpm = mc.getResourcePackManager();
+			rpm.scanPacks();
+			rpm.enable(MIX_ID);
+			mc.options.refreshResourcePacks(rpm);
+			mc.reloadResources();
+			return "Pack \"" + MIX_NAME + "\" angewendet";
+		} catch (Exception e) {
+			return "Fehler: " + e.getMessage();
+		}
+	}
+}

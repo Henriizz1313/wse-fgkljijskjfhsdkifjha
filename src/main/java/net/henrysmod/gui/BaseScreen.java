@@ -1,6 +1,7 @@
 package net.henrysmod.gui;
 
 import net.henrysmod.Config;
+import net.henrysmod.Lang;
 import net.henrysmod.Themes;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
@@ -168,7 +169,7 @@ public abstract class BaseScreen extends Screen {
 	}
 
 	protected void toggle(DrawContext c, int x, int y, int w, int h, String label, boolean val, Runnable r) {
-		btn(c, x, y, w, h, label + ": " + (val ? "AN" : "AUS"), r);
+		btn(c, x, y, w, h, Lang.t(label) + ": " + Lang.t(val ? "AN" : "AUS"), r);
 	}
 
 	@Override
@@ -208,18 +209,18 @@ public abstract class BaseScreen extends Screen {
 	}
 
 	protected void text(DrawContext c, String t, int x, int y, int color) {
-		c.drawTextWithShadow(textRenderer, t, x, y, color);
+		c.drawTextWithShadow(textRenderer, Lang.t(t), x, y, color);
 	}
 
 	protected void centered(DrawContext c, String t, int cx, int y, int color) {
-		c.drawCenteredTextWithShadow(textRenderer, t, cx, y, color);
+		c.drawCenteredTextWithShadow(textRenderer, Lang.t(t), cx, y, color);
 	}
 
 	protected void bigCentered(DrawContext c, String t, int cx, int y, float scale, int color) {
 		c.getMatrices().pushMatrix();
 		c.getMatrices().translate(cx, y);
 		c.getMatrices().scale(scale, scale);
-		c.drawCenteredTextWithShadow(textRenderer, t, 0, 0, color);
+		c.drawCenteredTextWithShadow(textRenderer, Lang.t(t), 0, 0, color);
 		c.getMatrices().popMatrix();
 	}
 
@@ -227,7 +228,7 @@ public abstract class BaseScreen extends Screen {
 		boolean hv = hit(x, y, w, h);
 		if (hv) Ui.rr(c, x - 1, y - 1, w + 2, h + 2, Ui.alpha(cfg.accent(), 0xAA));
 		Ui.rr(c, x, y, w, h, hv ? 0xEE262636 : 0xCC15151F);
-		c.drawCenteredTextWithShadow(textRenderer, label, x + w / 2, y + (h - 8) / 2, 0xFFFFFFFF);
+		c.drawCenteredTextWithShadow(textRenderer, Lang.t(label), x + w / 2, y + (h - 8) / 2, 0xFFFFFFFF);
 		add(x, y, w, h, r);
 	}
 
@@ -251,8 +252,8 @@ public abstract class BaseScreen extends Screen {
 			else Ui.lock(c, 0, 0);
 			c.getMatrices().popMatrix();
 		}
-		c.drawCenteredTextWithShadow(textRenderer, l1, x + w / 2, y + h - 24, 0xFFFFFFFF);
-		if (l2 != null) c.drawCenteredTextWithShadow(textRenderer, l2, x + w / 2, y + h - 13, 0xFFFFFFFF);
+		c.drawCenteredTextWithShadow(textRenderer, Lang.t(l1), x + w / 2, y + h - 24, 0xFFFFFFFF);
+		if (l2 != null) c.drawCenteredTextWithShadow(textRenderer, Lang.t(l2), x + w / 2, y + h - 13, 0xFFFFFFFF);
 		if (!tileEnabled) {
 			Ui.rr(c, x, y, w, h, 0xC0202024);
 			c.drawCenteredTextWithShadow(textRenderer, "AUS", x + w / 2, y + h / 2 - 4, 0xFF999999);
