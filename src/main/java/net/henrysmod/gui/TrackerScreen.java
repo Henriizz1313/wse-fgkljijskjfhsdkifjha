@@ -60,7 +60,23 @@ public class TrackerScreen extends BaseScreen {
 		}
 
 		text(c, Tracker.ec != null ? "Enderchest von " + Tracker.ecName : "Enderchest-Vorschau", px + 256, py + 78, 0xFFAAAAB8);
-		if (Tracker.ec != null) InvPreview.draw(c, textRenderer, Tracker.ec, px + 256, py + 96, 1.0f);
+		if (Tracker.ec != null) {
+			InvPreview.draw(c, textRenderer, Tracker.ec, px + 256, py + 96, 1.0f);
+			int cols = Tracker.ec.cols;
+			for (int i = 0; i < Tracker.ec.ids.size(); i++) {
+				int sx = px + 256 + 4 + (i % cols) * 18, sy = py + 96 + 16 + (i / cols) * 18;
+				if (!hit(sx, sy, 17, 17)) continue;
+				net.minecraft.item.ItemStack st = Tracker.ec.stack(i);
+				if (st.isEmpty()) break;
+				Ui.outline(c, sx, sy, 17, 17, 0xFFFFFFFF);
+				String id = Tracker.ec.ids.get(i);
+				boolean shulker = id != null && id.endsWith("shulker_box");
+				if (shulker && !HenrysMod.shiftDown(client)) {
+					text(c, "Shift gedrückt halten = Inhalt der Schulkerkiste", px + 256, py + 96 + 16 + ((Tracker.ec.ids.size() + cols - 1) / cols) * 18 + 10, 0xFFFFD84A);
+				} else tooltipStack = st;
+				break;
+			}
+		}
 		else text(c, "Klicke 'EC ansehen' (/ecsee Name).", px + 256, py + 96, 0xFF777788);
 	}
 }

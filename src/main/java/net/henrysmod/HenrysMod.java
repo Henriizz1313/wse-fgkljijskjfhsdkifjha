@@ -4,6 +4,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -53,6 +54,15 @@ public class HenrysMod implements ClientModInitializer {
 	private static boolean ipDrag;
 	private static int ipGrabX, ipGrabY;
 
+	public static boolean leftDown(MinecraftClient mc) {
+		return GLFW.glfwGetMouseButton(mc.getWindow().getHandle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+	}
+
+	public static boolean shiftDown(MinecraftClient mc) {
+		long h = mc.getWindow().getHandle();
+		return GLFW.glfwGetKey(h, GLFW.GLFW_KEY_LEFT_SHIFT) == GLFW.GLFW_PRESS || GLFW.glfwGetKey(h, GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
+	}
+
 	private static boolean isModScreen(Screen s) {
 		return s instanceof BaseScreen || s instanceof PositionScreen;
 	}
@@ -98,6 +108,20 @@ public class HenrysMod implements ClientModInitializer {
 			else original.render(ctx, tick);
 		});
 
+		// /invsee Name und /ecsee Name direkt im Chat: Fenster und Vorschau automatisch öffnen
+		ClientSendMessageEvents.COMMAND.register(command -> {
+			String[] p = command.trim().split("\\s+");
+			if (p.length < 2) return;
+			String cmd = p[0].toLowerCase();
+			if (cmd.equals("invsee") || cmd.equals("invsee+") || cmd.equals("invc")) {
+				pendingKind = "invsee";
+			} else if (cmd.equals("ecsee")) {
+				pendingKind = "ec";
+			} else return;
+			pendingInvSee = p[1];
+			pendingMs = Util.getMeasuringTimeMs();
+		});
+
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
 			String t = message.getString();
 			Giveaway.onMessage(t);
@@ -120,6 +144,14 @@ public class HenrysMod implements ClientModInitializer {
 						InvSeePlus.close();
 						return false;
 					}
+					if (InvSeePlus.overPlus(mx, my)) {
+						InvSeePlus.scaleBy(0.1f);
+						return false;
+					}
+					if (InvSeePlus.overMinus(mx, my)) {
+						InvSeePlus.scaleBy(-0.1f);
+						return false;
+					}
 					if (InvSeePlus.overTitle(mx, my)) {
 						ipDrag = true;
 						ipGrabX = (int) mx - InvSeePlus.wx;
@@ -137,9 +169,14 @@ public class HenrysMod implements ClientModInitializer {
 					}
 					return true;
 				});
+				ScreenMouseEvents.allowMouseScroll(screen).register((scr, x, y, hx, vy) -> {
+					if (!InvSeePlus.inside(x, y)) return true;
+					InvSeePlus.scaleBy((float) Math.signum(vy) * 0.1f);
+					return false;
+				});
 				ScreenEvents.afterRender(screen).register((scr, ctx, mx, my, td) -> {
 					if (ipDrag) {
-						if (!client.mouse.wasLeftButtonClicked()) {
+						if (!leftDown(client)) {
 							ipDrag = false;
 							Config.save();
 						} else {
@@ -222,7 +259,7 @@ public class HenrysMod implements ClientModInitializer {
 		int y = acc.henrys$getY();
 		if (x + size[0] > ctx.getScaledWindowWidth()) x = Math.max(2, acc.henrys$getX() - size[0] - 8);
 		if (pvDrag) {
-			if (!mc.mouse.wasLeftButtonClicked()) {
+			if (!leftDown(mc)) {
 				pvDrag = false;
 				Config.save();
 			} else {

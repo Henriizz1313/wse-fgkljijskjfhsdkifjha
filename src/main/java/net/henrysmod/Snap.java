@@ -3,6 +3,7 @@ package net.henrysmod;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.util.Identifier;
@@ -42,7 +43,14 @@ public class Snap {
 		return s;
 	}
 
+	/** Auf diesem Server sind Totems als Seeherz markiert: immer als normales Totem anzeigen. */
+	public static ItemStack fix(ItemStack st) {
+		if (st != null && !st.isEmpty() && st.getItem() == Items.HEART_OF_THE_SEA) return new ItemStack(Items.TOTEM_OF_UNDYING, st.getCount());
+		return st;
+	}
+
 	private void add(ItemStack st) {
+		st = fix(st);
 		ids.add(st.isEmpty() ? "" : Registries.ITEM.getId(st.getItem()).toString());
 		counts.add(st.isEmpty() ? 0 : st.getCount());
 		json.add(StackIo.encode(st));
@@ -57,6 +65,11 @@ public class Snap {
 		if (c != null) return c;
 		ItemStack res = ItemStack.EMPTY;
 		String id = ids.get(i);
+		if ("minecraft:heart_of_the_sea".equals(id)) {
+			res = new ItemStack(Items.TOTEM_OF_UNDYING, Math.max(1, counts.get(i)));
+			decoded.put(i, res);
+			return res;
+		}
 		if (id != null && !id.isEmpty()) {
 			if (json != null && i < json.size()) res = StackIo.decode(json.get(i));
 			if (res.isEmpty()) {
@@ -64,6 +77,7 @@ public class Snap {
 				res = new ItemStack(it, Math.max(1, counts.get(i)));
 			}
 		}
+		res = fix(res);
 		decoded.put(i, res);
 		return res;
 	}

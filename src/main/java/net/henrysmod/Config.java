@@ -26,6 +26,7 @@ public class Config {
 		"minecraft:potion", "minecraft:firework_rocket", "minecraft:elytra"));
 	public int ipX = 6;
 	public int ipY = 40;
+	public float ipScale = 1.0f;
 	public boolean ipOpen = true;
 	public String trackerName = "";
 	public float uiScale = 1.0f;
@@ -47,6 +48,7 @@ public class Config {
 	public int fxKill = 3;
 	public boolean shockwave = true;
 	public float shockAlpha = 0.7f;
+	public float fxAlpha = 1.0f;
 	public boolean killLightning = true;
 
 	public String lastInvSee = "";
@@ -148,17 +150,20 @@ public class Config {
 		return f != null ? f : lootScaleAll;
 	}
 
-	/** "2.5k" -> 2500, "1m" -> 1000000 */
+	/** "2.5k" -> 2500, "1m" -> 1000000, "1.000" / "100.000" / "100000" -> Zahl (Punkt und Komma sind Tausendertrenner). */
 	public static double parseAmount(String s) {
 		try {
-			s = s.trim().replace(" ", "").replace(",", "");
+			s = s.trim().replace(" ", "");
 			double mult = 1;
 			char last = Character.toLowerCase(s.charAt(s.length() - 1));
 			if (last == 'k') mult = 1e3;
 			else if (last == 'm') mult = 1e6;
 			else if (last == 'b') mult = 1e9;
-			if (mult != 1) s = s.substring(0, s.length() - 1);
-			return Double.parseDouble(s) * mult;
+			if (mult != 1) {
+				s = s.substring(0, s.length() - 1).replace(",", ".");
+				return Double.parseDouble(s) * mult;
+			}
+			return Double.parseDouble(s.replace(".", "").replace(",", ""));
 		} catch (Exception e) {
 			return 0;
 		}

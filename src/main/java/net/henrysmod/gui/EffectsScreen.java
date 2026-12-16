@@ -39,8 +39,8 @@ public class EffectsScreen extends BaseScreen {
 			btn(c, px + 202, y + 14, 24, 20, "▶", () -> set(r, get(r) + 1));
 			btn(c, px + 20, y + 38, 206, 18, "Effekt zeigen", () -> show(r, bx + bw / 2f, by + bh - 20f, 120f));
 		}
-		slider(c, "shock", px + 20, py + 262, 206, "Shockwave-Transparenz", 0.1f, 1.0f, cfg.shockAlpha,
-			v -> cfg.shockAlpha = v, Screens::pctF);
+		slider(c, "fxa", px + 20, py + 262, 206, "Transparenz (alle Effekte)", 0.1f, 1.0f, cfg.fxAlpha,
+			v -> cfg.fxAlpha = v, Screens::pctF);
 		text(c, "Shockwave und Blitzschlag findest du in der Effekt-Auswahl (◀ ▶).", px + 20, py + 296, 0xFF777788);
 		// Vorschau-Box mit deinem Skin
 		Ui.rr(c, bx, by, bw, bh, 0xCC10101A);
