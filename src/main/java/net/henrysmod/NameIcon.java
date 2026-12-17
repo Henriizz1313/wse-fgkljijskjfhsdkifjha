@@ -21,7 +21,11 @@ public final class NameIcon {
 
 	/** Nur das Icon-Zeichen in der gewählten Farbe. */
 	public static MutableText icon(int design, int color) {
-		char ch = (char) (0xE100 + Math.floorMod(design, DESIGNS.length));
+		return icon(design, color, Config.get().iconGlow);
+	}
+
+	public static MutableText icon(int design, int color, boolean glow) {
+		char ch = (char) ((glow ? 0xE100 : 0xE120) + Math.floorMod(design, DESIGNS.length));
 		return Text.literal(String.valueOf(ch)).setStyle(Style.EMPTY.withFont(FONT).withColor(color & 0xFFFFFF).withBold(false).withItalic(false).withoutShadow());
 	}
 

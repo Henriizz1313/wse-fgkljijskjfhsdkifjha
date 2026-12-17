@@ -29,6 +29,7 @@ public class Config {
 	public String cosAura = "";
 	public String cosPet = "";
 	public boolean iconOn = false;
+	public boolean iconGlow = true;
 	public int iconDesign = 0;
 	public int iconColor = 0xFFFFC21A;
 	public Map<String, String> mix = new HashMap<>();

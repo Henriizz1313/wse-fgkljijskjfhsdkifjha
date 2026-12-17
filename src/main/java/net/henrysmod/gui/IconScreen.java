@@ -27,8 +27,13 @@ public class IconScreen extends BaseScreen {
 	@Override
 	protected void draw(DrawContext c, float delta) {
 		header(c, "Icon");
-		toggle(c, px + 20, py + 40, pw - 40, 22, "Icon neben deinem Namen", cfg.iconOn, () -> {
+		int hw = (pw - 46) / 2;
+		toggle(c, px + 20, py + 40, hw, 22, "Icon", cfg.iconOn, () -> {
 			cfg.iconOn = !cfg.iconOn;
+			Config.save();
+		});
+		toggle(c, px + 26 + hw, py + 40, hw, 22, "Leuchten", cfg.iconGlow, () -> {
+			cfg.iconGlow = !cfg.iconGlow;
 			Config.save();
 		});
 

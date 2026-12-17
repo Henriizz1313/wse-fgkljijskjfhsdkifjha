@@ -62,7 +62,7 @@ SHAPES = [
 ]
 
 
-def render(fn0):
+def render(fn0, glow=True):
     # Form verkleinert in die Mitte, damit rundherum Platz für den Leucht-Schein bleibt
     K = 0.72
     O = (S - S * K) / 2
@@ -99,7 +99,7 @@ def render(fn0):
                                 best = d
                 if best <= 1.0:
                     out[y * S + x] = (70, 70, 70, 255)  # dunkle Kontur
-                elif best <= R:
+                elif glow and best <= R:
                     a = 160 * (1 - (best - 1) / (R - 0.5)) ** 1.6
                     out[y * S + x] = (255, 255, 255, int(max(0, a)))
     return out
@@ -109,18 +109,20 @@ def main(root):
     tex = os.path.join(root, "textures", "font")
     os.makedirs(tex, exist_ok=True)
     os.makedirs(os.path.join(root, "font"), exist_ok=True)
+    # Zeile 1: mit Leucht-Schein (U+E100...), Zeile 2: ohne (U+E120...)
     w = S * len(SHAPES)
-    sheet = [(0, 0, 0, 0)] * (w * S)
-    for i, (_, fn) in enumerate(SHAPES):
-        g = render(fn)
-        for y in range(S):
-            for x in range(S):
-                sheet[y * w + i * S + x] = g[y * S + x]
-    png(os.path.join(tex, "name_icons.png"), w, S, sheet)
-    chars = "".join(chr(0xE100 + i) for i in range(len(SHAPES)))
+    sheet = [(0, 0, 0, 0)] * (w * S * 2)
+    for row, glow in ((0, True), (1, False)):
+        for i, (_, fn) in enumerate(SHAPES):
+            g = render(fn, glow)
+            for y in range(S):
+                for x in range(S):
+                    sheet[(row * S + y) * w + i * S + x] = g[y * S + x]
+    png(os.path.join(tex, "name_icons.png"), w, S * 2, sheet)
+    chars = ["".join(chr(base + i) for i in range(len(SHAPES))) for base in (0xE100, 0xE120)]
     with open(os.path.join(root, "font", "name_icons.json"), "w", encoding="utf-8") as f:
         json.dump({"providers": [{"type": "bitmap", "file": "henrysmod:font/name_icons.png", "ascent": 9, "height": 11,
-                                  "chars": [chars]}]}, f, ensure_ascii=True, indent=2)
+                                  "chars": chars}]}, f, ensure_ascii=True, indent=2)
     print("fertig", len(SHAPES))
 
 
