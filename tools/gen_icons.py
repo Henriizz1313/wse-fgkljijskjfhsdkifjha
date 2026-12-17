@@ -1,7 +1,8 @@
 """Erzeugt die Namens-Icons (Pixel-Schrift) für HenriizzMod: 16x16 Graustufen, wird im Spiel eingefärbt."""
 import math, os, struct, sys, zlib, json
 
-S = 16
+S = 24
+U = 16  # Formen sind in 16er-Koordinaten beschrieben
 SS = 4  # Kantenglättung beim Abtasten
 
 
@@ -61,7 +62,11 @@ SHAPES = [
 ]
 
 
-def render(fn):
+def render(fn0):
+    # Form verkleinert in die Mitte, damit rundherum Platz für den Leucht-Schein bleibt
+    K = 0.72
+    O = (S - S * K) / 2
+    fn = lambda x, y: fn0((x - O) / K * U / S, (y - O) / K * U / S)
     cov = [[0.0] * S for _ in range(S)]
     for y in range(S):
         for x in range(S):
@@ -73,22 +78,30 @@ def render(fn):
             cov[y][x] = n / (SS * SS)
     inside = [[cov[y][x] >= 0.5 for x in range(S)] for y in range(S)]
     out = [(0, 0, 0, 0)] * (S * S)
+    R = 4.2
     for y in range(S):
         for x in range(S):
             if inside[y][x]:
-                # Licht von oben links, heller Glanz, Rand innen etwas dunkler
                 edge = any(not (0 <= x + dx < S and 0 <= y + dy < S and inside[y + dy][x + dx])
                            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-                v = 255 - (x + y) * 3.2
+                v = 255 - (x + y) * 1.6
                 if edge:
                     up = not (y > 0 and inside[y - 1][x]) or not (x > 0 and inside[y][x - 1])
-                    v = 255 if up else 150
+                    v = 255 if up else 185
                 out[y * S + x] = (int(v), int(v), int(v), 255)
             else:
-                near = any(0 <= x + dx < S and 0 <= y + dy < S and inside[y + dy][x + dx]
-                           for dx in (-1, 0, 1) for dy in (-1, 0, 1))
-                if near:
-                    out[y * S + x] = (40, 40, 40, 255)
+                best = R + 1
+                for yy in range(S):
+                    for xx in range(S):
+                        if inside[yy][xx]:
+                            d = math.hypot(xx - x, yy - y)
+                            if d < best:
+                                best = d
+                if best <= 1.0:
+                    out[y * S + x] = (70, 70, 70, 255)  # dunkle Kontur
+                elif best <= R:
+                    a = 160 * (1 - (best - 1) / (R - 0.5)) ** 1.6
+                    out[y * S + x] = (255, 255, 255, int(max(0, a)))
     return out
 
 
@@ -106,7 +119,7 @@ def main(root):
     png(os.path.join(tex, "name_icons.png"), w, S, sheet)
     chars = "".join(chr(0xE100 + i) for i in range(len(SHAPES)))
     with open(os.path.join(root, "font", "name_icons.json"), "w", encoding="utf-8") as f:
-        json.dump({"providers": [{"type": "bitmap", "file": "henrysmod:font/name_icons.png", "ascent": 8, "height": 9,
+        json.dump({"providers": [{"type": "bitmap", "file": "henrysmod:font/name_icons.png", "ascent": 9, "height": 11,
                                   "chars": [chars]}]}, f, ensure_ascii=True, indent=2)
     print("fertig", len(SHAPES))
 

@@ -3,8 +3,8 @@
     {
       "type": "bitmap",
       "file": "henrysmod:font/name_icons.png",
-      "ascent": 8,
-      "height": 9,
+      "ascent": 9,
+      "height": 11,
       "chars": [
         "\ue100\ue101\ue102\ue103\ue104\ue105\ue106\ue107\ue108\ue109"
       ]
