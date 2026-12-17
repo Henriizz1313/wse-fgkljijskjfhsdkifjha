@@ -115,7 +115,9 @@ public class ItemPickerScreen extends BaseScreen {
 		}
 
 		int iy = gy + ROWS * CELL + 6;
-		if (hover != null) {
+		if (mode == Mode.PIXEL && !note.isEmpty()) {
+			centered(c, note, px + pw / 2, iy, 0xFFFF7070);
+		} else if (hover != null) {
 			centered(c, hover.getName().getString(), px + pw / 2, iy, 0xFFFFFFFF);
 		} else if (mode == Mode.PIXEL) {
 			centered(c, note.isEmpty() ? "Wähle ein Item, dessen Textur du selbst pixeln willst" : note, px + pw / 2, iy, 0xFF9999AA);
@@ -170,6 +172,18 @@ public class ItemPickerScreen extends BaseScreen {
 		c.getMatrices().popMatrix();
 	}
 
+	/** Sucht die passende Textur zu einem Item: zuerst als Item, dann als Block (auch Seiten-/Oberflächen-Varianten). */
+	static String pixelPath(String p) {
+		String[] cands = {
+			"item/" + p, "block/" + p, "item/" + p + "_standby", "item/" + p + "_00", "item/" + p + "_0",
+			"block/" + p + "_side", "block/" + p + "_front", "block/" + p + "_top", "block/" + p + "_side0",
+			"block/" + p + "_still", "block/" + p.replace("_block", ""), "item/" + p.replace("_spawn_egg", ""),
+			"block/" + p + "s", "block/" + p.replace("waxed_", ""), "entity/" + p + "/" + p, "entity/" + p,
+		};
+		for (String c : cands) if (net.henrysmod.Textures.exists(c)) return c;
+		return null;
+	}
+
 	private void pick(Item it) {
 		if (mode == Mode.LOCK) {
 			String id = idOf(it);
@@ -183,10 +197,12 @@ public class ItemPickerScreen extends BaseScreen {
 		} else if (mode == Mode.PIXEL) {
 			String id = idOf(it);
 			String p = id.substring(id.indexOf(':') + 1);
-			String path = net.henrysmod.Textures.exists("item/" + p) ? "item/" + p
-				: net.henrysmod.Textures.exists("block/" + p) ? "block/" + p : null;
-			if (path == null) note = "Für dieses Item wurde keine einfache Textur gefunden.";
-			else client.setScreen(new PixelEditorScreen(this, path));
+			String path = pixelPath(p);
+			if (path == null) note = "Für \"" + it.getName().getString() + "\" wurde keine Textur gefunden.";
+			else {
+				note = "";
+				client.setScreen(new PixelEditorScreen(this, path));
+			}
 		} else {
 			selected = it;
 			popup = true;

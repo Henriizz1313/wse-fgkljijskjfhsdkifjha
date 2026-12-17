@@ -27,6 +27,7 @@ public class Config {
 	public String cosWings = "";
 	public String cosHead = "";
 	public String cosAura = "";
+	public String cosPet = "";
 	public Map<String, String> mix = new HashMap<>();
 	public Set<String> customs = new LinkedHashSet<>();
 	public float lockScale = 1.0f;
@@ -124,6 +125,7 @@ public class Config {
 		if (instance.mix == null) instance.mix = new HashMap<>();
 		if (instance.customs == null) instance.customs = new LinkedHashSet<>();
 		if (instance.lang == null) instance.lang = "de";
+		if (instance.cosPet == null) instance.cosPet = "";
 		if (instance.ipItems == null) instance.ipItems = new LinkedHashSet<>();
 	}
 
