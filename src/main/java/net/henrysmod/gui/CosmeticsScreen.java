@@ -150,6 +150,8 @@ public class CosmeticsScreen extends BaseScreen {
 					c.getMatrices().rotate((float) Math.toRadians(-side * 10 * Math.sin(t * 3.2)));
 					c.getMatrices().scale(side * sx, 1f);
 					c.drawTexture(RenderPipelines.GUI_TEXTURED, id, 0, -30, 0f, 0f, 48, 48, 128, 128, 128, 128, 0xFFFFFFFF);
+					c.drawTexture(RenderPipelines.GUI_TEXTURED, ctex(it.tex() + "_glow"), 0, -30, 0f, 0f, 48, 48, 128, 128, 128, 128,
+						((0x70 + Math.round(0x8F * pulse)) << 24) | 0xFFFFFF);
 					c.getMatrices().popMatrix();
 				}
 				c.fill(cx - 2, cy - 12, cx + 2, cy + 8, 0x66000000);

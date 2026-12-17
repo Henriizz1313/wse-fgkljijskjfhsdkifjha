@@ -28,6 +28,9 @@ public class Config {
 	public String cosHead = "";
 	public String cosAura = "";
 	public String cosPet = "";
+	public boolean iconOn = false;
+	public int iconDesign = 0;
+	public int iconColor = 0xFFFFC21A;
 	public Map<String, String> mix = new HashMap<>();
 	public Set<String> customs = new LinkedHashSet<>();
 	public float lockScale = 1.0f;

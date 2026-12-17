@@ -10,7 +10,7 @@ public class SettingsScreen extends BaseScreen {
 
 	public SettingsScreen(Screen parent) {
 		super("Einstellungen", parent);
-		ph = 262;
+		ph = 292;
 	}
 
 	@Override
@@ -33,6 +33,8 @@ public class SettingsScreen extends BaseScreen {
 		btn(c, px + 30, py + 104, pw - 60, 24, "Design", () -> client.setScreen(new ThemeScreen(this)));
 		btn(c, px + 30, py + 134, pw - 60, 24, "Sprache: " + langName(), () -> client.setScreen(new LanguageScreen(this)));
 		btn(c, px + 30, py + 164, pw - 60, 24, "Schriftart: " + FONTS[Math.floorMod(cfg.font, FONTS.length)], () -> client.setScreen(new FontScreen(this)));
+		btn(c, px + 30, py + 194, pw - 60, 24, "Icon: " + (cfg.iconOn ? net.henrysmod.NameIcon.DESIGNS[Math.floorMod(cfg.iconDesign, net.henrysmod.NameIcon.DESIGNS.length)] : "AUS"),
+			() -> client.setScreen(new IconScreen(this)));
 		if (dragId == null && Math.abs(cfg.uiScale - applied) > 0.001f) {
 			Config.save();
 			client.setScreen(new SettingsScreen(parent));

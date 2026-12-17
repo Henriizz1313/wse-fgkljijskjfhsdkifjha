@@ -40,6 +40,15 @@ def save(name, w, h, px):
 
 
 # ---------------------------------------------------------------- Helfer
+def glow_px(g, boost=1.0):
+    """Leucht-Pixel mit Transparenz: Helligkeit = Deckkraft, Farbe auf volle Helligkeit normiert."""
+    m = max(g[0], g[1], g[2])
+    if m <= 1:
+        return (0, 0, 0, 0)
+    a = min(255, m * boost)
+    return (g[0] * 255 / m, g[1] * 255 / m, g[2] * 255 / m, a)
+
+
 def clamp(v, a=0.0, b=1.0):
     return a if v < a else b if v > b else v
 
@@ -148,7 +157,7 @@ def make_cape(cid, fn):
                 if x < 2 or y < 2 or x >= CW - 2 or y >= CH - 2:
                     b = scale(b, 0.55)
                 base.append((b[0], b[1], b[2], 255))
-                glow.append((g[0], g[1], g[2], 255))
+                glow.append(glow_px(g))
     save(cid, CW, CH * FRAMES, base)
     save(cid + "_glow", CW, CH * FRAMES, glow)
     print("cape", cid)
@@ -607,14 +616,14 @@ ROOT = (2, 80)
 
 def wing_out(wid, base_fn, glow_fn=None, outline=(0, 0, 0)):
     px = [None] * (WS * WS)
-    gl = [(0, 0, 0, 255)] * (WS * WS)
+    gl = [(0, 0, 0, 0)] * (WS * WS)
     for y in range(WS):
         for x in range(WS):
             c = base_fn(x + 0.5, y + 0.5)
             px[y * WS + x] = c
             if glow_fn and c is not None:
                 g = glow_fn(x + 0.5, y + 0.5)
-                gl[y * WS + x] = (g[0], g[1], g[2], 255)
+                gl[y * WS + x] = glow_px(g, 1.3)
     out = []
     for y in range(WS):
         for x in range(WS):
@@ -630,6 +639,33 @@ def wing_out(wid, base_fn, glow_fn=None, outline=(0, 0, 0)):
             else:
                 out.append((c[0], c[1], c[2], 255))
     save(wid, WS, WS, out)
+    # Farbe des Scheins: Durchschnitt der hellen Flügelpixel, aufgehellt
+    cols = [c for c in px if c is not None]
+    cols.sort(key=lambda c: -(c[0] + c[1] + c[2]))
+    top = cols[:max(1, len(cols) // 3)]
+    hc = tuple(sum(c[i] for c in top) / len(top) for i in range(3))
+    m = max(hc) or 1
+    hc = (hc[0] * 255 / m, hc[1] * 255 / m, hc[2] * 255 / m)
+    R = 7
+    mask = [c is not None for c in px]
+    for y in range(WS):
+        for x in range(WS):
+            if mask[y * WS + x]:
+                continue
+            best = R + 1
+            for dy in range(-R, R + 1):
+                yy = y + dy
+                if yy < 0 or yy >= WS:
+                    continue
+                for dx in range(-R, R + 1):
+                    xx = x + dx
+                    if 0 <= xx < WS and mask[yy * WS + xx]:
+                        d = math.hypot(dx, dy)
+                        if d < best:
+                            best = d
+            if best <= R:
+                a = 170 * (1 - best / (R + 1)) ** 1.6
+                gl[y * WS + x] = (hc[0], hc[1], hc[2], a)
     save(wid + "_glow", WS, WS, gl)
     print("wing", wid)
 

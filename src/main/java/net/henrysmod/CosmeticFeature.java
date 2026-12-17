@@ -60,8 +60,8 @@ public class CosmeticFeature extends FeatureRenderer {
 
 	/** Helligkeit 0..1 als Graustufen-Farbe für die Leucht-Ebene. */
 	private static int glowColor(float k) {
-		int v = Math.max(0, Math.min(255, Math.round(k * 255)));
-		return 0xFF000000 | (v << 16) | (v << 8) | v;
+		int a = Math.max(0, Math.min(255, Math.round(k * 255)));
+		return (a << 24) | 0xFFFFFF;
 	}
 
 	private static int tint(int col, float k) {
@@ -96,7 +96,7 @@ public class CosmeticFeature extends FeatureRenderer {
 		Cosmetics.Item wings = Cosmetics.find(Cosmetics.WINGS, cfg.cosWings);
 		if (wings != null) {
 			float flap = (float) Math.toRadians(32 + Math.sin(wingPhase) * 14);
-			float pulse = 0.55f + 0.35f * (float) Math.sin(t * 2.2);
+			float pulse = 0.75f + 0.25f * (float) Math.sin(t * 2.2);
 			for (int side = -1; side <= 1; side += 2) {
 				m.push();
 				model.body.applyTransform(m);
@@ -188,7 +188,7 @@ public class CosmeticFeature extends FeatureRenderer {
 		}
 		int frame = Cosmetics.capeFrame(t);
 		float fv = 1f / Cosmetics.CAPE_FRAMES, v0f = frame * fv;
-		float pulse = 0.7f + 0.3f * (float) Math.sin(t * 2.6);
+		float pulse = 0.75f + 0.25f * (float) Math.sin(t * 2.6);
 		Identifier base0 = tex(cape.tex()), glow = tex(cape.tex() + "_glow");
 
 		submit(q, m, RenderLayers.entityTranslucent(base0), (e, vc) -> {
@@ -208,7 +208,7 @@ public class CosmeticFeature extends FeatureRenderer {
 			quad2(vc, e, p(-hw, 0, 0, 0, v0f), p(hw, 0, 0, 1, v0f), p(hw, 0, th, 1, v0f), p(-hw, 0, th, 0, v0f), 0xFFA0A0A0, light);
 		});
 		int gc = glowColor(pulse);
-		submit(q, m, RenderLayers.eyes(glow), (e, vc) -> {
+		submit(q, m, RenderLayers.entityTranslucentEmissive(glow), (e, vc) -> {
 			for (int i = 0; i < n; i++) {
 				float va = v0f + fv * i / n, vb = v0f + fv * (i + 1) / n;
 				float y0 = ys[i], y1 = ys[i + 1], z0 = zs[i] + th + 0.003f, z1 = zs[i + 1] + th + 0.003f;
@@ -222,7 +222,7 @@ public class CosmeticFeature extends FeatureRenderer {
 	private static void wing(OrderedRenderCommandQueue q, MatrixStack m, Identifier tex, int side, int col, int light, boolean glow) {
 		final float s = 1.15f, top = -s * 0.625f, bot = s * 0.375f, rootU = 2f / 128f;
 		float xa = -rootU * s * side, xb = (1f - rootU) * s * side;
-		RenderLayer layer = glow ? RenderLayers.eyes(tex) : RenderLayers.entityTranslucent(tex);
+		RenderLayer layer = glow ? RenderLayers.entityTranslucentEmissive(tex) : RenderLayers.entityTranslucent(tex);
 		submit(q, m, layer, (e, vc) -> {
 			float zo = glow ? 0.004f : 0f;
 			quad2(vc, e, p(xa, top, zo, 0, 0), p(xa, bot, zo, 0, 1), p(xb, bot, zo, 1, 1), p(xb, top, zo, 1, 0), col, light);
