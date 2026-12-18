@@ -45,6 +45,8 @@ public class Config {
 	public boolean lockHotbar = true;
 	public boolean ipAuto = false;
 	public int ipInterval = 30;
+	public boolean ipLive = true;
+	public int ipLiveSec = 2;
 	public Set<String> ipItems = new LinkedHashSet<>(List.of("minecraft:totem_of_undying", "minecraft:end_crystal", "minecraft:enchanted_golden_apple",
 		"minecraft:golden_apple", "minecraft:ender_pearl", "minecraft:experience_bottle", "minecraft:cobweb", "minecraft:obsidian",
 		"minecraft:potion", "minecraft:firework_rocket", "minecraft:elytra"));

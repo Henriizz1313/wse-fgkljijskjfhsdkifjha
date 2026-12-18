@@ -139,9 +139,9 @@ public class ItemPickerScreen extends BaseScreen {
 				v -> cfg.lootScaleAll = v, Screens::pctF);
 		}
 		if (mode == Mode.INVSEE) {
-			toggle(c, px + 20, iy + 18, 200, 18, "Auto-Aktualisierung", cfg.ipAuto, () -> cfg.ipAuto = !cfg.ipAuto);
-			slider(c, "ipi", px + 240, iy + 14, 200, "Alle … Sekunden", 10f, 120f, cfg.ipInterval,
-				v -> cfg.ipInterval = Math.round(v), v -> Math.round(v) + " s");
+			toggle(c, px + 20, iy + 18, 200, 18, "Live-Aktualisierung", cfg.ipLive, () -> cfg.ipLive = !cfg.ipLive);
+			slider(c, "ipi", px + 240, iy + 14, 200, "Alle … Sekunden", 1f, 30f, cfg.ipLiveSec,
+				v -> cfg.ipLiveSec = Math.max(1, Math.round(v)), v -> Math.round(v) + " s");
 		}
 		if (popup && selected != null) drawPopup(c);
 	}

@@ -104,10 +104,16 @@ public class HenrysMod implements ClientModInitializer {
 					if (pr != null && !pr.cosAura.isEmpty()) Fx.aura(op, pr.cosAura, false);
 				}
 			long now = Util.getMeasuringTimeMs();
-			if (cfg.ipAuto && InvSeePlus.visible() && !InvSeePlus.who().isEmpty() && mc.currentScreen == null
-				&& now - lastAuto > cfg.ipInterval * 1000L) {
+			silentTick(mc);
+			// INVSEE+ live: alle paar Sekunden /invsee erneut senden; die Antwort wird unsichtbar gelesen (kein Fenster)
+			if (cfg.ipLive && InvSeePlus.visible() && !InvSeePlus.who().isEmpty() && mc.player != null
+				&& !(mc.currentScreen instanceof HandledScreen<?>) && mc.player.currentScreenHandler == mc.player.playerScreenHandler
+				&& silentMs == 0 && now - lastAuto > Math.max(1, cfg.ipLiveSec) * 1000L) {
 				lastAuto = now;
-				refresh(mc);
+				silentWho = InvSeePlus.who();
+				silentMs = now;
+				silentHandler = null;
+				mc.player.networkHandler.sendChatCommand("invsee " + silentWho);
 			}
 		});
 
@@ -151,6 +157,7 @@ public class HenrysMod implements ClientModInitializer {
 			String cmd = p[0].toLowerCase();
 			if (cmd.equals("invsee") || cmd.equals("invsee+") || cmd.equals("invc")) {
 				if (pendingKind.equals("refresh") && p[1].equalsIgnoreCase(pendingInvSee)) return;
+				if (silentMs != 0 && p[1].equalsIgnoreCase(silentWho)) return;
 				pendingKind = "invsee";
 			} else if (cmd.equals("ecsee")) {
 				pendingKind = "ec";
@@ -295,6 +302,61 @@ public class HenrysMod implements ClientModInitializer {
 				pendingKind = "invsee";
 			}
 		});
+	}
+
+	// ---- unsichtbare Live-Aktualisierung von INVSEE+
+	private static String silentWho = "";
+	private static long silentMs;
+	private static net.minecraft.screen.ScreenHandler silentHandler;
+	private static int silentTicks;
+
+	/** Wartet gerade eine Live-Aktualisierung auf das Inventar vom Server? */
+	public static boolean silentPending() {
+		return silentMs != 0 && silentHandler == null && Util.getMeasuringTimeMs() - silentMs < 4000;
+	}
+
+	public static void silentOpened(net.minecraft.screen.ScreenHandler h) {
+		silentHandler = h;
+		silentTicks = 0;
+	}
+
+	private static void silentTick(MinecraftClient mc) {
+		if (silentMs == 0) return;
+		if (mc.player == null) {
+			silentMs = 0;
+			silentHandler = null;
+			return;
+		}
+		if (silentHandler == null) {
+			if (Util.getMeasuringTimeMs() - silentMs > 4000) silentMs = 0; // keine Antwort vom Server
+			return;
+		}
+		// zwei Ticks warten, bis der Inhalt angekommen ist, dann lesen und den Container wieder schließen
+		if (++silentTicks < 2) return;
+		PlayerInventory own = mc.player.getInventory();
+		List<Slot> list = new ArrayList<>();
+		for (Slot s : silentHandler.slots) if (s.inventory != own) list.add(s);
+		boolean any = false;
+		for (Slot s : list) if (!s.getStack().isEmpty()) any = true;
+		if (any || silentTicks > 10) {
+			if (any) {
+				Snap snap = Snap.fromSlots(list, "InvSee: " + silentWho);
+				Config cfg = Config.get();
+				int idx = -1;
+				for (int i = 0; i < cfg.snaps.size(); i++) if (cfg.snaps.get(i).name.equals(snap.name)) idx = i;
+				if (idx >= 0) cfg.snaps.set(idx, snap);
+				else {
+					cfg.snaps.add(snap);
+					idx = cfg.snaps.size() - 1;
+				}
+				cfg.activeSnap = idx;
+				InvSeePlus.update(snap, silentWho);
+			}
+			mc.player.networkHandler.sendPacket(new net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket(silentHandler.syncId));
+			if (mc.player.currentScreenHandler == silentHandler) mc.player.currentScreenHandler = mc.player.playerScreenHandler;
+			silentHandler = null;
+			silentMs = 0;
+		}
 	}
 
 	/** INVSEE+ aktualisieren: /invsee erneut senden, Inhalt lesen, Fenster gleich wieder schließen. */
