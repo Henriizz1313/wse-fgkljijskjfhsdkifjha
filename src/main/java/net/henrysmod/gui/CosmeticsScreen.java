@@ -11,7 +11,7 @@ import net.minecraft.util.Identifier;
 
 /** Cosmetics: Capes, Flügel, Kopf und Auren auswählen; rechts dein Skin mit allem, was du trägst. */
 public class CosmeticsScreen extends BaseScreen {
-	private static final String[] TABS = {"Capes", "Flügel", "Kopf", "Auren", "Pets"};
+	private static final String[] TABS = {"Capes", "Flügel", "Kopf", "Auren", "Pets", "Overlays", "Accessoires"};
 	private int tab;
 	private float rot = 150f; // leicht von hinten, damit Cape und Flügel sofort sichtbar sind
 	private int lastMx;
@@ -25,7 +25,7 @@ public class CosmeticsScreen extends BaseScreen {
 
 	public CosmeticsScreen(Screen parent) {
 		super("Cosmetics", parent);
-		pw = 560;
+		pw = 600;
 		ph = 330;
 	}
 
@@ -35,7 +35,9 @@ public class CosmeticsScreen extends BaseScreen {
 			case 1 -> Cosmetics.WINGS;
 			case 2 -> Cosmetics.HEAD;
 			case 3 -> Cosmetics.AURA;
-			default -> Cosmetics.PETS;
+			case 4 -> Cosmetics.PETS;
+			case 5 -> Cosmetics.OVERLAYS;
+			default -> Cosmetics.ACCESSORIES;
 		};
 	}
 
@@ -45,7 +47,9 @@ public class CosmeticsScreen extends BaseScreen {
 			case 1 -> cfg.cosWings;
 			case 2 -> cfg.cosHead;
 			case 3 -> cfg.cosAura;
-			default -> cfg.cosPet;
+			case 4 -> cfg.cosPet;
+			case 5 -> cfg.cosOverlay;
+			default -> cfg.cosAcc;
 		};
 	}
 
@@ -55,7 +59,9 @@ public class CosmeticsScreen extends BaseScreen {
 			case 1 -> cfg.cosWings = id;
 			case 2 -> cfg.cosHead = id;
 			case 3 -> cfg.cosAura = id;
-			default -> cfg.cosPet = id;
+			case 4 -> cfg.cosPet = id;
+			case 5 -> cfg.cosOverlay = id;
+			default -> cfg.cosAcc = id;
 		}
 		Config.save();
 	}
@@ -65,9 +71,9 @@ public class CosmeticsScreen extends BaseScreen {
 		header(c, "Cosmetics");
 		for (int i = 0; i < TABS.length; i++) {
 			final int t = i;
-			int x = px + 14 + i * 74;
-			if (tab == i) Ui.rrad(c, x - 1, py + 37, 72, 22, 8, cfg.accent());
-			btn(c, x, py + 38, 70, 20, TABS[i], () -> { tab = t; scroll = 0; });
+			int x = px + 14 + i * 82;
+			if (tab == i) Ui.rrad(c, x - 1, py + 37, 80, 22, 8, cfg.accent());
+			btn(c, x, py + 38, 78, 20, TABS[i], () -> { tab = t; scroll = 0; });
 		}
 		Cosmetics.Item[] items = list();
 		String cur = current();
@@ -105,14 +111,24 @@ public class CosmeticsScreen extends BaseScreen {
 			cfg.cosHead = "";
 			cfg.cosAura = "";
 			cfg.cosPet = "";
+			cfg.cosOverlay = "";
+			cfg.cosAcc = "";
 			Config.save();
 		});
-		text(c, "Nur für dich sichtbar (andere sehen deine Cosmetics nicht)", px + 184, py + ph - 27, 0xFF777788);
+		if (tab == 2) {
+			toggle(c, px + 180, py + ph - 34, 120, 22, "Drehen", cfg.cosHeadSpin, () -> {
+				cfg.cosHeadSpin = !cfg.cosHeadSpin;
+				Config.save();
+			});
+			text(c, "Nur für dich sichtbar", px + 308, py + ph - 27, 0xFF777788);
+		} else {
+			text(c, "Nur für dich sichtbar (andere sehen deine Cosmetics nicht)", px + 184, py + ph - 27, 0xFF777788);
+		}
 
 		// Skin-Vorschau rechts
 		bx = px + 392;
 		by = py + 38;
-		bw = 156;
+		bw = pw - 404;
 		bh = 250;
 		Ui.rrad(c, bx, by, bw, bh, 9, 0xFF1C1C22);
 		c.fillGradient(bx + 3, by + 3, bx + bw - 3, by + bh - 3, 0xFF30303A, 0xFF18161C);
@@ -156,7 +172,12 @@ public class CosmeticsScreen extends BaseScreen {
 				}
 				c.fill(cx - 2, cy - 12, cx + 2, cy + 8, 0x66000000);
 			}
-			case 2 -> headIcon(c, it, cx, cy, t, pulse);
+			case 2 -> {
+				net.henrysmod.Models.Model hm = net.henrysmod.Models.head(it.id());
+				if (hm != null) IsoIcon.draw(c, "h:" + it.id(), hm.boxes(), cx - 38, cy - 38, 76);
+				else if (it.id().startsWith("bandana_")) bandanaIcon(c, it, cx, cy, t, pulse);
+				else headIcon(c, it, cx, cy, t, pulse);
+			}
 			case 3 -> {
 				for (int k = 0; k < 10; k++) {
 					double a = k * Math.PI / 5 + t * 1.1;
@@ -165,7 +186,38 @@ public class CosmeticsScreen extends BaseScreen {
 					Ui.rrad(c, x - s / 2, y - s / 2, s, s, s / 2, Ui.alpha(col, 0x90 + (int) (0x60 * pulse)));
 				}
 			}
-			default -> petIcon(c, net.henrysmod.PetModels.get(it.id()), cx, cy + 22, t);
+			case 4 -> {
+				java.util.List<net.henrysmod.Models.Box> bx = new java.util.ArrayList<>();
+				for (net.henrysmod.PetModels.Box b : net.henrysmod.PetModels.get(it.id()).boxes())
+					bx.add(new net.henrysmod.Models.Box(b.group(), b.x0(), b.y0(), b.z0(), b.x1(), b.y1(), b.z1(), b.color(), 0));
+				IsoIcon.draw(c, "p:" + it.id(), bx, cx - 38, cy - 38, 76);
+			}
+			case 5 -> GlintPreview.drawOverlay(c, ctex(it.tex() + "_gui"), cx - 30, cy - 38, 60, 76);
+			default -> {
+				if (it.id().startsWith("minime_")) {
+					GlintPreview.drawSkin(c, cx - 20, cy - 26, 40, 54);
+					Ui.rrad(c, cx - 34, cy + 22, 68, 10, 5, Ui.alpha(col, 0x40));
+				} else {
+					net.henrysmod.Models.Sword sw = net.henrysmod.Models.sword(it.id());
+					if (sw != null) IsoIcon.draw(c, "s:" + it.id(), sw.model().boxes(), cx - 38, cy - 38, 76);
+				}
+			}
+		}
+	}
+
+	private void bandanaIcon(DrawContext c, Cosmetics.Item it, int cx, int cy, double t, float pulse) {
+		Ui.rrad(c, cx - 18, cy - 20, 36, 36, 5, 0xFF3A2C22);
+		Ui.rrad(c, cx - 16, cy - 18, 32, 34, 4, 0xFFC99A74);
+		c.fill(cx - 10, cy - 2, cx - 6, cy + 2, 0xFF2A1E18);
+		c.fill(cx + 6, cy - 2, cx + 10, cy + 2, 0xFF2A1E18);
+		float u = (float) ((t * 0.06 % 1.0) * 128);
+		c.drawTexture(RenderPipelines.GUI_TEXTURED, ctex(it.tex()), cx - 19, cy - 14, u, 0f, 38, 10, 64, 16, 128, 16, 0xFFFFFFFF);
+		c.drawTexture(RenderPipelines.GUI_TEXTURED, ctex(it.tex() + "_glow"), cx - 19, cy - 14, u, 0f, 38, 10, 64, 16, 128, 16,
+			(Math.round((0.5f + 0.5f * pulse) * 255) << 24) | 0xFFFFFF);
+		// flatternde Enden
+		for (int k = 0; k < 2; k++) {
+			int sw = (int) Math.round(Math.sin(t * 6 + k) * 3);
+			c.fill(cx + 18, cy - 12 + k * 5, cx + 30 + sw, cy - 9 + k * 5, Ui.alpha(it.color(), 0xFF));
 		}
 	}
 

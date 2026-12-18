@@ -28,6 +28,9 @@ public class Config {
 	public String cosHead = "";
 	public String cosAura = "";
 	public String cosPet = "";
+	public String cosOverlay = "";
+	public String cosAcc = "";
+	public boolean cosHeadSpin = true;
 	public boolean iconOn = false;
 	public boolean iconGlow = true;
 	public int iconDesign = 0;
@@ -130,6 +133,8 @@ public class Config {
 		if (instance.customs == null) instance.customs = new LinkedHashSet<>();
 		if (instance.lang == null) instance.lang = "de";
 		if (instance.cosPet == null) instance.cosPet = "";
+		if (instance.cosOverlay == null) instance.cosOverlay = "";
+		if (instance.cosAcc == null) instance.cosAcc = "";
 		if (instance.ipItems == null) instance.ipItems = new LinkedHashSet<>();
 	}
 

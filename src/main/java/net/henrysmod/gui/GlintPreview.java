@@ -123,6 +123,41 @@ public final class GlintPreview {
 		}
 	}
 
+	/** Nur der Mini-Skin (ohne Glint), z. B. für Mini-Me-Karten. */
+	public static void drawSkin(DrawContext c, int x, int y, int w, int h) {
+		drawOverlay(c, null, x, y, w, h);
+	}
+
+	/** Mini-Skin mit einem eigenen, kachelbaren Overlay-Muster (128x128, 2x2 gekachelt). */
+	public static void drawOverlay(DrawContext c, Identifier tex, int x, int y, int w, int h) {
+		int k = Math.max(1, Math.min(w / 16, h / 32));
+		int ox = x + (w - 16 * k) / 2, oy = y + (h - 32 * k) / 2;
+		oy += (int) Math.round(Math.sin(Util.getMeasuringTimeMs() / 600.0) * k * 0.5);
+		Ui.rrad(c, ox + 2 * k, oy + 32 * k - 1, 12 * k, Math.max(2, k), Math.max(1, k / 2), 0x55000000);
+		Identifier sk;
+		try {
+			sk = skin();
+		} catch (Throwable t) {
+			sk = null;
+		}
+		if (sk != null) {
+			for (int[] p : PARTS) part(c, sk, p, ox, oy, k);
+			for (int[] p : OVERLAY) part(c, sk, p, ox, oy, k);
+		}
+		if (tex == null) return;
+		double t = Util.getMeasuringTimeMs() / 1000.0;
+		float perPx = 64f / (20f * k);
+		float su = (float) ((t * 0.08 % 1.0) * 64), sv = (float) ((t * 0.05 % 1.0) * 64);
+		float a = 0.75f + 0.25f * (float) Math.sin(t * 1.6);
+		int col = (Math.round(a * 255) << 24) | 0xFFFFFF;
+		for (int[] p : PARTS) {
+			int px = ox + p[4] * k, py = oy + p[5] * k, pw = p[2] * k, ph = p[3] * k;
+			float u = (su + p[4] * k * perPx) % 64, v = (sv + p[5] * k * perPx) % 64;
+			int rw = Math.max(1, Math.round(pw * perPx)), rh = Math.max(1, Math.round(ph * perPx));
+			c.drawTexture(RenderPipelines.GUI_TEXTURED, tex, px, py, u, v, pw, ph, rw, rh, 128, 128, col);
+		}
+	}
+
 	private static void part(DrawContext c, Identifier sk, int[] p, int ox, int oy, int k) {
 		c.drawTexture(RenderPipelines.GUI_TEXTURED, sk, ox + p[4] * k, oy + p[5] * k, p[0], p[1], p[2] * k, p[3] * k, p[2], p[3], 64, 64);
 	}

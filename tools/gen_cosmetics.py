@@ -637,10 +637,10 @@ def wing_out(wid, base_fn, glow_fn=None, outline=(0, 0, 0)):
                         break
                 out.append((outline[0], outline[1], outline[2], 255) if edge else (0, 0, 0, 0))
             else:
-                out.append((c[0], c[1], c[2], 255))
+                out.append((c[0], c[1], c[2], c[3] if len(c) > 3 else 255))
     save(wid, WS, WS, out)
     # Farbe des Scheins: Durchschnitt der hellen Flügelpixel, aufgehellt
-    cols = [c for c in px if c is not None]
+    cols = [c[:3] for c in px if c is not None]
     cols.sort(key=lambda c: -(c[0] + c[1] + c[2]))
     top = cols[:max(1, len(cols) // 3)]
     hc = tuple(sum(c[i] for c in top) / len(top) for i in range(3))
@@ -670,7 +670,7 @@ def wing_out(wid, base_fn, glow_fn=None, outline=(0, 0, 0)):
     print("wing", wid)
 
 
-def feather_wing(wid, c_root, c_tip, c_edge, glow=None, long=1.0, sweep=0.0, outline=(30, 30, 40)):
+def feather_wing(wid, c_root, c_tip, c_edge, glow=None, long=1.0, sweep=0.0, outline=(30, 30, 40), ragged=0.0, alpha=255):
     """Gefiederter Flügel: Armknochen-Bogen, darunter drei Reihen Federn."""
     bone = [(ROOT[0] + 4, ROOT[1] - 6), (38, 44 - sweep * 12), (76, 28 - sweep * 16), (108, 30 - sweep * 20)]
     feathers = []  # (ax, ay, bx, by, width, row)
@@ -683,6 +683,8 @@ def feather_wing(wid, c_root, c_tip, c_edge, glow=None, long=1.0, sweep=0.0, out
             ax = bone[seg][0] + (bone[seg + 1][0] - bone[seg][0]) * lu
             ay = bone[seg][1] + (bone[seg + 1][1] - bone[seg][1]) * lu
             ln = (28 + 58 * u) * lenmul * long
+            if ragged:
+                ln *= 1 - ragged * random.Random(wid + str(row * 100 + i)).random()
             ang = math.radians(97 - 42 * u - sweep * 22)
             bx, by = ax + math.cos(ang) * ln, ay + math.sin(ang) * ln
             bx, by = min(bx, 123.0), min(by, 124.0)
@@ -701,7 +703,9 @@ def feather_wing(wid, c_root, c_tip, c_edge, glow=None, long=1.0, sweep=0.0, out
                 if abs(d) < 0.5 and tt < 0.85:
                     c = mix(c, c_edge, 0.35)  # Federkiel
                 c = scale(c, shade * (0.88 + 0.12 * row))
-                col = c
+                if ragged and tt > 0.7 and int(d * 3 + tt * 17) % 4 == 0:
+                    continue  # ausgefranste Federspitzen
+                col = c if alpha >= 255 else (c[0], c[1], c[2], alpha * (0.55 + 0.45 * tt))
         d, _ = seg_dist(x, y, bone[0][0], bone[0][1], bone[1][0], bone[1][1])
         d = min(d, seg_dist(x, y, bone[1][0], bone[1][1], bone[2][0], bone[2][1])[0], seg_dist(x, y, bone[2][0], bone[2][1], bone[3][0], bone[3][1])[0])
         if d < 4.5:
@@ -720,7 +724,8 @@ def feather_wing(wid, c_root, c_tip, c_edge, glow=None, long=1.0, sweep=0.0, out
     wing_out(wid, base, gl, outline)
 
 
-def dragon_wing(wid, membrane1, membrane2, bone_c, glow_bones=None, glow_mem=None, spikes=True):
+def dragon_wing(wid, membrane1, membrane2, bone_c, glow_bones=None, glow_mem=None, spikes=True, tattered=False):
+    holes = Noise(len(wid) * 7, 16)
     elbow = (46, 34)
     tip = (120, 8)
     fingers = [(124, 58), (104, 96), (74, 118), (42, 116)]
@@ -752,6 +757,8 @@ def dragon_wing(wid, membrane1, membrane2, bone_c, glow_bones=None, glow_mem=Non
                 if math.hypot(x - sx, y - sy) < 3.2:
                     return bone_c
         if in_poly(x, y, outline) and not scallop(x, y):
+            if tattered and holes(x / 9, y / 9) > 0.66 and math.hypot(x - ROOT[0], y - ROOT[1]) > 40:
+                return None
             d = math.hypot(x - elbow[0], y - elbow[1]) / 110
             c = mix(membrane1, membrane2, d)
             vein = min(seg_dist(x, y, elbow[0], elbow[1], f[0] * 0.6 + tip[0] * 0.4, f[1] * 0.6 + tip[1] * 0.4)[0] for f in fingers)
@@ -890,6 +897,405 @@ def crystal_wing(wid, c_dark, c_light, c_glow):
     wing_out(wid, base, gl, scale(c_dark, 0.4))
 
 
+SIL = [ROOT, (16, 52), (44, 28), (84, 12), (124, 6), (120, 26), (106, 44), (114, 56), (96, 72), (102, 86), (80, 98),
+       (82, 112), (56, 112), (34, 108), (10, 98)]
+
+
+def flame_wing(wid, c_core, c_mid, c_tip):
+    """Flügel aus Flammenzungen."""
+    tongues = []
+    for i in range(10):
+        u = i / 9
+        a = math.radians(-62 + u * 120)
+        ln = 58 + 46 * math.sin(u * math.pi * 0.9 + 0.2)
+        tongues.append((a, ln, 9 + 3 * math.sin(u * 3.1)))
+
+    def base(x, y):
+        dx, dy = x - ROOT[0], y - ROOT[1]
+        r = math.hypot(dx, dy)
+        if r < 6:
+            return c_core
+        ang = math.atan2(dy, dx)
+        best = None
+        for a, ln, w in tongues:
+            da = ang - a
+            lat = r * math.sin(da)
+            along = r * math.cos(da)
+            if along <= 0 or along > ln:
+                continue
+            f = along / ln
+            ww = w * (1 - f) ** 0.8 * (1 + 0.25 * math.sin(along * 0.35 + a * 5))
+            wav = lat + math.sin(along * 0.18 + a * 4) * 4 * f
+            if abs(wav) < ww:
+                k = f + abs(wav) / max(ww, 0.1) * 0.25
+                c = grad([(0, c_core), (0.45, c_mid), (1.0, c_tip)], k)
+                if best is None or k < best[0]:
+                    best = (k, c)
+        return None if best is None else best[1]
+
+    def gl(x, y):
+        c = base(x, y)
+        return BLACK if c is None else scale(c, 0.9)
+
+    wing_out(wid, base, gl, scale(c_tip, 0.45))
+
+
+def bone_wing(wid, bone_c, mem_c, glow):
+    elbow, tip = (46, 34), (120, 8)
+    fingers = [(124, 58), (104, 96), (74, 118), (42, 116)]
+    bones = [(ROOT, elbow, 5.0), (elbow, tip, 3.6)] + [(elbow, f, 2.6) for f in fingers]
+    joints = [elbow, tip] + fingers
+    outline = [ROOT, elbow, tip] + fingers + [(8, 100)]
+
+    def base(x, y):
+        for jx, jy in joints:
+            if math.hypot(x - jx, y - jy) < 4.2:
+                return mix(bone_c, (255, 255, 255), 0.3)
+        for a, b, w in bones:
+            d, tt = seg_dist(x, y, a[0], a[1], b[0], b[1])
+            ww = w * (1 - 0.35 * tt) * (1 + 0.25 * math.cos(tt * math.pi * 2))
+            if d < ww:
+                return scale(bone_c, 0.7 + 0.3 * (1 - d / ww))
+        if in_poly(x, y, outline):
+            n = math.hypot(x - elbow[0], y - elbow[1]) / 110
+            return (mem_c[0], mem_c[1], mem_c[2], 70 + 60 * n)
+        return None
+
+    def gl(x, y):
+        for jx, jy in joints:
+            if math.hypot(x - jx, y - jy) < 3.0:
+                return hexc(glow)
+        c = base(x, y)
+        if c is not None and len(c) > 3:
+            return scale(hexc(glow), 0.3)
+        return BLACK
+
+    wing_out(wid, base, gl, scale(bone_c, 0.35))
+
+
+def fairy_wing(wid, c_fill, c_edge, glow):
+    lobes = [((62, 40), 62, 17, math.radians(-28)), ((42, 96), 40, 13, math.radians(28))]
+
+    def ell(x, y, e):
+        (cx, cy), a, b, rot = e
+        dx, dy = x - cx, y - cy
+        rx = dx * math.cos(rot) + dy * math.sin(rot)
+        ry = -dx * math.sin(rot) + dy * math.cos(rot)
+        return (rx / a) ** 2 + (ry / b) ** 2, rx, ry
+
+    def base(x, y):
+        best = None
+        for e in lobes:
+            v, rx, ry = ell(x, y, e)
+            if v <= 1 and (best is None or v < best[0]):
+                best = (v, rx, ry)
+        if best is None:
+            return None
+        v, rx, ry = best
+        if v > 0.86:
+            return (c_edge[0], c_edge[1], c_edge[2], 235)
+        if abs(ry) < 0.7 or abs(ry - rx * 0.25) < 0.6 or abs(ry + rx * 0.25) < 0.6:
+            return (c_edge[0], c_edge[1], c_edge[2], 200)  # Adern
+        if (int(x * 7.3) * 31 + int(y * 3.7) * 17) % 97 == 0:
+            return (255, 255, 255, 255)  # Glitzer
+        return (c_fill[0], c_fill[1], c_fill[2], 95 + 70 * v)
+
+    def gl(x, y):
+        c = base(x, y)
+        if c is None:
+            return BLACK
+        return scale(hexc(glow), 1.0 if c[3] >= 200 else 0.35)
+
+    wing_out(wid, base, gl, scale(c_edge, 0.6))
+
+
+def mech_wing(wid, c_metal, c_dark, c_neon):
+    plates = []
+    for i in range(7):
+        u = i / 6
+        a = math.radians(-50 + u * 95)
+        ln = 60 + 40 * math.sin(u * math.pi * 0.85 + 0.25)
+        sx, sy = ROOT[0] + 16, ROOT[1] - 4 + i * 2
+        plates.append((sx, sy, a, ln, 7.5 - u * 1.5))
+
+    def base(x, y):
+        # Gelenkarm
+        d, _ = seg_dist(x, y, ROOT[0], ROOT[1], ROOT[0] + 18, ROOT[1] - 6)
+        if d < 5:
+            return c_neon if d < 1.2 else c_dark
+        col = None
+        for sx, sy, a, ln, w in plates:
+            dx, dy = x - sx, y - sy
+            along = dx * math.cos(a) + dy * math.sin(a)
+            lat = -dx * math.sin(a) + dy * math.cos(a)
+            if 0 <= along <= ln and abs(lat) <= w * (1 - 0.25 * along / ln):
+                ww = w * (1 - 0.25 * along / ln)
+                c = mix(c_metal, scale(c_metal, 0.7), along / ln)
+                if abs(lat) > ww - 1.3 or along > ln - 1.3:
+                    c = c_dark
+                elif lat > ww - 3.2:
+                    c = c_neon
+                elif int(along) % 14 == 0:
+                    c = scale(c_metal, 0.6)  # Plattenfugen
+                col = c
+        return col
+
+    def gl(x, y):
+        c = base(x, y)
+        return c_neon if c == c_neon else BLACK
+
+    wing_out(wid, base, gl, scale(c_dark, 0.6))
+
+
+def leaf_wing(wid, c_leaf1, c_leaf2, c_vine, c_flower):
+    def curve(t):
+        x = (1 - t) ** 2 * 6 + 2 * (1 - t) * t * 50 + t * t * 122
+        y = (1 - t) ** 2 * 78 + 2 * (1 - t) * t * 10 + t * t * 20
+        return x, y
+
+    pts = [curve(i / 40) for i in range(41)]
+    leaves = []
+    r = random.Random(wid)
+    for i in range(16):
+        t = 0.08 + i / 16 * 0.9
+        x, y = curve(t)
+        a = math.radians(70 + r.uniform(-25, 25) - t * 30)
+        ln = 22 + 22 * math.sin(t * math.pi) + r.uniform(-4, 4)
+        leaves.append((x, y, a, ln, ln * 0.33, r.random()))
+
+    def base(x, y):
+        if poly_dist(x, y, pts, closed=False) < 2.4:
+            return c_vine
+        col = None
+        for lx, ly, a, ln, w, k in leaves:
+            dx, dy = x - lx, y - ly
+            along = dx * math.cos(a) + dy * math.sin(a)
+            lat = -dx * math.sin(a) + dy * math.cos(a)
+            if 0 < along < ln:
+                ww = w * math.sin(along / ln * math.pi) ** 0.8
+                if abs(lat) < ww:
+                    c = mix(c_leaf1, c_leaf2, k * 0.6 + along / ln * 0.4)
+                    if abs(lat) < 0.6:
+                        c = scale(c, 0.7)
+                    elif lat > 0:
+                        c = scale(c, 0.85)
+                    col = c
+        for lx, ly, a, ln, w, k in leaves[::3]:
+            if math.hypot(x - lx, y - ly) < 3.2:
+                return (255, 240, 120) if math.hypot(x - lx, y - ly) < 1.3 else c_flower
+        return col
+
+    def gl(x, y):
+        c = base(x, y)
+        return scale(c_flower, 0.8) if c == c_flower or c == (255, 240, 120) else BLACK
+
+    wing_out(wid, base, gl, scale(c_vine, 0.6))
+
+
+def star_wing(wid, c_a, c_b, glow):
+    neb = Noise(len(wid) * 3, 16)
+    r = random.Random(wid)
+    stars = [(r.uniform(14, 118), r.uniform(10, 108)) for _ in range(70)]
+    stars = [p for p in stars if in_poly(p[0], p[1], SIL)]
+    big = stars[:9]
+
+    def base(x, y):
+        if not in_poly(x, y, SIL):
+            return None
+        if poly_dist(x, y, SIL) < 1.6:
+            return (255, 255, 255, 230)
+        for sx, sy in big:
+            if math.hypot(x - sx, y - sy) < 1.8:
+                return (255, 255, 255, 255)
+        for i in range(len(big) - 1):
+            d, _ = seg_dist(x, y, big[i][0], big[i][1], big[i + 1][0], big[i + 1][1])
+            if d < 0.45:
+                return (220, 230, 255, 200)
+        for sx, sy in stars:
+            if abs(x - sx) < 0.6 and abs(y - sy) < 0.6:
+                return (255, 255, 255, 230)
+        n = neb.fbm(x / 22, y / 22)
+        c = mix(c_a, c_b, n * 1.4 - 0.2)
+        return (c[0], c[1], c[2], 150 + 70 * n)
+
+    def gl(x, y):
+        c = base(x, y)
+        if c is None:
+            return BLACK
+        return hexc(glow) if c[3] >= 200 and c[0] > 200 else scale(hexc(glow), 0.15)
+
+    wing_out(wid, base, gl, (20, 20, 40))
+
+
+def hex_wing(wid, c_fill, c_line):
+    S3 = math.sqrt(3)
+
+    def hexd(x, y):
+        size = 7.0
+        q = (x * S3 / 3 - y / 3) / size
+        rr = y * 2 / 3 / size
+        cx, cz = q, rr
+        cy = -cx - cz
+        rx, ry, rz = round(cx), round(cy), round(cz)
+        dx, dy, dz = abs(rx - cx), abs(ry - cy), abs(rz - cz)
+        if dx > dy and dx > dz:
+            rx = -ry - rz
+        elif dy > dz:
+            ry = -rx - rz
+        else:
+            rz = -rx - ry
+        hx = size * S3 * (rx + rz / 2)
+        hy = size * 1.5 * rz
+        dx, dy = abs(x - hx), abs(y - hy)
+        return max(dx / (size * S3 / 2), (dy + dx / S3) / size)
+
+    def base(x, y):
+        if not in_poly(x, y, SIL):
+            return None
+        if poly_dist(x, y, SIL) < 1.8:
+            return (c_line[0], c_line[1], c_line[2], 255)
+        h = hexd(x, y)
+        if h > 0.84:
+            return (c_line[0], c_line[1], c_line[2], 240)
+        fade = math.hypot(x - ROOT[0], y - ROOT[1]) / 120
+        return (c_fill[0], c_fill[1], c_fill[2], 70 + 80 * (1 - fade))
+
+    def gl(x, y):
+        c = base(x, y)
+        if c is None:
+            return BLACK
+        return c_line if c[3] >= 240 else scale(c_line, 0.2)
+
+    wing_out(wid, base, gl, scale(c_line, 0.4))
+
+
+# ---------------------------------------------------------------- Bandanas (128x16, waagrecht kachelbar)
+BW, BH = 128, 16
+
+
+def bandana(bid, kind, c1, c2, c3):
+    n = Noise(len(bid) * 11, 32)
+    out, glo = [], []
+    for y in range(BH):
+        for x in range(BW):
+            nx, ny = x / BW * 32, y / BH * 4
+            v = n.fbm(nx / 2, ny / 2 + 3)
+            edge = y < 1 or y >= BH - 1
+            if kind == "ice":
+                crack = abs(n.fbm(nx / 1.3, ny * 0.9) - 0.5) < 0.03
+                c = mix(c1, c2, v * 1.3 - 0.2)
+                g = BLACK
+                if crack:
+                    c, g = c3, scale(c3, 0.9)
+                fx, fy = (x % 32) - 16, y - 8
+                if (abs(fx) < 0.6 or abs(fy) < 0.6 or abs(abs(fx) - abs(fy)) < 0.7) and abs(fx) < 5 and abs(fy) < 5 and (x // 32) % 2 == 0:
+                    c, g = (255, 255, 255), (230, 245, 255)
+            elif kind == "fire":
+                h = (y / BH)
+                f = n.fbm(nx / 1.5, ny * 1.5)
+                c = grad([(0, c3), (0.5, c2), (1, c1)], f * 1.2 - h * 0.3 + 0.1)
+                g = scale(c, 0.8) if f > 0.55 else BLACK
+            elif kind == "galaxy":
+                c = mix(c1, c2, v * 1.5 - 0.3)
+                g = scale(c, 0.25)
+                if (x * 37 + y * 91) % 53 == 0:
+                    c, g = (255, 255, 255), (255, 255, 255)
+            elif kind == "toxic":
+                c = mix(c1, c2, v * 1.4 - 0.2)
+                g = BLACK
+                if abs(n.fbm(nx / 1.2, ny * 1.2) - 0.5) < 0.04:
+                    c, g = c3, c3
+            else:  # Blüten
+                c = mix(c1, c2, v)
+                g = BLACK
+                fx, fy = (x % 16) - 8, (y % 16) - 8
+                if fx * fx + fy * fy < 7 and ((x // 16) + (y // 16)) % 2 == 0:
+                    c = c3 if fx * fx + fy * fy > 2 else (255, 240, 140)
+                    g = scale(c3, 0.6)
+            if edge:
+                c = scale(c, 0.6)
+            out.append((c[0], c[1], c[2], 255))
+            glo.append(glow_px(g))
+    save(bid, BW, BH, out)
+    save(bid + "_glow", BW, BH, glo)
+    print("bandana", bid)
+
+
+# ---------------------------------------------------------------- Overlays (64x64 kachelbar, schwarz = nichts)
+def overlay(oid, kind, c1, c2):
+    n = Noise(len(oid) * 13, 16)
+    out = []
+    for y in range(64):
+        for x in range(64):
+            u, v = x / 64 * 16, y / 64 * 16
+            if kind == "swirl":
+                a = n.fbm(u / 2, v / 2)
+                b = n.fbm(u / 2 + 7, v / 2 + 3)
+                band = math.sin((a * 2.5 + x / 64 + y / 128) * math.pi * 2)
+                k = clamp(band * 0.9 - 0.15)
+                c = scale(mix(c1, c2, b), k)
+            elif kind == "snow":
+                k = clamp(n.fbm(u / 2, v / 2) * 1.2 - 0.45)
+                c = scale(c1, k * 0.7)
+                for cx, cy in ((12, 14), (44, 8), (30, 40), (56, 50), (6, 52)):
+                    fx, fy = (x - cx + 32) % 64 - 32, (y - cy + 32) % 64 - 32
+                    if max(abs(fx), abs(fy)) < 5 and (fx == 0 or fy == 0 or abs(fx) == abs(fy)):
+                        c = c2
+            elif kind == "flower":
+                k = clamp(n.fbm(u / 2, v / 2) * 1.3 - 0.4)
+                c = scale(c1, k * 0.6)
+                for cx, cy in ((10, 12), (42, 20), (24, 46), (54, 54)):
+                    fx, fy = (x - cx + 32) % 64 - 32, (y - cy + 32) % 64 - 32
+                    d = fx * fx + fy * fy
+                    if d < 10:
+                        c = c2 if d > 2 else (255, 240, 160)
+            elif kind == "bolt":
+                k = abs(n.fbm(u / 1.5, v / 1.5) - 0.5)
+                c = scale(c1, clamp(1 - k * 14)) if k < 0.07 else scale(c2, 0.12)
+            elif kind == "stars":
+                k = clamp(n.fbm(u / 2, v / 2) * 1.4 - 0.5)
+                c = scale(mix(c1, c2, n(u, v)), k * 0.8)
+                if (x * 37 + y * 91) % 41 == 0:
+                    c = (255, 255, 255)
+            else:  # Regenbogen
+                hh = (x + y) / 64.0
+                c = (127 + 127 * math.sin(hh * 6.28), 127 + 127 * math.sin(hh * 6.28 + 2.1), 127 + 127 * math.sin(hh * 6.28 + 4.2))
+                c = scale(c, 0.35 + 0.65 * clamp(n.fbm(u / 2, v / 2) * 1.5 - 0.4))
+            out.append((c[0], c[1], c[2], 255))
+    save(oid, 64, 64, out)
+    # Menü-Version: Helligkeit wird Deckkraft, 2x2 gekachelt
+    gui = [glow_px(out[((y % 64) * 64) + (x % 64)], 1.6) for y in range(128) for x in range(128)]
+    save(oid + "_gui", 128, 128, gui)
+    with open(os.path.join(OUT, oid + ".png.mcmeta"), "w") as f:
+        f.write('{"texture":{"blur":false,"clamp":false}}')
+    print("overlay", oid)
+
+
+BANDANAS = [
+    ("bandana_frost", lambda i: bandana(i, "ice", (40, 110, 200), (120, 200, 255), (220, 245, 255))),
+    ("bandana_flame", lambda i: bandana(i, "fire", (255, 240, 140), (255, 120, 20), (140, 20, 10))),
+    ("bandana_galaxy", lambda i: bandana(i, "galaxy", (30, 10, 70), (150, 60, 230), (255, 255, 255))),
+    ("bandana_toxic", lambda i: bandana(i, "toxic", (20, 60, 20), (60, 170, 40), (190, 255, 90))),
+    ("bandana_blossom", lambda i: bandana(i, "bloom", (255, 205, 220), (255, 170, 195), (255, 90, 150))),
+    ("bandana_classic", lambda i: bandana(i, "bloom", (180, 20, 30), (150, 15, 25), (255, 255, 255))),
+]
+
+OVERLAYS = [
+    ("overlay_aurora", lambda i: overlay(i, "swirl", (40, 255, 170), (120, 80, 255))),
+    ("overlay_heavenly", lambda i: overlay(i, "swirl", (255, 220, 90), (255, 255, 210))),
+    ("overlay_frost", lambda i: overlay(i, "snow", (120, 200, 255), (255, 255, 255))),
+    ("overlay_lotus", lambda i: overlay(i, "flower", (255, 120, 190), (255, 170, 220))),
+    ("overlay_poppy", lambda i: overlay(i, "flower", (255, 60, 50), (255, 90, 70))),
+    ("overlay_cornflower", lambda i: overlay(i, "flower", (70, 120, 255), (120, 170, 255))),
+    ("overlay_clover", lambda i: overlay(i, "swirl", (60, 255, 90), (180, 255, 120))),
+    ("overlay_marigold", lambda i: overlay(i, "swirl", (255, 140, 30), (255, 210, 80))),
+    ("overlay_lightning", lambda i: overlay(i, "bolt", (150, 220, 255), (60, 120, 255))),
+    ("overlay_galaxy", lambda i: overlay(i, "stars", (170, 70, 255), (60, 120, 255))),
+    ("overlay_rainbow", lambda i: overlay(i, "rainbow", (0, 0, 0), (0, 0, 0))),
+    ("overlay_ember", lambda i: overlay(i, "swirl", (255, 70, 20), (255, 160, 40))),
+]
+
+
 # ---------------------------------------------------------------- Liste
 CAPES = [
     ("cape_neon_purple", lambda i: cape_neon(i, 0xB055FF, 1)),
@@ -916,28 +1322,24 @@ CAPES = [
 ]
 
 WINGS = [
+    ("wings_seraph", lambda i: feather_wing(i, (255, 252, 240), (240, 200, 110), (170, 120, 40), glow=0xFFE08A, long=1.15, sweep=0.6)),
     ("wings_sky_angel", lambda i: feather_wing(i, (250, 252, 255), (140, 190, 245), (110, 150, 210), glow=0x9FD0FF)),
-    ("wings_golden_angel", lambda i: feather_wing(i, (255, 248, 230), (235, 185, 70), (170, 120, 40), glow=0xFFD36B)),
-    ("wings_heavenly", lambda i: feather_wing(i, (255, 255, 255), (215, 220, 235), (150, 155, 175), glow=0xFFFFFF, long=1.15, sweep=0.6)),
-    ("wings_raven", lambda i: feather_wing(i, (70, 70, 78), (25, 25, 30), (10, 10, 12), outline=(5, 5, 8))),
-    ("wings_phoenix2", lambda i: feather_wing(i, (255, 230, 120), (220, 40, 10), (120, 20, 5), glow=0xFF7A1A, sweep=0.3)),
-    ("wings_nitro", lambda i: feather_wing(i, (255, 120, 230), (190, 30, 170), (110, 10, 100), glow=0xFF4FE0)),
-    ("wings_silver", lambda i: feather_wing(i, (245, 245, 255), (170, 175, 200), (110, 115, 140), glow=0xD8DCFF, long=0.9)),
+    ("wings_light", lambda i: feather_wing(i, (255, 255, 255), (190, 235, 255), (140, 210, 255), glow=0xCFF4FF, long=1.05, sweep=0.3, alpha=170)),
+    ("wings_raven", lambda i: feather_wing(i, (70, 70, 78), (25, 25, 30), (10, 10, 12), outline=(5, 5, 8), ragged=0.35, sweep=0.2)),
+    ("wings_phoenix", lambda i: flame_wing(i, (255, 250, 190), (255, 130, 20), (200, 20, 10))),
+    ("wings_soulfire", lambda i: flame_wing(i, (220, 255, 255), (60, 200, 255), (30, 60, 200))),
     ("wings_sapphire_dragon", lambda i: dragon_wing(i, (110, 190, 255), (20, 80, 200), (30, 32, 45))),
-    ("wings_crimson_dragon", lambda i: dragon_wing(i, (240, 80, 70), (120, 10, 20), (40, 30, 45))),
-    ("wings_void_wyvern", lambda i: dragon_wing(i, (170, 70, 255), (50, 10, 90), (25, 22, 30), glow_mem=0x9B3BFF)),
-    ("wings_icy_dragon", lambda i: dragon_wing(i, (60, 110, 200), (20, 40, 110), (200, 230, 255), glow_bones=0xBDEBFF)),
-    ("wings_shadow_dragon", lambda i: dragon_wing(i, (70, 72, 85), (20, 20, 28), (40, 42, 52))),
+    ("wings_void_wyvern", lambda i: dragon_wing(i, (170, 70, 255), (50, 10, 90), (25, 22, 30), glow_mem=0x9B3BFF, tattered=True)),
+    ("wings_bone", lambda i: bone_wing(i, (230, 225, 210), (120, 40, 200), 0xC070FF)),
     ("wings_azure_butterfly", lambda i: butterfly_wing(i, (120, 200, 255), (30, 110, 230), (15, 30, 60), glow=0x55B8FF)),
-    ("wings_nether_butterfly", lambda i: butterfly_wing(i, (190, 90, 255), (90, 20, 190), (20, 10, 30), glow=0xA04BFF)),
-    ("wings_end_butterfly", lambda i: butterfly_wing(i, (110, 230, 210), (20, 110, 110), (15, 25, 30), glow=0x40FFD8)),
-    ("wings_frost_fairy", lambda i: butterfly_wing(i, (250, 252, 255), (150, 205, 255), (70, 130, 210), spots=(255, 255, 255), glow=0xCFEFFF)),
-    ("wings_bloomleaf", lambda i: butterfly_wing(i, (255, 170, 200), (200, 40, 90), (110, 15, 50), spots=(255, 220, 230), glow=0xFF5C9A)),
+    ("wings_frost_fairy", lambda i: fairy_wing(i, (190, 230, 255), (230, 250, 255), 0xBFEAFF)),
+    ("wings_rose_fairy", lambda i: fairy_wing(i, (255, 170, 210), (255, 220, 235), 0xFF8CC8)),
     ("wings_neonblade", lambda i: blade_wing(i, (34, 38, 70), (40, 220, 255))),
-    ("wings_pinkblade", lambda i: blade_wing(i, (40, 30, 55), (255, 110, 200))),
-    ("wings_malachit", lambda i: crystal_wing(i, (20, 90, 40), (140, 240, 140), 0x5CFF7A)),
-    ("wings_rhodonit", lambda i: crystal_wing(i, (110, 20, 70), (255, 140, 210), 0xFF5CC0)),
+    ("wings_mecha", lambda i: mech_wing(i, (170, 175, 190), (40, 42, 52), (255, 70, 60))),
     ("wings_tansanit", lambda i: crystal_wing(i, (50, 40, 140), (170, 160, 255), 0x8C7CFF)),
+    ("wings_leaf", lambda i: leaf_wing(i, (70, 170, 60), (150, 220, 80), (80, 55, 30), (255, 130, 180))),
+    ("wings_constellation", lambda i: star_wing(i, (10, 10, 50), (70, 30, 140), 0xBFD8FF)),
+    ("wings_hex", lambda i: hex_wing(i, (20, 120, 150), (60, 255, 230))),
 ]
 
 for cid, f in CAPES:
@@ -946,4 +1348,7 @@ for cid, f in CAPES:
 for wid, f in WINGS:
     if ONLY is None or ONLY in wid:
         f(wid)
+for bid, f in BANDANAS + OVERLAYS:
+    if ONLY is None or ONLY in bid:
+        f(bid)
 print("fertig")

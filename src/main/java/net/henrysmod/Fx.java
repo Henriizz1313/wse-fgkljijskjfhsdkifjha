@@ -21,7 +21,7 @@ public final class Fx {
 
 	public record Def(String name, Effect fn, Shape shape, int c1, int c2) {}
 
-	/** kind: 0 = Quadrat mit Glow, 1 = Funken-Kreuz, 2 = Herz */
+	/** kind: 0 = Kugel mit Glow, 1 = Funke, 2 = Herz, 3 = Schneeflocke, 4 = Musiknote, 5 = Glitzerstern, 6 = Blase, 7 = Blatt */
 	public record Style(int color, float size, int life, float gravity, int kind) {}
 
 	private static Style st(int c, float size, int life, float grav, int kind) {
@@ -39,6 +39,18 @@ public final class Fx {
 		ENCH = st(0xFFB9A5FF, 0.13f, 30, -0.002f, 1), SWEEP = st(0xFFFFFFFF, 0.90f, 8, 0f, 0),
 		SPARK = st(0xFF9FD8FF, 0.13f, 14, 0.004f, 1), CRIT = st(0xFFFFE066, 0.13f, 16, 0.010f, 1),
 		BOLT = st(0xFFFFFFFF, 0.20f, 8, 0f, 0), BOLT2 = st(0xFF9FC8FF, 0.34f, 8, 0f, 0);
+
+	static final Style FLAKE = st(0xFFF2FAFF, 0.20f, 70, 0.0006f, 3), FLAKE2 = st(0xFFBFE4FF, 0.14f, 50, 0.0004f, 3),
+		NOTE_C = st(0xFF5CE1FF, 0.22f, 40, -0.0015f, 4), NOTE_P = st(0xFFFF7AC8, 0.22f, 40, -0.0015f, 4), NOTE_Y = st(0xFFFFE066, 0.22f, 40, -0.0015f, 4),
+		GLIT = st(0xFFFFD84A, 0.16f, 22, 0f, 5), GLIT_W = st(0xFFFFFFFF, 0.12f, 18, 0f, 5),
+		GAL1 = st(0xFFB06CFF, 0.15f, 34, 0f, 5), GAL2 = st(0xFF4FA8FF, 0.13f, 34, 0f, 5),
+		BUBBLE = st(0xCCAEEBFF, 0.22f, 44, -0.0012f, 6), TBUB = st(0xCC8CFF4A, 0.20f, 36, -0.0015f, 6),
+		SAKURA = st(0xFFFFA8C8, 0.17f, 70, 0.0005f, 7), SAKURA2 = st(0xFFFFD0E0, 0.15f, 70, 0.0005f, 7),
+		LEAF1 = st(0xFFFF8A1A, 0.18f, 70, 0.0006f, 7), LEAF2 = st(0xFFE0401A, 0.18f, 70, 0.0006f, 7), LEAF3 = st(0xFFFFC21A, 0.18f, 70, 0.0006f, 7),
+		TOXIC = st(0x998CFF4A, 0.36f, 34, -0.0012f, 0), EMBER = st(0xFFFF6A1A, 0.09f, 26, -0.004f, 1),
+		ENDER = st(0xFFD07AFF, 0.12f, 30, 0f, 0), ELEC = st(0xFFCFEFFF, 0.12f, 6, 0f, 1),
+		FLY = st(0xFFD8FF6A, 0.11f, 80, 0f, 0), VOID = st(0xCC6A3ACF, 0.22f, 40, 0f, 0), VOID2 = st(0xFF1A1030, 0.18f, 40, 0f, 0),
+		MIST = st(0x66E6F4FF, 0.40f, 30, -0.0005f, 0);
 
 	private static Style tint(int argb) {
 		return st(argb, 0.13f, 24, 0f, 0);
@@ -242,6 +254,45 @@ public final class Fx {
 				case 2 -> {
 					int hs = Math.max(4, Math.round(size * 1.6f));
 					if (budget-- > 0) net.henrysmod.gui.Ui.tex(c, net.henrysmod.gui.Ui.HEART, sx - hs / 2, sy - hs / 2, hs, hs, 64, 64, col);
+				}
+				case 3 -> { // Schneeflocke: drei gekreuzte Linien mit Glanz
+					int r = Math.max(2, half + 1);
+					double rot = (p.age + partial) * 0.05;
+					int th = Math.max(1, r / 4);
+					for (int k = 0; k < 3; k++) {
+						double an = rot + k * Math.PI / 3;
+						int dx = (int) Math.round(Math.cos(an) * r), dy = (int) Math.round(Math.sin(an) * r);
+						line(c, sx - dx, sy - dy, sx + dx, sy + dy, th, col, 3);
+					}
+					if (budget-- > 0) net.henrysmod.gui.Ui.glowDot(c, sx, sy, r * 4, argb(p.s.color(), a * 0.35f));
+				}
+				case 4 -> { // Musiknote
+					int r = Math.max(2, half);
+					net.henrysmod.gui.Ui.dot(c, sx - r, sy + r, Math.max(3, r * 2), col);
+					f(c, sx, sy - r * 3, sx + Math.max(1, r / 2), sy + r, col);
+					f(c, sx, sy - r * 3, sx + r * 2, sy - r * 2, col);
+					if (budget-- > 0) net.henrysmod.gui.Ui.glowDot(c, sx, sy, r * 6, argb(p.s.color(), a * 0.25f));
+				}
+				case 5 -> { // funkelnder Stern
+					float tw = 0.5f + 0.5f * (float) Math.sin((p.age + partial) * 0.6 + p.x * 13);
+					int r = Math.max(2, Math.round((half + 2) * (0.6f + tw)));
+					int th = Math.max(1, r / 4);
+					f(c, sx - r, sy - th / 2, sx + r + 1, sy + th / 2 + 1, col);
+					f(c, sx - th / 2, sy - r, sx + th / 2 + 1, sy + r + 1, col);
+					if (budget-- > 0) net.henrysmod.gui.Ui.glowDot(c, sx, sy, r * 4, argb(p.s.color(), a * 0.4f * tw));
+				}
+				case 6 -> { // Blase: Ring mit Lichtpunkt
+					int r = Math.max(3, half + 2);
+					for (int k = 0; k < 10; k++) {
+						double an = k * Math.PI / 5;
+						if (budget-- > 0) net.henrysmod.gui.Ui.dot(c, sx + (int) Math.round(Math.cos(an) * r), sy + (int) Math.round(Math.sin(an) * r), Math.max(2, r / 3), col);
+					}
+					if (budget-- > 0) net.henrysmod.gui.Ui.dot(c, sx - r / 3, sy - r / 3, Math.max(2, r / 2), argb(0xFFFFFFFF, a));
+				}
+				case 7 -> { // Blatt/Blüte: flatternd
+					float fl = (float) Math.abs(Math.sin((p.age + partial) * 0.18 + p.z * 7));
+					int w2 = Math.max(2, Math.round((half + 1) * (0.4f + fl))), h2 = Math.max(2, half + 1);
+					net.henrysmod.gui.Ui.rrad(c, sx - w2, sy - h2 / 2, w2 * 2, h2, Math.max(1, h2 / 2), col);
 				}
 				default -> {
 					// weiche, runde Kugel mit Glow
@@ -584,19 +635,52 @@ public final class Fx {
 	}
 
 	/** Aura-Cosmetic: ein paar Funken rund um den Spieler. */
-	public static void aura(Entity e, String kind) {
+	/** Aura um den Spieler. In der Ego-Perspektive weiter außen und unterhalb der Augen, damit sie die Sicht nicht stört. */
+	public static void aura(Entity e, String kind, boolean firstPerson) {
 		if (e == null) return;
-		Style st = switch (kind) {
-			case "fire" -> FIRE;
-			case "soul" -> SFIRE;
-			case "magic" -> ENCH;
-			default -> ROD;
-		};
-		Ctx c = new Ctx(e.getX(), e.getY(), e.getZ(), Math.max(1.0, e.getHeight()), 1, 0, 1f);
-		for (int i = 0; i < 2; i++) {
-			double a = R.nextDouble() * Math.PI * 2;
-			c.p(st, e.getX() + Math.cos(a) * 0.7, e.getY() + R.nextDouble() * e.getHeight(), e.getZ() + Math.sin(a) * 0.7,
-				-Math.sin(a) * 0.03, 0.03, Math.cos(a) * 0.03);
+		double h = Math.max(1.0, e.getHeight());
+		double rad = firstPerson ? 1.15 : 0.7, top = firstPerson ? 1.15 : h;
+		Ctx c = new Ctx(e.getX(), e.getY(), e.getZ(), h, 1, 0, 1f);
+		double ex = e.getX(), ey = e.getY(), ez = e.getZ();
+		double a = R.nextDouble() * Math.PI * 2, a2 = a + Math.PI;
+		double ca = Math.cos(a), sa = Math.sin(a);
+		double y = ey + R.nextDouble() * top;
+		double t = tickNow * 0.12;
+		switch (kind) {
+			case "fire" -> { c.p(FIRE, ex + ca * rad, y, ez + sa * rad, 0, 0.03, 0); c.p(SMOKE, ex + Math.cos(a2) * rad, y, ez + Math.sin(a2) * rad, 0, 0.02, 0); }
+			case "soul" -> { c.p(SFIRE, ex + ca * rad, y, ez + sa * rad, 0, 0.03, 0); c.p(SOUL, ex + Math.cos(a2) * rad, y, ez + Math.sin(a2) * rad, 0, 0.02, 0); }
+			case "magic" -> { for (int i = 0; i < 2; i++) { double b = t + i * Math.PI; c.p(ENCH, ex + Math.cos(b) * rad, y, ez + Math.sin(b) * rad, -Math.sin(b) * 0.04, 0.01, Math.cos(b) * 0.04); } }
+			case "snow" -> { for (int i = 0; i < 2; i++) { double b = R.nextDouble() * Math.PI * 2, r = rad * (0.5 + R.nextDouble() * 0.8);
+				c.p(i == 0 ? FLAKE : FLAKE2, ex + Math.cos(b) * r, ey + (firstPerson ? 1.9 : h + 0.5), ez + Math.sin(b) * r, (R.nextDouble() - 0.5) * 0.01, -0.012, (R.nextDouble() - 0.5) * 0.01); } }
+			case "blizzard" -> { for (int i = 0; i < 3; i++) { double b = t * 2 + i * 2.1, r = rad * 1.1;
+				c.p(i == 2 ? MIST : FLAKE2, ex + Math.cos(b) * r, ey + R.nextDouble() * top, ez + Math.sin(b) * r, -Math.sin(b) * 0.09, -0.004, Math.cos(b) * 0.09); } }
+			case "hearts" -> c.p(HEARTS, ex + ca * rad, y, ez + sa * rad, 0, 0.02, 0);
+			case "notes" -> { Style[] n = {NOTE_C, NOTE_P, NOTE_Y}; c.p(n[R.nextInt(3)], ex + ca * rad, y, ez + sa * rad, ca * 0.005, 0.02, sa * 0.005); }
+			case "sakura" -> { double r = rad * (0.6 + R.nextDouble() * 0.7);
+				c.p(R.nextBoolean() ? SAKURA : SAKURA2, ex + ca * r, ey + (firstPerson ? 1.8 : h + 0.4), ez + sa * r, 0.015, -0.01, 0.008); }
+			case "leaves" -> { Style[] l = {LEAF1, LEAF2, LEAF3}; double r = rad * (0.6 + R.nextDouble() * 0.7);
+				c.p(l[R.nextInt(3)], ex + ca * r, ey + (firstPerson ? 1.8 : h + 0.4), ez + sa * r, 0.012, -0.012, -0.006); }
+			case "bubbles" -> c.p(BUBBLE, ex + ca * rad, ey + R.nextDouble() * top * 0.5, ez + sa * rad, 0, 0.012, 0);
+			case "glitter" -> { c.p(GLIT, ex + ca * rad * R.nextDouble(), y, ez + sa * rad * R.nextDouble(), 0, 0.002, 0);
+				c.p(GLIT_W, ex + Math.cos(a2) * rad, y, ez + Math.sin(a2) * rad, 0, 0, 0); }
+			case "galaxy" -> { for (int i = 0; i < 2; i++) { double b = t * 1.6 + i * Math.PI, yy = ey + ((t * 0.3 + i * 0.5) % 1.0) * top;
+				c.p(i == 0 ? GAL1 : GAL2, ex + Math.cos(b) * rad, yy, ez + Math.sin(b) * rad, -Math.sin(b) * 0.03, 0.01, Math.cos(b) * 0.03); } }
+			case "toxic" -> { c.p(TOXIC, ex + ca * rad, ey + R.nextDouble() * 0.5, ez + sa * rad, 0, 0.015, 0);
+				c.p(TBUB, ex + Math.cos(a2) * rad, ey + R.nextDouble() * top * 0.6, ez + Math.sin(a2) * rad, 0, 0.015, 0); }
+			case "embers" -> { for (int i = 0; i < 2; i++) { double b = R.nextDouble() * Math.PI * 2;
+				c.p(EMBER, ex + Math.cos(b) * rad, ey + R.nextDouble() * 0.4, ez + Math.sin(b) * rad, (R.nextDouble() - 0.5) * 0.02, 0.06 + R.nextDouble() * 0.04, (R.nextDouble() - 0.5) * 0.02); } }
+			case "ender" -> { double r = rad * 1.5; c.p(ENDER, ex + ca * r, y + 0.3, ez + sa * r, -ca * 0.03, -0.01, -sa * 0.03); }
+			case "electric" -> { double r = rad * (0.8 + R.nextDouble() * 0.3);
+				c.p(ELEC, ex + ca * r, y, ez + sa * r, (R.nextDouble() - 0.5) * 0.25, (R.nextDouble() - 0.5) * 0.25, (R.nextDouble() - 0.5) * 0.25);
+				c.p(SPARK, ex + ca * r, y, ez + sa * r, 0, 0.01, 0); }
+			case "rainbow" -> { for (int i = 0; i < 2; i++) { double b = t * 1.4 + i * Math.PI;
+				int rgb = java.awt.Color.HSBtoRGB((float) ((t * 0.08 + i * 0.5) % 1.0), 0.75f, 1f);
+				c.p(st(0xFF000000 | rgb, 0.15f, 30, -0.001f, 0), ex + Math.cos(b) * rad, ey + ((t * 0.25) % 1.0) * top, ez + Math.sin(b) * rad, 0, 0.005, 0); } }
+			case "fireflies" -> { if (R.nextInt(3) == 0) c.p(FLY, ex + ca * rad * (0.6 + R.nextDouble()), y, ez + sa * rad * (0.6 + R.nextDouble()),
+				(R.nextDouble() - 0.5) * 0.02, (R.nextDouble() - 0.5) * 0.01, (R.nextDouble() - 0.5) * 0.02); }
+			case "void" -> { double r = rad * 1.4; c.p(R.nextBoolean() ? VOID : VOID2, ex + ca * r, y, ez + sa * r, -ca * 0.025 - sa * 0.02, -0.005, -sa * 0.025 + ca * 0.02); }
+			default -> { for (int i = 0; i < 2; i++) { double b = R.nextDouble() * Math.PI * 2;
+				c.p(ROD, ex + Math.cos(b) * rad, ey + R.nextDouble() * top, ez + Math.sin(b) * rad, -Math.sin(b) * 0.03, 0.03, Math.cos(b) * 0.03); } }
 		}
 	}
 

@@ -53,7 +53,7 @@ public class CosmeticFeature extends FeatureRenderer {
 		float k = (float) (1 - Math.exp(-dt * 6));
 		capeSwing += (targetSwing - capeSwing) * k;
 		capeSide += (targetSide - capeSide) * k;
-		float targetSpeed = (float) (2.0 + Math.min(1.0, horiz / 0.28) * 1.6);
+		float targetSpeed = (float) (1.7 + Math.min(1.0, horiz / 0.28) * 1.9);
 		wingSpeed += (targetSpeed - wingSpeed) * (float) (1 - Math.exp(-dt * 2));
 		wingPhase = (wingPhase + dt * wingSpeed) % (Math.PI * 2);
 	}
@@ -95,17 +95,19 @@ public class CosmeticFeature extends FeatureRenderer {
 
 		Cosmetics.Item wings = Cosmetics.find(Cosmetics.WINGS, cfg.cosWings);
 		if (wings != null) {
-			float flap = (float) Math.toRadians(32 + Math.sin(wingPhase) * 14);
-			float pulse = 0.75f + 0.25f * (float) Math.sin(t * 2.2);
+			// Zweiteiliger Flügelschlag: innerer Teil schlägt, äußerer Teil faltet leicht verzögert nach
+			float inner = (float) Math.toRadians(30 + Math.sin(wingPhase) * 17);
+			float fold = (float) Math.toRadians(12 + Math.sin(wingPhase - 0.9) * 15);
+			float roll = (float) Math.toRadians(7 + Math.sin(wingPhase + 0.4) * 5);
+			float pulse = 0.7f + 0.3f * (float) Math.sin(t * 2.2);
 			for (int side = -1; side <= 1; side += 2) {
 				m.push();
 				model.body.applyTransform(m);
 				m.translate(side * 0.05f, 0.2f, chest ? 0.2f : 0.15f);
-				// Flügel zeigen schräg nach hinten (+z) und leicht nach oben
-				m.multiply(new Quaternionf().rotationY(-side * flap));
-				m.multiply(new Quaternionf().rotationZ(-side * (float) Math.toRadians(8)));
-				wing(queue, m, tex(wings.tex()), side, 0xFFFFFFFF, light, false);
-				wing(queue, m, tex(wings.tex() + "_glow"), side, glowColor(pulse), FULL_LIGHT, true);
+				m.multiply(new Quaternionf().rotationY(-side * inner));
+				m.multiply(new Quaternionf().rotationZ(-side * roll));
+				wing(queue, m, tex(wings.tex()), side, fold, 0xFFFFFFFF, light, false);
+				wing(queue, m, tex(wings.tex() + "_glow"), side, fold, glowColor(pulse), FULL_LIGHT, true);
 				m.pop();
 			}
 		}
@@ -114,8 +116,34 @@ public class CosmeticFeature extends FeatureRenderer {
 		if (head != null) {
 			m.push();
 			model.head.applyTransform(m);
-			head(queue, m, head, t, light);
+			Models.Model hm = Models.head(head.id());
+			if (hm != null) renderModel(queue, m, hm, t, light, cfg.cosHeadSpin);
+			else if (head.id().startsWith("bandana_")) bandana(queue, m, head, t, light);
+			else head(queue, m, head, t, light);
 			m.pop();
+		}
+
+		Cosmetics.Item ov = Cosmetics.find(Cosmetics.OVERLAYS, cfg.cosOverlay);
+		if (ov != null) overlay(queue, m, model, ov, t, slim(mc));
+
+		Cosmetics.Item acc = Cosmetics.find(Cosmetics.ACCESSORIES, cfg.cosAcc);
+		if (acc != null) {
+			if (acc.id().startsWith("minime_")) {
+				miniMe(queue, m, model, acc.id(), t, light, mc);
+			} else {
+				Models.Sword sw = Models.sword(acc.id());
+				if (sw != null) {
+					m.push();
+					model.body.applyTransform(m);
+					m.translate(0f, 0.38f, (chest ? 0.2f : 0.16f) + (cape != null ? 0.06f : 0f));
+					m.multiply(new Quaternionf().rotationZ((float) Math.toRadians(38)));
+					m.scale(1 / 16f, 1 / 16f, 1 / 16f);
+					m.translate(0f, -15f, 0.6f);
+					renderBoxes(queue, m, sw.model(), t, light);
+					swordFx(queue, m, sw, t);
+					m.pop();
+				}
+			}
 		}
 
 		Cosmetics.Item pet = Cosmetics.find(Cosmetics.PETS, cfg.cosPet);
@@ -218,15 +246,22 @@ public class CosmeticFeature extends FeatureRenderer {
 	}
 
 	// ------------------------------------------------------------ Flügel
-	/** Ein Flügel: Bild 128x128, Ansatz links bei (2, 80). side = +1 links, -1 rechts (gespiegelt). */
-	private static void wing(OrderedRenderCommandQueue q, MatrixStack m, Identifier tex, int side, int col, int light, boolean glow) {
+	/**
+	 * Ein Flügel aus zwei Teilen: Bild 128x128, Ansatz links bei (2, 80), Gelenk bei der Bildmitte.
+	 * side = +1 links, -1 rechts (gespiegelt). fold = wie weit der äußere Teil nach hinten knickt.
+	 */
+	private static void wing(OrderedRenderCommandQueue q, MatrixStack m, Identifier tex, int side, float fold, int col, int light, boolean glow) {
 		final float s = 1.15f, top = -s * 0.625f, bot = s * 0.375f, rootU = 2f / 128f;
-		float xa = -rootU * s * side, xb = (1f - rootU) * s * side;
+		float xa = -rootU * s * side, xm = (0.5f - rootU) * s * side, xb = (1f - rootU) * s * side;
 		RenderLayer layer = glow ? RenderLayers.entityTranslucentEmissive(tex) : RenderLayers.entityTranslucent(tex);
-		submit(q, m, layer, (e, vc) -> {
-			float zo = glow ? 0.004f : 0f;
-			quad2(vc, e, p(xa, top, zo, 0, 0), p(xa, bot, zo, 0, 1), p(xb, bot, zo, 1, 1), p(xb, top, zo, 1, 0), col, light);
-		});
+		float zo = glow ? 0.004f : 0f;
+		submit(q, m, layer, (e, vc) -> quad2(vc, e, p(xa, top, zo, 0, 0), p(xa, bot, zo, 0, 1), p(xm, bot, zo, 0.5f, 1), p(xm, top, zo, 0.5f, 0), col, light));
+		m.push();
+		m.translate(xm, 0f, 0f);
+		m.multiply(new Quaternionf().rotationY(-side * fold));
+		m.translate(-xm, 0f, 0f);
+		submit(q, m, layer, (e, vc) -> quad2(vc, e, p(xm, top, zo, 0.5f, 0), p(xm, bot, zo, 0.5f, 1), p(xb, bot, zo, 1, 1), p(xb, top, zo, 1, 0), col, light));
+		m.pop();
 	}
 
 	// ------------------------------------------------------------ Kopf
@@ -410,5 +445,286 @@ public class CosmeticFeature extends FeatureRenderer {
 			});
 			m.pop();
 		}
+	}
+
+	// ------------------------------------------------------------ Block-Modelle (Köpfe, Schwerter)
+	private static final float[][] FACE_SHADE = {{1f}, {0.6f}, {0.86f}, {0.86f}, {0.74f}, {0.74f}};
+
+	/** Eine Fläche aus Pixel-Zellen (leichte Farbvariation), beidseitig. */
+	private static void pixFace(VertexConsumer vc, MatrixStack.Entry e, float[] o, float[] du, float[] dv, int col, int light, int seed, boolean pixel) {
+		float lu = (float) Math.sqrt(du[0] * du[0] + du[1] * du[1] + du[2] * du[2]);
+		float lv = (float) Math.sqrt(dv[0] * dv[0] + dv[1] * dv[1] + dv[2] * dv[2]);
+		int nu = pixel ? Math.max(1, Math.min(24, Math.round(lu))) : 1, nv = pixel ? Math.max(1, Math.min(24, Math.round(lv))) : 1;
+		for (int i = 0; i < nu; i++) {
+			for (int j = 0; j < nv; j++) {
+				float a0 = (float) i / nu, a1 = (float) (i + 1) / nu, b0 = (float) j / nv, b1 = (float) (j + 1) / nv;
+				int c = pixel ? Models.Util.jitter(col, i, j, seed) : col;
+				float[] p00 = pt(o, du, dv, a0, b0), p10 = pt(o, du, dv, a1, b0), p11 = pt(o, du, dv, a1, b1), p01 = pt(o, du, dv, a0, b1);
+				quad2(vc, e, p00, p10, p11, p01, c, light);
+			}
+		}
+	}
+
+	private static float[] pt(float[] o, float[] du, float[] dv, float a, float b) {
+		return new float[]{o[0] + du[0] * a + dv[0] * b, o[1] + du[1] * a + dv[1] * b, o[2] + du[2] * a + dv[2] * b, a, b};
+	}
+
+	private static void modelBox(VertexConsumer vc, MatrixStack.Entry e, Models.Box b, int col, int light, boolean shade) {
+		float x0 = b.x0(), y0 = b.y0(), z0 = b.z0(), x1 = b.x1(), y1 = b.y1(), z1 = b.z1();
+		int seed = Float.floatToIntBits(x0 * 3 + y0 * 7 + z0 * 11 + x1 + y1 + z1);
+		boolean px = b.pixel();
+		float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+		int[] cols = new int[6];
+		for (int i = 0; i < 6; i++) cols[i] = shade ? tint(col, FACE_SHADE[i][0]) : col;
+		pixFace(vc, e, new float[]{x0, y0, z0}, new float[]{dx, 0, 0}, new float[]{0, 0, dz}, cols[0], light, seed, px);
+		pixFace(vc, e, new float[]{x0, y1, z0}, new float[]{dx, 0, 0}, new float[]{0, 0, dz}, cols[1], light, seed + 1, px);
+		pixFace(vc, e, new float[]{x0, y0, z0}, new float[]{dx, 0, 0}, new float[]{0, dy, 0}, cols[2], light, seed + 2, px);
+		pixFace(vc, e, new float[]{x0, y0, z1}, new float[]{dx, 0, 0}, new float[]{0, dy, 0}, cols[3], light, seed + 3, px);
+		pixFace(vc, e, new float[]{x0, y0, z0}, new float[]{0, 0, dz}, new float[]{0, dy, 0}, cols[4], light, seed + 4, px);
+		pixFace(vc, e, new float[]{x1, y0, z0}, new float[]{0, 0, dz}, new float[]{0, dy, 0}, cols[5], light, seed + 5, px);
+	}
+
+	/** Zeichnet die Boxen eines Modells gruppenweise mit ihren Bewegungen; Leucht-Boxen bekommen eine zweite, helle Ebene. */
+	private static void renderBoxes(OrderedRenderCommandQueue q, MatrixStack m, Models.Model mdl, double t, int light) {
+		java.util.Map<String, java.util.List<Models.Box>> groups = new java.util.LinkedHashMap<>();
+		for (Models.Box b : mdl.boxes()) groups.computeIfAbsent(b.group(), k -> new java.util.ArrayList<>()).add(b);
+		float pulse = 0.55f + 0.35f * (float) Math.sin(t * 2.8);
+		for (var en : groups.entrySet()) {
+			String g = en.getKey();
+			m.push();
+			if (!g.equals("main")) {
+				float[] pv = mdl.pivots().getOrDefault(g, new float[]{0, 0, 0});
+				float[] ps = Models.pose(g, t);
+				m.translate(pv[0] + ps[0], pv[1] + ps[1], pv[2] + ps[2]);
+				m.multiply(new Quaternionf().rotationYXZ((float) Math.toRadians(ps[3]), (float) Math.toRadians(ps[4]), (float) Math.toRadians(ps[5])));
+				m.scale(ps[6], ps[6], ps[6]);
+				m.translate(-pv[0], -pv[1], -pv[2]);
+			}
+			var list = en.getValue();
+			submit(q, m, RenderLayers.entityTranslucent(WHITE), (e, vc) -> {
+				for (Models.Box b : list) modelBox(vc, e, b, b.color(), b.glow() ? FULL_LIGHT : light, true);
+			});
+			boolean anyGlow = false;
+			for (Models.Box b : list) anyGlow |= b.glow();
+			if (anyGlow) {
+				int a = Math.round(pulse * 255);
+				submit(q, m, RenderLayers.entityTranslucentEmissive(WHITE), (e, vc) -> {
+					for (Models.Box b : list) {
+						if (!b.glow()) continue;
+						Models.Box big = new Models.Box(b.group(), b.x0() - 0.12f, b.y0() - 0.12f, b.z0() - 0.12f, b.x1() + 0.12f, b.y1() + 0.12f, b.z1() + 0.12f, 0, 0);
+						modelBox(vc, e, big, (a << 24) | (b.color() & 0xFFFFFF), FULL_LIGHT, false);
+					}
+				});
+			}
+			m.pop();
+		}
+	}
+
+	/** Kopfbedeckung: schwebt/wippt und dreht sich langsam auf dem Kopf. */
+	private static void renderModel(OrderedRenderCommandQueue q, MatrixStack m, Models.Model mdl, double t, int light, boolean spin) {
+		m.push();
+		float bob = (float) Math.sin(t * 2) * mdl.bob();
+		m.translate(0f, (-mdl.lift() + bob) / 16f, 0f);
+		if (spin && mdl.spin() != 0) m.multiply(new Quaternionf().rotationY((float) Math.toRadians(t * mdl.spin())));
+		m.scale(1 / 16f, 1 / 16f, 1 / 16f);
+		renderBoxes(q, m, mdl, t, light);
+		m.pop();
+	}
+
+	/** Leuchtende Teilchen, die am Schwert aufsteigen. */
+	private static void swordFx(OrderedRenderCommandQueue q, MatrixStack m, Models.Sword sw, double t) {
+		if (!sw.flames()) return;
+		int col = sw.particle();
+		submit(q, m, RenderLayers.entityTranslucentEmissive(WHITE), (e, vc) -> {
+			for (int i = 0; i < 9; i++) {
+				double cyc = (t * 0.55 + i * 0.137) % 1.0;
+				float y = 10 + i * 2.1f, x = (float) Math.sin(i * 2.3 + t) * 1.8f + (float) (cyc * 3 * (i % 2 == 0 ? 1 : -1));
+				float z = (float) Math.cos(i * 1.7) * 1.2f, s = 0.45f * (float) Math.sin(cyc * Math.PI);
+				float yy = y - (float) cyc * 4;
+				int a = Math.round(220 * (float) Math.sin(cyc * Math.PI));
+				Models.Box b = new Models.Box("fx", x - s, yy - s, z - s, x + s, yy + s, z + s, 0, 0);
+				modelBox(vc, e, b, (a << 24) | (col & 0xFFFFFF), FULL_LIGHT, false);
+			}
+		});
+	}
+
+	// ------------------------------------------------------------ Bandana
+	private static void bandana(OrderedRenderCommandQueue q, MatrixStack m, Cosmetics.Item it, double t, int light) {
+		final float r = 4.6f / 16f, ya = -7.4f / 16f, yb = -5f / 16f;
+		float off = (float) ((t * 0.06) % 1.0);
+		Identifier base = tex(it.tex()), glow = tex(it.tex() + "_glow");
+		int ga = Math.round((0.6f + 0.4f * (float) Math.sin(t * 2.4)) * 255);
+		for (int pass = 0; pass < 2; pass++) {
+			RenderLayer layer = pass == 0 ? RenderLayers.entityTranslucent(base) : RenderLayers.entityTranslucentEmissive(glow);
+			int col = pass == 0 ? 0xFFFFFFFF : (ga << 24) | 0xFFFFFF;
+			int lt = pass == 0 ? light : FULL_LIGHT;
+			float rr = r + pass * 0.003f;
+			submit(q, m, layer, (e, vc) -> {
+				float[][] c = {{-rr, -rr}, {rr, -rr}, {rr, rr}, {-rr, rr}, {-rr, -rr}};
+				for (int i = 0; i < 4; i++) {
+					float u0 = off + i * 0.5f, u1 = u0 + 0.5f;
+					quad2(vc, e, p(c[i][0], ya, c[i][1], u0, 0), p(c[i][0], yb, c[i][1], u0, 1), p(c[i + 1][0], yb, c[i + 1][1], u1, 1),
+						p(c[i + 1][0], ya, c[i + 1][1], u1, 0), col, lt);
+				}
+				// Knoten und zwei flatternde Enden hinten
+				float kz = rr + 0.02f, ky = (ya + yb) / 2;
+				for (int s = -1; s <= 1; s += 2) {
+					float x0 = s * 0.01f, x1 = s * 0.09f;
+					float y = ky, z = kz;
+					for (int k = 0; k < 6; k++) {
+						double ang = Math.toRadians(40 + k * 7 + Math.sin(t * 6 - k * 0.7 + s) * (8 + k * 3));
+						float ny = y + 0.045f * (float) Math.cos(ang), nz = z + 0.045f * (float) Math.sin(ang);
+						float ua = off + k * 0.06f, ub = ua + 0.06f;
+						quad2(vc, e, p(x0, y, z, ua, 0.1f), p(x0, ny, nz, ub, 0.1f), p(x1, ny, nz, ub, 0.9f), p(x1, y, z, ua, 0.9f), col, lt);
+						y = ny;
+						z = nz;
+						x1 += s * 0.008f;
+					}
+				}
+			});
+		}
+	}
+
+	// ------------------------------------------------------------ Skin-Boxen (Overlay und Mini-Me)
+	/** Fläche mit gewünschter Außenrichtung n (Reihenfolge wird automatisch passend gedreht). */
+	private static void faceN(VertexConsumer vc, MatrixStack.Entry e, float[] a, float[] b, float[] c, float[] d, float nx, float ny, float nz, int col, int light) {
+		float ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - b[0], vy = c[1] - b[1], vz = c[2] - b[2];
+		float cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+		if (cx * nx + cy * ny + cz * nz >= 0) quad(vc, e, a, b, c, d, col, light);
+		else quad(vc, e, d, c, b, a, col, light);
+	}
+
+	/** Box mit Minecraft-Skin-UVs (Pixel, Textur 64x64). */
+	private static void skinBox(VertexConsumer vc, MatrixStack.Entry e, float x0, float y0, float z0, float w, float h, float d, float inf,
+								int u, int v, int col, int light) {
+		final float k = 1 / 16f, T = 64f;
+		float X0 = (x0 - inf) * k, Y0 = (y0 - inf) * k, Z0 = (z0 - inf) * k, X1 = (x0 + w + inf) * k, Y1 = (y0 + h + inf) * k, Z1 = (z0 + d + inf) * k;
+		float uA = u / T, uB = (u + d) / T, uC = (u + d + w) / T, uD = (u + 2 * d + w) / T, uE = (u + 2 * d + 2 * w) / T;
+		float vA = v / T, vB = (v + d) / T, vC = (v + d + h) / T, uF = (u + d + 2 * w) / T;
+		// vorne (-z)
+		faceN(vc, e, p(X0, Y0, Z0, uB, vB), p(X1, Y0, Z0, uC, vB), p(X1, Y1, Z0, uC, vC), p(X0, Y1, Z0, uB, vC), 0, 0, -1, col, light);
+		// hinten (+z)
+		faceN(vc, e, p(X1, Y0, Z1, uD, vB), p(X0, Y0, Z1, uE, vB), p(X0, Y1, Z1, uE, vC), p(X1, Y1, Z1, uD, vC), 0, 0, 1, col, light);
+		// rechte Seite (-x)
+		faceN(vc, e, p(X0, Y0, Z1, uA, vB), p(X0, Y0, Z0, uB, vB), p(X0, Y1, Z0, uB, vC), p(X0, Y1, Z1, uA, vC), -1, 0, 0, col, light);
+		// linke Seite (+x)
+		faceN(vc, e, p(X1, Y0, Z0, uC, vB), p(X1, Y0, Z1, uD, vB), p(X1, Y1, Z1, uD, vC), p(X1, Y1, Z0, uC, vC), 1, 0, 0, col, light);
+		// oben (-y)
+		faceN(vc, e, p(X0, Y0, Z1, uB, vA), p(X1, Y0, Z1, uC, vA), p(X1, Y0, Z0, uC, vB), p(X0, Y0, Z0, uB, vB), 0, -1, 0, col, light);
+		// unten (+y)
+		faceN(vc, e, p(X0, Y1, Z0, uC, vA), p(X1, Y1, Z0, uF, vA), p(X1, Y1, Z1, uF, vB), p(X0, Y1, Z1, uC, vB), 0, 1, 0, col, light);
+	}
+
+	private static boolean slim(MinecraftClient mc) {
+		try {
+			return mc.player.getSkin().model() == net.minecraft.entity.player.PlayerSkinType.SLIM;
+		} catch (Throwable ex) {
+			return false;
+		}
+	}
+
+	/** Glint-artiges Muster, das langsam über den ganzen Körper läuft (wie bei verzauberter Rüstung). */
+	private static void overlay(OrderedRenderCommandQueue q, MatrixStack m, BipedEntityModel model, Cosmetics.Item it, double t, boolean slim) {
+		Identifier tx = tex(it.tex());
+		float su = (float) ((t * 0.08) % 1.0), sv = (float) ((t * 0.05) % 1.0);
+		RenderLayer layer = RenderLayers.energySwirl(tx, su, sv);
+		float k = 0.8f + 0.2f * (float) Math.sin(t * 1.6);
+		int col = tint(0xFFFFFFFF, k);
+		float aw = slim ? 3 : 4;
+		Object[][] parts = {
+			{model.head, new float[]{-4, -8, -4, 8, 8, 8}, 0, 0},
+			{model.body, new float[]{-4, 0, -2, 8, 12, 4}, 16, 16},
+			{model.rightArm, new float[]{slim ? -2 : -3, -2, -2, aw, 12, 4}, 40, 16},
+			{model.leftArm, new float[]{-1, -2, -2, aw, 12, 4}, 32, 48},
+			{model.rightLeg, new float[]{-2, 0, -2, 4, 12, 4}, 0, 16},
+			{model.leftLeg, new float[]{-2, 0, -2, 4, 12, 4}, 16, 48},
+		};
+		for (Object[] pt : parts) {
+			net.minecraft.client.model.ModelPart part = (net.minecraft.client.model.ModelPart) pt[0];
+			float[] c = (float[]) pt[1];
+			int u = (int) pt[2], v = (int) pt[3];
+			m.push();
+			part.applyTransform(m);
+			submit(q, m, layer, (e, vc) -> skinBox(vc, e, c[0], c[1], c[2], c[3], c[4], c[5], 0.6f, u, v, col, FULL_LIGHT));
+			m.pop();
+		}
+	}
+
+	// ------------------------------------------------------------ Mini-Me
+	/** Kleine Kopie deines Skins: sitzt auf der Schulter, hängt als Anhänger am Gürtel oder reitet Huckepack. */
+	private static void miniMe(OrderedRenderCommandQueue q, MatrixStack m, BipedEntityModel model, String id, double t, int light, MinecraftClient mc) {
+		Identifier skin;
+		try {
+			skin = mc.player.getSkin().body().texturePath();
+		} catch (Throwable ex) {
+			return;
+		}
+		boolean slim = slim(mc);
+		float aw = slim ? 3 : 4;
+		// Posen in Grad: {kopfYaw, kopfPitch, rArmPitch, rArmRoll, lArmPitch, lArmRoll, rBeinPitch, lBeinPitch}
+		float[] pose;
+		float k;
+		m.push();
+		model.body.applyTransform(m);
+		switch (id) {
+			case "minime_charm" -> {
+				k = 0.0085f;
+				m.translate(0.16f, 0.66f, -0.15f);
+				// kleine Kette vom Gürtel
+				submit(q, m, RenderLayers.entityTranslucent(WHITE), (e, vc) -> {
+					for (int i = 0; i < 4; i++) {
+						Models.Box b = new Models.Box("c", -0.012f, i * 0.028f, -0.012f, 0.012f, i * 0.028f + 0.02f, 0.012f, 0, 0);
+						modelBox(vc, e, b, i % 2 == 0 ? 0xFFB8BCC8 : 0xFF8A8E9A, light, true);
+					}
+				});
+				m.translate(0f, 0.11f, 0f);
+				m.multiply(new Quaternionf().rotationZ((float) Math.toRadians(Math.sin(t * 2.2) * 14)));
+				m.multiply(new Quaternionf().rotationX((float) Math.toRadians(Math.sin(t * 1.7) * 8)));
+				m.translate(0f, 10 * k, 0f); // Hände oben an der Kette
+				float sw = (float) Math.sin(t * 3) * 10;
+				pose = new float[]{(float) Math.sin(t * 0.8) * 20, 0, -170, 8, -170, -8, sw, -sw};
+			}
+			case "minime_back" -> {
+				k = 0.0135f;
+				m.translate(0.16f, 0.2f, 0.24f);
+				m.multiply(new Quaternionf().rotationX((float) Math.toRadians(12)));
+				float b = (float) Math.sin(t * 2) * 6;
+				pose = new float[]{(float) Math.sin(t * 0.9) * 30, -10, -95 + b, 10, -95 - b, -10, -60, -60};
+			}
+			default -> { // auf der linken Schulter sitzen
+				k = 0.011f;
+				m.translate(0.36f, -0.005f, 0.02f);
+				m.translate(0f, -12 * k, 0f);
+				float wave = (float) Math.sin(t * 4) * 25;
+				float legs = (float) Math.sin(t * 2.4) * 18;
+				pose = new float[]{(float) Math.sin(t * 0.7) * 35, (float) Math.sin(t * 1.3) * 8, -150, 20 + wave * 0.6f, -25, -5, -80 + legs, -80 - legs};
+			}
+		}
+		m.translate(0f, (float) Math.sin(t * 2.5) * 0.004f, 0f);
+		m.scale(k * 16, k * 16, k * 16);
+		final float[] ps = pose;
+		// {pivotX, pivotY, pivotZ, yaw, pitch, roll, x0, y0, z0, w, h, d, u, v, oU, oV, inflOuter}
+		Object[][] parts = {
+			{new float[]{0, 0, 0}, new float[]{ps[0], ps[1], 0}, new float[]{-4, -8, -4, 8, 8, 8}, 0, 0, 32, 0, 0.5f},
+			{new float[]{0, 0, 0}, new float[]{0, 0, 0}, new float[]{-4, 0, -2, 8, 12, 4}, 16, 16, 16, 32, 0.25f},
+			{new float[]{-5, 2, 0}, new float[]{0, ps[2], ps[3]}, new float[]{slim ? -2 : -3, -2, -2, aw, 12, 4}, 40, 16, 40, 32, 0.25f},
+			{new float[]{5, 2, 0}, new float[]{0, ps[4], ps[5]}, new float[]{-1, -2, -2, aw, 12, 4}, 32, 48, 48, 48, 0.25f},
+			{new float[]{-1.9f, 12, 0}, new float[]{0, ps[6], 0}, new float[]{-2, 0, -2, 4, 12, 4}, 0, 16, 0, 32, 0.25f},
+			{new float[]{1.9f, 12, 0}, new float[]{0, ps[7], 0}, new float[]{-2, 0, -2, 4, 12, 4}, 16, 48, 0, 48, 0.25f},
+		};
+		for (Object[] pt : parts) {
+			float[] pv = (float[]) pt[0], rot = (float[]) pt[1], c = (float[]) pt[2];
+			int u = (int) pt[3], v = (int) pt[4], ou = (int) pt[5], ovv = (int) pt[6];
+			float inf = (float) pt[7];
+			m.push();
+			m.translate(pv[0] / 16f, pv[1] / 16f, pv[2] / 16f);
+			m.multiply(new Quaternionf().rotationYXZ((float) Math.toRadians(rot[0]), (float) Math.toRadians(rot[1]), (float) Math.toRadians(rot[2])));
+			submit(q, m, RenderLayers.entityTranslucent(skin), (e, vc) -> {
+				skinBox(vc, e, c[0], c[1], c[2], c[3], c[4], c[5], 0f, u, v, 0xFFFFFFFF, light);
+				skinBox(vc, e, c[0], c[1], c[2], c[3], c[4], c[5], inf, ou, ovv, 0xFFFFFFFF, light);
+			});
+			m.pop();
+		}
+		m.pop();
 	}
 }

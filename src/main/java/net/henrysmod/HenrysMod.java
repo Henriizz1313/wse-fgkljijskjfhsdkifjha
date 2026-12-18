@@ -93,8 +93,8 @@ public class HenrysMod implements ClientModInitializer {
 			Fx.tick();
 			hitFallback(mc);
 			Config cfg = Config.get();
-			if (Config.on("cosmetics") && !cfg.cosAura.isEmpty() && mc.player != null
-				&& !mc.options.getPerspective().isFirstPerson() && mc.player.age % 3 == 0) Fx.aura(mc.player, cfg.cosAura);
+			if (Config.on("cosmetics") && !cfg.cosAura.isEmpty() && mc.player != null && mc.player.age % 2 == 0)
+				Fx.aura(mc.player, cfg.cosAura, mc.options.getPerspective().isFirstPerson());
 			long now = Util.getMeasuringTimeMs();
 			if (cfg.ipAuto && InvSeePlus.visible() && !InvSeePlus.who().isEmpty() && mc.currentScreen == null
 				&& now - lastAuto > cfg.ipInterval * 1000L) {
