@@ -17,6 +17,6 @@ public class PlayerEntityRendererMixin {
 	@Inject(method = "renderArm", at = @At("TAIL"))
 	private void henrys$overlayArm(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, Identifier skinTexture,
 								   ModelPart arm, boolean sleeveVisible, CallbackInfo ci) {
-		CosmeticFeature.firstPersonArm(queue, matrices, arm, arm == ((PlayerEntityRenderer) (Object) this).getModel().rightArm);
+		CosmeticFeature.firstPersonArm(queue, matrices, arm, arm == ((net.minecraft.client.render.entity.model.BipedEntityModel<?>) ((PlayerEntityRenderer) (Object) this).getModel()).rightArm);
 	}
 }
