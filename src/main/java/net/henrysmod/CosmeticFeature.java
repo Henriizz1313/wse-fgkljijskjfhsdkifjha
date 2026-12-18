@@ -32,6 +32,8 @@ public class CosmeticFeature extends FeatureRenderer {
 	// Weich nachgezogene Bewegungswerte, damit nichts springt oder zittert.
 	private static float capeSwing, capeSide, wingSpeed = 2f;
 	private static double wingPhase, lastT = -1;
+	/** Wie weit das Cape auf Flügelhöhe vom Rücken absteht (wird beim Cape-Zeichnen berechnet). */
+	private static float capeBulge;
 
 	private static Identifier tex(String name) {
 		return Identifier.of("henrysmod", "textures/cosmetic/" + name + ".png");
@@ -99,11 +101,14 @@ public class CosmeticFeature extends FeatureRenderer {
 			float inner = (float) Math.toRadians(30 + Math.sin(wingPhase) * 17);
 			float fold = (float) Math.toRadians(12 + Math.sin(wingPhase - 0.9) * 15);
 			float roll = (float) Math.toRadians(7 + Math.sin(wingPhase + 0.4) * 5);
-			float pulse = 0.7f + 0.3f * (float) Math.sin(t * 2.2);
+			float pulse = 0.88f + 0.12f * (float) Math.sin(t * 1.6);
+			// Mit Cape: Flügel sitzen außen auf dem Cape und etwas weiter auseinander, damit das Cape in der Mitte sichtbar bleibt
+			float wz = cape != null ? (chest ? 0.19f : 0.13f) + capeBulge + 0.055f + 0.03f : (chest ? 0.2f : 0.15f);
+			float wx = cape != null ? 0.1f : 0.05f;
 			for (int side = -1; side <= 1; side += 2) {
 				m.push();
 				model.body.applyTransform(m);
-				m.translate(side * 0.05f, 0.2f, chest ? 0.2f : 0.15f);
+				m.translate(side * wx, 0.2f, wz);
 				m.multiply(new Quaternionf().rotationY(-side * inner));
 				m.multiply(new Quaternionf().rotationZ(-side * roll));
 				wing(queue, m, tex(wings.tex()), side, fold, 0xFFFFFFFF, light, false);
@@ -238,9 +243,19 @@ public class CosmeticFeature extends FeatureRenderer {
 			ys[i + 1] = ys[i] + seg * (float) Math.cos(r);
 			zs[i + 1] = zs[i] + seg * (float) Math.sin(r);
 		}
-		int frame = Cosmetics.capeFrame(t);
-		float fv = 1f / Cosmetics.CAPE_FRAMES, v0f = frame * fv;
-		float pulse = 0.75f + 0.25f * (float) Math.sin(t * 2.6);
+		// Abstand des Capes vom Rücken auf Flügelhöhe (y bis 0.4) für die Flügel merken
+		float bulge = 0;
+		for (int i = 0; i <= n; i++) if (ys[i] <= 0.42f) bulge = Math.max(bulge, zs[i]);
+		capeBulge = bulge;
+		double ft = t * Cosmetics.CAPE_FPS;
+		int frame = (int) Math.floor(ft) % Cosmetics.CAPE_FRAMES, next = (frame + 1) % Cosmetics.CAPE_FRAMES;
+		float mixK = (float) (ft - Math.floor(ft));
+		mixK = mixK * mixK * (3 - 2 * mixK);
+		// halbes Texel Abstand zum Nachbarbild, damit die weiche Filterung nicht ins nächste Bild blutet
+		float fs = 1f / Cosmetics.CAPE_FRAMES, inset = 0.5f / (Cosmetics.CAPE_H * Cosmetics.CAPE_FRAMES);
+		float v0f = frame * fs + inset, v1f = next * fs + inset;
+		float fv = fs - 2 * inset;
+		float pulse = 0.9f + 0.1f * (float) Math.sin(t * 1.8);
 		Identifier base0 = tex(cape.tex()), glow = tex(cape.tex() + "_glow");
 
 		submit(q, m, RenderLayers.entityTranslucent(base0), (e, vc) -> {
@@ -259,12 +274,25 @@ public class CosmeticFeature extends FeatureRenderer {
 			quad2(vc, e, p(-hw, yb, zb, 0, vEnd), p(hw, yb, zb, 1, vEnd), p(hw, yb, zb + th, 1, vEnd), p(-hw, yb, zb + th, 0, vEnd), 0xFFA0A0A0, light);
 			quad2(vc, e, p(-hw, 0, 0, 0, v0f), p(hw, 0, 0, 1, v0f), p(hw, 0, th, 1, v0f), p(-hw, 0, th, 0, v0f), 0xFFA0A0A0, light);
 		});
-		int gc = glowColor(pulse);
-		submit(q, m, RenderLayers.entityTranslucentEmissive(glow), (e, vc) -> {
+		// nächstes Bild weich darüber einblenden statt hart umzuschalten
+		final float mk = mixK;
+		submit(q, m, RenderLayers.entityTranslucent(base0), (e, vc) -> {
+			int c = (Math.round(mk * 255) << 24) | 0xFFFFFF;
 			for (int i = 0; i < n; i++) {
-				float va = v0f + fv * i / n, vb = v0f + fv * (i + 1) / n;
-				float y0 = ys[i], y1 = ys[i + 1], z0 = zs[i] + th + 0.003f, z1 = zs[i + 1] + th + 0.003f;
-				quad(vc, e, p(-hw, y0, z0, 0, va), p(-hw, y1, z1, 0, vb), p(hw, y1, z1, 1, vb), p(hw, y0, z0, 1, va), gc, FULL_LIGHT);
+				float va = v1f + fv * i / n, vb = v1f + fv * (i + 1) / n;
+				float y0 = ys[i], y1 = ys[i + 1], z0 = zs[i] + th + 0.006f, z1 = zs[i + 1] + th + 0.006f;
+				quad(vc, e, p(-hw, y0, z0, 0, va), p(-hw, y1, z1, 0, vb), p(hw, y1, z1, 1, vb), p(hw, y0, z0, 1, va), c, light);
+			}
+		});
+		submit(q, m, RenderLayers.entityTranslucentEmissive(glow), (e, vc) -> {
+			for (int pass = 0; pass < 2; pass++) {
+				float vs = pass == 0 ? v0f : v1f, w = pass == 0 ? 1 - mk : mk, off = pass == 0 ? 0.012f : 0.015f;
+				int gc = glowColor(pulse * w);
+				for (int i = 0; i < n; i++) {
+					float va = vs + fv * i / n, vb = vs + fv * (i + 1) / n;
+					float y0 = ys[i], y1 = ys[i + 1], z0 = zs[i] + th + off, z1 = zs[i + 1] + th + off;
+					quad(vc, e, p(-hw, y0, z0, 0, va), p(-hw, y1, z1, 0, vb), p(hw, y1, z1, 1, vb), p(hw, y0, z0, 1, va), gc, FULL_LIGHT);
+				}
 			}
 		});
 	}
@@ -278,7 +306,7 @@ public class CosmeticFeature extends FeatureRenderer {
 		final float s = 1.15f, top = -s * 0.625f, bot = s * 0.375f, rootU = 2f / 128f;
 		float xa = -rootU * s * side, xm = (0.5f - rootU) * s * side, xb = (1f - rootU) * s * side;
 		RenderLayer layer = glow ? RenderLayers.entityTranslucentEmissive(tex) : RenderLayers.entityTranslucent(tex);
-		float zo = glow ? 0.004f : 0f;
+		float zo = glow ? 0.012f : 0f;
 		submit(q, m, layer, (e, vc) -> quad2(vc, e, p(xa, top, zo, 0, 0), p(xa, bot, zo, 0, 1), p(xm, bot, zo, 0.5f, 1), p(xm, top, zo, 0.5f, 0), col, light));
 		m.push();
 		m.translate(xm, 0f, 0f);

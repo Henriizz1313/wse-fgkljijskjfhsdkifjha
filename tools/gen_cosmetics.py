@@ -36,7 +36,8 @@ def save(name, w, h, px):
     with open(os.path.join(OUT, name + ".png"), "wb") as f:
         f.write(data)
     with open(os.path.join(OUT, name + ".png.mcmeta"), "w") as f:
-        f.write('{"texture":{"blur":false,"clamp":true}}')
+        smooth = "true" if name.startswith(("cape_", "wings_")) else "false"
+        f.write('{"texture":{"blur":%s,"clamp":true}}' % smooth)
 
 
 # ---------------------------------------------------------------- Helfer
