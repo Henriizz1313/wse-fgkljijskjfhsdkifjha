@@ -108,7 +108,8 @@ public abstract class BaseScreen extends Screen {
 		for (int i = rects.size() - 1; i >= 0; i--) {
 			int[] r = rects.get(i);
 			if (mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3]) {
-				Ui.glow(c, r[0], r[1], r[2], r[3], th.accent());
+				// Kacheln haben ihre eigene, mitgekippte Hervorhebung: keinen eckigen Rahmen darüber
+				if (r.length < 5) Ui.glow(c, r[0], r[1], r[2], r[3], th.accent());
 				break;
 			}
 		}
@@ -311,7 +312,8 @@ public abstract class BaseScreen extends Screen {
 			c.drawCenteredTextWithShadow(textRenderer, tx("AUS"), x + w / 2, y + h / 2 - 4, 0xFF999999);
 		}
 		c.getMatrices().popMatrix();
-		add(x, y, w, h, r);
+		rects.add(new int[]{x, y, w, h, 1});
+		runs.add(r);
 	}
 
 	protected void slider(DrawContext c, String id, int x, int y, int w, String label, float min, float max,
