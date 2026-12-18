@@ -261,8 +261,30 @@ public abstract class BaseScreen extends Screen {
 	}
 
 	/** Große Kachel mit Item-Icon und zwei Textzeilen. */
+	/** Hover-Animation je Kachel (0 = normal, 1 = ganz gekippt). */
+	private final java.util.Map<Long, Float> tiltAnim = new java.util.HashMap<>();
+	private long tiltLastMs;
+	private float tiltDt;
+
 	protected void tile(DrawContext c, int x, int y, int w, int h, ItemStack icon, String l1, String l2, Runnable r) {
 		boolean hv = hit(x, y, w, h);
+		// Beim Drüberfahren kippt die Kachel leicht schräg zur Maus und wird etwas größer (weich animiert)
+		long now = net.minecraft.util.Util.getMeasuringTimeMs();
+		if (now != tiltLastMs) {
+			tiltDt = tiltLastMs == 0 ? 0f : Math.min(0.1f, (now - tiltLastMs) / 1000f);
+			tiltLastMs = now;
+		}
+		long key = ((long) x << 32) ^ (y & 0xFFFFFFFFL);
+		float k = tiltAnim.getOrDefault(key, 0f);
+		k += ((hv ? 1f : 0f) - k) * (1f - (float) Math.exp(-tiltDt * 14));
+		tiltAnim.put(key, k);
+		float rel = Math.max(-1f, Math.min(1f, (mx - (x + w / 2f)) / (w / 2f)));
+		float ang = (float) Math.toRadians(-4.5f + rel * 2.5f) * k, sc = 1f + 0.06f * k;
+		c.getMatrices().pushMatrix();
+		c.getMatrices().translate(x + w / 2f, y + h / 2f);
+		c.getMatrices().rotate(ang);
+		c.getMatrices().scale(sc, sc);
+		c.getMatrices().translate(-(x + w / 2f), -(y + h / 2f));
 		Ui.rrad(c, x - 1, y - 1, w + 2, h + 2, 9, hv ? Ui.alpha(cfg.accent(), 0xDD) : 0x26FFFFFF);
 		Ui.rrad(c, x, y, w, h, 8, hv ? 0xF0262636 : 0xE616161E);
 		c.fillGradient(x + 3, y + 2, x + w - 3, y + h / 2, hv ? 0x22FFFFFF : 0x12FFFFFF, 0x00FFFFFF);
@@ -288,6 +310,7 @@ public abstract class BaseScreen extends Screen {
 			Ui.rrad(c, x, y, w, h, 8, 0xC81A1A20);
 			c.drawCenteredTextWithShadow(textRenderer, tx("AUS"), x + w / 2, y + h / 2 - 4, 0xFF999999);
 		}
+		c.getMatrices().popMatrix();
 		add(x, y, w, h, r);
 	}
 
