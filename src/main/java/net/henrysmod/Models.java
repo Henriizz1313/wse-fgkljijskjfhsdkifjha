@@ -377,6 +377,20 @@ public final class Models {
 		return new Sword(b.done(), particle, fx);
 	}
 
+	/** Schwertscheide um die Klinge (für das Schwert an der Seite). */
+	public static Model sheath(Sword sw) {
+		float top = 7.8f, len = 0;
+		for (Box b : sw.model().boxes()) len = Math.max(len, b.y1());
+		B b = new B();
+		int dark = 0xFF1C1C24, acc = sw.particle();
+		b.b(-1.05f, top, -0.55f, 1.05f, len + 0.4f, 0.55f, dark);
+		b.b(-1.2f, top - 0.2f, -0.7f, 1.2f, top + 1.2f, 0.7f, 0xFF2A2A34);
+		b.gl(-1.12f, top + 1.2f, -0.62f, 1.12f, top + 1.6f, 0.62f, acc);
+		b.gl(-1.12f, top + (len - top) * 0.55f, -0.62f, 1.12f, top + (len - top) * 0.55f + 0.4f, 0.62f, acc);
+		b.b(-0.9f, len + 0.4f, -0.45f, 0.9f, len + 1.2f, 0.45f, 0xFF2A2A34);
+		return b.done();
+	}
+
 	public static Sword sword(String id) {
 		return switch (id) {
 			case "katana_frost" -> katana(0xFF1A1E2A, 0xFF3A7ACF, 0xFF2A2E3A, 0xFF1E3E7A, 0xFF5AB8FF, 0xFFCFF0FF, 0xFF6FCBFF, true, false);

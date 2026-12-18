@@ -150,10 +150,10 @@ public class CosmeticFeature extends FeatureRenderer {
 					m.push();
 					model.body.applyTransform(m);
 					if (cfg.cosSwordSide) {
-						// an der linken Hüfte, Griff nach vorne oben, Klinge nach hinten unten
-						m.translate(0.31f + (chest ? 0.03f : 0f), 0.68f, 0f);
-						m.multiply(new Quaternionf().rotationX((float) Math.toRadians(-118 + Math.sin(t * 2.5) * 1.5)));
-						m.multiply(new Quaternionf().rotationZ((float) Math.toRadians(-8)));
+						// an der rechten Hüfte (Spieler-rechts = -x) in einer Scheide: Griff vorne oben, Klinge schräg nach hinten unten
+						m.translate(-0.31f - (chest ? 0.03f : 0f), 0.68f, 0f);
+						m.multiply(new Quaternionf().rotationX((float) Math.toRadians(62 + Math.sin(t * 2.5) * 1.5)));
+						m.multiply(new Quaternionf().rotationZ((float) Math.toRadians(8)));
 						m.scale(1 / 16f, 1 / 16f, 1 / 16f);
 						m.translate(0f, -9f, 0f);
 					} else {
@@ -163,7 +163,8 @@ public class CosmeticFeature extends FeatureRenderer {
 						m.translate(0f, -15f, 0.6f);
 					}
 					renderBoxes(queue, m, sw.model(), t, light);
-					swordFx(queue, m, sw, t);
+					if (cfg.cosSwordSide) renderBoxes(queue, m, Models.sheath(sw), t, light);
+					else swordFx(queue, m, sw, t);
 					m.pop();
 				}
 			}
