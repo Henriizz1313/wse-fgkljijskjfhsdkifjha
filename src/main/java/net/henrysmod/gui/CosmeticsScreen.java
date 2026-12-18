@@ -16,10 +16,14 @@ public class CosmeticsScreen extends BaseScreen {
 	private float rot = 150f; // leicht von hinten, damit Cape und Flügel sofort sichtbar sind
 	private int lastMx;
 	private int bx, by, bw, bh;
-	private int scroll, maxScroll;
+	private int scroll, maxScroll, sideScroll, sideMax;
 
 	@Override
 	protected void onScroll(double amount) {
+		if (mx < px + 108) {
+			sideScroll = Math.max(0, Math.min(sideMax, sideScroll - (int) Math.round(amount * 26)));
+			return;
+		}
 		scroll = Math.max(0, Math.min(maxScroll, scroll - (int) Math.round(amount * 40)));
 	}
 
@@ -69,32 +73,47 @@ public class CosmeticsScreen extends BaseScreen {
 	@Override
 	protected void draw(DrawContext c, float delta) {
 		header(c, "Cosmetics");
+		int top = py + 38, bottom = py + ph - 40;
+		// Kategorien links, scrollbar
+		int sx = px + 12, sw = 90, rowH = 26;
+		sideMax = Math.max(0, TABS.length * rowH - (bottom - top));
+		sideScroll = Math.max(0, Math.min(sideMax, sideScroll));
+		Ui.rrad(c, sx - 4, top - 4, sw + 8, bottom - top + 8, 9, 0x40000000);
+		c.enableScissor(sx - 2, top, sx + sw + 2, bottom);
 		for (int i = 0; i < TABS.length; i++) {
 			final int t = i;
-			int x = px + 14 + i * 82;
-			if (tab == i) Ui.rrad(c, x - 1, py + 37, 80, 22, 8, cfg.accent());
-			btn(c, x, py + 38, 78, 20, TABS[i], () -> { tab = t; scroll = 0; });
+			int y = top + i * rowH - sideScroll;
+			if (y + 22 < top || y > bottom) continue;
+			if (tab == i) Ui.rrad(c, sx - 1, y - 1, sw + 2, 24, 8, cfg.accent());
+			int ay = Math.max(y, top), ah = Math.min(y + 22, bottom) - ay;
+			btn(c, sx, y, sw, 22, TABS[i], () -> { if (my >= top && my < bottom) { tab = t; scroll = 0; } });
 		}
+		c.disableScissor();
+		if (sideMax > 0) {
+			int trackH = bottom - top, barH = Math.max(16, trackH * trackH / (trackH + sideMax));
+			int barY = top + (trackH - barH) * sideScroll / sideMax;
+			c.fill(sx + sw + 3, barY, sx + sw + 5, barY + barH, Ui.alpha(cfg.accent(), 0xCC));
+		}
+
 		Cosmetics.Item[] items = list();
 		String cur = current();
-		int cw = 112, ch = 112;
-		int top = py + 66, bottom = py + ph - 40;
+		int gx = px + 112, cw = 100, ch = 108, gap = 6;
 		int rows = (items.length + 2) / 3;
-		maxScroll = Math.max(0, rows * (ch + 8) - 8 - (bottom - top - 2));
+		maxScroll = Math.max(0, rows * (ch + gap) - gap - (bottom - top - 2));
 		scroll = Math.max(0, Math.min(maxScroll, scroll));
-		c.enableScissor(px + 10, top, px + 14 + 3 * (cw + 8), bottom);
+		c.enableScissor(gx - 2, top, gx + 3 * (cw + gap), bottom);
 		for (int i = 0; i < items.length; i++) {
 			Cosmetics.Item it = items[i];
-			int x = px + 14 + (i % 3) * (cw + 8), y = top + 2 + (i / 3) * (ch + 8) - scroll;
+			int x = gx + (i % 3) * (cw + gap), y = top + 2 + (i / 3) * (ch + gap) - scroll;
 			if (y + ch < top || y > bottom) continue;
 			boolean sel = it.id().equals(cur);
 			boolean hv = hit(x, y, cw, ch) && my >= top && my < bottom;
 			Ui.rrad(c, x - 1, y - 1, cw + 2, ch + 2, 9, sel ? 0xFF5EE6B4 : hv ? Ui.alpha(cfg.accent(), 0xCC) : 0x30FFFFFF);
 			Ui.rrad(c, x, y, cw, ch, 8, 0xFF1C1C22);
-			c.fillGradient(x + 3, y + 3, x + cw - 3, y + ch - 30, 0xFF2E2E36, 0xFF1E1C22);
-			icon(c, it, x + cw / 2, y + 40);
-			c.drawTextWithShadow(textRenderer, tx(it.name()), x + 8, y + ch - 24, 0xFFFFFFFF);
-			c.drawTextWithShadow(textRenderer, tx(sel ? "Angelegt" : "Klick = anlegen"), x + 8, y + ch - 12, sel ? 0xFF5EE6B4 : 0xFF9999AA);
+			c.fillGradient(x + 3, y + 3, x + cw - 3, y + ch - 28, 0xFF2E2E36, 0xFF1E1C22);
+			icon(c, it, x + cw / 2, y + 38);
+			c.drawTextWithShadow(textRenderer, fit(it.name(), cw - 12), x + 6, y + ch - 23, 0xFFFFFFFF);
+			c.drawTextWithShadow(textRenderer, tx(sel ? "Angelegt" : "Klick = anlegen"), x + 6, y + ch - 12, sel ? 0xFF5EE6B4 : 0xFF9999AA);
 			int ay = Math.max(y, top), ah = Math.min(y + ch, bottom) - ay;
 			if (ah > 0) add(x, ay, cw, ah, () -> set(sel ? "" : it.id()));
 		}
@@ -102,8 +121,8 @@ public class CosmeticsScreen extends BaseScreen {
 		if (maxScroll > 0) {
 			int trackH = bottom - top, barH = Math.max(20, trackH * trackH / (trackH + maxScroll));
 			int barY = top + (trackH - barH) * scroll / maxScroll;
-			c.fill(px + 377, top, px + 380, bottom, 0x30FFFFFF);
-			c.fill(px + 377, barY, px + 380, barY + barH, Ui.alpha(cfg.accent(), 0xCC));
+			c.fill(px + 431, top, px + 434, bottom, 0x30FFFFFF);
+			c.fill(px + 431, barY, px + 434, barY + barH, Ui.alpha(cfg.accent(), 0xCC));
 		}
 		btn(c, px + 14, py + ph - 34, 160, 22, "Alles ausziehen", () -> {
 			cfg.cosCape = "";
@@ -126,14 +145,22 @@ public class CosmeticsScreen extends BaseScreen {
 		}
 
 		// Skin-Vorschau rechts
-		bx = px + 392;
+		bx = px + 442;
 		by = py + 38;
-		bw = pw - 404;
+		bw = pw - 454;
 		bh = 250;
 		Ui.rrad(c, bx, by, bw, bh, 9, 0xFF1C1C22);
 		c.fillGradient(bx + 3, by + 3, bx + bw - 3, by + bh - 3, 0xFF30303A, 0xFF18161C);
 		text(c, "Ziehen = drehen", bx + 8, by + bh - 14, 0xFF777788);
 		if (hit(bx, by, bw, bh) && HenrysMod.leftDown(client)) rot = (rot + (mx - lastMx) * 1.5f) % 360f;		lastMx = mx;
+	}
+
+	/** Name kürzen, damit er auf die Karte passt. */
+	private net.minecraft.text.Text fit(String name, int w) {
+		String n = net.henrysmod.Lang.t(name);
+		if (textRenderer.getWidth(tx(n)) <= w) return tx(n);
+		while (n.length() > 1 && textRenderer.getWidth(tx(n + "…")) > w) n = n.substring(0, n.length() - 1);
+		return tx(n + "…");
 	}
 
 	private static Identifier ctex(String name) {
@@ -174,7 +201,7 @@ public class CosmeticsScreen extends BaseScreen {
 			}
 			case 2 -> {
 				net.henrysmod.Models.Model hm = net.henrysmod.Models.head(it.id());
-				if (hm != null) IsoIcon.draw(c, "h:" + it.id(), hm.boxes(), cx - 38, cy - 38, 76);
+				if (hm != null) IsoIcon.draw(c, "h:" + it.id(), hm.boxes(), cx - 33, cy - 34, 66);
 				else if (it.id().startsWith("bandana_")) bandanaIcon(c, it, cx, cy, t, pulse);
 				else headIcon(c, it, cx, cy, t, pulse);
 			}
@@ -190,7 +217,7 @@ public class CosmeticsScreen extends BaseScreen {
 				java.util.List<net.henrysmod.Models.Box> bx = new java.util.ArrayList<>();
 				for (net.henrysmod.PetModels.Box b : net.henrysmod.PetModels.get(it.id()).boxes())
 					bx.add(new net.henrysmod.Models.Box(b.group(), b.x0(), b.y0(), b.z0(), b.x1(), b.y1(), b.z1(), b.color(), 0));
-				IsoIcon.draw(c, "p:" + it.id(), bx, cx - 38, cy - 38, 76);
+				IsoIcon.draw(c, "p:" + it.id(), bx, cx - 33, cy - 34, 66);
 			}
 			case 5 -> GlintPreview.drawOverlay(c, ctex(it.tex() + "_gui"), cx - 30, cy - 38, 60, 76);
 			default -> {
@@ -199,7 +226,7 @@ public class CosmeticsScreen extends BaseScreen {
 					Ui.rrad(c, cx - 34, cy + 22, 68, 10, 5, Ui.alpha(col, 0x40));
 				} else {
 					net.henrysmod.Models.Sword sw = net.henrysmod.Models.sword(it.id());
-					if (sw != null) IsoIcon.draw(c, "s:" + it.id(), sw.model().boxes(), cx - 38, cy - 38, 76);
+					if (sw != null) IsoIcon.draw(c, "s:" + it.id(), sw.model().boxes(), cx - 33, cy - 34, 66);
 				}
 			}
 		}
@@ -341,7 +368,90 @@ public class CosmeticsScreen extends BaseScreen {
 	@Override
 	protected void afterDraw(DrawContext c, int mouseX, int mouseY, float delta) {
 		if (client.player == null) return;
-		drawSpinning(c, real(bx), real(by + 10), real(bx + bw), real(by + bh - 20), Math.round(70 * s), rot, client.player);
+		int x1 = real(bx), y1 = real(by + 10), x2 = real(bx + bw), y2 = real(by + bh - 20);
+		Cosmetics.Item aura = Config.on("cosmetics") ? Cosmetics.find(Cosmetics.AURA, cfg.cosAura) : null;
+		// Figur steht unten in der Box: Füße etwa bei y2, Höhe etwa 2 * size
+		int size = Math.round(70 * s);
+		float cx = (x1 + x2) / 2f, feet = (y1 + y2) / 2f + size * 0.9f, height = size * 1.9f, radius = size * 0.6f;
+		if (aura != null) auraPreview(c, aura, cx, feet, height, radius, false);
+		drawSpinning(c, x1, y1, x2, y2, size, rot, client.player);
+		if (aura != null) auraPreview(c, aura, cx, feet, height, radius, true);
+	}
+
+	/**
+	 * Aura in der Vorschau: berechnete Partikel um die Figur (hinten vor der Figur gezeichnet, vorne danach).
+	 * Fallende Arten (Schnee, Blüten, Blätter) kommen von oben, die anderen steigen auf.
+	 */
+	private void auraPreview(DrawContext c, Cosmetics.Item it, float cx, float feet, float height, float radius, boolean front) {
+		double t = net.minecraft.util.Util.getMeasuringTimeMs() / 1000.0;
+		String id = it.id();
+		boolean falling = id.equals("snow") || id.equals("blizzard") || id.equals("sakura") || id.equals("leaves");
+		boolean orbit = id.equals("magic") || id.equals("galaxy") || id.equals("rainbow") || id.equals("blizzard") || id.equals("void");
+		int n = 26;
+		float k = s;
+		for (int i = 0; i < n; i++) {
+			double seed = i * 2.399;
+			double speed = id.equals("embers") ? 0.55 : id.equals("fireflies") ? 0.12 : 0.28;
+			double ph = (t * speed + i / (double) n) % 1.0;
+			double ang = seed + (orbit ? t * 1.6 : Math.sin(t * 0.5 + i) * 0.3) + Math.toRadians(rot);
+			float depth = (float) Math.sin(ang);
+			if ((depth > 0) != front) continue;
+			float r = radius * (0.75f + 0.35f * (float) ((i * 0.618) % 1.0));
+			float px = cx + (float) Math.cos(ang) * r;
+			float py = falling ? feet - height * 1.05f + (float) ph * height * 1.05f : feet - (float) ph * height;
+			if (id.equals("fireflies")) {
+				px += (float) Math.sin(t * 1.3 + i) * radius * 0.3f;
+				py = feet - height * (0.2f + 0.6f * (float) ((i * 0.37) % 1.0)) + (float) Math.sin(t * 0.9 + i) * 10 * k;
+			}
+			if (id.equals("sakura") || id.equals("leaves") || id.equals("snow")) px += (float) Math.sin(t * 2 + i) * 6 * k;
+			float life = (float) Math.sin(ph * Math.PI);
+			int alpha = Math.round(255 * life * (0.65f + 0.35f * (depth + 1) / 2));
+			int col = it.color();
+			if (id.equals("rainbow")) col = 0xFF000000 | java.awt.Color.HSBtoRGB((float) ((t * 0.15 + i / (double) n) % 1.0), 0.75f, 1f);
+			if (id.equals("leaves")) col = new int[]{0xFFFF8A1A, 0xFFE0401A, 0xFFFFC21A}[i % 3];
+			if (id.equals("notes")) col = new int[]{0xFF5CE1FF, 0xFFFF7AC8, 0xFFFFE066}[i % 3];
+			if (id.equals("fire") && i % 3 == 0) col = 0xFFFFE066;
+			int cc = Ui.alpha(col, Math.max(0, Math.min(255, alpha)));
+			int sz = Math.max(2, Math.round((3 + (depth + 1) * 1.2f) * k));
+			int x = Math.round(px), y = Math.round(py);
+			switch (id) {
+				case "snow", "blizzard" -> {
+					c.fill(x - sz, y, x + sz + 1, y + 1, cc);
+					c.fill(x, y - sz, x + 1, y + sz + 1, cc);
+					c.fill(x - sz / 2, y - sz / 2, x - sz / 2 + 1, y - sz / 2 + 1, cc);
+					c.fill(x + sz / 2, y + sz / 2, x + sz / 2 + 1, y + sz / 2 + 1, cc);
+					c.fill(x - sz / 2, y + sz / 2, x - sz / 2 + 1, y + sz / 2 + 1, cc);
+					c.fill(x + sz / 2, y - sz / 2, x + sz / 2 + 1, y - sz / 2 + 1, cc);
+				}
+				case "hearts" -> Ui.tex(c, Ui.HEART, x - sz, y - sz, sz * 2, sz * 2, 64, 64, cc);
+				case "notes" -> {
+					Ui.dot(c, x - sz / 2, y + sz, Math.max(3, sz), cc);
+					c.fill(x, y - sz * 2, x + Math.max(1, sz / 3), y + sz, cc);
+					c.fill(x, y - sz * 2, x + sz + 1, y - sz * 2 + Math.max(1, sz / 2), cc);
+				}
+				case "bubbles", "toxic" -> {
+					for (int q = 0; q < 8; q++) {
+						double a = q * Math.PI / 4;
+						Ui.dot(c, x + (int) Math.round(Math.cos(a) * sz), y + (int) Math.round(Math.sin(a) * sz), Math.max(2, sz / 2), cc);
+					}
+				}
+				case "sakura", "leaves" -> {
+					int w = Math.max(2, Math.round(sz * (0.5f + Math.abs((float) Math.sin(t * 3 + i)))));
+					Ui.rrad(c, x - w, y - sz / 2, w * 2, sz, Math.max(1, sz / 2), cc);
+				}
+				case "star", "glitter", "galaxy", "electric" -> {
+					float tw = 0.5f + 0.5f * (float) Math.sin(t * 6 + i);
+					int r2 = Math.max(2, Math.round(sz * (0.6f + tw)));
+					c.fill(x - r2, y, x + r2 + 1, y + 1, cc);
+					c.fill(x, y - r2, x + 1, y + r2 + 1, cc);
+					Ui.glowDot(c, x, y, r2 * 4, Ui.alpha(col, alpha / 3));
+				}
+				default -> {
+					Ui.glowDot(c, x, y, sz * 4, Ui.alpha(col, alpha / 4));
+					Ui.dot(c, x, y, sz, cc);
+				}
+			}
+		}
 	}
 
 	/** Spieler frei um 360° gedreht zeichnen (yaw in Grad, 0 = Blick zu dir). */

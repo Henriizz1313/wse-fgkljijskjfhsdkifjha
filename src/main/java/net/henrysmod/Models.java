@@ -47,7 +47,7 @@ public final class Models {
 		}
 
 		B b(float x0, float y0, float z0, float x1, float y1, float z1, int c) {
-			l.add(new Box(g, x0, y0, z0, x1, y1, z1, c, 2));
+			l.add(new Box(g, x0, y0, z0, x1, y1, z1, c, 0));
 			return this;
 		}
 
@@ -57,14 +57,14 @@ public final class Models {
 		}
 
 		B gl(float x0, float y0, float z0, float x1, float y1, float z1, int c) {
-			l.add(new Box(g, x0, y0, z0, x1, y1, z1, c, 3));
+			l.add(new Box(g, x0, y0, z0, x1, y1, z1, c, 1));
 			return this;
 		}
 
 		/** Gespiegelt links und rechts (x und -x). */
 		B pair(float x0, float y0, float z0, float x1, float y1, float z1, int c, boolean glow) {
-			l.add(new Box(g, x0, y0, z0, x1, y1, z1, c, glow ? 3 : 2));
-			l.add(new Box(g, -x1, y0, z0, -x0, y1, z1, c, glow ? 3 : 2));
+			l.add(new Box(g, x0, y0, z0, x1, y1, z1, c, glow ? 1 : 0));
+			l.add(new Box(g, -x1, y0, z0, -x0, y1, z1, c, glow ? 1 : 0));
 			return this;
 		}
 

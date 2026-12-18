@@ -117,8 +117,9 @@ public class CosmeticFeature extends FeatureRenderer {
 			m.push();
 			model.head.applyTransform(m);
 			Models.Model hm = Models.head(head.id());
-			if (hm != null) renderModel(queue, m, hm, t, light, cfg.cosHeadSpin);
-			else if (head.id().startsWith("bandana_")) bandana(queue, m, head, t, light);
+			boolean helmet = !mc.player.getEquippedStack(net.minecraft.entity.EquipmentSlot.HEAD).isEmpty();
+			if (hm != null) renderModel(queue, m, hm, t, light, cfg.cosHeadSpin, helmet);
+			else if (head.id().startsWith("bandana_")) bandana(queue, m, head, t, light, helmet);
 			else head(queue, m, head, t, light);
 			m.pop();
 		}
@@ -270,7 +271,7 @@ public class CosmeticFeature extends FeatureRenderer {
 		int col = it.color();
 		switch (it.id()) {
 			case "halo" -> {
-				m.translate(0f, -0.74f + (float) Math.sin(t * 2) * 0.025f, 0f);
+				m.translate(0f, -0.82f + (float) Math.sin(t * 2) * 0.025f, 0f);
 				m.multiply(new Quaternionf().rotationX((float) Math.toRadians(8 * Math.sin(t * 1.3))));
 				m.multiply(new Quaternionf().rotationY((float) (t * 1.4)));
 				ring(q, m, 0.30f, 0.06f, col, light, false);
@@ -282,7 +283,7 @@ public class CosmeticFeature extends FeatureRenderer {
 				}
 			}
 			case "crown" -> {
-				m.translate(0f, -0.5f, 0f);
+				m.translate(0f, -0.66f + (float) Math.sin(t * 2) * 0.02f, 0f);
 				m.multiply(new Quaternionf().rotationY((float) (t * 0.7)));
 				band(q, m, 0.29f, 0.12f, col, light);
 				spikes(q, m, -0.12f, 0.29f, tint(col, 1.1f), light);
@@ -310,12 +311,12 @@ public class CosmeticFeature extends FeatureRenderer {
 					submit(q, m, RenderLayers.entityTranslucent(WHITE), (e, vc) -> {
 						for (int k = 0; k < 6; k++) {
 							float s = 0.07f - k * 0.01f;
-							float x = sd * (0.2f + k * 0.035f), y = -0.5f - k * 0.055f, z = -0.05f + k * k * 0.006f;
+							float x = sd * (0.2f + k * 0.035f), y = -0.62f - k * 0.055f, z = -0.05f + k * k * 0.006f;
 							int c = k < 4 ? tint(0xFF5A0F14, 1f + k * 0.12f) : 0xFF1A0A0A;
 							box(vc, e, x - s, y - 0.035f, z - s, x + s, y + 0.035f, z + s, c, light);
 						}
 					});
-					float tx = sd * (0.2f + 5 * 0.035f), ty = -0.5f - 5 * 0.055f, tz = -0.05f + 25 * 0.006f;
+					float tx = sd * (0.2f + 5 * 0.035f), ty = -0.62f - 5 * 0.055f, tz = -0.05f + 25 * 0.006f;
 					glowBox(q, m, tx - 0.02f, ty - 0.06f, tz - 0.02f, tx + 0.02f, ty - 0.02f, tz + 0.02f, 0xFFFF5A1A, pulse);
 				}
 			}
@@ -333,7 +334,7 @@ public class CosmeticFeature extends FeatureRenderer {
 				}
 			}
 			default -> { // Flammenkrone
-				m.translate(0f, -0.5f, 0f);
+				m.translate(0f, -0.66f + (float) Math.sin(t * 2) * 0.02f, 0f);
 				m.multiply(new Quaternionf().rotationY((float) (t * 0.5)));
 				for (int i = 0; i < 10; i++) {
 					double a = i * Math.PI * 2 / 10;
@@ -469,7 +470,35 @@ public class CosmeticFeature extends FeatureRenderer {
 		return new float[]{o[0] + du[0] * a + dv[0] * b, o[1] + du[1] * a + dv[1] * b, o[2] + du[2] * a + dv[2] * b, a, b};
 	}
 
+	private static void quadG(VertexConsumer vc, MatrixStack.Entry e, float[] a, float[] b, float[] c, float[] d, int ca, int cb, int cc, int cd, int light) {
+		vtx(vc, e, a[0], a[1], a[2], a[3], a[4], ca, light);
+		vtx(vc, e, b[0], b[1], b[2], b[3], b[4], cb, light);
+		vtx(vc, e, c[0], c[1], c[2], c[3], c[4], cc, light);
+		vtx(vc, e, d[0], d[1], d[2], d[3], d[4], cd, light);
+		vtx(vc, e, d[0], d[1], d[2], d[3], d[4], cd, light);
+		vtx(vc, e, c[0], c[1], c[2], c[3], c[4], cc, light);
+		vtx(vc, e, b[0], b[1], b[2], b[3], b[4], cb, light);
+		vtx(vc, e, a[0], a[1], a[2], a[3], a[4], ca, light);
+	}
+
+	/** Glatte Box: oben hell, Seiten mit weichem Verlauf von oben nach unten, unten dunkel. */
+	private static void cleanBox(VertexConsumer vc, MatrixStack.Entry e, Models.Box b, int col, int light) {
+		float x0 = b.x0(), y0 = b.y0(), z0 = b.z0(), x1 = b.x1(), y1 = b.y1(), z1 = b.z1();
+		int top = tint(col, 1.08f), bot = tint(col, 0.55f);
+		int fT = tint(col, 1.0f), fB = tint(col, 0.78f), sT = tint(col, 0.88f), sB = tint(col, 0.66f);
+		quadG(vc, e, p(x0, y0, z0, 0, 0), p(x1, y0, z0, 1, 0), p(x1, y0, z1, 1, 1), p(x0, y0, z1, 0, 1), top, top, top, top, light);
+		quadG(vc, e, p(x0, y1, z0, 0, 0), p(x1, y1, z0, 1, 0), p(x1, y1, z1, 1, 1), p(x0, y1, z1, 0, 1), bot, bot, bot, bot, light);
+		quadG(vc, e, p(x0, y0, z0, 0, 0), p(x1, y0, z0, 1, 0), p(x1, y1, z0, 1, 1), p(x0, y1, z0, 0, 1), fT, fT, fB, fB, light);
+		quadG(vc, e, p(x0, y0, z1, 0, 0), p(x1, y0, z1, 1, 0), p(x1, y1, z1, 1, 1), p(x0, y1, z1, 0, 1), fT, fT, fB, fB, light);
+		quadG(vc, e, p(x0, y0, z0, 0, 0), p(x0, y0, z1, 1, 0), p(x0, y1, z1, 1, 1), p(x0, y1, z0, 0, 1), sT, sT, sB, sB, light);
+		quadG(vc, e, p(x1, y0, z0, 0, 0), p(x1, y0, z1, 1, 0), p(x1, y1, z1, 1, 1), p(x1, y1, z0, 0, 1), sT, sT, sB, sB, light);
+	}
+
 	private static void modelBox(VertexConsumer vc, MatrixStack.Entry e, Models.Box b, int col, int light, boolean shade) {
+		if (shade && !b.pixel()) {
+			cleanBox(vc, e, b, col, light);
+			return;
+		}
 		float x0 = b.x0(), y0 = b.y0(), z0 = b.z0(), x1 = b.x1(), y1 = b.y1(), z1 = b.z1();
 		int seed = Float.floatToIntBits(x0 * 3 + y0 * 7 + z0 * 11 + x1 + y1 + z1);
 		boolean px = b.pixel();
@@ -521,10 +550,15 @@ public class CosmeticFeature extends FeatureRenderer {
 	}
 
 	/** Kopfbedeckung: schwebt/wippt und dreht sich langsam auf dem Kopf. */
-	private static void renderModel(OrderedRenderCommandQueue q, MatrixStack m, Models.Model mdl, double t, int light, boolean spin) {
+	private static void renderModel(OrderedRenderCommandQueue q, MatrixStack m, Models.Model mdl, double t, int light, boolean spin, boolean helmet) {
 		m.push();
-		float bob = (float) Math.sin(t * 2) * mdl.bob();
-		m.translate(0f, (-mdl.lift() + bob) / 16f, 0f);
+		// Unterkante des Modells über den Kopf heben (Helm reicht bis y = -9), dann sanft schweben
+		float bottom = -99;
+		for (Models.Box b : mdl.boxes()) if (b.group().equals("main")) bottom = Math.max(bottom, b.y1());
+		float target = helmet ? -10.6f : -9.6f;
+		float raise = Math.max(0f, bottom - target) + 0.6f;
+		float bob = (float) Math.sin(t * 2) * Math.max(0.5f, mdl.bob());
+		m.translate(0f, (-mdl.lift() - raise + bob) / 16f, 0f);
 		if (spin && mdl.spin() != 0) m.multiply(new Quaternionf().rotationY((float) Math.toRadians(t * mdl.spin())));
 		m.scale(1 / 16f, 1 / 16f, 1 / 16f);
 		renderBoxes(q, m, mdl, t, light);
@@ -549,8 +583,10 @@ public class CosmeticFeature extends FeatureRenderer {
 	}
 
 	// ------------------------------------------------------------ Bandana
-	private static void bandana(OrderedRenderCommandQueue q, MatrixStack m, Cosmetics.Item it, double t, int light) {
-		final float r = 4.6f / 16f, ya = -7.4f / 16f, yb = -5f / 16f;
+	private static void bandana(OrderedRenderCommandQueue q, MatrixStack m, Cosmetics.Item it, double t, int light, boolean helmet) {
+		final float r = (helmet ? 5.7f : 5.1f) / 16f;
+		float fl = (float) Math.sin(t * 2) * 0.15f / 16f;
+		final float ya = -7.6f / 16f + fl, yb = -5.1f / 16f + fl;
 		float off = (float) ((t * 0.06) % 1.0);
 		Identifier base = tex(it.tex()), glow = tex(it.tex() + "_glow");
 		int ga = Math.round((0.6f + 0.4f * (float) Math.sin(t * 2.4)) * 255);
