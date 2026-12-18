@@ -35,6 +35,8 @@ public class Config {
 	public boolean cosSwordSide = false;
 	public String licenseKey = "";
 	public boolean onlineCos = true;
+	/** Gespeicherte Avatare (Cosmetics-Zusammenstellungen). */
+	public List<Cosmetics.Profile> avatars = new ArrayList<>();
 	public boolean iconOn = false;
 	public boolean iconGlow = true;
 	public int iconDesign = 0;
@@ -141,6 +143,8 @@ public class Config {
 		if (instance.cosPet == null) instance.cosPet = "";
 		if (instance.cosOverlay == null) instance.cosOverlay = "";
 		if (instance.cosAcc == null) instance.cosAcc = "";
+		if (instance.avatars == null) instance.avatars = new ArrayList<>();
+		instance.avatars.removeIf(java.util.Objects::isNull);
 		if (instance.cosEyes == null) instance.cosEyes = "";
 		if (instance.licenseKey == null) instance.licenseKey = "";
 		if (instance.ipItems == null) instance.ipItems = new LinkedHashSet<>();

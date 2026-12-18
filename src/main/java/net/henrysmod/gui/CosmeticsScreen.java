@@ -11,7 +11,7 @@ import net.minecraft.util.Identifier;
 
 /** Cosmetics: Capes, Flügel, Kopf und Auren auswählen; rechts dein Skin mit allem, was du trägst. */
 public class CosmeticsScreen extends BaseScreen {
-	private static final String[] TABS = {"Capes", "Flügel", "Kopf", "Augen", "Auren", "Pets", "Overlays", "Accessoires"};
+	private static final String[] TABS = {"Capes", "Flügel", "Kopf", "Augen", "Auren", "Pets", "Overlays", "Accessoires", "Avatare"};
 	private int tab;
 	private float rot = 150f; // leicht von hinten, damit Cape und Flügel sofort sichtbar sind
 	private int lastMx;
@@ -42,6 +42,7 @@ public class CosmeticsScreen extends BaseScreen {
 			case 4 -> Cosmetics.AURA;
 			case 5 -> Cosmetics.PETS;
 			case 6 -> Cosmetics.OVERLAYS;
+			case 8 -> new Cosmetics.Item[0];
 			default -> Cosmetics.ACCESSORIES;
 		};
 	}
@@ -121,6 +122,7 @@ public class CosmeticsScreen extends BaseScreen {
 			if (ah > 0) add(x, ay, cw, ah, () -> set(sel ? "" : it.id()));
 		}
 		c.disableScissor();
+		if (tab == 8) avatars(c, gx, top, bottom, cw, ch, gap);
 		if (maxScroll > 0) {
 			int trackH = bottom - top, barH = Math.max(20, trackH * trackH / (trackH + maxScroll));
 			int barY = top + (trackH - barH) * scroll / maxScroll;
@@ -261,6 +263,90 @@ public class CosmeticsScreen extends BaseScreen {
 			if (b.glow()) Ui.glowDot(c, (bx0 + bx1) / 2, (by0 + by1) / 2, (bx1 - bx0) * 4, Ui.alpha(b.color(), 0x50));
 			c.fill(bx0, by0, bx1, by1, b.color());
 		}
+	}
+
+	// ------------------------------------------------------------ Avatare
+	/** Avatare: gespeicherte Zusammenstellungen. Klick = anlegen, × = löschen. */
+	private void avatars(DrawContext c, int gx, int top, int bottom, int cw, int ch, int gap) {
+		java.util.List<Cosmetics.Profile> av = cfg.avatars;
+		Cosmetics.Profile now = Cosmetics.Profile.of(cfg);
+		int n = av.size() + 2;
+		int rows = (n + 2) / 3;
+		maxScroll = Math.max(0, rows * (ch + gap) - gap - (bottom - top - 2));
+		scroll = Math.max(0, Math.min(maxScroll, scroll));
+		c.enableScissor(gx - 2, top, gx + 3 * (cw + gap), bottom);
+		for (int i = 0; i < n; i++) {
+			int x = gx + (i % 3) * (cw + gap), y = top + 2 + (i / 3) * (ch + gap) - scroll;
+			if (y + ch < top || y > bottom) continue;
+			int ay = Math.max(y, top), ah = Math.min(y + ch, bottom) - ay;
+			boolean hv = hit(x, y, cw, ch) && my >= top && my < bottom;
+			if (i < 2) {
+				// Aktions-Karten: aktuelles speichern / neuer leerer Avatar
+				boolean save = i == 0;
+				Ui.rrad(c, x - 1, y - 1, cw + 2, ch + 2, 9, hv ? Ui.alpha(cfg.accent(), 0xCC) : 0x30FFFFFF);
+				Ui.rrad(c, x, y, cw, ch, 8, 0xFF1C1C22);
+				bigCentered(c, save ? "+" : "○", x + cw / 2, y + 26, 2.6f, save ? 0xFF5EE6B4 : 0xFFDDDDEE);
+				c.drawCenteredTextWithShadow(textRenderer, tx(save ? "Speichern" : "Neuer Avatar"), x + cw / 2, y + ch - 30, 0xFFFFFFFF);
+				c.drawCenteredTextWithShadow(textRenderer, tx(save ? "aktuelle Cosmetics" : "startet leer"), x + cw / 2, y + ch - 17, 0xFF9999AA);
+				if (ah > 0) add(x, ay, cw, ah, save ? () -> saveAvatar(now) : () -> {
+					// aktuelle Zusammenstellung nicht verlieren: vorher automatisch speichern, falls noch nicht gespeichert
+					if (now.any() && av.stream().noneMatch(a -> a.same(now))) saveAvatar(now);
+					new Cosmetics.Profile().apply(cfg);
+					Config.save();
+				});
+				continue;
+			}
+			final int idx = i - 2;
+			Cosmetics.Profile a = av.get(idx);
+			boolean on = a.same(now);
+			Ui.rrad(c, x - 1, y - 1, cw + 2, ch + 2, 9, on ? 0xFF5EE6B4 : hv ? Ui.alpha(cfg.accent(), 0xCC) : 0x30FFFFFF);
+			Ui.rrad(c, x, y, cw, ch, 8, 0xFF1C1C22);
+			c.fillGradient(x + 3, y + 3, x + cw - 3, y + ch - 28, 0xFF2E2E36, 0xFF1E1C22);
+			// Inhalt: farbige Punkte und Namen der angelegten Sachen
+			java.util.List<Cosmetics.Item> parts = new java.util.ArrayList<>();
+			Cosmetics.Item[][] lists = {Cosmetics.CAPES, Cosmetics.WINGS, Cosmetics.HEAD, Cosmetics.EYES, Cosmetics.AURA, Cosmetics.PETS, Cosmetics.OVERLAYS, Cosmetics.ACCESSORIES};
+			String[] ids = {a.cosCape, a.cosWings, a.cosHead, a.cosEyes, a.cosAura, a.cosPet, a.cosOverlay, a.cosAcc};
+			for (int k = 0; k < lists.length; k++) {
+				Cosmetics.Item f = Cosmetics.find(lists[k], ids[k]);
+				if (f != null) parts.add(f);
+			}
+			int ly = y + 8;
+			for (int k = 0; k < Math.min(5, parts.size()); k++) {
+				Ui.rrad(c, x + 7, ly + 2, 5, 5, 2, parts.get(k).color() | 0xFF000000);
+				c.drawTextWithShadow(textRenderer, fit(parts.get(k).name(), cw - 22), x + 16, ly, 0xFFCCCCD6);
+				ly += 11;
+			}
+			if (parts.size() > 5) c.drawTextWithShadow(textRenderer, tx("+" + (parts.size() - 5) + " weitere"), x + 16, ly, 0xFF777788);
+			if (parts.isEmpty()) c.drawTextWithShadow(textRenderer, tx("leer"), x + 8, y + 10, 0xFF777788);
+			c.drawTextWithShadow(textRenderer, fit(a.name, cw - 12), x + 6, y + ch - 23, 0xFFFFFFFF);
+			c.drawTextWithShadow(textRenderer, tx(on ? "Angelegt" : "Klick = anlegen"), x + 6, y + ch - 12, on ? 0xFF5EE6B4 : 0xFF9999AA);
+			if (ah > 0) add(x, ay, cw, ah, () -> {
+				a.apply(cfg);
+				Config.save();
+			});
+			// Löschen
+			int dx = x + cw - 16, dy = y + 3;
+			if (dy >= top && dy + 13 <= bottom) {
+				boolean dh = hit(dx, dy, 13, 13);
+				Ui.rrad(c, dx, dy, 13, 13, 4, dh ? 0xFFE0464E : 0x60000000);
+				c.drawCenteredTextWithShadow(textRenderer, "×", dx + 7, dy + 3, 0xFFFFFFFF);
+				add(dx, dy, 13, 13, () -> {
+					av.remove(idx);
+					Config.save();
+				});
+			}
+		}
+		c.disableScissor();
+	}
+
+	private void saveAvatar(Cosmetics.Profile p) {
+		int k = 1;
+		java.util.Set<String> names = new java.util.HashSet<>();
+		for (Cosmetics.Profile a : cfg.avatars) names.add(a.name);
+		while (names.contains("Avatar " + k)) k++;
+		p.name = "Avatar " + k;
+		cfg.avatars.add(p);
+		Config.save();
 	}
 
 	private void bandanaIcon(DrawContext c, Cosmetics.Item it, int cx, int cy, double t, float pulse) {

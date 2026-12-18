@@ -15,6 +15,7 @@
 		"ItemStackEntityRenderStateMixin",
 		"ChatHudMixin",
 		"PlayerListHudMixin",
-		"ClientPlayNetworkHandlerMixin"
+		"ClientPlayNetworkHandlerMixin",
+		"PlayerEntityRendererMixin"
 	]
 }

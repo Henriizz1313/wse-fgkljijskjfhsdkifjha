@@ -38,6 +38,8 @@ public class CosmeticFeature extends FeatureRenderer {
 	private static final java.util.Map<Integer, double[]> MOTION = new java.util.HashMap<>();
 	/** Wie weit das Cape auf Flügelhöhe vom Rücken absteht (wird beim Cape-Zeichnen berechnet). */
 	private static float capeBulge;
+	/** Trägt der gerade gezeichnete Spieler Flügel? Dann liegt das Cape oben flach am Rücken. */
+	private static boolean wingsOn;
 
 	private static Identifier tex(String name) {
 		return Identifier.of("henrysmod", "textures/cosmetic/" + name + ".png");
@@ -108,6 +110,7 @@ public class CosmeticFeature extends FeatureRenderer {
 		boolean chest = !cur.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST).isEmpty();
 
 		Cosmetics.Item cape = Cosmetics.find(Cosmetics.CAPES, cfg.cosCape);
+		wingsOn = Cosmetics.find(Cosmetics.WINGS, cfg.cosWings) != null;
 		if (cape != null) {
 			m.push();
 			model.body.applyTransform(m);
@@ -125,7 +128,8 @@ public class CosmeticFeature extends FeatureRenderer {
 			float roll = (float) Math.toRadians(7 + Math.sin(wingPhase + 0.4) * 5);
 			float pulse = 0.88f + 0.12f * (float) Math.sin(t * 1.6);
 			// Mit Cape: Flügel sitzen außen auf dem Cape und etwas weiter auseinander, damit das Cape in der Mitte sichtbar bleibt
-			float wz = cape != null ? (chest ? 0.19f : 0.13f) + capeBulge + 0.055f + 0.03f : (chest ? 0.2f : 0.15f);
+			// fest am Körper: nur knapp über dem (oben flach anliegenden) Cape
+			float wz = cape != null ? (chest ? 0.19f : 0.13f) + Math.min(capeBulge, 0.05f) + 0.055f + 0.02f : (chest ? 0.2f : 0.15f);
 			float wx = cape != null ? 0.1f : 0.05f;
 			for (int side = -1; side <= 1; side += 2) {
 				m.push();
@@ -263,6 +267,8 @@ public class CosmeticFeature extends FeatureRenderer {
 			float f = (float) i / n;
 			float a = base * (0.75f + 0.5f * f) + (float) Math.sin(t * speed - i * 0.55) * amp * (0.25f + f);
 			a = Math.max(0f, Math.min(95f, a));
+			// mit Flügeln: oberer Teil bleibt flach am Rücken (unter den Flügeln), weht erst darunter
+			if (wingsOn && ys[i] < 0.45f) a = Math.min(a, 6f);
 			double r = Math.toRadians(a);
 			ys[i + 1] = ys[i] + seg * (float) Math.cos(r);
 			zs[i + 1] = zs[i] + seg * (float) Math.sin(r);
@@ -783,6 +789,27 @@ public class CosmeticFeature extends FeatureRenderer {
 			q.getBatchingQueue(OVERLAY_ORDER).submitCustom(m, layer, (e, vc) -> skinBox(vc, e, c[0], c[1], c[2], c[3], c[4], c[5], fi, u, v, col, FULL_LIGHT));
 			m.pop();
 		}
+	}
+
+	/** Ich-Ansicht: Overlay auf dem leeren Arm (wird von PlayerEntityRendererMixin aufgerufen). */
+	public static void firstPersonArm(OrderedRenderCommandQueue q, MatrixStack m, net.minecraft.client.model.ModelPart arm, boolean right) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (mc.player == null || !Config.on("cosmetics")) return;
+		Cosmetics.Item it = Cosmetics.find(Cosmetics.OVERLAYS, Config.get().cosOverlay);
+		if (it == null) return;
+		cur = mc.player;
+		boolean slim = slim(mc);
+		double t = Util.getMeasuringTimeMs() / 1000.0;
+		float su = (float) ((t * 0.08) % 1.0), sv = (float) ((t * 0.05) % 1.0);
+		RenderLayer layer = RenderLayers.energySwirl(tex(it.tex()), su, sv);
+		int col = tint(0xFFFFFFFF, 0.8f + 0.2f * (float) Math.sin(t * 1.6));
+		float aw = slim ? 3 : 4;
+		float x0 = right ? (slim ? -2 : -3) : -1;
+		int u = right ? 40 : 32, v = right ? 16 : 48;
+		m.push();
+		arm.applyTransform(m);
+		q.getBatchingQueue(OVERLAY_ORDER).submitCustom(m, layer, (e, vc) -> skinBox(vc, e, x0, -2, -2, aw, 12, 4, 0.6f, u, v, col, FULL_LIGHT));
+		m.pop();
 	}
 
 	// ------------------------------------------------------------ Mini-Me

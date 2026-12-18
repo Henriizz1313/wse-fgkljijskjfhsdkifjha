@@ -194,6 +194,32 @@ public final class Cosmetics {
 	public static final class Profile {
 		public String cosCape = "", cosWings = "", cosHead = "", cosEyes = "", cosAura = "", cosPet = "", cosOverlay = "", cosAcc = "";
 		public boolean cosHeadSpin = true, cosSwordSide = false;
+		/** Name, wenn das Profil als Avatar gespeichert ist. */
+		public String name = "";
+
+		/** Die Cosmetics dieses Profils anlegen. */
+		public void apply(net.henrysmod.Config c) {
+			fixNulls();
+			c.cosCape = cosCape;
+			c.cosWings = cosWings;
+			c.cosHead = cosHead;
+			c.cosEyes = cosEyes;
+			c.cosAura = cosAura;
+			c.cosPet = cosPet;
+			c.cosOverlay = cosOverlay;
+			c.cosAcc = cosAcc;
+			c.cosHeadSpin = cosHeadSpin;
+			c.cosSwordSide = cosSwordSide;
+		}
+
+		/** Gleiche Cosmetics (Name egal)? */
+		public boolean same(Profile o) {
+			fixNulls();
+			o.fixNulls();
+			return cosCape.equals(o.cosCape) && cosWings.equals(o.cosWings) && cosHead.equals(o.cosHead) && cosEyes.equals(o.cosEyes)
+				&& cosAura.equals(o.cosAura) && cosPet.equals(o.cosPet) && cosOverlay.equals(o.cosOverlay) && cosAcc.equals(o.cosAcc)
+				&& cosHeadSpin == o.cosHeadSpin && cosSwordSide == o.cosSwordSide;
+		}
 
 		public static Profile of(net.henrysmod.Config c) {
 			Profile p = new Profile();
@@ -220,6 +246,7 @@ public final class Cosmetics {
 			if (cosPet == null) cosPet = "";
 			if (cosOverlay == null) cosOverlay = "";
 			if (cosAcc == null) cosAcc = "";
+			if (name == null) name = "";
 		}
 
 		public boolean any() {
