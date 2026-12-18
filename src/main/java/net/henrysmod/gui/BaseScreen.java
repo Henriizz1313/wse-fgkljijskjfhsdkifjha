@@ -279,11 +279,11 @@ public abstract class BaseScreen extends Screen {
 		k += ((hv ? 1f : 0f) - k) * (1f - (float) Math.exp(-tiltDt * 14));
 		tiltAnim.put(key, k);
 		float rel = Math.max(-1f, Math.min(1f, (mx - (x + w / 2f)) / (w / 2f)));
-		float ang = (float) Math.toRadians(-4.5f + rel * 2.5f) * k, sc = 1f + 0.06f * k;
+		float ang = (float) Math.toRadians(-4.5f + rel * 2.5f) * k, tiltSc = 1f + 0.06f * k;
 		c.getMatrices().pushMatrix();
 		c.getMatrices().translate(x + w / 2f, y + h / 2f);
 		c.getMatrices().rotate(ang);
-		c.getMatrices().scale(sc, sc);
+		c.getMatrices().scale(tiltSc, tiltSc);
 		c.getMatrices().translate(-(x + w / 2f), -(y + h / 2f));
 		Ui.rrad(c, x - 1, y - 1, w + 2, h + 2, 9, hv ? Ui.alpha(cfg.accent(), 0xDD) : 0x26FFFFFF);
 		Ui.rrad(c, x, y, w, h, 8, hv ? 0xF0262636 : 0xE616161E);
