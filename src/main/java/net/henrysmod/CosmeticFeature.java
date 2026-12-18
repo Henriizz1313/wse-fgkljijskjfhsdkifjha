@@ -218,6 +218,8 @@ public class CosmeticFeature extends FeatureRenderer {
 		quad(vc, e, p(x1, y0, z0, 0, 0), p(x1, y0, z1, 1, 0), p(x1, y1, z1, 1, 1), p(x1, y1, z0, 0, 1), side2, light);
 	}
 
+	private static final int OVERLAY_ORDER = 8;
+
 	private static void submit(OrderedRenderCommandQueue q, MatrixStack m, RenderLayer layer, java.util.function.BiConsumer<MatrixStack.Entry, VertexConsumer> draw) {
 		q.getBatchingQueue(0).submitCustom(m, layer, (e, vc) -> draw.accept(e, vc));
 	}
@@ -755,7 +757,8 @@ public class CosmeticFeature extends FeatureRenderer {
 			int u = (int) pt[2], v = (int) pt[3];
 			m.push();
 			part.applyTransform(m);
-			submit(q, m, layer, (e, vc) -> skinBox(vc, e, c[0], c[1], c[2], c[3], c[4], c[5], fi, u, v, col, FULL_LIGHT));
+			// späte Reihenfolge: erst nach der Rüstung zeichnen, sonst blockiert das Overlay die Rüstung dahinter
+			q.getBatchingQueue(OVERLAY_ORDER).submitCustom(m, layer, (e, vc) -> skinBox(vc, e, c[0], c[1], c[2], c[3], c[4], c[5], fi, u, v, col, FULL_LIGHT));
 			m.pop();
 		}
 	}
