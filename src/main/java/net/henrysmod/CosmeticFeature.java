@@ -138,7 +138,7 @@ public class CosmeticFeature extends FeatureRenderer {
 		}
 
 		Cosmetics.Item ov = Cosmetics.find(Cosmetics.OVERLAYS, cfg.cosOverlay);
-		if (ov != null) overlay(queue, m, model, ov, t, slim(mc));
+		if (ov != null) overlay(queue, m, model, ov, t, slim(mc), mc);
 
 		Cosmetics.Item acc = Cosmetics.find(Cosmetics.ACCESSORIES, cfg.cosAcc);
 		if (acc != null) {
@@ -695,7 +695,15 @@ public class CosmeticFeature extends FeatureRenderer {
 	}
 
 	/** Glint-artiges Muster, das langsam über den ganzen Körper läuft (wie bei verzauberter Rüstung). */
-	private static void overlay(OrderedRenderCommandQueue q, MatrixStack m, BipedEntityModel model, Cosmetics.Item it, double t, boolean slim) {
+	private static void overlay(OrderedRenderCommandQueue q, MatrixStack m, BipedEntityModel model, Cosmetics.Item it, double t, boolean slim, MinecraftClient mc) {
+		// Rüstung liegt 0,5 (Hose) bzw. 1 Pixel (Rest) über dem Körper. Das Overlay muss weiter außen liegen,
+		// sonst verdeckt es die Rüstung (z. B. verschwand die Hose).
+		java.util.function.Predicate<net.minecraft.entity.EquipmentSlot> worn = sl -> !mc.player.getEquippedStack(sl).isEmpty();
+		boolean helm = worn.test(net.minecraft.entity.EquipmentSlot.HEAD), chest = worn.test(net.minecraft.entity.EquipmentSlot.CHEST);
+		boolean legs = worn.test(net.minecraft.entity.EquipmentSlot.LEGS), feet = worn.test(net.minecraft.entity.EquipmentSlot.FEET);
+		float base = 0.6f, over = 1.15f;
+		float[] inf = {helm ? over : base, chest || legs ? over : base, chest ? over : base, chest ? over : base,
+			legs || feet ? over : base, legs || feet ? over : base};
 		Identifier tx = tex(it.tex());
 		float su = (float) ((t * 0.08) % 1.0), sv = (float) ((t * 0.05) % 1.0);
 		RenderLayer layer = RenderLayers.energySwirl(tx, su, sv);
@@ -710,13 +718,15 @@ public class CosmeticFeature extends FeatureRenderer {
 			{model.rightLeg, new float[]{-2, 0, -2, 4, 12, 4}, 0, 16},
 			{model.leftLeg, new float[]{-2, 0, -2, 4, 12, 4}, 16, 48},
 		};
-		for (Object[] pt : parts) {
+		for (int pi = 0; pi < parts.length; pi++) {
+			Object[] pt = parts[pi];
+			final float fi = inf[pi];
 			net.minecraft.client.model.ModelPart part = (net.minecraft.client.model.ModelPart) pt[0];
 			float[] c = (float[]) pt[1];
 			int u = (int) pt[2], v = (int) pt[3];
 			m.push();
 			part.applyTransform(m);
-			submit(q, m, layer, (e, vc) -> skinBox(vc, e, c[0], c[1], c[2], c[3], c[4], c[5], 0.6f, u, v, col, FULL_LIGHT));
+			submit(q, m, layer, (e, vc) -> skinBox(vc, e, c[0], c[1], c[2], c[3], c[4], c[5], fi, u, v, col, FULL_LIGHT));
 			m.pop();
 		}
 	}
