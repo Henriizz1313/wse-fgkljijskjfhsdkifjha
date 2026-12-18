@@ -86,7 +86,7 @@ public class HenrysMod implements ClientModInitializer {
 
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			while (openKey.wasPressed()) {
-				if (mc.currentScreen == null) mc.setScreen(new MenuScreen());
+				if (mc.currentScreen == null) mc.setScreen(License.ok() ? new MenuScreen() : new net.henrysmod.gui.ActivationScreen(null));
 			}
 			killCheck();
 			Giveaway.tick();

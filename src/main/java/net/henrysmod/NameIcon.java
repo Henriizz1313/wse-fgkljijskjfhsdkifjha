@@ -41,7 +41,7 @@ public final class NameIcon {
 
 	/** Setzt vor jedes Vorkommen deines Namens das Icon. Gibt den Text unverändert zurück, wenn aus oder nicht enthalten. */
 	public static Text decorate(Text msg) {
-		if (msg == null || !Config.get().iconOn) return msg;
+		if (msg == null || !Config.get().iconOn || !License.ok()) return msg;
 		String name = myName();
 		if (name == null || name.isEmpty() || !msg.getString().contains(name)) return msg;
 		MutableText out = Text.empty();

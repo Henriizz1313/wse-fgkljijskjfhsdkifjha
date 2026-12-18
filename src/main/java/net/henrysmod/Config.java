@@ -33,6 +33,7 @@ public class Config {
 	public boolean cosHeadSpin = true;
 	public String cosEyes = "";
 	public boolean cosSwordSide = false;
+	public String licenseKey = "";
 	public boolean iconOn = false;
 	public boolean iconGlow = true;
 	public int iconDesign = 0;
@@ -138,6 +139,7 @@ public class Config {
 		if (instance.cosOverlay == null) instance.cosOverlay = "";
 		if (instance.cosAcc == null) instance.cosAcc = "";
 		if (instance.cosEyes == null) instance.cosEyes = "";
+		if (instance.licenseKey == null) instance.licenseKey = "";
 		if (instance.ipItems == null) instance.ipItems = new LinkedHashSet<>();
 	}
 
@@ -152,7 +154,7 @@ public class Config {
 	public static boolean on(String id) {
 		Config c = get();
 		Boolean b = c.modules.get(id);
-		return c.enabled && (b == null || b);
+		return c.enabled && (b == null || b) && License.ok();
 	}
 
 	public int accent() {
