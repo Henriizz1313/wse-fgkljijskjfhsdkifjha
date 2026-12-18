@@ -143,6 +143,26 @@ public final class Cosmetics {
 		new Item("rainbow", "Regenbogen", "overlay_rainbow", 0xFFFF6AD5),
 		new Item("ember", "Glut", "overlay_ember", 0xFFFF4614),
 	};
+	/** Augen für deinen Skin. */
+	public static final Item[] EYES = {
+		new Item("glow", "Leuchtaugen", "white", 0xFF5CE1FF),
+		new Item("anime", "Anime", "white", 0xFF3D8CFF),
+		new Item("hearts", "Herzaugen", "white", 0xFFFF5A9A),
+		new Item("stars", "Sternenaugen", "white", 0xFFFFE066),
+		new Item("angry", "Böse", "white", 0xFFFF2A2A),
+		new Item("cyber", "Cyber", "white", 0xFF3CFFE6),
+		new Item("fire", "Feueraugen", "white", 0xFFFF7A1A),
+		new Item("ender", "Ender", "white", 0xFFD07AFF),
+		new Item("hypno", "Hypnose", "white", 0xFFB055FF),
+		new Item("sleepy", "Müde", "white", 0xFF2A2A30),
+		new Item("tears", "Tränen", "white", 0xFF2A2A30),
+		new Item("rainbow", "Regenbogen", "white", 0xFFFF6AD5),
+		new Item("laser", "Laseraugen", "white", 0xFFFF2A2A),
+		new Item("galaxy", "Galaxie", "white", 0xFF6A3ACF),
+		new Item("cat", "Katzenaugen", "white", 0xFFFFD21A),
+		new Item("ghost", "Geisteraugen", "white", 0xFFE8F8FF),
+		new Item("wink", "Zwinkern", "white", 0xFF2A2A30),
+	};
 	/** Accessoires: Schwerter auf dem Rücken und Mini-Me. */
 	public static final Item[] ACCESSORIES = {
 		new Item("katana_frost", "Frost-Katana", "white", 0xFF6FCBFF),

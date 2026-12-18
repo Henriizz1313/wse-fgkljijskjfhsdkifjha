@@ -56,8 +56,8 @@ public class WinnerScreen extends BaseScreen {
 		if (t >= 1f && !finished) {
 			finished = true;
 			// kleiner, leiser "Blub" beim Aufploppen des Gewinners
-			SoundMixer.playVanilla("block.bubble_column.bubble_pop", 1.15f, 0.6f);
-			SoundMixer.playVanilla("entity.item.pickup", 1.7f, 0.2f);
+			SoundMixer.playVanilla("entity.chicken.egg", 1.35f, 0.75f);
+			SoundMixer.playVanilla("entity.item.pickup", 0.85f, 0.45f);
 		}
 
 		int first = Math.max(0, (int) (offset / STEP) - 1);

@@ -31,6 +31,8 @@ public class Config {
 	public String cosOverlay = "";
 	public String cosAcc = "";
 	public boolean cosHeadSpin = true;
+	public String cosEyes = "";
+	public boolean cosSwordSide = false;
 	public boolean iconOn = false;
 	public boolean iconGlow = true;
 	public int iconDesign = 0;
@@ -135,6 +137,7 @@ public class Config {
 		if (instance.cosPet == null) instance.cosPet = "";
 		if (instance.cosOverlay == null) instance.cosOverlay = "";
 		if (instance.cosAcc == null) instance.cosAcc = "";
+		if (instance.cosEyes == null) instance.cosEyes = "";
 		if (instance.ipItems == null) instance.ipItems = new LinkedHashSet<>();
 	}
 

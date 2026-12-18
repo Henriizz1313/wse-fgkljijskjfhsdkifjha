@@ -25,7 +25,16 @@ public final class PetModels {
 		return l;
 	}
 
-	private static List<Box> eyes(float y, float z, float dx, int col) {
+	/** Augen im Stil von Models.eyes, umgewandelt in Pet-Boxen (Gruppe "head"). */
+	private static List<Box> eyes(String style, float gap, float top, float z, float size, int accent) {
+		List<net.henrysmod.Models.Box> tmp = new ArrayList<>();
+		net.henrysmod.Models.eyes(tmp, "head", style, gap, top, z, size, accent);
+		List<Box> out = new ArrayList<>();
+		for (net.henrysmod.Models.Box b : tmp) out.add(new Box("head", b.x0(), b.y0(), b.z0(), b.x1(), b.y1(), b.z1(), b.color()));
+		return out;
+	}
+
+	private static List<Box> eyesOld(float y, float z, float dx, int col) {
 		return List.of(new Box("head", -dx - 1f, y, z - 0.15f, -dx, y + 1f, z + 0.05f, col),
 			new Box("head", dx, y, z - 0.15f, dx + 1f, y + 1f, z + 0.05f, col));
 	}
@@ -42,7 +51,7 @@ public final class PetModels {
 				b.add(new Box("head", -2.6f, -6.5f, -6.6f, 2.6f, -5, -4.5f, WHITE));
 				b.add(new Box("head", -1, -7, -8.5f, 1, -5.5f, -6.5f, WHITE));
 				b.add(new Box("head", -0.5f, -7.1f, -8.8f, 0.5f, -6.4f, -8.4f, BLACK));
-				b.addAll(eyes(-8, -6.5f, 1, BLACK));
+				b.addAll(eyes("shiny", 1.5f, -8.2f, -6.5f, 1.2f, BLACK));
 				b.add(new Box("head", -2.5f, -11, -5, -1, -9, -4, o));
 				b.add(new Box("head", 1, -11, -5, 2.5f, -9, -4, o));
 				b.add(new Box("head", -2.5f, -11, -5.05f, -1, -10.2f, -3.95f, d));
@@ -60,7 +69,7 @@ public final class PetModels {
 				b.add(new Box("head", -2.5f, -10, -7, 2.5f, -6, -3, c));
 				b.add(new Box("head", -1.2f, -8, -9.5f, 1.2f, -6, -7, 0xFFC8BFB2));
 				b.add(new Box("head", -0.6f, -8.2f, -9.8f, 0.6f, -7.4f, -9.4f, BLACK));
-				b.addAll(eyes(-9, -7, 1, BLACK));
+				b.addAll(eyes("big", 1.4f, -9.4f, -7f, 1.6f, 0xFF6A4A2A));
 				b.add(new Box("earL", -2.6f, -11.5f, -5, -1, -10, -4, dk));
 				b.add(new Box("earR", 1, -11.5f, -5, 2.6f, -10, -4, dk));
 				b.add(new Box("tail", -0.8f, -7.5f, 4, 0.8f, -6, 8.5f, c));
@@ -74,7 +83,7 @@ public final class PetModels {
 				b.add(new Box("head", -2, -8, -6, 2, -4.5f, -2.5f, c));
 				b.add(new Box("head", -1, -6, -6.6f, 1, -4.8f, -5.9f, l));
 				b.add(new Box("head", -0.4f, -6.3f, -6.8f, 0.4f, -5.8f, -6.5f, 0xFFFF8FB0));
-				b.addAll(eyes(-7.2f, -6, 0.6f, 0xFF6BE36B));
+				b.addAll(eyes("slit", 1.1f, -7.6f, -6f, 1.4f, 0xFF6BE36B));
 				b.add(new Box("earL", -2, -9.5f, -4.5f, -0.8f, -8, -3.5f, c));
 				b.add(new Box("earR", 0.8f, -9.5f, -4.5f, 2, -8, -3.5f, c));
 				b.add(new Box("tail", -0.5f, -5, 4, 0.5f, -4, 10.5f, c));
@@ -89,7 +98,7 @@ public final class PetModels {
 				b.add(new Box("body", -1, -4, 3, 1, -2, 4.5f, 0xFFFFFFFF));
 				b.add(new Box("head", -1.8f, -8, -4.5f, 1.8f, -4.5f, -1, c));
 				b.add(new Box("head", -0.4f, -6, -4.8f, 0.4f, -5.4f, -4.4f, p));
-				b.addAll(eyes(-7, -4.5f, 0.6f, 0xFF3A1A20));
+				b.addAll(eyes("cute", 1.1f, -7.4f, -4.5f, 1.3f, 0xFF3A1A20));
 				b.add(new Box("earL", -1.5f, -13, -3, -0.5f, -8, -2.2f, c));
 				b.add(new Box("earL", -1.3f, -12.5f, -3.1f, -0.7f, -8.5f, -2.9f, p));
 				b.add(new Box("earR", 0.5f, -13, -3, 1.5f, -8, -2.2f, c));
@@ -106,7 +115,7 @@ public final class PetModels {
 				b.add(new Box("head", -1.8f, -11, -1.8f, 1.8f, -8, 1.8f, c));
 				b.add(new Box("head", -1.2f, -10.4f, -1.9f, 1.2f, -8.6f, -1.7f, WHITE));
 				b.add(new Box("head", -0.6f, -9.6f, -2.9f, 0.6f, -9, -1.8f, or));
-				b.addAll(eyes(-10.2f, -1.9f, 0.4f, BLACK));
+				b.addAll(eyes("happy", 0.9f, -10.3f, -1.9f, 1f, BLACK));
 				b.add(new Box("wingL", -2.6f, -7, -1, -2, -3, 1, c));
 				b.add(new Box("wingR", 2, -7, -1, 2.6f, -3, 1, c));
 				return new Pet(b, Map.of("head", new float[]{0, -8, 0}, "wingL", new float[]{-2.3f, -7, 0},
@@ -121,7 +130,7 @@ public final class PetModels {
 				b.add(new Box("head", -1, -6.4f, -8, 1, -5, -6.5f, c));
 				b.add(new Box("head", -1.5f, -9.5f, -4, -0.8f, -8, -3.2f, y));
 				b.add(new Box("head", 0.8f, -9.5f, -4, 1.5f, -8, -3.2f, y));
-				b.addAll(eyes(-7.4f, -6.5f, 0.6f, y));
+				b.addAll(eyes("slit", 1.1f, -7.8f, -6.5f, 1.4f, y));
 				b.add(new Box("tail", -0.8f, -4.5f, 3, 0.8f, -3, 8, c));
 				b.add(new Box("tail", -1.2f, -4.8f, 8, 1.2f, -3.8f, 9.5f, l));
 				b.add(new Box("wingL", -6, -6, -1, -1.6f, -5.6f, 2.5f, l));

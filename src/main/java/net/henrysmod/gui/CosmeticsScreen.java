@@ -11,7 +11,7 @@ import net.minecraft.util.Identifier;
 
 /** Cosmetics: Capes, Flügel, Kopf und Auren auswählen; rechts dein Skin mit allem, was du trägst. */
 public class CosmeticsScreen extends BaseScreen {
-	private static final String[] TABS = {"Capes", "Flügel", "Kopf", "Auren", "Pets", "Overlays", "Accessoires"};
+	private static final String[] TABS = {"Capes", "Flügel", "Kopf", "Augen", "Auren", "Pets", "Overlays", "Accessoires"};
 	private int tab;
 	private float rot = 150f; // leicht von hinten, damit Cape und Flügel sofort sichtbar sind
 	private int lastMx;
@@ -38,9 +38,10 @@ public class CosmeticsScreen extends BaseScreen {
 			case 0 -> Cosmetics.CAPES;
 			case 1 -> Cosmetics.WINGS;
 			case 2 -> Cosmetics.HEAD;
-			case 3 -> Cosmetics.AURA;
-			case 4 -> Cosmetics.PETS;
-			case 5 -> Cosmetics.OVERLAYS;
+			case 3 -> Cosmetics.EYES;
+			case 4 -> Cosmetics.AURA;
+			case 5 -> Cosmetics.PETS;
+			case 6 -> Cosmetics.OVERLAYS;
 			default -> Cosmetics.ACCESSORIES;
 		};
 	}
@@ -50,9 +51,10 @@ public class CosmeticsScreen extends BaseScreen {
 			case 0 -> cfg.cosCape;
 			case 1 -> cfg.cosWings;
 			case 2 -> cfg.cosHead;
-			case 3 -> cfg.cosAura;
-			case 4 -> cfg.cosPet;
-			case 5 -> cfg.cosOverlay;
+			case 3 -> cfg.cosEyes;
+			case 4 -> cfg.cosAura;
+			case 5 -> cfg.cosPet;
+			case 6 -> cfg.cosOverlay;
 			default -> cfg.cosAcc;
 		};
 	}
@@ -62,9 +64,10 @@ public class CosmeticsScreen extends BaseScreen {
 			case 0 -> cfg.cosCape = id;
 			case 1 -> cfg.cosWings = id;
 			case 2 -> cfg.cosHead = id;
-			case 3 -> cfg.cosAura = id;
-			case 4 -> cfg.cosPet = id;
-			case 5 -> cfg.cosOverlay = id;
+			case 3 -> cfg.cosEyes = id;
+			case 4 -> cfg.cosAura = id;
+			case 5 -> cfg.cosPet = id;
+			case 6 -> cfg.cosOverlay = id;
 			default -> cfg.cosAcc = id;
 		}
 		Config.save();
@@ -132,6 +135,7 @@ public class CosmeticsScreen extends BaseScreen {
 			cfg.cosPet = "";
 			cfg.cosOverlay = "";
 			cfg.cosAcc = "";
+			cfg.cosEyes = "";
 			Config.save();
 		});
 		if (tab == 2) {
@@ -140,6 +144,12 @@ public class CosmeticsScreen extends BaseScreen {
 				Config.save();
 			});
 			text(c, "Nur für dich sichtbar", px + 308, py + ph - 27, 0xFF777788);
+		} else if (tab == 7) {
+			btn(c, px + 180, py + ph - 34, 150, 22, "Schwert: " + (cfg.cosSwordSide ? "Seite" : "Rücken"), () -> {
+				cfg.cosSwordSide = !cfg.cosSwordSide;
+				Config.save();
+			});
+			text(c, "Nur für dich sichtbar", px + 338, py + ph - 27, 0xFF777788);
 		} else {
 			text(c, "Nur für dich sichtbar (andere sehen deine Cosmetics nicht)", px + 184, py + ph - 27, 0xFF777788);
 		}
@@ -205,7 +215,8 @@ public class CosmeticsScreen extends BaseScreen {
 				else if (it.id().startsWith("bandana_")) bandanaIcon(c, it, cx, cy, t, pulse);
 				else headIcon(c, it, cx, cy, t, pulse);
 			}
-			case 3 -> {
+			case 3 -> eyeIcon(c, it, cx, cy, t);
+			case 4 -> {
 				for (int k = 0; k < 10; k++) {
 					double a = k * Math.PI / 5 + t * 1.1;
 					int x = cx + (int) (Math.cos(a) * 28), y = cy + (int) (Math.sin(a) * 14) - (int) (Math.sin(t * 2 + k) * 4);
@@ -213,13 +224,13 @@ public class CosmeticsScreen extends BaseScreen {
 					Ui.rrad(c, x - s / 2, y - s / 2, s, s, s / 2, Ui.alpha(col, 0x90 + (int) (0x60 * pulse)));
 				}
 			}
-			case 4 -> {
+			case 5 -> {
 				java.util.List<net.henrysmod.Models.Box> bx = new java.util.ArrayList<>();
 				for (net.henrysmod.PetModels.Box b : net.henrysmod.PetModels.get(it.id()).boxes())
 					bx.add(new net.henrysmod.Models.Box(b.group(), b.x0(), b.y0(), b.z0(), b.x1(), b.y1(), b.z1(), b.color(), 0));
 				IsoIcon.draw(c, "p:" + it.id(), bx, cx - 33, cy - 34, 66);
 			}
-			case 5 -> GlintPreview.drawOverlay(c, ctex(it.tex() + "_gui"), cx - 30, cy - 38, 60, 76);
+			case 6 -> GlintPreview.drawOverlay(c, ctex(it.tex() + "_gui"), cx - 30, cy - 38, 60, 76);
 			default -> {
 				if (it.id().startsWith("minime_")) {
 					GlintPreview.drawSkin(c, cx - 20, cy - 26, 40, 54);
@@ -229,6 +240,26 @@ public class CosmeticsScreen extends BaseScreen {
 					if (sw != null) IsoIcon.draw(c, "s:" + it.id(), sw.model().boxes(), cx - 33, cy - 34, 66);
 				}
 			}
+		}
+	}
+
+	/** Gesicht von vorne mit den animierten Augen. */
+	private void eyeIcon(DrawContext c, Cosmetics.Item it, int cx, int cy, double t) {
+		int k = 7, x0 = cx - 4 * k, y0 = cy - 4 * k - 4;
+		Ui.rrad(c, x0 - 2, y0 - 2, 8 * k + 4, 8 * k + 4, 6, 0xFF3A2C22);
+		Ui.rrad(c, x0, y0, 8 * k, 8 * k, 5, 0xFFC99A74);
+		c.fill(x0, y0, x0 + 8 * k, y0 + 2 * k, 0xFF4A3426);
+		c.fill(cx - k, cy + 2 * k - 4, cx + k, cy + 2 * k + 3, 0xFF8A5A44);
+		for (net.henrysmod.Models.Box b : net.henrysmod.Models.playerEyes(it.id(), t, it.color())) {
+			if (b.z1() - b.z0() > 1.5f) { // Laserstrahl
+				c.fill(Math.round(cx + b.x0() * k), Math.round(y0 + (b.y0() + 8) * k), Math.round(cx + b.x1() * k) + 1, Math.round(y0 + (b.y1() + 8) * k),
+					Ui.alpha(b.color(), 0x70));
+				continue;
+			}
+			int bx0 = Math.round(cx + b.x0() * k), by0 = Math.round(y0 + (b.y0() + 8) * k);
+			int bx1 = Math.max(bx0 + 1, Math.round(cx + b.x1() * k)), by1 = Math.max(by0 + 1, Math.round(y0 + (b.y1() + 8) * k));
+			if (b.glow()) Ui.glowDot(c, (bx0 + bx1) / 2, (by0 + by1) / 2, (bx1 - bx0) * 4, Ui.alpha(b.color(), 0x50));
+			c.fill(bx0, by0, bx1, by1, b.color());
 		}
 	}
 

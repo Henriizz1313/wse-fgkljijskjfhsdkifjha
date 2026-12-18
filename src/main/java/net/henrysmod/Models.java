@@ -23,7 +23,12 @@ public final class Models {
 	}
 
 	/** spin = Grad pro Sekunde, lift = schwebt so viele Pixel höher, bob = Auf-und-Ab-Amplitude in Pixeln. */
-	public record Model(List<Box> boxes, Map<String, float[]> pivots, float spin, float lift, float bob) {}
+	public record Model(List<Box> boxes, Map<String, float[]> pivots, float spin, float lift, float bob) {
+		/** Schwebt über dem Kopf (Halos) statt fest auf dem Kopf zu sitzen. */
+		public boolean floating() {
+			return spin != 0 || lift > 0;
+		}
+	}
 
 	private Models() {
 	}
@@ -33,7 +38,7 @@ public final class Models {
 		final List<Box> l = new ArrayList<>();
 		final Map<String, float[]> piv = new HashMap<>();
 		String g = "main";
-		float spin = 30, lift = 0, bob = 0.25f;
+		float spin = 0, lift = 0, bob = 0.25f;
 
 		B grp(String name, float px, float py, float pz) {
 			g = name;
@@ -149,12 +154,13 @@ public final class Models {
 				b.grp("earL", -3.3f, -8.8f, 0).b(-4.6f, -11f, -1f, -2.2f, -8.8f, 1f, 0xFF8A5A3A).flat(-4f, -10.4f, -1.05f, -2.8f, -9.2f, -0.95f, PINK);
 				b.grp("earR", 3.3f, -8.8f, 0).b(2.2f, -11f, -1f, 4.6f, -8.8f, 1f, 0xFF8A5A3A).flat(2.8f, -10.4f, -1.05f, 4f, -9.2f, -0.95f, PINK).main();
 				b.b(-1.6f, -7.4f, -5.6f, 1.6f, -6f, -4.6f, 0xFFD9B48C).flat(-0.6f, -7.3f, -5.7f, 0.6f, -6.7f, -5.55f, BLACK);
-				b.pair(2f, -8.5f, -4.72f, 3f, -7.5f, -4.6f, BLACK, false).pair(2.4f, -6.9f, -4.72f, 3.6f, -6.4f, -4.6f, PINK, false);
+				eyes(b.l, "main", "shiny", 2.5f, -8.6f, -4.6f, 1.2f, BLACK);
+				b.pair(2.4f, -6.9f, -4.72f, 3.6f, -6.4f, -4.6f, PINK, false);
 			}
 			case "penguin" -> {
 				beanie(b, 0xFF4E6A9A, 0xFF4E6A9A, 0xFF5CA8E8, 0xFFF4F4F4);
 				b.flat(-3.4f, -8.8f, -4.75f, 3.4f, -6.3f, -4.6f, WHITE);
-				b.pair(1.6f, -8.4f, -4.8f, 2.6f, -7.2f, -4.7f, BLACK, false);
+				eyes(b.l, "main", "cute", 2.1f, -8.5f, -4.75f, 1.5f, BLACK);
 				b.b(-0.9f, -7.4f, -5.7f, 0.9f, -6.5f, -4.6f, 0xFFFF9E2A);
 				b.pair(2.6f, -6.9f, -4.8f, 3.4f, -6.4f, -4.7f, PINK, false);
 			}
@@ -166,7 +172,8 @@ public final class Models {
 				}
 				b.b(-4.9f, -6.3f, -4.9f, 4.9f, -4.9f, 4.9f, 0xFFEDEDED);
 				b.flat(-2.6f, -8.6f, -4.8f, 2.6f, -6.2f, -4.7f, 0xFFF0D9B5);
-				b.pair(1f, -7.8f, -4.85f, 1.8f, -7f, -4.75f, BLACK, false).pair(1.6f, -6.8f, -4.85f, 2.4f, -6.4f, -4.75f, PINK, false);
+				eyes(b.l, "main", "happy", 1.4f, -7.8f, -4.75f, 1.2f, BLACK);
+				b.pair(1.6f, -6.8f, -4.85f, 2.4f, -6.4f, -4.75f, PINK, false);
 				b.pair(4.7f, -8.6f, -1.6f, 6f, -5.6f, 1.4f, 0xFFB07A4A, false).pair(5f, -6f, -2.8f, 6.2f, -4.8f, -1.4f, 0xFFB07A4A, false);
 			}
 			case "slime" -> {
@@ -174,7 +181,8 @@ public final class Models {
 				b.b(-4.6f, -8.4f, -4.6f, 4.6f, -6.6f, 4.6f, 0xFF7FD45A);
 				b.b(-4.9f, -6.6f, -4.9f, 4.9f, -4.8f, 4.9f, 0xFFB79BE6);
 				for (int i = 0; i < 6; i++) b.flat(-4.4f + i * 1.6f, -6.5f, -4.95f, -3.8f + i * 1.6f, -4.9f, -4.9f, 0xFF9C80D4);
-				b.pair(1.4f, -9.6f, -4.8f, 2.4f, -8.6f, -4.7f, BLACK, false).pair(2.4f, -8.6f, -4.8f, 3.6f, -8f, -4.7f, PINK, false);
+				eyes(b.l, "main", "big", 1.9f, -10f, -4.7f, 1.8f, 0xFF3AA86A);
+				b.pair(2.4f, -8.2f, -4.8f, 3.6f, -7.7f, -4.7f, PINK, false);
 				b.grp("drip", 0, -4.8f, 0).gl(-3f, -4.8f, -4.95f, -2.2f, -3.4f, -4.4f, 0xFF7FD45A).gl(1.6f, -4.8f, -4.95f, 2.3f, -3.9f, -4.4f, 0xFF7FD45A)
 					.gl(4.4f, -4.8f, 0f, 4.95f, -3.6f, 0.8f, 0xFF7FD45A).main();
 			}
@@ -182,7 +190,7 @@ public final class Models {
 				b.b(-3.6f, -11f, -3f, 3.6f, -8.4f, 5f, 0xFF6F92B8);
 				b.b(-3.3f, -10.6f, -6.2f, 3.3f, -8.4f, -3f, 0xFF6F92B8);
 				b.flat(-3.3f, -8.9f, -6.3f, 3.3f, -8.3f, 4f, 0xFFF0F0F0);
-				b.pair(2.4f, -10f, -6.3f, 3.35f, -9.2f, -5.4f, BLACK, false);
+				eyes(b.l, "main", "angry", 2.1f, -10.3f, -6.2f, 1.6f, BLACK);
 				for (int i = 0; i < 5; i++) b.flat(-2.6f + i * 1.2f, -8.4f, -6.25f, -2f + i * 1.2f, -7.6f, -6.1f, 0xFFFFFFFF);
 				b.b(-0.5f, -14f, -0.5f, 0.5f, -11f, 2.6f, 0xFF5A7DA3);
 				b.pair(3.6f, -9f, -1f, 5.6f, -8.5f, 1.6f, 0xFF5A7DA3, false);
@@ -192,7 +200,7 @@ public final class Models {
 				b.b(-4.7f, -9.2f, -4.7f, 4.7f, -6f, 4.7f, 0xFF52C44A);
 				b.b(-4.9f, -6.2f, -4.9f, 4.9f, -4.8f, 4.9f, 0xFF2F8A33);
 				b.pair(1f, -11.2f, -4.4f, 3.8f, -8.6f, -1.6f, 0xFF52C44A, false);
-				b.pair(1.6f, -10.6f, -4.5f, 3.2f, -9.2f, -4.4f, WHITE, false).pair(2.2f, -10.2f, -4.6f, 3f, -9.4f, -4.5f, BLACK, false);
+				eyes(b.l, "main", "big", 2.4f, -10.8f, -4.4f, 1.8f, 0xFF2A6A2A);
 				b.flat(-3f, -7f, -4.8f, 3f, -6.6f, -4.7f, 0xFF2F8A33);
 				b.pair(3.2f, -7.4f, -4.8f, 4f, -6.8f, -4.7f, PINK, false);
 			}
@@ -215,7 +223,6 @@ public final class Models {
 				b.flat(-1.6f, -9.2f, -4.72f, 1.6f, -7.8f, -4.62f, WHITE);
 			}
 			case "royal_crown" -> {
-				b.spin = 35;
 				b.b(-4.9f, -9f, -4.9f, 4.9f, -7.2f, 4.9f, 0xFFF7F7F7);
 				for (int i = 0; i < 8; i++) {
 					float x = -4.2f + (i % 4) * 2.4f;
@@ -230,8 +237,6 @@ public final class Models {
 				b.gl(-0.6f, -10.2f, -4.8f, 0.6f, -9.2f, -4.6f, 0xFF5CE1FF);
 			}
 			case "amethyst_crown" -> {
-				b.spin = 40;
-				b.lift = 1.5f;
 				b.b(-5f, -10f, -5f, 5f, -8.8f, -3.8f, 0xFF2A1F3A).b(-5f, -10f, 3.8f, 5f, -8.8f, 5f, 0xFF2A1F3A)
 					.b(-5f, -10f, -3.8f, -3.8f, -8.8f, 3.8f, 0xFF2A1F3A).b(3.8f, -10f, -3.8f, 5f, -8.8f, 3.8f, 0xFF2A1F3A);
 				float[][] pos = {{-4.4f, -4.4f}, {0, -4.6f}, {4.4f, -4.4f}, {4.6f, 0}, {4.4f, 4.4f}, {0, 4.6f}, {-4.4f, 4.4f}, {-4.6f, 0}};
@@ -258,7 +263,6 @@ public final class Models {
 				}
 			}
 			case "jester" -> {
-				b.spin = 20;
 				b.b(-4.8f, -8.6f, -4.8f, 4.8f, -7f, 4.8f, 0xFFF1E3C8);
 				b.b(-4.6f, -10f, -4.6f, 4.6f, -8.6f, 4.6f, 0xFFC0392B);
 				String[] g = {"flopL", "flopR", "flopB"};
@@ -386,6 +390,143 @@ public final class Models {
 			case "katana_tansanit" -> katana(0xFF1A1A22, 0xFF6A5AD0, 0xFF1E1E2A, 0xFF3A2E8A, 0xFF9A8CFF, 0xFFD8D0FF, 0xFF8C7CFF, false, true);
 			default -> null;
 		};
+	}
+
+	// ------------------------------------------------------------ Augen
+	/** Augen-Arten als kleine Pixel-Raster (rechtes Auge; das linke wird gespiegelt).
+	 *  k schwarz, w weiß, h Glanzpunkt, a Akzentfarbe, g leuchtende Akzentfarbe, p rosa, y leuchtend gelb, r leuchtend rot, 0 leer. */
+	private static final Map<String, String[]> EYE = new HashMap<>();
+
+	static {
+		EYE.put("shiny", new String[]{"hk", "kk"});
+		EYE.put("cute", new String[]{"hk", "kk", "kk"});
+		EYE.put("happy", new String[]{"0k0", "k0k"});
+		EYE.put("sleepy", new String[]{"kkk", "k00"});
+		EYE.put("closed", new String[]{"kkk"});
+		EYE.put("angry", new String[]{"k000", "0kk0", "0hkk", "0kkk"});
+		EYE.put("big", new String[]{"wwww", "wahw", "wakw", "wwww"});
+		EYE.put("heart", new String[]{"p0p", "ppp", "0p0"});
+		EYE.put("star", new String[]{"0y0", "yyy", "0y0"});
+		EYE.put("glow", new String[]{"gg", "gg"});
+		EYE.put("slit", new String[]{"0g0", "gkg", "0g0"});
+		EYE.put("ghost", new String[]{"ggg", "ggg", "ggg"});
+		EYE.put("evil", new String[]{"r000", "0rr0", "0rrr"});
+	}
+
+	/** Fügt ein Augenpaar hinzu. gap = Abstand der Augenmitte zur Mitte, top = Oberkante, z = Vorderfläche, size = Größe des Auges. */
+	public static void eyes(List<Box> out, String g, String style, float gap, float top, float z, float size, int accent) {
+		String[] grid = EYE.getOrDefault(style, EYE.get("shiny"));
+		int gw = 0;
+		for (String r : grid) gw = Math.max(gw, r.length());
+		float px = size / Math.max(gw, grid.length);
+		for (int side = -1; side <= 1; side += 2) {
+			float cx = side * gap;
+			for (int row = 0; row < grid.length; row++) {
+				for (int col = 0; col < grid[row].length(); col++) {
+					char ch = grid[row].charAt(side > 0 ? col : grid[row].length() - 1 - col);
+					if (ch == '0') continue;
+					int c = switch (ch) {
+						case 'k' -> BLACK;
+						case 'w' -> 0xFFFFFFFF;
+						case 'h' -> 0xFFFFFFFF;
+						case 'p' -> 0xFFFF5A9A;
+						case 'y' -> 0xFFFFE066;
+						case 'r' -> 0xFFFF2A2A;
+						default -> accent;
+					};
+					boolean glow = ch == 'g' || ch == 'y' || ch == 'r' || ch == 'p';
+					float x0 = cx + (col - gw / 2f) * px, y0 = top + row * px;
+					out.add(new Box(g, x0, y0, z - 0.14f, x0 + px, y0 + px, z + 0.02f, c, glow ? 1 : 0));
+				}
+			}
+		}
+	}
+
+	/** Augen für deinen Skin (Tab "Augen"), animiert. Kopf: Vorderseite bei z = -4, Augen auf Höhe y = -4. */
+	public static List<Box> playerEyes(String id, double t, int accent) {
+		List<Box> o = new ArrayList<>();
+		final float z = -4.56f, gap = 2f, top = -4.3f, size = 2f;
+		boolean blink = (t % 4.2) < 0.13;
+		if (blink && !id.equals("laser") && !id.equals("hypno")) {
+			eyes(o, "main", "closed", gap, top + 0.7f, z, size, accent);
+			return o;
+		}
+		switch (id) {
+			case "anime" -> eyes(o, "main", "big", gap, top - 0.3f, z, 2.4f, accent);
+			case "hearts" -> {
+				float k = 1f + 0.18f * (float) Math.abs(Math.sin(t * 4));
+				eyes(o, "main", "heart", gap, top - (k - 1), z, size * k, accent);
+			}
+			case "stars" -> eyes(o, "main", ((int) (t * 3)) % 2 == 0 ? "star" : "glow", gap, top, z, size, 0xFFFFE066);
+			case "angry" -> eyes(o, "main", "evil", gap, top - 0.4f, z, 2.4f, accent);
+			case "cyber" -> {
+				eyes(o, "main", "glow", gap, top, z, size, accent);
+				float ly = top + (float) ((t * 1.5) % 1.0) * size;
+				for (int s = -1; s <= 1; s += 2)
+					o.add(new Box("main", s * gap - 1.2f, ly, z - 0.2f, s * gap + 1.2f, ly + 0.3f, z - 0.1f, 0xFFFFFFFF, 1));
+			}
+			case "fire" -> {
+				eyes(o, "main", "glow", gap, top, z, size, 0xFFFF7A1A);
+				for (int s = -1; s <= 1; s += 2)
+					for (int i = 0; i < 3; i++) {
+						double cyc = (t * 1.6 + i / 3.0) % 1.0;
+						float fx = s * gap + (i - 1) * 0.6f, fy = top - (float) cyc * 2.2f, w = 0.35f * (float) Math.sin(cyc * Math.PI) + 0.05f;
+						o.add(new Box("main", fx - w, fy - w, z - 0.2f, fx + w, fy + w, z - 0.05f, i == 1 ? 0xFFFFE066 : 0xFFFF5A1A, 1));
+					}
+			}
+			case "ender" -> {
+				eyes(o, "main", "slit", gap, top, z, size, 0xFFD07AFF);
+				for (int i = 0; i < 4; i++) {
+					double cyc = (t * 0.7 + i / 4.0) % 1.0;
+					float fx = (i % 2 == 0 ? -1 : 1) * (gap + 1.5f + (float) cyc * 1.5f), fy = top + 1 - (float) cyc * 3;
+					o.add(new Box("main", fx - 0.2f, fy - 0.2f, z - 0.3f, fx + 0.2f, fy + 0.2f, z - 0.1f, 0xFFB86AFF, 1));
+				}
+			}
+			case "hypno" -> {
+				int n = 5;
+				float px = 2.5f / n;
+				for (int s = -1; s <= 1; s += 2)
+					for (int r = 0; r < n; r++)
+						for (int c = 0; c < n; c++) {
+							int ring = Math.max(Math.abs(r - 2), Math.abs(c - 2));
+							boolean on = ((ring + (int) (t * 4)) % 2) == 0;
+							float x0 = s * gap + (c - n / 2f) * px, y0 = top - 0.25f + r * px;
+							o.add(new Box("main", x0, y0, z - 0.14f, x0 + px, y0 + px, z + 0.02f, on ? accent : 0xFFFFFFFF, on ? 1 : 0));
+						}
+			}
+			case "sleepy" -> eyes(o, "main", "sleepy", gap, top + 0.6f, z, size, accent);
+			case "tears" -> {
+				eyes(o, "main", "cute", gap, top - 0.4f, z, 2.2f, accent);
+				for (int s = -1; s <= 1; s += 2) {
+					double cyc = (t * 0.8 + (s > 0 ? 0.5 : 0)) % 1.0;
+					float fy = top + 2 + (float) cyc * 3.5f, fx = s * (gap + 0.6f);
+					o.add(new Box("main", fx - 0.3f, fy, z - 0.2f, fx + 0.3f, fy + 0.7f, z - 0.05f, 0xFF6FCBFF, 1));
+				}
+			}
+			case "rainbow" -> eyes(o, "main", "glow", gap, top, z, size, 0xFF000000 | java.awt.Color.HSBtoRGB((float) ((t * 0.25) % 1.0), 0.8f, 1f));
+			case "laser" -> {
+				eyes(o, "main", "glow", gap, top, z, size, 0xFFFF2A2A);
+				float len = 10 + 6 * (float) Math.abs(Math.sin(t * 3));
+				for (int s = -1; s <= 1; s += 2)
+					o.add(new Box("main", s * gap - 0.3f, top + 0.7f, z - len, s * gap + 0.3f, top + 1.3f, z - 0.1f, 0xFFFF3A3A, 1));
+			}
+			case "galaxy" -> {
+				eyes(o, "main", "glow", gap, top, z, size, 0xFF6A3ACF);
+				for (int s = -1; s <= 1; s += 2)
+					if (Math.sin(t * 5 + s) > 0.2) o.add(new Box("main", s * gap - 0.6f, top + 0.3f, z - 0.2f, s * gap - 0.2f, top + 0.7f, z - 0.1f, 0xFFFFFFFF, 1));
+			}
+			case "cat" -> eyes(o, "main", "slit", gap, top - 0.3f, z, 2.4f, 0xFFFFD21A);
+			case "ghost" -> eyes(o, "main", "ghost", gap, top, z, size, 0xFFE8F8FF);
+			case "wink" -> {
+				List<Box> a = new ArrayList<>(), b = new ArrayList<>();
+				eyes(a, "main", "shiny", gap, top, z, size, accent);
+				eyes(b, "main", "happy", gap, top + 0.3f, z, size, accent);
+				for (Box x : a) if (x.x0() < 0) o.add(x);
+				for (Box x : b) if (x.x0() >= 0) o.add(x);
+			}
+			default -> eyes(o, "main", "glow", gap, top, z, size, accent);
+		}
+		return o;
 	}
 
 	// ------------------------------------------------------------ Bewegung einzelner Gruppen

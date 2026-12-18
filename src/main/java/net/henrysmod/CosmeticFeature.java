@@ -120,7 +120,20 @@ public class CosmeticFeature extends FeatureRenderer {
 			boolean helmet = !mc.player.getEquippedStack(net.minecraft.entity.EquipmentSlot.HEAD).isEmpty();
 			if (hm != null) renderModel(queue, m, hm, t, light, cfg.cosHeadSpin, helmet);
 			else if (head.id().startsWith("bandana_")) bandana(queue, m, head, t, light, helmet);
-			else head(queue, m, head, t, light);
+			else {
+				boolean floats = head.id().equals("halo") || head.id().equals("crystal") || head.id().equals("orbit");
+				if (helmet && !floats) overHelmet(m);
+				head(queue, m, head, t, light);
+			}
+			m.pop();
+		}
+
+		Cosmetics.Item eyes = Cosmetics.find(Cosmetics.EYES, cfg.cosEyes);
+		if (eyes != null) {
+			m.push();
+			model.head.applyTransform(m);
+			m.scale(1 / 16f, 1 / 16f, 1 / 16f);
+			renderBoxes(queue, m, new Models.Model(Models.playerEyes(eyes.id(), t, eyes.color()), java.util.Map.of(), 0, 0, 0), t, light);
 			m.pop();
 		}
 
@@ -136,10 +149,19 @@ public class CosmeticFeature extends FeatureRenderer {
 				if (sw != null) {
 					m.push();
 					model.body.applyTransform(m);
-					m.translate(0f, 0.38f, (chest ? 0.2f : 0.16f) + (cape != null ? 0.06f : 0f));
-					m.multiply(new Quaternionf().rotationZ((float) Math.toRadians(38)));
-					m.scale(1 / 16f, 1 / 16f, 1 / 16f);
-					m.translate(0f, -15f, 0.6f);
+					if (cfg.cosSwordSide) {
+						// an der linken Hüfte, Griff nach vorne oben, Klinge nach hinten unten
+						m.translate(0.31f + (chest ? 0.03f : 0f), 0.68f, 0f);
+						m.multiply(new Quaternionf().rotationX((float) Math.toRadians(-118 + Math.sin(t * 2.5) * 1.5)));
+						m.multiply(new Quaternionf().rotationZ((float) Math.toRadians(-8)));
+						m.scale(1 / 16f, 1 / 16f, 1 / 16f);
+						m.translate(0f, -9f, 0f);
+					} else {
+						m.translate(0f, 0.38f, (chest ? 0.2f : 0.16f) + (cape != null ? 0.06f : 0f));
+						m.multiply(new Quaternionf().rotationZ((float) Math.toRadians(38)));
+						m.scale(1 / 16f, 1 / 16f, 1 / 16f);
+						m.translate(0f, -15f, 0.6f);
+					}
 					renderBoxes(queue, m, sw.model(), t, light);
 					swordFx(queue, m, sw, t);
 					m.pop();
@@ -283,8 +305,7 @@ public class CosmeticFeature extends FeatureRenderer {
 				}
 			}
 			case "crown" -> {
-				m.translate(0f, -0.66f + (float) Math.sin(t * 2) * 0.02f, 0f);
-				m.multiply(new Quaternionf().rotationY((float) (t * 0.7)));
+				m.translate(0f, -0.5f, 0f);
 				band(q, m, 0.29f, 0.12f, col, light);
 				spikes(q, m, -0.12f, 0.29f, tint(col, 1.1f), light);
 				int[] gems = {0xFFFF3B3B, 0xFF3DB7FF, 0xFF4ADE80, 0xFFB055FF};
@@ -311,12 +332,12 @@ public class CosmeticFeature extends FeatureRenderer {
 					submit(q, m, RenderLayers.entityTranslucent(WHITE), (e, vc) -> {
 						for (int k = 0; k < 6; k++) {
 							float s = 0.07f - k * 0.01f;
-							float x = sd * (0.2f + k * 0.035f), y = -0.62f - k * 0.055f, z = -0.05f + k * k * 0.006f;
+							float x = sd * (0.2f + k * 0.035f), y = -0.5f - k * 0.055f, z = -0.05f + k * k * 0.006f;
 							int c = k < 4 ? tint(0xFF5A0F14, 1f + k * 0.12f) : 0xFF1A0A0A;
 							box(vc, e, x - s, y - 0.035f, z - s, x + s, y + 0.035f, z + s, c, light);
 						}
 					});
-					float tx = sd * (0.2f + 5 * 0.035f), ty = -0.62f - 5 * 0.055f, tz = -0.05f + 25 * 0.006f;
+					float tx = sd * (0.2f + 5 * 0.035f), ty = -0.5f - 5 * 0.055f, tz = -0.05f + 25 * 0.006f;
 					glowBox(q, m, tx - 0.02f, ty - 0.06f, tz - 0.02f, tx + 0.02f, ty - 0.02f, tz + 0.02f, 0xFFFF5A1A, pulse);
 				}
 			}
@@ -334,8 +355,7 @@ public class CosmeticFeature extends FeatureRenderer {
 				}
 			}
 			default -> { // Flammenkrone
-				m.translate(0f, -0.66f + (float) Math.sin(t * 2) * 0.02f, 0f);
-				m.multiply(new Quaternionf().rotationY((float) (t * 0.5)));
+				m.translate(0f, -0.5f, 0f);
 				for (int i = 0; i < 10; i++) {
 					double a = i * Math.PI * 2 / 10;
 					float flick = 0.75f + 0.25f * (float) Math.sin(t * 9 + i * 1.7);
@@ -552,7 +572,15 @@ public class CosmeticFeature extends FeatureRenderer {
 	/** Kopfbedeckung: schwebt/wippt und dreht sich langsam auf dem Kopf. */
 	private static void renderModel(OrderedRenderCommandQueue q, MatrixStack m, Models.Model mdl, double t, int light, boolean spin, boolean helmet) {
 		m.push();
-		// Unterkante des Modells über den Kopf heben (Helm reicht bis y = -9), dann sanft schweben
+		if (!mdl.floating()) {
+			// fest auf dem Kopf: dreht sich nicht; mit Helm etwas größer, damit es über dem Helm sitzt
+			if (helmet) overHelmet(m);
+			m.scale(1 / 16f, 1 / 16f, 1 / 16f);
+			renderBoxes(q, m, mdl, t, light);
+			m.pop();
+			return;
+		}
+		// Schwebendes: Unterkante über den Kopf heben (Helm reicht bis y = -9), dann sanft schweben
 		float bottom = -99;
 		for (Models.Box b : mdl.boxes()) if (b.group().equals("main")) bottom = Math.max(bottom, b.y1());
 		float target = helmet ? -10.6f : -9.6f;
@@ -563,6 +591,13 @@ public class CosmeticFeature extends FeatureRenderer {
 		m.scale(1 / 16f, 1 / 16f, 1 / 16f);
 		renderBoxes(q, m, mdl, t, light);
 		m.pop();
+	}
+
+	/** Vergrößert um die Kopfmitte, so dass Kopf-Sachen über einem Helm sitzen. */
+	private static void overHelmet(MatrixStack m) {
+		m.translate(0f, -0.25f, 0f);
+		m.scale(1.16f, 1.16f, 1.16f);
+		m.translate(0f, 0.25f, 0f);
 	}
 
 	/** Leuchtende Teilchen, die am Schwert aufsteigen. */
