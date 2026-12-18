@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS players (
+	name TEXT PRIMARY KEY,
+	display TEXT NOT NULL,
+	cos TEXT NOT NULL,
+	seen INTEGER NOT NULL
+);

@@ -32,6 +32,10 @@ public class CosmeticFeature extends FeatureRenderer {
 	// Weich nachgezogene Bewegungswerte, damit nichts springt oder zittert.
 	private static float capeSwing, capeSide, wingSpeed = 2f;
 	private static double wingPhase, lastT = -1;
+	/** Spieler, der gerade gezeichnet wird. */
+	private static net.minecraft.client.network.AbstractClientPlayerEntity cur;
+	/** Bewegungszustand (Cape, Flügelschlag) je Spieler. */
+	private static final java.util.Map<Integer, double[]> MOTION = new java.util.HashMap<>();
 	/** Wie weit das Cape auf Flügelhöhe vom Rücken absteht (wird beim Cape-Zeichnen berechnet). */
 	private static float capeBulge;
 
@@ -43,13 +47,13 @@ public class CosmeticFeature extends FeatureRenderer {
 		double dt = lastT < 0 ? 0 : Math.max(0, Math.min(0.1, t - lastT));
 		lastT = t;
 		if (dt <= 0) return;
-		net.minecraft.util.math.Vec3d v = mc.player.getVelocity();
-		double yaw = Math.toRadians(mc.player.bodyYaw);
+		net.minecraft.util.math.Vec3d v = cur.getVelocity();
+		double yaw = Math.toRadians(cur.bodyYaw);
 		double fwd = -v.x * Math.sin(yaw) + v.z * Math.cos(yaw);
 		double side = v.x * Math.cos(yaw) + v.z * Math.sin(yaw);
 		double horiz = Math.sqrt(v.x * v.x + v.z * v.z);
-		double vy = mc.player.isOnGround() ? 0 : v.y;
-		float targetSwing = (float) (Math.max(0, fwd) * 190 + Math.max(0, -vy) * 35 + (mc.player.isSneaking() ? 12 : 0));
+		double vy = cur.isOnGround() ? 0 : v.y;
+		float targetSwing = (float) (Math.max(0, fwd) * 190 + Math.max(0, -vy) * 35 + (cur.isSneaking() ? 12 : 0));
 		targetSwing = Math.max(0f, Math.min(70f, targetSwing));
 		float targetSide = (float) Math.max(-8, Math.min(8, side * 45));
 		float k = (float) (1 - Math.exp(-dt * 6));
@@ -76,14 +80,32 @@ public class CosmeticFeature extends FeatureRenderer {
 	@Override
 	public void render(MatrixStack m, OrderedRenderCommandQueue queue, int light, EntityRenderState state, float yawUnused, float pitchUnused) {
 		MinecraftClient mc = MinecraftClient.getInstance();
-		if (!(state instanceof PlayerEntityRenderState ps) || mc.player == null || ps.id != mc.player.getId()) return;
+		if (!(state instanceof PlayerEntityRenderState ps) || mc.player == null || mc.world == null) return;
 		if (!Config.on("cosmetics")) return;
-		Config cfg = Config.get();
+		// eigener Spieler: Cosmetics aus der Config; andere Mod-Nutzer: Cosmetics vom Online-Server
+		boolean self = ps.id == mc.player.getId();
+		net.minecraft.entity.Entity en = self ? mc.player : mc.world.getEntityById(ps.id);
+		if (!(en instanceof net.minecraft.client.network.AbstractClientPlayerEntity pl)) return;
+		Cosmetics.Profile cfg = self ? Cosmetics.Profile.of(Config.get()) : Online.profile(pl.getName().getString());
+		if (cfg == null) return;
+		cur = pl;
 		BipedEntityModel model = (BipedEntityModel) this.getContextModel();
 		double t = Util.getMeasuringTimeMs() / 1000.0;
 		// Die letzten beiden Parameter von render() sind Kopf-Drehung und Blickwinkel, NICHT die Laufgeschwindigkeit.
+		double[] mo = MOTION.computeIfAbsent(ps.id, k -> new double[]{0, 0, 2, 0, -1});
+		capeSwing = (float) mo[0];
+		capeSide = (float) mo[1];
+		wingSpeed = (float) mo[2];
+		wingPhase = mo[3];
+		lastT = mo[4];
 		updateMotion(mc, t);
-		boolean chest = !mc.player.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST).isEmpty();
+		mo[0] = capeSwing;
+		mo[1] = capeSide;
+		mo[2] = wingSpeed;
+		mo[3] = wingPhase;
+		mo[4] = lastT;
+		if (MOTION.size() > 200) MOTION.clear();
+		boolean chest = !cur.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST).isEmpty();
 
 		Cosmetics.Item cape = Cosmetics.find(Cosmetics.CAPES, cfg.cosCape);
 		if (cape != null) {
@@ -122,7 +144,7 @@ public class CosmeticFeature extends FeatureRenderer {
 			m.push();
 			model.head.applyTransform(m);
 			Models.Model hm = Models.head(head.id());
-			boolean helmet = !mc.player.getEquippedStack(net.minecraft.entity.EquipmentSlot.HEAD).isEmpty();
+			boolean helmet = !cur.getEquippedStack(net.minecraft.entity.EquipmentSlot.HEAD).isEmpty();
 			if (hm != null) renderModel(queue, m, hm, t, light, cfg.cosHeadSpin, helmet);
 			else if (head.id().startsWith("bandana_")) bandana(queue, m, head, t, light, helmet);
 			else {
@@ -719,7 +741,7 @@ public class CosmeticFeature extends FeatureRenderer {
 
 	private static boolean slim(MinecraftClient mc) {
 		try {
-			return mc.player.getSkin().model() == net.minecraft.entity.player.PlayerSkinType.SLIM;
+			return cur.getSkin().model() == net.minecraft.entity.player.PlayerSkinType.SLIM;
 		} catch (Throwable ex) {
 			return false;
 		}
@@ -729,7 +751,7 @@ public class CosmeticFeature extends FeatureRenderer {
 	private static void overlay(OrderedRenderCommandQueue q, MatrixStack m, BipedEntityModel model, Cosmetics.Item it, double t, boolean slim, MinecraftClient mc) {
 		// Rüstung liegt 0,5 (Hose) bzw. 1 Pixel (Rest) über dem Körper. Das Overlay muss weiter außen liegen,
 		// sonst verdeckt es die Rüstung (z. B. verschwand die Hose).
-		java.util.function.Predicate<net.minecraft.entity.EquipmentSlot> worn = sl -> !mc.player.getEquippedStack(sl).isEmpty();
+		java.util.function.Predicate<net.minecraft.entity.EquipmentSlot> worn = sl -> !cur.getEquippedStack(sl).isEmpty();
 		boolean helm = worn.test(net.minecraft.entity.EquipmentSlot.HEAD), chest = worn.test(net.minecraft.entity.EquipmentSlot.CHEST);
 		boolean legs = worn.test(net.minecraft.entity.EquipmentSlot.LEGS), feet = worn.test(net.minecraft.entity.EquipmentSlot.FEET);
 		float base = 0.6f, over = 1.15f;
@@ -768,7 +790,7 @@ public class CosmeticFeature extends FeatureRenderer {
 	private static void miniMe(OrderedRenderCommandQueue q, MatrixStack m, BipedEntityModel model, String id, double t, int light, MinecraftClient mc) {
 		Identifier skin;
 		try {
-			skin = mc.player.getSkin().body().texturePath();
+			skin = cur.getSkin().body().texturePath();
 		} catch (Throwable ex) {
 			return;
 		}

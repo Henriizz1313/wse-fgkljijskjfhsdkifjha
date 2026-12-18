@@ -190,6 +190,43 @@ public final class Cosmetics {
 	}
 
 	/** Aktuelles Animationsbild eines Capes. */
+	/** Ausgewählte Cosmetics eines Spielers (eigene aus der Config, andere vom Online-Server). */
+	public static final class Profile {
+		public String cosCape = "", cosWings = "", cosHead = "", cosEyes = "", cosAura = "", cosPet = "", cosOverlay = "", cosAcc = "";
+		public boolean cosHeadSpin = true, cosSwordSide = false;
+
+		public static Profile of(net.henrysmod.Config c) {
+			Profile p = new Profile();
+			p.cosCape = c.cosCape;
+			p.cosWings = c.cosWings;
+			p.cosHead = c.cosHead;
+			p.cosEyes = c.cosEyes;
+			p.cosAura = c.cosAura;
+			p.cosPet = c.cosPet;
+			p.cosOverlay = c.cosOverlay;
+			p.cosAcc = c.cosAcc;
+			p.cosHeadSpin = c.cosHeadSpin;
+			p.cosSwordSide = c.cosSwordSide;
+			p.fixNulls();
+			return p;
+		}
+
+		public void fixNulls() {
+			if (cosCape == null) cosCape = "";
+			if (cosWings == null) cosWings = "";
+			if (cosHead == null) cosHead = "";
+			if (cosEyes == null) cosEyes = "";
+			if (cosAura == null) cosAura = "";
+			if (cosPet == null) cosPet = "";
+			if (cosOverlay == null) cosOverlay = "";
+			if (cosAcc == null) cosAcc = "";
+		}
+
+		public boolean any() {
+			return !(cosCape + cosWings + cosHead + cosEyes + cosAura + cosPet + cosOverlay + cosAcc).isEmpty();
+		}
+	}
+
 	public static int capeFrame(double timeSec) {
 		return (int) Math.floor(timeSec * CAPE_FPS) % CAPE_FRAMES;
 	}

@@ -34,6 +34,7 @@ public class Config {
 	public String cosEyes = "";
 	public boolean cosSwordSide = false;
 	public String licenseKey = "";
+	public boolean onlineCos = true;
 	public boolean iconOn = false;
 	public boolean iconGlow = true;
 	public int iconDesign = 0;

@@ -79,6 +79,7 @@ public class MenuScreen extends BaseScreen {
 
 		btn(c, px + pw - 30, py + 10, 20, 20, "×", () -> client.setScreen(null));
 		btn(c, px + 10, py + 10, 20, 20, "⚙", () -> client.setScreen(new SettingsScreen(this)));
+		btn(c, px + 34, py + 10, 52, 20, "Online", () -> client.setScreen(new OnlineScreen(this)));
 
 		int tw = 104, th2 = 58, gap = 8;
 		int x0 = px + (pw - (COLS * tw + (COLS - 1) * gap)) / 2;
