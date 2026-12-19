@@ -452,6 +452,11 @@ public class HenrysMod implements ClientModInitializer {
 			return;
 		}
 		if (lastTarget.isDead() || lastTarget.getHealth() <= 0f) {
+			// Kill-Effekt und Kill-Sound nur, wenn ein Spieler stirbt (nicht bei Mobs oder Tieren)
+			if (!(lastTarget instanceof net.minecraft.entity.player.PlayerEntity)) {
+				lastTarget = null;
+				return;
+			}
 			Config cfg = Config.get();
 			int idx = cfg.fxKill;
 			if (Config.on("effects") && idx > 0 && idx <= Fx.DEFS.length) Fx.spawnWorld(Fx.DEFS[idx - 1], lastTarget, 1.6f);
