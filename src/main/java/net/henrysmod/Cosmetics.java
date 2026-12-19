@@ -34,6 +34,26 @@ public final class Cosmetics {
 		new Item("henriizz", "Henriizz", "cape_henriizz2", 0xFF9B5CFF),
 		new Item("sunflower", "Sonnenblume", "cape_sunflower", 0xFFFFC21A),
 		new Item("synthwave", "Synthwave", "cape_synthwave", 0xFFFF40C8),
+		new Item("lava", "Lava-Strom", "cape_lava", 0xFFFF6A1A),
+		new Item("shooting_stars", "Sternschnuppen", "cape_shooting_stars", 0xFF9AC8FF),
+		new Item("crystal_cave", "Kristallhöhle", "cape_crystal_cave", 0xFFC890FF),
+		new Item("dragon_scales", "Drachenschuppen", "cape_dragon_scales", 0xFF3AC86A),
+		new Item("aurora_pink", "Polarlicht Pink", "cape_aurora_pink", 0xFFFF6AC8),
+		new Item("thunder", "Gewittersturm", "cape_thunder", 0xFF8AC8FF),
+		new Item("koi", "Koi-Teich", "cape_koi", 0xFFFF8A3A),
+		new Item("autumn", "Herbstwald", "cape_autumn", 0xFFFFA03A),
+		new Item("cyber_grid", "Cyber-Gitter", "cape_cyber_grid", 0xFF3AF0FF),
+		new Item("royal", "Königsmantel", "cape_royal", 0xFFFFD04A),
+		new Item("frost", "Eiskristall", "cape_frost", 0xFFBFEFFF),
+		new Item("fireworks", "Feuerwerk", "cape_fireworks", 0xFFFFD84A),
+		new Item("carbon", "Karbon Racing", "cape_carbon", 0xFFFF2A2A),
+		new Item("honey", "Honigwaben", "cape_honey", 0xFFFFC21A),
+		new Item("end_portal", "End-Portal", "cape_end_portal", 0xFF3AF0C8),
+		new Item("christmas", "Lichterkette", "cape_christmas", 0xFF3AD86A),
+		new Item("candy_cane", "Zuckerstange", "cape_candy_cane", 0xFFE0202E),
+		new Item("blood_moon", "Blutmond", "cape_blood_moon", 0xFFFF2A2A),
+		new Item("runes", "Smaragd-Runen", "cape_runes", 0xFF4AFF8A),
+		new Item("holo", "Holo-Folie", "cape_holo", 0xFFE8D8FF),
 	};
 	public static final Item[] WINGS = {
 		new Item("seraph", "Seraph", "wings_seraph", 0xFFFFE08A),
@@ -54,6 +74,31 @@ public final class Cosmetics {
 		new Item("leaf", "Blätterranke", "wings_leaf", 0xFF7FD45A),
 		new Item("constellation", "Sternbild", "wings_constellation", 0xFFBFD8FF),
 		new Item("hex", "Energie-Waben", "wings_hex", 0xFF3CFFE6),
+		new Item("gold_angel", "Goldengel", "wings_gold_angel", 0xFFFFD86A),
+		new Item("swan", "Schwan", "wings_swan", 0xFFF4F6FA),
+		new Item("dark_angel", "Dunkler Engel", "wings_dark_angel", 0xFFB04AFF),
+		new Item("owl", "Eule", "wings_owl", 0xFFC8A070),
+		new Item("peacock", "Pfau", "wings_peacock", 0xFF1AC88A),
+		new Item("hummingbird", "Kolibri", "wings_hummingbird", 0xFF2AC86A),
+		new Item("galaxy_feathers", "Galaxie-Federn", "wings_galaxy_feathers", 0xFFB070FF),
+		new Item("ice_feathers", "Eisfedern", "wings_ice_feathers", 0xFF8AD8FF),
+		new Item("rainbow_feathers", "Regenbogen-Federn", "wings_rainbow_feathers", 0xFFFF6AD5),
+		new Item("bat", "Fledermaus", "wings_bat", 0xFF6A5A64),
+		new Item("lava_dragon", "Lava-Drache", "wings_lava_dragon", 0xFFFF6A1A),
+		new Item("ice_dragon", "Eis-Drache", "wings_ice_dragon", 0xFF8AE8FF),
+		new Item("shadow_dragon", "Schatten-Drache", "wings_shadow_dragon", 0xFFC060FF),
+		new Item("emerald_dragon", "Smaragd-Drache", "wings_emerald_dragon", 0xFF3AC86A),
+		new Item("monarch", "Monarchfalter", "wings_monarch", 0xFFFF9A2A),
+		new Item("luna_moth", "Mondfalter", "wings_luna_moth", 0xFFB8FFC8),
+		new Item("purple_emperor", "Kaiserfalter", "wings_purple_emperor", 0xFF8A4AE0),
+		new Item("crystal", "Kristallsplitter", "wings_crystal", 0xFF8AE8FF),
+		new Item("amethyst_shards", "Amethyst-Splitter", "wings_amethyst_shards", 0xFFC890FF),
+		new Item("neon_wire", "Neon-Gitter", "wings_neon_wire", 0xFF3AF0FF),
+		new Item("pink_wire", "Pink-Gitter", "wings_pink_wire", 0xFFFF4AC8),
+		new Item("blue_flames", "Blaue Flammen", "wings_blue_flames", 0xFF3AA8FF),
+		new Item("green_flames", "Grüne Flammen", "wings_green_flames", 0xFF6AE04A),
+		new Item("petals", "Blütenblätter", "wings_petals", 0xFFFF8AB8),
+		new Item("sunflower", "Sonnenblume", "wings_sunflower", 0xFFFFC21A),
 	};
 	public static final Item[] HEAD = {
 		new Item("halo", "Heiligenschein", "white", 0xFFFFE066),
@@ -97,8 +142,49 @@ public final class Cosmetics {
 		new Item("eyeballs", "Wackelaugen", "white", 0xFF8A3A9A),
 		new Item("love", "Liebesblasen", "white", 0xFFFF7AB0),
 		new Item("zzz", "Müde Zzz", "white", 0xFF4FB4FF),
+		new Item("santa_hat", "Weihnachtsmütze", "white", 0xFFD8202E),
+		new Item("santa_green", "Weihnachtsmütze Grün", "white", 0xFF1E8A3A),
+		new Item("santa_blue", "Weihnachtsmütze Blau", "white", 0xFF2A5AD8),
+		new Item("antlers", "Rentiergeweih", "white", 0xFF7A5030),
+		new Item("top_hat", "Zylinder", "white", 0xFF2A2A30),
+		new Item("witch_hat", "Hexenhut", "white", 0xFF7A3ACF),
+		new Item("wizard_hat", "Zauberhut", "white", 0xFF2A42A0),
+		new Item("party_hat", "Partyhut", "white", 0xFFFF4A8A),
+		new Item("cowboy", "Cowboyhut", "white", 0xFF8A5A2A),
+		new Item("viking", "Wikingerhelm", "white", 0xFF9AA0AA),
+		new Item("pirate", "Piratenhut", "white", 0xFF1A1A1E),
+		new Item("chef", "Kochmütze", "white", 0xFFF8F8F8),
+		new Item("graduation", "Doktorhut", "white", 0xFFFFC21A),
+		new Item("cat_ears", "Katzenohren", "white", 0xFFF5A3B8),
+		new Item("fox_ears", "Fuchsohren", "white", 0xFFE37C30),
+		new Item("bunny_white", "Lange Hasenohren", "white", 0xFFF8F6F8),
+		new Item("sunglasses", "Sonnenbrille", "white", 0xFF101018),
+		new Item("heart_glasses", "Herzbrille", "white", 0xFFFF3A8A),
+		new Item("mushroom", "Pilzhut", "white", 0xFFD8202E),
+		new Item("ufo", "Mini-UFO", "white", 0xFF8AF0FF),
+		new Item("rain_cloud", "Regenwolke", "white", 0xFF6AB8FF),
+		new Item("propeller", "Propellermütze", "white", 0xFFFFD04A),
+		new Item("ice_crown", "Eiskrone", "white", 0xFF8AE0FF),
+		new Item("gamer_headset", "Gaming-Headset", "white", 0xFF3AF0A0),
+		new Item("earmuffs", "Ohrenschützer", "white", 0xFFFF8AB8),
+		new Item("pumpkin_head", "Kürbiskopf", "white", 0xFFE8801A),
 	};
+	/** Auren: die ersten sind echte 3D-Effekte (Farbe und Größe einstellbar), danach Partikel-Auren. */
 	public static final Item[] AURA = {
+		new Item("glow_rings", "Leuchtringe", "3d", 0xFF5AD8FF),
+		new Item("helix", "Lichtspirale", "3d", 0xFFB070FF),
+		new Item("magic_circle", "Magiekreis", "3d", 0xFF8A7AFF),
+		new Item("flame_ring", "Feuerkranz", "3d", 0xFFFF7A1A),
+		new Item("pillar", "Lichtsäule", "3d", 0xFFFFE08A),
+		new Item("orbs", "Energiekugeln", "3d", 0xFF3AF0C8),
+		new Item("crystal_ring", "Kristallkranz", "3d", 0xFFC890FF),
+		new Item("heart_ring", "Herzenkreis", "3d", 0xFFFF4A8A),
+		new Item("sparkles", "Funkelsterne", "3d", 0xFFFFE07A),
+		new Item("lightning", "Blitzfeld", "3d", 0xFF8AC8FF),
+		new Item("snow_globe", "Schneegestöber", "3d", 0xFFEAF6FF),
+		new Item("ripples", "Wellenkreise", "3d", 0xFF3AC8FF),
+		new Item("galaxy_disc", "Galaxie-Scheibe", "3d", 0xFFB06CFF),
+		new Item("petal_swirl", "Blütenwirbel", "3d", 0xFFFF9AC8),
 		new Item("star", "Sterne", "white", 0xFFFFFFFF),
 		new Item("fire", "Feuer", "white", 0xFFFF9A2A),
 		new Item("soul", "Seelenfeuer", "white", 0xFF3FD8FF),
@@ -142,29 +228,44 @@ public final class Cosmetics {
 		new Item("galaxy", "Galaxie", "overlay_galaxy", 0xFFAA46FF),
 		new Item("rainbow", "Regenbogen", "overlay_rainbow", 0xFFFF6AD5),
 		new Item("ember", "Glut", "overlay_ember", 0xFFFF4614),
+		new Item("neon_grid", "Neon-Gitter", "overlay_neon_grid", 0xFF3AF0FF),
+		new Item("honeycomb", "Waben", "overlay_honeycomb", 0xFFFFC21A),
+		new Item("hearts", "Herzen", "overlay_hearts", 0xFFFF3A8A),
+		new Item("snowflakes", "Schneeflocken", "overlay_snowflakes", 0xFFCFF4FF),
+		new Item("flames", "Flammen", "overlay_flames", 0xFFFF6A1A),
+		new Item("water", "Wasser", "overlay_water", 0xFF3AC8FF),
+		new Item("matrix", "Matrix", "overlay_matrix", 0xFF1AFF5A),
+		new Item("zebra", "Zebra", "overlay_zebra", 0xFFFFFFFF),
+		new Item("leopard", "Leopard", "overlay_leopard", 0xFFFFD06A),
+		new Item("diamonds", "Diamanten", "overlay_diamonds", 0xFFFF6AD5),
+		new Item("stardust", "Sternenstaub", "overlay_stardust", 0xFFE0D0FF),
+		new Item("waves", "Wellen", "overlay_waves", 0xFF3AF0E0),
+		new Item("lava_cracks", "Lava-Risse", "overlay_lava_cracks", 0xFFFF6A1A),
+		new Item("checker", "Schachbrett", "overlay_checker", 0xFFB07AFF),
+		new Item("plasma", "Plasma", "overlay_plasma", 0xFF6AD8FF),
+		new Item("blossoms", "Blüten", "overlay_blossoms", 0xFFFF8AC8),
+		new Item("circuit", "Schaltkreis", "overlay_circuit", 0xFF3AFF8A),
 	};
-	/** Augen für deinen Skin. */
-	public static final Item[] EYES = {
-		new Item("glow", "Leuchtaugen", "white", 0xFF5CE1FF),
-		new Item("anime", "Anime", "white", 0xFF3D8CFF),
-		new Item("hearts", "Herzaugen", "white", 0xFFFF5A9A),
-		new Item("stars", "Sternenaugen", "white", 0xFFFFE066),
-		new Item("angry", "Böse", "white", 0xFFFF2A2A),
-		new Item("cyber", "Cyber", "white", 0xFF3CFFE6),
-		new Item("fire", "Feueraugen", "white", 0xFFFF7A1A),
-		new Item("ender", "Ender", "white", 0xFFD07AFF),
-		new Item("hypno", "Hypnose", "white", 0xFFB055FF),
-		new Item("sleepy", "Müde", "white", 0xFF2A2A30),
-		new Item("tears", "Tränen", "white", 0xFF2A2A30),
-		new Item("rainbow", "Regenbogen", "white", 0xFFFF6AD5),
-		new Item("laser", "Laseraugen", "white", 0xFFFF2A2A),
-		new Item("galaxy", "Galaxie", "white", 0xFF6A3ACF),
-		new Item("cat", "Katzenaugen", "white", 0xFFFFD21A),
-		new Item("ghost", "Geisteraugen", "white", 0xFFE8F8FF),
-		new Item("wink", "Zwinkern", "white", 0xFF2A2A30),
-	};
-	/** Accessoires: Schwerter auf dem Rücken und Mini-Me. */
+	/** Augen wurden entfernt (bleibt leer, damit alte Profile weiter laden). */
+	public static final Item[] EYES = {};
+	/** Accessoires: Rucksack, Gitarre, Jetpack, Schmuck ..., Schwerter und Mini-Me. */
 	public static final Item[] ACCESSORIES = {
+		new Item("backpack", "Rucksack", "white", 0xFF8A5A2A),
+		new Item("guitar", "Gitarre", "white", 0xFFC8782A),
+		new Item("round_shield", "Rundschild", "white", 0xFF9AA0AA),
+		new Item("quiver", "Köcher", "white", 0xFF7A4A24),
+		new Item("jetpack", "Jetpack", "white", 0xFFFF8A1A),
+		new Item("scarf", "Winterschal", "white", 0xFFD8202E),
+		new Item("amulet", "Amulett", "white", 0xFF3AE0FF),
+		new Item("lantern", "Laterne", "white", 0xFFFFC84A),
+		new Item("balloon", "Luftballon", "white", 0xFFE8203A),
+		new Item("magic_orb", "Magische Kugel", "white", 0xFFB07AFF),
+		new Item("spellbook", "Zauberbuch", "white", 0xFF8A4AE0),
+		new Item("bow_tie", "Fliege", "white", 0xFFD8202E),
+		new Item("tie", "Krawatte", "white", 0xFF2A42A0),
+		new Item("pickaxe", "Diamant-Spitzhacke", "white", 0xFF3AE0D8),
+		new Item("satchel", "Umhängetasche", "white", 0xFF8A5A2A),
+		new Item("candy_cane", "Zuckerstange", "white", 0xFFE0202E),
 		new Item("katana_frost", "Frost-Katana", "white", 0xFF6FCBFF),
 		new Item("katana_ember", "Glut-Katana", "white", 0xFFFF7A2A),
 		new Item("katana_violet", "Violett-Katana", "white", 0xFFB86AFF),
@@ -194,6 +295,9 @@ public final class Cosmetics {
 	public static final class Profile {
 		public String cosCape = "", cosWings = "", cosHead = "", cosEyes = "", cosAura = "", cosPet = "", cosOverlay = "", cosAcc = "";
 		public boolean cosHeadSpin = true, cosSwordSide = false;
+		/** Aura-/Pet-Farbe (0 = Standard), Größe; Overlay-Tempo und -Stärke. */
+		public int cosAuraColor = 0, cosPetColor = 0;
+		public float cosAuraSize = 1f, cosPetSize = 1f, cosOvSpeed = 1f, cosOvStrength = 1f;
 		/** Name, wenn das Profil als Avatar gespeichert ist. */
 		public String name = "";
 
@@ -210,6 +314,12 @@ public final class Cosmetics {
 			c.cosAcc = cosAcc;
 			c.cosHeadSpin = cosHeadSpin;
 			c.cosSwordSide = cosSwordSide;
+			c.cosAuraColor = cosAuraColor;
+			c.cosPetColor = cosPetColor;
+			c.cosAuraSize = cosAuraSize;
+			c.cosPetSize = cosPetSize;
+			c.cosOvSpeed = cosOvSpeed;
+			c.cosOvStrength = cosOvStrength;
 		}
 
 		/** Gleiche Cosmetics (Name egal)? */
@@ -218,7 +328,8 @@ public final class Cosmetics {
 			o.fixNulls();
 			return cosCape.equals(o.cosCape) && cosWings.equals(o.cosWings) && cosHead.equals(o.cosHead) && cosEyes.equals(o.cosEyes)
 				&& cosAura.equals(o.cosAura) && cosPet.equals(o.cosPet) && cosOverlay.equals(o.cosOverlay) && cosAcc.equals(o.cosAcc)
-				&& cosHeadSpin == o.cosHeadSpin && cosSwordSide == o.cosSwordSide;
+				&& cosHeadSpin == o.cosHeadSpin && cosSwordSide == o.cosSwordSide && cosAuraColor == o.cosAuraColor && cosPetColor == o.cosPetColor
+				&& cosAuraSize == o.cosAuraSize && cosPetSize == o.cosPetSize && cosOvSpeed == o.cosOvSpeed && cosOvStrength == o.cosOvStrength;
 		}
 
 		public static Profile of(net.henrysmod.Config c) {
@@ -233,6 +344,12 @@ public final class Cosmetics {
 			p.cosAcc = c.cosAcc;
 			p.cosHeadSpin = c.cosHeadSpin;
 			p.cosSwordSide = c.cosSwordSide;
+			p.cosAuraColor = c.cosAuraColor;
+			p.cosPetColor = c.cosPetColor;
+			p.cosAuraSize = c.cosAuraSize;
+			p.cosPetSize = c.cosPetSize;
+			p.cosOvSpeed = c.cosOvSpeed;
+			p.cosOvStrength = c.cosOvStrength;
 			p.fixNulls();
 			return p;
 		}
@@ -247,10 +364,14 @@ public final class Cosmetics {
 			if (cosOverlay == null) cosOverlay = "";
 			if (cosAcc == null) cosAcc = "";
 			if (name == null) name = "";
+			if (cosAuraSize <= 0) cosAuraSize = 1f;
+			if (cosPetSize <= 0) cosPetSize = 1f;
+			if (cosOvSpeed <= 0) cosOvSpeed = 1f;
+			if (cosOvStrength <= 0) cosOvStrength = 1f;
 		}
 
 		public boolean any() {
-			return !(cosCape + cosWings + cosHead + cosEyes + cosAura + cosPet + cosOverlay + cosAcc).isEmpty();
+			return !(cosCape + cosWings + cosHead + cosAura + cosPet + cosOverlay + cosAcc).isEmpty();
 		}
 	}
 

@@ -416,6 +416,7 @@ public final class Textures {
 			}
 			if (Art.is(pack)) for (String p : Art.extraPaths(cat.name())) copy(pack, p, root);
 		}
+		armorEntities(cfg, root);
 		for (String p : cfg.customs) {
 			Path f = customFile(p);
 			if (!Files.exists(f)) continue;
@@ -425,6 +426,59 @@ public final class Textures {
 		}
 		CACHE.clear();
 		ZIP_INDEX.clear();
+	}
+
+	private static boolean set(String pack) {
+		return pack != null && !pack.isEmpty() && !pack.equals("vanilla");
+	}
+
+	/**
+	 * Getragene Rüstung (F5): die Styles für Helm, Brustplatte und Schuhe teilen sich eine Datei (humanoid), Hose hat eine eigene.
+	 * Jeder Teil bekommt nur seinen Bereich (Kopf / Körper+Arme / Beine) aus dem gewählten Style.
+	 */
+	private static void armorEntities(Config cfg, Path root) {
+		String helm = cfg.mix.get("Helmet"), chest = cfg.mix.get("Chestplate"), legs = cfg.mix.get("Leggings"), boots = cfg.mix.get("Boots");
+		for (String mat : ARMOR) {
+			String em = mat.equals("golden") ? "gold" : mat;
+			String hp = "entity/equipment/humanoid/" + em, lp = "entity/equipment/humanoid_leggings/" + em;
+			try {
+				if (set(helm) || set(chest) || set(boots)) {
+					BufferedImage van = image("vanilla", hp);
+					if (van != null) {
+						BufferedImage out = new BufferedImage(van.getWidth(), van.getHeight(), BufferedImage.TYPE_INT_ARGB);
+						out.getGraphics().drawImage(van, 0, 0, null);
+						boolean any = region(out, helm, hp, 0, 0, 64, 16) | region(out, chest, hp, 16, 16, 40, 16) | region(out, boots, hp, 0, 16, 16, 16);
+						if (any) write(root, hp, out);
+					}
+				}
+				if (set(legs)) {
+					BufferedImage img = image(legs, lp);
+					if (img != null) write(root, lp, img);
+				}
+			} catch (Exception ignored) {
+			}
+		}
+	}
+
+	/** Bereich (in 64x32-Pixeln) aus dem Style-Bild in out übernehmen; Auflösung wird angepasst. */
+	private static boolean region(BufferedImage out, String pack, String path, int x0, int y0, int w, int h) {
+		if (!set(pack)) return false;
+		BufferedImage src = image(pack, path);
+		if (src == null) return false;
+		double kx = out.getWidth() / 64.0, ky = out.getHeight() / 32.0;
+		double sx = src.getWidth() / (double) out.getWidth(), sy = src.getHeight() / (double) out.getHeight();
+		for (int y = (int) (y0 * ky); y < (int) ((y0 + h) * ky); y++)
+			for (int x = (int) (x0 * kx); x < (int) ((x0 + w) * kx); x++) {
+				int px = Math.min(src.getWidth() - 1, (int) (x * sx)), py = Math.min(src.getHeight() - 1, (int) (y * sy));
+				out.setRGB(x, y, src.getRGB(px, py));
+			}
+		return true;
+	}
+
+	private static void write(Path root, String path, BufferedImage img) throws Exception {
+		Path out = root.resolve(entry(path));
+		Files.createDirectories(out.getParent());
+		ImageIO.write(img, "png", out.toFile());
 	}
 
 	private static String catOf(String path) {

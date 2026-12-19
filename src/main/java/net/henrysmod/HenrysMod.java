@@ -95,14 +95,14 @@ public class HenrysMod implements ClientModInitializer {
 			hitFallback(mc);
 			Config cfg = Config.get();
 			if (Config.on("cosmetics") && !cfg.cosAura.isEmpty() && mc.player != null && mc.player.age % 2 == 0)
-				Fx.aura(mc.player, cfg.cosAura, mc.options.getPerspective().isFirstPerson());
+				Fx.aura(mc.player, cfg.cosAura, mc.options.getPerspective().isFirstPerson(), cfg.cosAuraSize);
 			Online.tick();
 			// Auren anderer Mod-Nutzer in der Nähe
 			if (Config.on("cosmetics") && mc.player != null && mc.world != null && mc.player.age % 2 == 0)
 				for (net.minecraft.client.network.AbstractClientPlayerEntity op : mc.world.getPlayers()) {
 					if (op == mc.player || op.squaredDistanceTo(mc.player) > 48 * 48) continue;
 					Cosmetics.Profile pr = Online.profile(op.getName().getString());
-					if (pr != null && !pr.cosAura.isEmpty()) Fx.aura(op, pr.cosAura, false);
+					if (pr != null && !pr.cosAura.isEmpty()) Fx.aura(op, pr.cosAura, false, pr.cosAuraSize);
 				}
 			long now = Util.getMeasuringTimeMs();
 			silentTick(mc);

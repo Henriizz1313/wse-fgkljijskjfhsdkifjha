@@ -33,6 +33,8 @@ public class Config {
 	public boolean cosHeadSpin = true;
 	public String cosEyes = "";
 	public boolean cosSwordSide = false;
+	public int cosAuraColor = 0, cosPetColor = 0;
+	public float cosAuraSize = 1f, cosPetSize = 1f, cosOvSpeed = 1f, cosOvStrength = 1f;
 	public String licenseKey = "";
 	public boolean onlineCos = true;
 	/** Modul Schriftart: Datei der gewählten Schrift ("" = Minecraft) und Größe. */

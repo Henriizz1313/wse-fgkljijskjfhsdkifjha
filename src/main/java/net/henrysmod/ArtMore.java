@@ -197,6 +197,34 @@ final class ArtMore {
 		p.fill(POLY(15, 20.5f, 17, 20.5f, 16, 21.8f), C(0xFF8AB0), false);
 	}
 
+	/** Totem der Unsterblichkeit (eigene Zeichnung) mit Weihnachtsmütze in der Farbe hat. */
+	static void santaTotem(P p, int hat) {
+		int gold = 0xF0C040, dark = 0xB08020, face = 0xF8DC80, green = 0x2AC86A;
+		// Flügel/Arme
+		p.poly(C(dark), 2, 15, 9, 13, 9, 21, 4, 20);
+		p.poly(C(dark), 30, 15, 23, 13, 23, 21, 28, 20);
+		p.poly(C(gold), 3, 15.5f, 9, 14, 9, 18, 4, 18);
+		p.poly(C(gold), 29, 15.5f, 23, 14, 23, 18, 28, 18);
+		// Körper
+		p.poly(grad(gold, dark, 16, 31), 10, 16, 22, 16, 24, 30, 8, 30);
+		p.rect(9.5f, 21, 13, 2, C(green));
+		p.oval(16, 22, 1.3f, 1.3f, C(0x8AFFB8));
+		p.rect(13, 25, 6, 1.2f, C(dark));
+		// Kopf
+		p.rrect(10, 8.5f, 12, 9, 2, C(face));
+		p.rect(12, 11.5f, 3, 2.5f, C(green));
+		p.rect(17, 11.5f, 3, 2.5f, C(green));
+		p.dot(12.6f, 12, 0xFFCFFFE0).dot(17.6f, 12, 0xFFCFFFE0);
+		p.rect(14, 15, 4, 1, C(dark));
+		// Weihnachtsmütze
+		int hatDark = dk(hat, 0.25f);
+		p.poly(grad(hat, hatDark, 2, 9), 10, 9, 22, 9, 25, 3.5f, 20, 1, 14, 2.5f);
+		p.poly(C(hatDark), 22, 9, 25, 3.5f, 27, 6, 24, 9);
+		p.rrect(9, 7.8f, 14, 2.8f, 1.3f, C(0xF8F6F2));
+		p.oval(27.2f, 6.6f, 2.3f, 2.3f, C(0xF8F6F2));
+		p.dot(26.6f, 6, 0xFFFFFFFF);
+	}
+
 	static void mummy(P p) {
 		Shape head = E(16, 16, 11, 12);
 		p.fill(head, C(0xE8E0C8));
@@ -797,6 +825,14 @@ final class ArtMore {
 		add(m, "Wind Charge", geist, fledermaus, bonbon, eiPunkte, kueken, lamm, diamant, ufo, sonne, frosch);
 		add(m, "Helmet", hexenhut, laterne, mumie, hase, kueken, eiKueken, krone, frosch, pilz, ufo);
 		add(m, "Totem", mumie, monster, geist, hase, kueken, lamm, frosch, krone, pilz, sonne);
+		String X = "weihnachten winter xmas mütze totem";
+		add(m, "Totem",
+			d("Weihnachts-Totem Rot", X, 0xE0202E, item(p -> santaTotem(p, 0xE0202E))),
+			d("Weihnachts-Totem Grün", X, 0x2A9A4A, item(p -> santaTotem(p, 0x2A9A4A))),
+			d("Weihnachts-Totem Blau", X, 0x2A6AE0, item(p -> santaTotem(p, 0x2A6AE0))),
+			d("Weihnachts-Totem Rosa", X, 0xFF6AB8, item(p -> santaTotem(p, 0xFF6AB8))),
+			d("Weihnachts-Totem Lila", X, 0x8A4AE0, item(p -> santaTotem(p, 0x8A4AE0))),
+			d("Weihnachts-Totem Gold", X, 0xE8B020, item(p -> santaTotem(p, 0xE8B020))));
 		add(m, "Golden Apple", bonbon, candyCorn, d("Karamellapfel", H + " süß", 0xD0202E, (p, path) -> {
 			p.axis(9, 30, 16, 4);
 			caramelApple(p);

@@ -340,10 +340,373 @@ public final class Models {
 				b.main();
 			}
 			default -> {
+				return headMore(id);
+			}
+		}
+		return b.done();
+	}
+
+	// ------------------------------------------------------------ Neue Köpfe
+	/** Stufen-Kegel (Hexen-/Zauber-/Partyhut): von baseY nach oben, r = Radius unten, lean = Neigung nach hinten pro Stufe. */
+	private static void cone(B b, float baseY, float r, float h, int steps, float lean, int[] cols) {
+		for (int i = 0; i < steps; i++) {
+			float f = i / (float) steps, rr = r * (1 - f * 0.85f), y0 = baseY - h * f, y1 = baseY - h * (i + 1) / steps;
+			float z = lean * i;
+			b.b(-rr, y1, -rr + z, rr, y0, rr + z, cols[i % cols.length]);
+		}
+	}
+
+	private static void santa(B b, int col) {
+		int fur = 0xFFF6F4F0;
+		b.b(-4.9f, -9.6f, -4.9f, 4.9f, -7.4f, 4.9f, fur);
+		b.b(-4.2f, -11.4f, -4.2f, 4.2f, -9.6f, 4.2f, col);
+		b.b(-3.2f, -12.8f, -2.8f, 3.2f, -11.4f, 3.8f, col);
+		b.grp("flopB", 0, -12.6f, 1.5f);
+		b.b(-2.2f, -14f, -1f, 2.2f, -12.8f, 4.2f, col);
+		b.b(-1.4f, -14.4f, 3.6f, 1.4f, -12.4f, 6.4f, col);
+		b.b(-1.7f, -13.6f, 6f, 1.7f, -10.4f, 9.2f, fur);
+		b.main();
+	}
+
+	private static void ears(B b, int col, int inner, int tip) {
+		for (int s = -1; s <= 1; s += 2) {
+			String g = s < 0 ? "earL" : "earR";
+			b.grp(g, s * 2.8f, -8f, 0);
+			float c = s * 2.8f;
+			b.b(c - 1.6f, -9.4f, -0.6f, c + 1.6f, -7.9f, 0.6f, col);
+			b.b(c - 1.2f, -10.7f, -0.55f, c + 1.2f, -9.4f, 0.55f, col);
+			b.b(c - 0.7f, -11.8f, -0.5f, c + 0.7f, -10.7f, 0.5f, tip);
+			b.flat(c - 0.9f, -10.4f, -0.68f, c + 0.9f, -8.4f, -0.6f, inner);
+		}
+		b.main();
+	}
+
+	private static Model headMore(String id) {
+		B b = new B();
+		int black = 0xFF16161C;
+		switch (id) {
+			case "santa_hat" -> santa(b, 0xFFD8202E);
+			case "santa_green" -> santa(b, 0xFF1E8A3A);
+			case "santa_blue" -> santa(b, 0xFF2A5AD8);
+			case "top_hat" -> {
+				b.b(-6.4f, -8.6f, -6.4f, 6.4f, -8f, 6.4f, black);
+				b.b(-4.1f, -15f, -4.1f, 4.1f, -8.6f, 4.1f, black);
+				b.b(-4.18f, -10.2f, -4.18f, 4.18f, -9f, 4.18f, 0xFFB01A2A);
+				b.gl(-0.6f, -10f, -4.3f, 0.6f, -9.2f, -4.18f, 0xFFFFD04A);
+			}
+			case "witch_hat" -> {
+				b.b(-7.2f, -8.6f, -7.2f, 7.2f, -8f, 7.2f, 0xFF2A1A3A);
+				cone(b, -8.6f, 4.4f, 9f, 6, 0.5f, new int[]{0xFF3A2250, 0xFF34204A});
+				b.b(-4.5f, -10f, -4.5f, 4.5f, -9f, 4.5f, 0xFF7A3ACF);
+				b.gl(-1f, -10.1f, -4.62f, 1f, -8.9f, -4.5f, 0xFFFFD04A);
+			}
+			case "wizard_hat" -> {
+				b.b(-6.6f, -8.6f, -6.6f, 6.6f, -8f, 6.6f, 0xFF1A2A6A);
+				cone(b, -8.6f, 4.3f, 10f, 7, 0.35f, new int[]{0xFF243A8A, 0xFF2A42A0});
+				float[][] st = {{-2.6f, -11f, -3.4f}, {2.2f, -13f, -2.4f}, {0.2f, -16f, -1.2f}, {-3f, -10f, 3.5f}};
+				for (float[] p : st) b.gl(p[0] - 0.45f, p[1] - 0.45f, p[2] - 0.2f, p[0] + 0.45f, p[1] + 0.45f, p[2] + 0.2f, 0xFFFFE07A);
+				b.gl(-0.5f, -18.8f, 1.8f, 0.5f, -17.8f, 2.8f, 0xFFFFE07A);
+			}
+			case "party_hat" -> {
+				cone(b, -8f, 3.4f, 8f, 6, 0, new int[]{0xFFFF4A8A, 0xFF4AC8FF, 0xFFFFD04A});
+				b.grp("pom", 0, -16f, 0).gl(-1.1f, -17.4f, -1.1f, 1.1f, -15.6f, 1.1f, 0xFFFFFFFF).main();
+			}
+			case "cowboy" -> {
+				int br = 0xFF8A5A2A, dk = 0xFF6A4220;
+				b.b(-7.6f, -8.4f, -7f, 7.6f, -7.8f, 7f, br);
+				b.pair(6.4f, -9.8f, -7f, 7.8f, -8.4f, 7f, br, false);
+				b.b(-4.4f, -12.6f, -4.4f, 4.4f, -8.4f, 4.4f, br);
+				b.b(-4.45f, -9.6f, -4.45f, 4.45f, -8.6f, 4.45f, 0xFF2A1A10);
+				b.b(-1.2f, -12.8f, -3f, 1.2f, -12.4f, 3f, dk);
+			}
+			case "viking" -> {
+				int mt = 0xFF9AA0AA;
+				b.b(-4.8f, -9.2f, -4.8f, 4.8f, -6.4f, 4.8f, mt);
+				b.b(-4f, -10.6f, -4f, 4f, -9.2f, 4f, mt);
+				b.b(-4.85f, -7.2f, -4.85f, 4.85f, -6.4f, 4.85f, 0xFF6A5030);
+				b.flat(-0.6f, -6.4f, -4.95f, 0.6f, -3.6f, -4.8f, mt);
+				b.pair(4.8f, -8.6f, -0.8f, 6.6f, -7.2f, 0.8f, 0xFFF0E6CC, false);
+				b.pair(6f, -10.4f, -0.7f, 7.4f, -8.4f, 0.7f, 0xFFE8DCC0, false);
+				b.pair(6.6f, -12.2f, -0.55f, 7.6f, -10.2f, 0.55f, 0xFFDCCCAA, false);
+			}
+			case "pirate" -> {
+				b.b(-6.2f, -9f, -6.2f, 6.2f, -8.2f, 6.2f, black);
+				b.b(-4.5f, -11.6f, -4.5f, 4.5f, -9f, 4.5f, black);
+				b.b(-6.2f, -10.6f, -6.4f, 6.2f, -9f, -5.4f, black);
+				b.flat(-1.1f, -11f, -6.5f, 1.1f, -9.4f, -6.4f, 0xFFF4F2EE);
+				b.flat(-0.7f, -10.6f, -6.55f, -0.2f, -10.1f, -6.5f, black).flat(0.2f, -10.6f, -6.55f, 0.7f, -10.1f, -6.5f, black);
+				b.b(-6.25f, -9.2f, -6.25f, 6.25f, -8.9f, 6.25f, 0xFFE0B04A);
+			}
+			case "chef" -> {
+				b.b(-4.6f, -10f, -4.6f, 4.6f, -7.4f, 4.6f, 0xFFF8F8F8);
+				b.b(-5.6f, -13.6f, -5.6f, 5.6f, -10f, 5.6f, 0xFFFFFFFF);
+				b.b(-4.6f, -14.6f, -4.6f, 4.6f, -13.6f, 4.6f, 0xFFF4F4F4);
+			}
+			case "graduation" -> {
+				b.b(-4.6f, -9.6f, -4.6f, 4.6f, -7.6f, 4.6f, black);
+				b.b(-6.6f, -10.3f, -6.6f, 6.6f, -9.6f, 6.6f, 0xFF20202A);
+				b.b(-0.6f, -10.7f, -0.6f, 0.6f, -10.3f, 0.6f, 0xFFFFC21A);
+				b.grp("swing", 5.6f, -10f, -5.6f).b(5.4f, -10f, -5.8f, 5.8f, -6.4f, -5.4f, 0xFFFFC21A)
+					.b(5.1f, -6.6f, -6.1f, 6.1f, -5f, -5.1f, 0xFFFFD84A).main();
+			}
+			case "cat_ears" -> ears(b, 0xFF2A2A30, 0xFFF5A3B8, 0xFF2A2A30);
+			case "fox_ears" -> ears(b, 0xFFE37C30, 0xFFF4E4D4, 0xFF2A1A14);
+			case "bunny_white" -> {
+				for (int s = -1; s <= 1; s += 2) {
+					b.grp(s < 0 ? "earL" : "earR", s * 2.2f, -8f, 0);
+					b.b(s * 2.2f - 1f, -15f, -0.6f, s * 2.2f + 1f, -7.8f, 0.6f, 0xFFF8F6F8);
+					b.flat(s * 2.2f - 0.5f, -14f, -0.68f, s * 2.2f + 0.5f, -8.6f, -0.6f, 0xFFF5A3B8);
+				}
+				b.main();
+			}
+			case "antlers" -> {
+				int an = 0xFF7A5030;
+				b.pair(2f, -10f, -0.6f, 3.2f, -7.8f, 0.6f, an, false);
+				b.pair(2.6f, -13f, -0.5f, 3.6f, -10f, 0.5f, an, false);
+				b.pair(3.6f, -11.8f, -0.5f, 6f, -11f, 0.5f, an, false);
+				b.pair(5.2f, -13.6f, -0.45f, 6f, -11.8f, 0.45f, an, false);
+				b.pair(1.2f, -14.8f, -0.45f, 3.2f, -14f, 0.45f, an, false);
+				b.pair(2.6f, -15.8f, -0.45f, 3.4f, -13f, 0.45f, an, false);
+				b.gl(-0.9f, -3.6f, -5f, 0.9f, -2f, -4.1f, 0xFFFF2A2A);
+			}
+			case "sunglasses" -> {
+				b.flat(-4.4f, -5.6f, -4.75f, 4.4f, -5f, -4.5f, black);
+				b.b(-3.9f, -5.1f, -4.8f, -0.5f, -3.4f, -4.5f, 0xFF101018).b(0.5f, -5.1f, -4.8f, 3.9f, -3.4f, -4.5f, 0xFF101018);
+				b.gl(-3.4f, -4.9f, -4.85f, -2.4f, -4.5f, -4.8f, 0xFFB8D8FF).gl(1f, -4.9f, -4.85f, 2f, -4.5f, -4.8f, 0xFFB8D8FF);
+				b.pair(4.25f, -5.6f, -4.5f, 4.6f, -5f, 0f, black, false);
+			}
+			case "heart_glasses" -> {
+				for (int s = -1; s <= 1; s += 2) {
+					float cx = s * 2.1f;
+					b.gl(cx - 1.8f, -5.4f, -4.8f, cx - 0.1f, -4.4f, -4.5f, 0xFFFF3A8A);
+					b.gl(cx + 0.1f, -5.4f, -4.8f, cx + 1.8f, -4.4f, -4.5f, 0xFFFF3A8A);
+					b.gl(cx - 1.4f, -4.4f, -4.8f, cx + 1.4f, -3.6f, -4.5f, 0xFFFF3A8A);
+					b.gl(cx - 0.6f, -3.6f, -4.8f, cx + 0.6f, -3f, -4.5f, 0xFFFF3A8A);
+				}
+				b.pair(4.25f, -5.4f, -4.5f, 4.6f, -4.9f, 0f, 0xFFFF8AC0, false);
+			}
+			case "mushroom" -> {
+				b.b(-6f, -10.4f, -6f, 6f, -8f, 6f, 0xFFD8202E);
+				b.b(-4.6f, -12f, -4.6f, 4.6f, -10.4f, 4.6f, 0xFFD8202E);
+				float[][] sp = {{-3f, -2f}, {2.4f, -3f}, {0.2f, 2.4f}, {-2.6f, 3f}, {3.4f, 2f}};
+				for (float[] p : sp) b.b(p[0] - 0.9f, -12.2f, p[1] - 0.9f, p[0] + 0.9f, -11.9f, p[1] + 0.9f, 0xFFF8F6F0);
+				b.pair(-6.1f, -9.8f, -1f, -5.95f, -8.6f, 1f, 0xFFF8F6F0, false);
+				b.b(-1f, -9.6f, -6.15f, 1f, -8.4f, -6f, 0xFFF8F6F0);
+			}
+			case "ufo" -> {
+				b.spin = 70;
+				b.lift = 4f;
+				b.bob = 0.8f;
+				b.b(-5.2f, -10.6f, -5.2f, 5.2f, -9.8f, 5.2f, 0xFFB8BEC8);
+				b.b(-4f, -11f, -4f, 4f, -10.6f, 4f, 0xFF9AA0AA);
+				b.gl(-2.4f, -12.8f, -2.4f, 2.4f, -11f, 2.4f, 0xFF8AF0FF);
+				int[] lc = {0xFFFF4A4A, 0xFFFFD04A, 0xFF4AFF8A, 0xFF4AC8FF};
+				for (int i = 0; i < 8; i++) {
+					double a = i * Math.PI / 4;
+					float x = (float) Math.cos(a) * 4.8f, z = (float) Math.sin(a) * 4.8f;
+					b.gl(x - 0.4f, -10.4f, z - 0.4f, x + 0.4f, -9.8f, z + 0.4f, lc[i % 4]);
+				}
+			}
+			case "rain_cloud" -> {
+				b.lift = 5f;
+				b.bob = 0.6f;
+				int w = 0xFFE8ECF4, g = 0xFFC8D0DC;
+				b.b(-5f, -12f, -3f, 5f, -10f, 3f, g);
+				b.b(-3.6f, -13.6f, -2.6f, 1f, -12f, 2.6f, w).b(0f, -14.4f, -2.4f, 4f, -12f, 2.4f, w).b(-5.4f, -12.8f, -2f, -2.4f, -11.6f, 2f, w);
+				for (int i = 0; i < 6; i++) {
+					float x = -4f + i * 1.6f, z = (i % 2 == 0 ? -1f : 1f);
+					b.grp("r" + i, x, -10f, z).gl(x - 0.15f, -10f, z - 0.15f, x + 0.15f, -9.2f, z + 0.15f, 0xFF6AB8FF);
+				}
+				b.main();
+			}
+			case "propeller" -> {
+				int[] seg = {0xFFE0202E, 0xFFFFD04A, 0xFF2A6AD8, 0xFF3AA83A};
+				b.b(-4.6f, -9.2f, -4.6f, 0f, -7.4f, 0f, seg[0]).b(0f, -9.2f, -4.6f, 4.6f, -7.4f, 0f, seg[1])
+					.b(-4.6f, -9.2f, 0f, 0f, -7.4f, 4.6f, seg[2]).b(0f, -9.2f, 0f, 4.6f, -7.4f, 4.6f, seg[3]);
+				b.b(-4.4f, -7.6f, -7.6f, 4.4f, -7.2f, -4.5f, seg[0]);
+				b.b(-0.4f, -10.6f, -0.4f, 0.4f, -9.2f, 0.4f, 0xFF9AA0AA);
+				b.grp("prop", 0, -10.8f, 0).b(-5f, -11.1f, -0.6f, 5f, -10.6f, 0.6f, 0xFFF0F0F0).b(-0.6f, -11.3f, -0.6f, 0.6f, -10.6f, 0.6f, seg[0]).main();
+			}
+			case "ice_crown" -> {
+				b.gl(-4.8f, -9.4f, -4.8f, 4.8f, -8.2f, 4.8f, 0xFF8AE0FF);
+				float[][] pos = {{-4.2f, -4.2f}, {0, -4.5f}, {4.2f, -4.2f}, {4.5f, 0}, {4.2f, 4.2f}, {0, 4.5f}, {-4.2f, 4.2f}, {-4.5f, 0}};
+				for (int i = 0; i < pos.length; i++) {
+					float x = pos[i][0], z = pos[i][1], h = i % 2 == 0 ? 4.2f : 2.6f;
+					b.gl(x - 0.55f, -9.4f - h, z - 0.55f, x + 0.55f, -9.2f, z + 0.55f, i % 2 == 0 ? 0xFFE0F8FF : 0xFF6AC8FF);
+				}
+			}
+			case "gamer_headset" -> {
+				b.b(-5f, -10.4f, -1f, 5f, -9.6f, 1f, black);
+				b.pair(4.4f, -9.6f, -0.8f, 5.2f, -7f, 0.8f, black, false);
+				b.pair(4.5f, -7.4f, -2.2f, 6f, -3.6f, 2.2f, 0xFF22222A, false);
+				b.pair(5.95f, -6.6f, -1.4f, 6.15f, -4.4f, 1.4f, 0xFF3AF0A0, true);
+				b.b(-5.2f, -4.4f, -4.6f, -4.8f, -3.9f, -1.6f, black).gl(-4.9f, -4.4f, -5f, -3.6f, -3.6f, -4.4f, 0xFF3AF0A0);
+			}
+			case "earmuffs" -> {
+				b.b(-5f, -10.4f, -0.8f, 5f, -9.6f, 0.8f, 0xFFF4F2EE);
+				b.pair(4.4f, -9.6f, -0.6f, 5f, -6.6f, 0.6f, 0xFFF4F2EE, false);
+				b.pair(4.4f, -7f, -2f, 6.6f, -2.8f, 2f, 0xFFFF8AB8, false);
+			}
+			case "pumpkin_head" -> {
+				b.b(-5f, -9.2f, -5f, 5f, 0.6f, 5f, 0xFFE8801A);
+				for (float x : new float[]{-3f, 0f, 3f}) b.b(x - 0.3f, -9.25f, -5.05f, x + 0.3f, 0.6f, -4.95f, 0xFFC8640E);
+				b.b(-0.8f, -10.8f, -0.8f, 0.8f, -9.2f, 0.8f, 0xFF4A6A1A);
+				b.gl(-3.6f, -6.6f, -5.15f, -1.4f, -5f, -5f, 0xFFFFD84A).gl(1.4f, -6.6f, -5.15f, 3.6f, -5f, -5f, 0xFFFFD84A);
+				b.gl(-3.2f, -3f, -5.15f, 3.2f, -1.8f, -5f, 0xFFFFD84A);
+				b.flat(-2f, -3f, -5.2f, -1.2f, -2.4f, -5.15f, 0xFFE8801A).flat(1.2f, -2.4f, -5.2f, 2f, -1.8f, -5.15f, 0xFFE8801A);
+			}
+			default -> {
 				return null;
 			}
 		}
 		return b.done();
+	}
+
+	// ------------------------------------------------------------ Accessoires (Rumpf, Pixel; Rücken = +z, vorne = -z, y 0 = Schultern, 12 = Hüfte)
+	/** anchor: back, diag (schräg auf dem Rücken), chest, belt, float. */
+	public record Acc(Model model, String anchor) {}
+
+	public static Acc acc(String id) {
+		B b = new B();
+		String anchor = "back";
+		switch (id) {
+			case "backpack" -> {
+				int c1 = 0xFF8A5A2A, c2 = 0xFF6A4220;
+				b.b(-3.4f, 1f, 2f, 3.4f, 9.6f, 5f, c1);
+				b.b(-3.6f, 0.6f, 1.9f, 3.6f, 4f, 5.3f, c2);
+				b.b(-2.4f, 5.6f, 5f, 2.4f, 8.6f, 6f, c2);
+				b.b(-0.5f, 3.6f, 5.3f, 0.5f, 4.6f, 5.5f, 0xFFE0B04A);
+				b.pair(2f, -0.3f, -2.25f, 3.2f, 0.4f, 2.1f, c2, false);
+				b.pair(2f, 0f, -2.3f, 3.2f, 7f, -2.05f, c2, false);
+			}
+			case "guitar" -> {
+				anchor = "diag";
+				int body = 0xFFC8782A, dk = 0xFF3A2010;
+				b.b(-3f, 3f, 2.3f, 3f, 8.5f, 3.9f, body).b(-2.3f, -0.6f, 2.3f, 2.3f, 3f, 3.9f, body);
+				b.flat(-1.1f, 1.6f, 3.9f, 1.1f, 3.6f, 4f, dk);
+				b.b(-0.6f, -11f, 2.9f, 0.6f, -0.6f, 3.6f, 0xFF5A3418);
+				b.b(-1f, -13.6f, 2.7f, 1f, -11f, 3.7f, dk);
+				for (float x : new float[]{-0.35f, 0f, 0.35f}) b.flat(x - 0.06f, -11f, 3.62f, x + 0.06f, 7f, 3.68f, 0xFFE0E0E8);
+				b.b(-1.4f, 6f, 3.9f, 1.4f, 6.6f, 4.1f, dk);
+			}
+			case "round_shield" -> {
+				int wd = 0xFF8A5A2A, mt = 0xFF9AA0AA;
+				b.b(-4.2f, 0.4f, 2.3f, 4.2f, 9.6f, 3.1f, wd);
+				b.b(-3.2f, -0.4f, 2.3f, 3.2f, 10.4f, 3.1f, wd);
+				b.b(-4.3f, 4.6f, 3.1f, 4.3f, 5.4f, 3.3f, mt).b(-0.4f, -0.4f, 3.1f, 0.4f, 10.4f, 3.3f, mt);
+				b.b(-1.2f, 3.8f, 3.1f, 1.2f, 6.2f, 3.8f, 0xFFC8C8D0);
+			}
+			case "quiver" -> {
+				anchor = "diag";
+				b.b(-1.5f, -1f, 2.3f, 1.5f, 9f, 5.1f, 0xFF7A4A24);
+				b.b(-1.6f, -1.4f, 2.2f, 1.6f, -0.6f, 5.2f, 0xFF5A3418).b(-1.6f, 7f, 2.2f, 1.6f, 7.6f, 5.2f, 0xFF5A3418);
+				int[] fc = {0xFFE0202E, 0xFFF4F2EE, 0xFF2A6AD8};
+				for (int i = 0; i < 3; i++) {
+					float x = -0.8f + i * 0.8f, z = 3.2f + (i % 2) * 0.8f;
+					b.b(x - 0.15f, -5f, z - 0.15f, x + 0.15f, -1f, z + 0.15f, 0xFFD8B27A);
+					b.b(x - 0.45f, -5.6f, z - 0.1f, x + 0.45f, -3.8f, z + 0.1f, fc[i]);
+				}
+			}
+			case "jetpack" -> {
+				int s = 0xFFB8BEC8;
+				b.pair(0.4f, 0.5f, 2.2f, 3.6f, 9f, 5.2f, s, false);
+				b.pair(0.6f, -0.4f, 2.4f, 3.4f, 0.5f, 5f, 0xFFE0202E, false);
+				b.pair(1f, 9f, 2.8f, 3f, 10.2f, 4.6f, 0xFF5A5A62, false);
+				b.grp("flame", 0, 10.2f, 3.7f);
+				b.pair(1.3f, 10.2f, 3.1f, 2.7f, 13f, 4.3f, 0xFFFF8A1A, true);
+				b.pair(1.6f, 10.2f, 3.4f, 2.4f, 11.6f, 4f, 0xFFFFE07A, true);
+				b.main();
+			}
+			case "scarf" -> {
+				anchor = "chest";
+				int r = 0xFFD8202E, w = 0xFFF4F2EE;
+				b.b(-4.6f, -0.8f, -2.6f, 4.6f, 1.4f, 2.6f, r);
+				b.b(-4.65f, 0.2f, -2.65f, 4.65f, 0.6f, 2.65f, w);
+				b.grp("swing", 1.8f, 1.4f, -2.6f).b(0.8f, 1.4f, -3f, 2.8f, 7.4f, -2.4f, r).b(0.75f, 6.2f, -3.05f, 2.85f, 6.6f, -2.35f, w).main();
+			}
+			case "amulet" -> {
+				anchor = "chest";
+				for (int i = 0; i < 7; i++) {
+					float x = -3f + i, y = Math.abs(i - 3) == 3 ? 0f : 0.6f + (3 - Math.abs(i - 3)) * 0.7f;
+					b.b(x - 0.2f, y, -2.35f, x + 0.2f, y + 0.4f, -2.15f, 0xFFE0B04A);
+				}
+				b.b(-1f, 3.2f, -2.5f, 1f, 5.4f, -2.2f, 0xFFE0B04A);
+				b.gl(-0.6f, 3.6f, -2.65f, 0.6f, 5f, -2.45f, 0xFF3AE0FF);
+			}
+			case "lantern" -> {
+				anchor = "belt";
+				b.grp("swing", -4.6f, 10.5f, 0);
+				b.b(-4.75f, 10.5f, -0.15f, -4.45f, 12.2f, 0.15f, 0xFF3A3A40);
+				b.b(-5.8f, 12.2f, -1.1f, -3.4f, 12.8f, 1.1f, 0xFF2A2A30);
+				b.gl(-5.4f, 12.8f, -0.8f, -3.8f, 15f, 0.8f, 0xFFFFC84A);
+				b.b(-5.8f, 15f, -1.1f, -3.4f, 15.6f, 1.1f, 0xFF2A2A30);
+				b.main();
+			}
+			case "balloon" -> {
+				anchor = "belt";
+				b.b(-4.7f, -8f, -0.05f, -4.6f, 11f, 0.05f, 0xFFF0F0F0);
+				b.grp("bobf", -4.6f, -11f, 0);
+				b.b(-7f, -15f, -2.2f, -2.2f, -9f, 2.2f, 0xFFE8203A);
+				b.b(-6.2f, -16f, -1.6f, -3f, -15f, 1.6f, 0xFFE8203A).b(-5.4f, -9f, -1f, -3.8f, -8f, 1f, 0xFFC0182E);
+				b.gl(-6.4f, -14.2f, -2.3f, -5.4f, -13f, -2.2f, 0xFFFFFFFF);
+				b.main();
+			}
+			case "magic_orb" -> {
+				anchor = "float";
+				b.grp("orbit", 0, 4f, 0);
+				b.gl(8f, 1f, -1.2f, 10.4f, 3.4f, 1.2f, 0xFFB07AFF);
+				b.gl(8.6f, 1.6f, -0.6f, 9.8f, 2.8f, 0.6f, 0xFFFFFFFF);
+				b.gl(6.6f, 2f, -0.4f, 7.4f, 2.8f, 0.4f, 0xFF8A4AE0);
+				b.main();
+			}
+			case "spellbook" -> {
+				anchor = "float";
+				b.grp("bobf", 8f, -2f, 0);
+				b.b(6f, -4f, -2.2f, 10f, -3.4f, 2.2f, 0xFF5A2A8A);
+				b.b(6.2f, -3.4f, -2f, 9.8f, -2.6f, 2f, 0xFFF4ECD8);
+				b.b(6f, -2.6f, -2.2f, 10f, -2f, 2.2f, 0xFF5A2A8A);
+				b.gl(7.4f, -4.15f, -0.8f, 8.6f, -4f, 0.8f, 0xFFFFD04A);
+				b.main();
+			}
+			case "bow_tie" -> {
+				anchor = "chest";
+				b.b(-0.6f, 0.4f, -2.5f, 0.6f, 1.6f, -2.1f, 0xFFB01A2A);
+				b.pair(0.6f, 0f, -2.45f, 2.2f, 2f, -2.15f, 0xFFD8202E, false);
+			}
+			case "tie" -> {
+				anchor = "chest";
+				b.b(-0.7f, 0.2f, -2.45f, 0.7f, 1.4f, -2.1f, 0xFF1A2A6A);
+				b.b(-0.9f, 1.4f, -2.35f, 0.9f, 7.6f, -2.1f, 0xFF2A42A0);
+				b.b(-0.5f, 7.6f, -2.35f, 0.5f, 8.4f, -2.1f, 0xFF2A42A0);
+				for (int i = 0; i < 3; i++) b.flat(-0.9f, 2.4f + i * 2f, -2.4f, 0.9f, 2.9f + i * 2f, -2.35f, 0xFFE0B04A);
+			}
+			case "pickaxe" -> {
+				anchor = "diag";
+				b.b(-0.5f, -6f, 2.4f, 0.5f, 10f, 3.4f, 0xFF7A5030);
+				b.b(-5f, -8f, 2.3f, 5f, -6f, 3.5f, 0xFF3AE0D8);
+				b.b(-5.6f, -7.6f, 2.4f, -5f, -5.6f, 3.4f, 0xFF2AB8B0).b(5f, -7.6f, 2.4f, 5.6f, -5.6f, 3.4f, 0xFF2AB8B0);
+				b.flat(-4f, -7.8f, 3.5f, 4f, -7.4f, 3.55f, 0xFFB8FFF8);
+			}
+			case "satchel" -> {
+				anchor = "belt";
+				b.b(3.9f, 8f, -2.2f, 5.6f, 11.6f, 2.2f, 0xFF8A5A2A);
+				b.b(3.8f, 7.6f, -2.3f, 5.7f, 9.4f, 2.3f, 0xFF6A4220);
+				b.b(5.6f, 8.6f, -0.5f, 5.8f, 9.4f, 0.5f, 0xFFE0B04A);
+			}
+			case "candy_cane" -> {
+				anchor = "diag";
+				for (int i = 0; i < 14; i++) b.b(-0.7f, -6f + i, 2.4f, 0.7f, -5f + i, 3.8f, i % 2 == 0 ? 0xFFE0202E : 0xFFF8F6F2);
+				for (int i = 0; i < 4; i++) {
+					double a = Math.PI + i * Math.PI / 4;
+					float x = 1.8f + (float) Math.cos(a) * 1.8f, y = -6f + (float) Math.sin(a) * 1.8f;
+					b.b(x - 0.7f, y - 0.7f, 2.4f, x + 0.7f, y + 0.7f, 3.8f, i % 2 == 0 ? 0xFFF8F6F2 : 0xFFE0202E);
+				}
+			}
+			default -> {
+				return null;
+			}
+		}
+		return new Acc(b.done(), anchor);
 	}
 
 	// ------------------------------------------------------------ Schwerter
@@ -363,7 +726,7 @@ public final class Models {
 			b.gl(-0.5f, 7.1f, -1.85f, 0.5f, 7.7f, -1.8f, particle);
 		}
 		float bw = slim ? 0.55f : 0.7f;
-		int n = slim ? 22 : 20;
+		int n = shortBlade ? 10 : slim ? 22 : 20;
 		for (int i = 0; i < n; i++) {
 			float y0 = 7.8f + i, y1 = y0 + 1;
 			float f = i / (float) n;
@@ -389,6 +752,18 @@ public final class Models {
 		b.gl(-1.12f, top + (len - top) * 0.55f, -0.62f, 1.12f, top + (len - top) * 0.55f + 0.4f, 0.62f, acc);
 		b.b(-0.9f, len + 0.4f, -0.45f, 0.9f, len + 1.2f, 0.45f, 0xFF2A2A34);
 		return b.done();
+	}
+
+	/** Kurze Klinge (Schwert an der Seite). */
+	private static boolean shortBlade;
+
+	public static Sword sword(String id, boolean side) {
+		shortBlade = side;
+		try {
+			return sword(id);
+		} finally {
+			shortBlade = false;
+		}
 	}
 
 	public static Sword sword(String id) {
@@ -547,6 +922,11 @@ public final class Models {
 	/** {dx, dy, dz, yaw, pitch, roll, scale}: Verschiebung in Pixeln, Winkel in Grad. */
 	public static float[] pose(String g, double t) {
 		float s = (float) Math.sin(t * 3), c = (float) Math.cos(t * 2.2);
+		if (g.startsWith("r") && g.length() == 2 && Character.isDigit(g.charAt(1))) {
+			int i = g.charAt(1) - '0';
+			double cyc = (t * 1.3 + i / 3.7) % 1.0;
+			return new float[]{0, (float) (cyc * 9), 0, 0, 0, 0, (float) (1 - cyc * 0.6)};
+		}
 		if (g.startsWith("p") && g.length() == 2 && Character.isDigit(g.charAt(1))) {
 			int i = g.charAt(1) - '0';
 			double cyc = (t * 0.45 + i / 3.3) % 1.0;
@@ -564,6 +944,11 @@ public final class Models {
 			case "flopR" -> new float[]{0, 0, 0, 0, 0, -s * 10, 1};
 			case "flopB" -> new float[]{0, 0, 0, 0, s * 10, 0, 1};
 			case "drip" -> new float[]{0, (float) ((t * 0.6) % 1.0) * 0.8f, 0, 0, 0, 0, 1};
+			case "swing" -> new float[]{0, 0, 0, 0, (float) Math.sin(t * 1.7) * 6, (float) Math.sin(t * 2.1) * 9, 1};
+			case "bobf" -> new float[]{0, (float) Math.sin(t * 2) * 0.8f, 0, (float) Math.sin(t * 0.8) * 12, 0, 0, 1};
+			case "orbit" -> new float[]{0, (float) Math.sin(t * 1.5) * 1.5f, 0, (float) (t * 90 % 360), 0, 0, 1};
+			case "flame" -> new float[]{0, 0, 0, 0, 0, 0, 0.75f + 0.3f * (float) Math.abs(Math.sin(t * 23)) * (float) Math.abs(Math.cos(t * 7))};
+			case "prop" -> new float[]{0, 0, 0, (float) (t * 900 % 360), 0, 0, 1};
 			default -> new float[]{0, 0, 0, 0, 0, 0, 1};
 		};
 	}

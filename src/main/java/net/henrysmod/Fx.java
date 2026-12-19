@@ -637,9 +637,16 @@ public final class Fx {
 	/** Aura-Cosmetic: ein paar Funken rund um den Spieler. */
 	/** Aura um den Spieler. In der Ego-Perspektive weiter außen und unterhalb der Augen, damit sie die Sicht nicht stört. */
 	public static void aura(Entity e, String kind, boolean firstPerson) {
+		aura(e, kind, firstPerson, 1f);
+	}
+
+	public static void aura(Entity e, String kind, boolean firstPerson, float size) {
 		if (e == null) return;
+		Cosmetics.Item it = Cosmetics.find(Cosmetics.AURA, kind);
+		if (it != null && "3d".equals(it.tex())) return; // 3D-Auren zeichnet CosmeticFeature
+		size = Math.max(0.4f, Math.min(2.2f, size));
 		double h = Math.max(1.0, e.getHeight());
-		double rad = firstPerson ? 1.15 : 0.7, top = firstPerson ? 1.15 : h;
+		double rad = (firstPerson ? 1.15 : 0.7) * size, top = firstPerson ? 1.15 : h * Math.min(1.3, size);
 		Ctx c = new Ctx(e.getX(), e.getY(), e.getZ(), h, 1, 0, 1f);
 		double ex = e.getX(), ey = e.getY(), ez = e.getZ();
 		double a = R.nextDouble() * Math.PI * 2, a2 = a + Math.PI;
