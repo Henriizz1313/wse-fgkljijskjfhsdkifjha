@@ -31,7 +31,8 @@ public class MenuScreen extends BaseScreen {
 		new Mod("tracker", "Player", "Tracker", Items.PLAYER_HEAD, 0, () -> new TrackerScreen(null)),
 		new Mod("invseeplus", "INVSEE+", "Info-Fenster", Items.SPYGLASS, 0, () -> new ItemPickerScreen(null, ItemPickerScreen.Mode.INVSEE)),
 		new Mod("textures", "Texturen", null, Items.GRASS_BLOCK, 0, () -> new TexturesScreen(null)),
-		new Mod("cosmetics", "Cosmetics", null, Items.ELYTRA, 0, () -> new CosmeticsScreen(null))
+		new Mod("cosmetics", "Cosmetics", null, Items.ELYTRA, 0, () -> new CosmeticsScreen(null)),
+		new Mod("font", "Schriftart", null, Items.WRITABLE_BOOK, 0, () -> new GameFontScreen(null))
 	);
 	private int rowOffset;
 	private static final int COLS = 4, VIS_ROWS = 2;

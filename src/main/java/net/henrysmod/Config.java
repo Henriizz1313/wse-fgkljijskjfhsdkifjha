@@ -35,6 +35,9 @@ public class Config {
 	public boolean cosSwordSide = false;
 	public String licenseKey = "";
 	public boolean onlineCos = true;
+	/** Modul Schriftart: Datei der gewählten Schrift ("" = Minecraft) und Größe. */
+	public String gameFont = "";
+	public float gameFontSize = 9f;
 	/** Gespeicherte Avatare (Cosmetics-Zusammenstellungen). */
 	public List<Cosmetics.Profile> avatars = new ArrayList<>();
 	public boolean iconOn = false;
@@ -143,6 +146,8 @@ public class Config {
 		if (instance.cosPet == null) instance.cosPet = "";
 		if (instance.cosOverlay == null) instance.cosOverlay = "";
 		if (instance.cosAcc == null) instance.cosAcc = "";
+		if (instance.gameFont == null) instance.gameFont = "";
+		if (instance.gameFontSize < 6 || instance.gameFontSize > 14) instance.gameFontSize = 9f;
 		if (instance.avatars == null) instance.avatars = new ArrayList<>();
 		instance.avatars.removeIf(java.util.Objects::isNull);
 		if (instance.cosEyes == null) instance.cosEyes = "";

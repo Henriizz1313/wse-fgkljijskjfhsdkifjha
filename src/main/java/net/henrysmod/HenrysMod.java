@@ -105,16 +105,6 @@ public class HenrysMod implements ClientModInitializer {
 				}
 			long now = Util.getMeasuringTimeMs();
 			silentTick(mc);
-			// INVSEE+ live: alle paar Sekunden /invsee erneut senden; die Antwort wird unsichtbar gelesen (kein Fenster)
-			if (cfg.ipLive && InvSeePlus.visible() && !InvSeePlus.who().isEmpty() && mc.player != null
-				&& !(mc.currentScreen instanceof HandledScreen<?>) && mc.player.currentScreenHandler == mc.player.playerScreenHandler
-				&& silentMs == 0 && now - lastAuto > Math.max(1, cfg.ipLiveSec) * 1000L) {
-				lastAuto = now;
-				silentWho = InvSeePlus.who();
-				silentMs = now;
-				silentHandler = null;
-				mc.player.networkHandler.sendChatCommand("invsee " + silentWho);
-			}
 		});
 
 		AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {

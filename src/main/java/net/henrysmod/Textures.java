@@ -178,6 +178,10 @@ public final class Textures {
 	public static String label(String packId) {
 		if (packId.equals("vanilla")) return "Minecraft (Original)";
 		if (packId.equals("custom")) return "Meine eigene Textur";
+		if (TexGen.is(packId)) {
+			TexGen.Style s = TexGen.style(packId);
+			return s == null ? packId : s.name();
+		}
 		String n = packId.startsWith("file/") ? packId.substring(5) : packId;
 		if (n.toLowerCase().endsWith(".zip")) n = n.substring(0, n.length() - 4);
 		return n;
@@ -203,6 +207,8 @@ public final class Textures {
 		} catch (Exception ignored) {
 		}
 		if (Config.get().customs.contains(main) && Files.exists(customFile(main))) out.add(new Variant("custom", label("custom")));
+		// eingebaute Varianten (für jede Kategorie)
+		for (TexGen.Style s : TexGen.STYLES) out.add(new Variant(TexGen.PREFIX + s.id(), s.name()));
 		return out;
 	}
 
@@ -215,6 +221,10 @@ public final class Textures {
 			if (packId.equals("custom")) {
 				Path f = customFile(path);
 				if (Files.exists(f)) img = ImageIO.read(f.toFile());
+			} else if (TexGen.is(packId)) {
+				TexGen.Style st = TexGen.style(packId);
+				BufferedImage base = image("vanilla", path);
+				if (st != null && base != null) img = TexGen.apply(st, base);
 			} else if (packId.startsWith("file/") && !packId.equals(MIX_ID)) {
 				byte[] b = readDisk(packId, entry(path));
 				if (b != null) img = ImageIO.read(new java.io.ByteArrayInputStream(b));
@@ -290,6 +300,20 @@ public final class Textures {
 
 	private static void copy(String packId, String path, Path root) throws Exception {
 		Path out = root.resolve("assets/minecraft/textures/" + path + ".png");
+		if (TexGen.is(packId)) {
+			BufferedImage img = image(packId, path);
+			if (img == null) return;
+			Files.createDirectories(out.getParent());
+			ImageIO.write(img, "png", out.toFile());
+			// Animationen: die Original-Animationsdaten übernehmen
+			for (Resource r : rm().getAllResources(Identifier.of("minecraft", "textures/" + path + ".png.mcmeta"))) {
+				if (!r.getPackId().equals("vanilla")) continue;
+				try (InputStream in = r.getInputStream()) {
+					Files.write(root.resolve("assets/minecraft/textures/" + path + ".png.mcmeta"), in.readAllBytes());
+				}
+			}
+			return;
+		}
 		if (packId.equals("custom")) {
 			Path f = customFile(path);
 			if (Files.exists(f)) {

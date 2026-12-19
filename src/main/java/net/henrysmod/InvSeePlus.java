@@ -56,9 +56,15 @@ public final class InvSeePlus {
 		Config.save();
 	}
 
+	/** Größe so gerundet, dass jeder Pixel genau auf Bildschirmpixel fällt (scharf statt verschwommen). */
 	private static float sc() {
-		return Math.max(0.5f, Math.min(2.0f, Config.get().ipScale));
+		float s = Math.max(0.5f, Math.min(2.0f, Config.get().ipScale));
+		float gs = (float) MinecraftClient.getInstance().getWindow().getScaleFactor();
+		if (gs <= 0) return s;
+		return Math.max(1f, Math.round(s * gs)) / gs;
 	}
+
+	private static final int W0 = 180, ROW = 20, HEAD = 18;
 
 	public static void render(DrawContext c) {
 		if (!visible()) return;
@@ -67,43 +73,63 @@ public final class InvSeePlus {
 		Config cfg = Config.get();
 		int accent = cfg.accent();
 		float s = sc();
-		int rowH = 20;
-		int w0 = 176;
-		int h0 = 16 + ROWS.size() * rowH + 40;
-		ww = Math.round(w0 * s);
+		int h0 = HEAD + 4 + ROWS.size() * ROW + 44;
+		ww = Math.round(W0 * s);
 		wh = Math.round(h0 * s);
 		wx = Math.max(0, Math.min(cfg.ipX, c.getScaledWindowWidth() - ww));
 		wy = Math.max(0, Math.min(cfg.ipY, c.getScaledWindowHeight() - wh));
 		c.getMatrices().pushMatrix();
 		c.getMatrices().translate(wx, wy);
 		c.getMatrices().scale(s, s);
-		Ui.rr(c, -1, -1, w0 + 2, h0 + 2, Ui.alpha(accent, 0x99));
-		Ui.rr(c, 0, 0, w0, h0, 0xE60E0E16);
-		c.drawTextWithShadow(tr, "INVSEE+  " + who, 5, 4, accent);
-		c.drawTextWithShadow(tr, "↻", w0 - 48, 4, 0xFF9CFFB0);
-		c.drawTextWithShadow(tr, "−", w0 - 34, 4, 0xFFDDDDEE);
-		c.drawTextWithShadow(tr, "+", w0 - 22, 4, 0xFFDDDDEE);
-		c.drawTextWithShadow(tr, "×", w0 - 10, 4, 0xFFFF6B6B);
-		int y = 16;
+		// Rahmen, Hintergrund, Kopfzeile mit Akzent-Verlauf
+		Ui.rrad(c, -2, -2, W0 + 4, h0 + 4, 8, 0x40000000);
+		Ui.rrad(c, -1, -1, W0 + 2, h0 + 2, 7, Ui.alpha(accent, 0xB0));
+		Ui.rrad(c, 0, 0, W0, h0, 6, 0xF20C0C14);
+		c.fillGradient(3, 2, W0 - 3, HEAD, Ui.alpha(accent, 0x70), Ui.alpha(accent, 0x18));
+		c.fill(4, HEAD, W0 - 4, HEAD + 1, Ui.alpha(accent, 0x90));
+		String title = who.isEmpty() ? "INVSEE+" : who;
+		if (tr.getWidth(title) > W0 - 64) title = tr.trimToWidth(title, W0 - 70) + "…";
+		c.drawTextWithShadow(tr, title, 7, 5, 0xFFFFFFFF);
+		c.drawTextWithShadow(tr, "↻", W0 - 48, 5, 0xFF9CFFB0);
+		c.drawTextWithShadow(tr, "−", W0 - 34, 5, 0xFFDDDDEE);
+		c.drawTextWithShadow(tr, "+", W0 - 22, 5, 0xFFDDDDEE);
+		c.drawTextWithShadow(tr, "×", W0 - 10, 5, 0xFFFF6B6B);
+		int y = HEAD + 4;
+		int idx = 0;
 		for (Row r : ROWS) {
-			c.drawItem(r.icon(), 4, y + 1);
-			String n = r.name().length() > 14 ? r.name().substring(0, 14) + "…" : r.name();
-			c.drawTextWithShadow(tr, n, 24, y + 5, r.count() > 0 ? 0xFFFFFFFF : 0xFF777788);
-			String cnt = "x" + r.count();
-			c.drawTextWithShadow(tr, cnt, w0 - 6 - tr.getWidth(cnt), y + 5, r.count() > 0 ? 0xFFFFD84A : 0xFF55555F);
-			y += rowH;
+			boolean has = r.count() > 0;
+			if (idx++ % 2 == 0) c.fill(4, y, W0 - 4, y + ROW, 0x14FFFFFF);
+			c.drawItem(r.icon(), 6, y + 2);
+			String n = r.name();
+			if (tr.getWidth(n) > W0 - 72) n = tr.trimToWidth(n, W0 - 78) + "…";
+			c.drawTextWithShadow(tr, n, 26, y + 6, has ? 0xFFF0F0F6 : 0xFF6A6A78);
+			// Anzahl als Plakette rechts
+			String cnt = String.valueOf(r.count());
+			int bw = tr.getWidth(cnt) + 8, bx = W0 - 6 - bw;
+			Ui.rrad(c, bx, y + 4, bw, 12, 4, has ? Ui.alpha(accent, 0x55) : 0x30FFFFFF);
+			c.drawTextWithShadow(tr, cnt, bx + 4, y + 6, has ? 0xFFFFE27A : 0xFF6A6A78);
+			y += ROW;
 		}
+		// Rüstung mit Haltbarkeitsbalken
+		c.fill(4, y + 1, W0 - 4, y + 2, 0x30FFFFFF);
 		for (int k = 0; k < 4; k++) {
-			int ax = 12 + k * 40;
+			int ax = 14 + k * 42;
 			ItemStack st = ARMOR[k];
+			Ui.rrad(c, ax - 3, y + 5, 22, 22, 4, 0x30FFFFFF);
 			if (st.isEmpty()) {
-				c.drawTextWithShadow(tr, "–", ax + 5, y + 8, 0xFF55555F);
+				c.drawTextWithShadow(tr, "–", ax + 5, y + 12, 0xFF55555F);
 				continue;
 			}
-			c.drawItem(st, ax, y + 2);
-			int left = st.isDamageable() ? st.getMaxDamage() - st.getDamage() : 0;
-			String d = String.valueOf(left);
-			c.drawTextWithShadow(tr, d, ax + 8 - tr.getWidth(d) / 2, y + 22, 0xFF7CFF8C);
+			c.drawItem(st, ax, y + 8);
+			if (st.isDamageable()) {
+				int max = st.getMaxDamage(), left = max - st.getDamage();
+				float pct = max > 0 ? left / (float) max : 1f;
+				int col = pct > 0.6f ? 0xFF5CE68A : pct > 0.3f ? 0xFFFFC84A : 0xFFFF5A5A;
+				c.fill(ax - 2, y + 29, ax + 18, y + 31, 0x80000000);
+				c.fill(ax - 2, y + 29, ax - 2 + Math.round(20 * pct), y + 31, col);
+				String d = String.valueOf(left);
+				c.drawTextWithShadow(tr, d, ax + 8 - tr.getWidth(d) / 2, y + 32 - 0, col);
+			}
 		}
 		c.getMatrices().popMatrix();
 	}
@@ -117,7 +143,7 @@ public final class InvSeePlus {
 		float s = sc();
 		double lx = (mx - wx) / s, ly = (my - wy) / s;
 		double right = ww / s;
-		return ly >= 0 && ly < 14 && lx >= right - fromRight && lx < right - fromRight + width;
+		return ly >= 0 && ly < HEAD && lx >= right - fromRight && lx < right - fromRight + width;
 	}
 
 	public static boolean overClose(double mx, double my) {
@@ -136,7 +162,7 @@ public final class InvSeePlus {
 		if (!visible()) return false;
 		float s = sc();
 		double lx = (mx - wx) / s, ly = (my - wy) / s;
-		return ly >= 0 && ly < 14 && lx >= 0 && lx < ww / s - 52;
+		return ly >= 0 && ly < HEAD && lx >= 0 && lx < ww / s - 52;
 	}
 
 	public static boolean overRefresh(double mx, double my) {
@@ -152,10 +178,10 @@ public final class InvSeePlus {
 		if (!visible()) return ItemStack.EMPTY;
 		float s = sc();
 		double lx = (mx - wx) / s, ly = (my - wy) / s;
-		int y = 16 + ROWS.size() * 20;
+		int y = HEAD + 4 + ROWS.size() * ROW;
 		for (int k = 0; k < 4; k++) {
-			int ax = 12 + k * 40;
-			if (lx >= ax && lx < ax + 16 && ly >= y + 2 && ly < y + 18) return ARMOR[k];
+			int ax = 14 + k * 42;
+			if (lx >= ax && lx < ax + 16 && ly >= y + 8 && ly < y + 24) return ARMOR[k];
 		}
 		return ItemStack.EMPTY;
 	}
