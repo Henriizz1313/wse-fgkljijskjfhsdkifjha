@@ -39,6 +39,7 @@ final class ArtDesigns {
 				return fire(d);
 			}
 			case "Inventory", "Hotbar" -> {
+				if (d.paint() instanceof GuiArt.Hd hd) return hd.render(path, van);
 				if (van != null && (cat.equals("Inventory") || path.contains("hud/hotbar"))) {
 					P p = new P(van.getWidth(), van.getHeight(), van.getWidth());
 					p.outline = false;
@@ -1308,36 +1309,9 @@ final class ArtDesigns {
 		});
 
 		// ---------- Oberfläche ----------
-		m.put("Inventory", new Design[]{
-			d("Holz", "holz natur", 0xB07A44, (p, path) -> remap(p, 0xE8C08A, wood(0xB07A44), 0x6A4424, 0x4A2E18, 0x2A1A0C)),
-			d("Notizbuch", "schule papier", 0xFBF8EE, (p, path) -> remap(p, 0xFFFFFF,
-				(x, y) -> op(((int) y) % 8 == 0 ? 0x9AC0F0 : ((int) x) == 20 ? 0xF07A7A : 0xFBF8EE), 0xD8D4C8, 0xA8A498, 0x3A3A4A)),
-			d("Neon-Nacht", "neon dunkel", 0x14101E, (p, path) -> remap(p, 0x3AF0FF,
-				(x, y) -> op((((int) x) % 16 == 0 || ((int) y) % 16 == 0) ? 0x22183A : 0x14101E), 0x0A0812, 0x7A2AD8, 0xFF3AD0)),
-			d("Schokolade", "süß", 0x6A3E22, (p, path) -> remap(p, 0xA8704A,
-				(x, y) -> op((((int) x) % 16 == 0 || ((int) y) % 16 == 0) ? 0x4A2814 : 0x6A3E22), 0x4A2814, 0x3A1E0E, 0x1E0E06)),
-			d("Weltraum", "sterne nacht weltraum " + W, 0x1A1036, (p, path) -> remap(p, 0x8A7AFF,
-				(x, y) -> op(hash((int) x, (int) y) % 41 == 0 ? 0xFFFFFF : 0x1A1036), 0x120A26, 0x3A2A7A, 0x05030C)),
-		});
-		m.put("Hotbar", new Design[]{
-			d("Sterne", "sterne " + W, 0xFFD21A, hud(0xFFE88A, 0x3A2A6A, 0x1A1040, 0xFFD21A,
-				(p, full) -> p.fill(STAR(4.5f, 4.8f, 4.4f, 1.9f, 5, 0), full),
-				(p, full) -> {
-					p.oval(4.5f, 4.5f, 3.8f, 3.8f, full);
-				})),
-			d("Kristalle", "kristall edelstein", 0xE0203A, hud(0xFF8AA8, 0x3A1A2A, 0x200A14, 0xE0203A,
-				(p, full) -> p.poly(full, 1, 3.5f, 3, 1, 6, 1, 8, 3.5f, 4.5f, 8.2f),
-				(p, full) -> p.fill(PLUS(E(4.5f, 4.5f, 2.6f, 2.6f), POLY(0.2f, 2.5f, 2.5f, 4.5f, 0.2f, 6.5f), POLY(8.8f, 2.5f, 6.5f, 4.5f, 8.8f, 6.5f)), full))),
-			d("Pizza", "essen", 0xFFD04A, hud(0xFFE8A0, 0x6A3A1A, 0x3A1E0E, 0xFFD04A,
-				(p, full) -> p.fill(PLUS(E(4.5f, 4.2f, 3.6f, 3), POLY(1, 4.4f, 8, 4.4f, 4.5f, 8.6f)), full),
-				(p, full) -> p.poly(full, 0.8f, 1, 8.2f, 1, 4.5f, 8.6f))),
-			d("Blitze", "blitz gewitter", 0xFFE04A, hud(0xFFF4A8, 0x2A2A3A, 0x101018, 0xFFE04A,
-				(p, full) -> p.fill(BOLT(0.5f, 0.3f, 8.4f), full),
-				(p, full) -> p.rrect(0.6f, 1.5f, 7.8f, 6.4f, 2.5f, full))),
-			d("Blumen", "natur frühling", 0xFF6AA8, hud(0xFFC8E0, 0x2A5A2A, 0x123012, 0xFF6AA8,
-				(p, full) -> p.fill(PLUS(E(4.5f, 2.2f, 2, 2), E(4.5f, 6.8f, 2, 2), E(2.2f, 4.5f, 2, 2), E(6.8f, 4.5f, 2, 2)), full),
-				(p, full) -> p.poly(full, 2.5f, 1.5f, 6.5f, 1.5f, 4.5f, 8.6f))),
-		});
+		// Inventar und Hotbar: hochauflösend (GuiArt), alte Pixel-Designs ersetzt
+		m.put("Inventory", GuiArt.designs());
+		m.put("Hotbar", GuiArt.designs());
 		m.put("Particles", new Design[]{
 			d("Sterne", "sterne", 0xFFD21A, (p, path) -> p.fill(STAR(8, 8.5f, 7, 3, 5, 0), C(particleColor(path)))),
 			d("Noten", "musik", 0xB04AFF, (p, path) -> p.fill(NOTE(1.5f, 1, 13), C(particleColor(path)))),

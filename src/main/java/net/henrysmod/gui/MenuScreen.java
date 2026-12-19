@@ -28,7 +28,7 @@ public class MenuScreen extends BaseScreen {
 		new Mod("rounded", "Rounded", "UI", Items.PAINTING, 0, () -> new RoundedScreen(null)),
 		new Mod("sound", "Sound", "Mixer", Items.JUKEBOX, 0, () -> new SoundMixerScreen(null)),
 		new Mod("invseeplus", "INVSEE+", "Info-Fenster", Items.SPYGLASS, 0, () -> new ItemPickerScreen(null, ItemPickerScreen.Mode.INVSEE)),
-		new Mod("textures", "Styles", null, Items.GRASS_BLOCK, 0, () -> new TexturesScreen(null)),
+		new Mod("textures", "Styles", null, Items.AMETHYST_CLUSTER, 0, () -> new TexturesScreen(null)),
 		new Mod("cosmetics", "Cosmetics", null, Items.ELYTRA, 0, () -> new CosmeticsScreen(null)),
 		new Mod("font", "Schriftart", null, Items.WRITABLE_BOOK, 0, () -> new GameFontScreen(null)),
 		new Mod("menubg", "Custom", "Backgrounds", Items.ITEM_FRAME, 0, () -> new MenuBgScreen(null)),

@@ -1138,28 +1138,6 @@ final class ArtMore {
 			d("Pfoten", "tier", 0xA8704A, fireD(PAW, 0xA8704A, 0xFFB8C8)));
 
 		// ---------- Oberfläche ----------
-		add(m, "Inventory",
-			d("Halloween", H, 0x1A1A22, invD(0xFF8A1A, (x, y) -> op((((int) x) % 16 == 0 || ((int) y) % 16 == 0) ? 0x2A1A10 : 0x1A1A22), 0x2A1A3A, 0x0E0A14, 0xFF8A1A)),
-			d("Spuk-Lila", H, 0x3A1A5A, invD(0xB88AFF, grad(0x3A1A5A, 0x1A0A2A, 0, 166), 0x1A0A2A, 0x0E0614, 0x5AE03A)),
-			d("Kürbis", H, 0xF08A1A, invD(0xFFC86A, vstr(0xF08A1A, 0xE07810, 8), 0x8A4A0A, 0x5A2A06, 0x2A1406)),
-			d("Ostern Pastell", O, 0xFFD0E8, invD(0xFFFFFF, hcols(0, 8, 0xFFF0A8, 0xC8F0B8, 0xB8E0FF, 0xFFD0E8), 0xE8D8F0, 0xB8A8C8, 0x8A7AA0)),
-			d("Ostergras", O, 0x8AD06A, invD(0xD8FFC8, noise(0x8AD06A, 0.1f), 0x5AA04A, 0x3A7A2A, 0x1E4A14)),
-			d("Schokolade-Ei", O + " schokolade", 0x7A4220, invD(0xE0202E, dots(0x7A4220, 0x8A5230, 8), 0x5A2E14, 0x3A1E0E, 0xE0202E)),
-			d("Ozean", "meer wasser", 0x2A8AC8, invD(0xB8ECFF, grad(0x3AA8E0, 0x0A4A8A, 0, 166), 0x0A3A6A, 0x06223E, 0x02101E)),
-			d("Kirschblüte", "rosa blume", 0xFFC8E0, invD(0xFFFFFF, dots(0xFFD8E8, 0xFFB8D0, 10), 0xE8A8C0, 0xC07898, 0x8A4A6A)),
-			d("Gold", "gold könig", 0xE0B030, invD(0xFFF08A, metal(0xE0B030), 0xA8801A, 0x7A5A0E, 0x3A2A06)),
-			d("Gaming", "gaming neon", 0x14141C, invD(0x3AF0FF, (x, y) -> op(((int) y) % 4 == 0 ? 0x1A1A26 : 0x14141C), 0x0A0A12, 0x3A2AFF, 0x3AF0FF)));
-		add(m, "Hotbar",
-			d("Geister", H, 0xFFFFFF, hud(0xFFFFFF, 0x2A1A3A, 0x0E0614, 0xF4F4FA, icon(GHOST), icon(CANDYCORN))),
-			d("Fledermäuse", H, 0x5A3A7A, hud(0xB88AFF, 0x1A1A22, 0x0A0A0E, 0x9A4AFF, icon(BAT), icon(MOON))),
-			d("Kürbisse", H, 0xF08A1A, hud(0xFFC86A, 0x2A1A10, 0x140A06, 0xF08A1A, icon(PUMPKIN), icon(CANDYCORN))),
-			d("Ostereier", O + " ei", 0xFFB8D8, hud(0xFFFFFF, 0xB8E0FF, 0x6A8AB0, 0xFF8AB0, icon(EGG), icon(EGG))),
-			d("Hasen", O + " hase", 0xF8F6F8, hud(0xFFFFFF, 0xC8F0B8, 0x5A9A4A, 0xFFB8D8, icon(BUNNY), icon(FLOWER))),
-			d("Tulpen", O + " blume", 0xE0204A, hud(0xFFF4C8, 0x6AB04A, 0x2A5A1A, 0xE0204A, icon(TULIP), icon(LEAF))),
-			d("Pfoten", "tier", 0xA8704A, hud(0xFFE8D8, 0x6A4A3A, 0x3A2A1E, 0xFF8AB0, icon(PAW), icon(PAW))),
-			d("Diamanten", "edelstein", 0x3AC8FF, hud(0xB8F4FF, 0x14182A, 0x0A0C16, 0x3AC8FF, icon(GEM), icon(GEM))),
-			d("Blätter", "herbst natur", 0xE0702A, hud(0xFFD8A0, 0x5A3A1E, 0x2A1A0E, 0xE0702A, icon(LEAF), icon(MUSH))),
-			d("Kronen", "gold könig", 0xFFD04A, hud(0xFFF08A, 0x8A1A2A, 0x3A0A14, 0xFFD04A, icon(CROWN), icon(GEM))));
 		add(m, "Particles",
 			d("Geister", H, 0xFFFFFF, particleD(GHOST)),
 			d("Fledermäuse", H, 0x3A2A4A, particleD(BAT)),

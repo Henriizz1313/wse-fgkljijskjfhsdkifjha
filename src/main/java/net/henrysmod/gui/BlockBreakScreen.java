@@ -15,7 +15,7 @@ public class BlockBreakScreen extends BaseScreen {
 	public BlockBreakScreen(Screen parent) {
 		super("Block Break Animation", parent);
 		pw = 500;
-		ph = 316;
+		ph = 332;
 	}
 
 	@Override
@@ -27,8 +27,13 @@ public class BlockBreakScreen extends BaseScreen {
 			int x = px + 16 + (i % cols) * (bw + 6), y = py + 52 + (i / cols) * (bh + 4);
 			final int idx = i;
 			boolean sel = cfg.bbStyle == i;
-			if (sel) Ui.rrad(c, x - 2, y - 2, bw + 4, bh + 4, 8, 0xFF5EE6B4);
-			btn(c, x, y, bw, bh, BreakArt.NAMES[i], () -> {
+			boolean hv = hit(x, y, bw, bh);
+			Ui.rrad(c, x - 1, y - 1, bw + 2, bh + 2, 6, sel ? 0xFF5EE6B4 : hv ? Ui.alpha(cfg.accent(), 0xCC) : 0x30FFFFFF);
+			Ui.rrad(c, x, y, bw, bh, 5, sel ? 0xE0183028 : hv ? 0xE0262636 : 0xD0141420);
+			// kleines Bild: Stein mit dieser Bruchart (fast kaputt)
+			c.drawTexture(RenderPipelines.GUI_TEXTURED, BlockBreak.preview(i, 0, 6), x + 2, y + 2, 0f, 0f, bh - 4, bh - 4, 32, 32, 32, 32);
+			c.drawTextWithShadow(textRenderer, BreakArt.NAMES[i], x + bh + 3, y + 5, sel ? 0xFF5EE6B4 : 0xFFFFFFFF);
+			add(x, y, bw, bh, () -> {
 				cfg.bbStyle = idx;
 				Config.save();
 			});

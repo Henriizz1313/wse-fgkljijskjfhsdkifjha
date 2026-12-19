@@ -17,7 +17,7 @@ public final class BreakArt {
 	public static final String[] NAMES = {
 		"Minecraft", "Feine Risse", "Glas-Splitter", "Lava-Risse", "Frost", "Pixel-Zerfall", "Spinnennetz", "Wirbel",
 		"Würfel-Zerfall", "Blitz", "Krallen", "Herzen", "Goldsterne", "Ringe", "Glitch", "Moos",
-		"Ender", "Verbrennen", "Raster", "Diamant", "Explosion"
+		"Ender", "Verbrennen", "Raster", "Diamant", "Explosion", "Innen & Außen"
 	};
 
 	public static final String[] INFO = {
@@ -27,7 +27,7 @@ public final class BreakArt {
 		"Elektrische Risse in Hellblau", "Drei Krallen-Schnitte", "Pinke Herzen platzen auf", "Funkelnde Goldsterne",
 		"Ringe breiten sich aus", "Digitale Störstreifen", "Grünes Moos überwächst den Block",
 		"Lila Ender-Funken", "Brennt vom Rand nach innen", "Punkte-Raster wird immer dichter",
-		"Glänzende Diamant-Facetten", "Leuchtender Knall aus der Mitte"
+		"Glänzende Diamant-Facetten", "Leuchtender Knall aus der Mitte", "Bricht von innen und außen gleichzeitig"
 	};
 
 	public static final int SIZE = 32, STAGES = 10;
@@ -119,6 +119,7 @@ public final class BreakArt {
 			case 9 -> cracks(99, c, c, 4, 9, 2.4f, 1.6f, 0.5f);
 			case 6 -> cracks(66, c, c, 8, 7, 2.6f, 0.05f, 0f);
 			case 19 -> cracks(19, c, c, 6, 6, 3f, 0.05f, 0f);
+			case 21 -> cracks(121, c, c, 6, 5, 2.3f, 0.8f, 0.35f);
 			default -> List.of();
 		};
 		for (int y = 0; y < SIZE; y++)
@@ -265,6 +266,17 @@ public final class BreakArt {
 						else if (d < r * 0.7f) out = glow(0xFFD050, s * 0.9f);
 						else if (d < r && h < 0.7f) out = glow(0xFF5A1A, 0.8f);
 						else if (d < r + 1.5f && h < 0.5f) out = dark(0.6f);
+					}
+					case 21 -> {
+						// von außen bröckelt der Rand weg, von innen reißen Risse auf – beides gleichzeitig
+						float edge = Math.min(Math.min(fx, fy), Math.min(SIZE - fx, SIZE - fy));
+						float erode = s * 9.5f + (hash(x / 2, y / 2, 21) - 0.5f) * 3f;
+						float[] n = near(segs, fx, fy, s);
+						if (edge < erode - 1.2f) out = dark(0.88f);
+						else if (edge < erode) out = dark(0.45f);
+						else if (n[0] < n[1] * 0.55f) out = dark(0.9f);
+						else if (n[0] < n[1] * 0.55f + 0.9f) out = dark(0.35f);
+						else if (d < s * 4.5f) out = dark(0.55f);
 					}
 					default -> {
 					}
