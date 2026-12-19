@@ -12,8 +12,9 @@ public final class Mini3D {
 	public record Face(BufferedImage img, int u, int v, int w, int h) {
 		public static Face full(BufferedImage img) {
 			if (img == null) return null;
-			int s = Math.min(img.getWidth(), img.getHeight());
-			return new Face(img, 0, 0, s, s);
+			// breite Bilder (z.B. Hotbar) ganz, hohe Bilder (Animationen untereinander) nur das erste Bild
+			if (img.getWidth() >= img.getHeight()) return new Face(img, 0, 0, img.getWidth(), img.getHeight());
+			return new Face(img, 0, 0, img.getWidth(), img.getWidth());
 		}
 	}
 

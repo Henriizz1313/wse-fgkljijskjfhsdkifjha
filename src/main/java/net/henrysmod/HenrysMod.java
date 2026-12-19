@@ -72,6 +72,7 @@ public class HenrysMod implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		Config.get();
+		Fonts.migrate();
 
 		// Cosmetics am Spieler-Modell
 		LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, ctx) -> {

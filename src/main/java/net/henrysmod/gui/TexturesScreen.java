@@ -4,45 +4,95 @@ import net.henrysmod.Config;
 import net.henrysmod.Textures;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.util.Util;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.henrysmod.HenrysMod;
 
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Texturen: alle Packs (auch nicht aktivierte) pro Kategorie ansehen, mischen und als "Henriizz Mix" anwenden. */
+/**
+ * HENRIIZZ Styles: alle Texturen (Packs aus dem Ordner, eingebaute Farb-Styles und Ersatz-Designs) pro Kategorie,
+ * im Vollbild mit Suche und animiertem Hintergrund zur Auswahl.
+ */
 public class TexturesScreen extends BaseScreen {
 	private int catIdx;
-	private int catScroll, varScroll;
+	private int catScroll, varScroll, bgScroll;
+	private boolean bgOpen;
 	private String status = "";
+	private String query = "";
+	private TextFieldWidget search;
 	private final Map<String, List<Textures.Variant>> cache = new HashMap<>();
-	private static final int ROWS = 14, CARD_W = 128, CARD_H = 122, COLS = 2, VIS = 2;
+	private static final int CW = 62, CH = 74, GAP = 6, SIDE = 156, ROW = 18;
 
 	public TexturesScreen(Screen parent) {
-		super("Texturen", parent);
+		super("HENRIIZZ Styles", parent);
 		pw = 600;
 		ph = 352;
+		glass = true;
+	}
+
+	@Override
+	protected void init() {
+		pw = 600;
+		ph = 352;
+		super.init();
+		px = 6;
+		py = 6;
+		pw = vw - 12;
+		ph = vh - 12;
+		search = makeField(px + pw - 190, py + 9, 150, 16, "Suchen ... (z.B. Winter)");
+		search.setText(query);
+		search.setChangedListener(t -> {
+			query = t;
+			varScroll = 0;
+		});
 	}
 
 	private List<Textures.Variant> vars(Textures.Cat c) {
 		return cache.computeIfAbsent(c.name(), k -> Textures.variants(c));
 	}
 
+	private List<Textures.Variant> filtered(Textures.Cat c) {
+		List<Textures.Variant> out = new ArrayList<>();
+		for (Textures.Variant v : vars(c)) if (v.matches(query)) out.add(v);
+		return out;
+	}
+
+	private int mainX() {
+		return px + SIDE + 14;
+	}
+
+	private int cols() {
+		return Math.max(1, (px + pw - 18 - mainX() + GAP) / (CW + GAP));
+	}
+
+	private int visRows() {
+		return Math.max(1, (py + ph - 40 - (py + 56)) / (CH + GAP));
+	}
+
 	@Override
 	protected void onScroll(double v) {
 		int d = -(int) Math.signum(v);
-		if (mx < px + 160) {
-			catScroll = Math.max(0, Math.min(Math.max(0, Textures.CATS.length + Textures.GROUPS.length - ROWS), catScroll + d));
+		if (bgOpen) {
+			bgScroll = Math.max(0, bgScroll + d);
+		} else if (mx < mainX()) {
+			catScroll = Math.max(0, catScroll + d);
 		} else {
-			int rows = (vars(Textures.CATS[catIdx]).size() + COLS - 1) / COLS;
-			varScroll = Math.max(0, Math.min(Math.max(0, rows - VIS), varScroll + d));
+			int rows = (filtered(Textures.CATS[catIdx]).size() + cols() - 1) / cols();
+			varScroll = Math.max(0, Math.min(Math.max(0, rows - visRows()), varScroll + d));
 		}
 	}
 
-	/** Kategorie-Bild als echte Textur (scharf, nicht aus Pixel-Kacheln). */
+	@Override
+	public void render(DrawContext c, int mouseX, int mouseY, float delta) {
+		Backgrounds.draw(c, Backgrounds.index(cfg.stylesBg), 0, 0, width, height, Util.getMeasuringTimeMs() / 1000.0);
+		super.render(c, mouseX, mouseY, delta);
+	}
+
+	/** Kategorie-Bild als echte Textur (scharf). */
 	private static void icon(DrawContext c, String path, int x, int y, int size) {
 		BufferedImage im = Textures.effectiveCached(path);
 		if (im == null) return;
@@ -80,169 +130,196 @@ public class TexturesScreen extends BaseScreen {
 		};
 	}
 
-	/** Zeichnet die Vorschau einer Variante (glatt vorgerendert, ein Zeichenaufruf pro Bild). */
-	private void preview(DrawContext c, Textures.Cat cat, String pack, int x, int y, int w, int h, int maxN) {
-		Ui.rrad(c, x + w / 2 - (int) (w * 0.3f), (int) (y + h * 0.80f) - 3, (int) (w * 0.6f), 6, 3, 0x55000000);
-		String key = cat.name() + "|" + pack + "|" + w + "x" + h;
+	/** Stille, scharfe Vorschau einer Variante. */
+	private void preview(DrawContext c, Textures.Cat cat, String pack, int x, int y, int w, int h) {
 		if (cat.name().equals("Effects")) {
 			GlintPreview.draw(c, pack, cat.paths()[0], x, y, w, h);
 		} else if (cat.name().equals("End Crystal")) {
-			Mini3D.Face ob = Mini3D.Face.full(img(pack, "block/obsidian"));
-			Previews.draw(c, key, Previews.CRYSTAL, null, new Mini3D.Face[]{ob, ob, ob, ob, ob, ob}, img(pack, cat.paths()[0]), x, y, w, h);
+			Previews.draw(c, null, Previews.CRYSTAL, null, null, img(pack, cat.paths()[0]), x, y, w, h);
 		} else if (cat.name().equals("Shield")) {
-			// Schild: Vorderseite aus der Entity-Textur ausschneiden (12 x 22 Pixel bei 64 x 64)
 			BufferedImage sh = img(pack, cat.paths()[0]);
 			if (sh != null) {
 				int k = Math.max(1, sh.getWidth() / 64);
-				Previews.draw(c, key, Previews.ITEM, new Mini3D.Face[]{new Mini3D.Face(sh, k, k, 12 * k, 22 * k)}, null, null, x, y, w, h);
+				Previews.draw(c, null, Previews.ITEM, new Mini3D.Face[]{new Mini3D.Face(sh, k, k, 12 * k, 22 * k)}, null, null, x, y, w, h);
 			}
 		} else if (isBlock(cat)) {
-			Previews.draw(c, key, Previews.BLOCK, blockFaces(cat, pack), null, null, x, y, w, h);
+			Previews.draw(c, null, Previews.BLOCK, blockFaces(cat, pack), null, null, x, y, w, h);
 		} else {
-			Previews.draw(c, key, Previews.ITEM, new Mini3D.Face[]{Mini3D.Face.full(img(pack, cat.paths()[0]))}, null, null, x, y, w, h);
+			Previews.draw(c, null, Previews.ITEM, new Mini3D.Face[]{Mini3D.Face.full(img(pack, cat.paths()[0]))}, null, null, x, y, w, h);
 		}
 	}
 
-	// --- Glint-Vorschau: Spieler mit verzauberter Rüstung, mit der Maus drehbar
-	private net.minecraft.client.network.OtherClientPlayerEntity dummy;
-	private float rot;
-	private int lastMx;
-	private int gx, gy, gw, gh;
-
-	private void ensureDummy() {
-		if (dummy != null || client.world == null || client.player == null) return;
-		dummy = new net.minecraft.client.network.OtherClientPlayerEntity(client.world, client.player.getGameProfile());
-		net.minecraft.item.Item[] armor = {net.minecraft.item.Items.DIAMOND_HELMET, net.minecraft.item.Items.DIAMOND_CHESTPLATE,
-			net.minecraft.item.Items.DIAMOND_LEGGINGS, net.minecraft.item.Items.DIAMOND_BOOTS};
-		net.minecraft.entity.EquipmentSlot[] slots = {net.minecraft.entity.EquipmentSlot.HEAD, net.minecraft.entity.EquipmentSlot.CHEST,
-			net.minecraft.entity.EquipmentSlot.LEGS, net.minecraft.entity.EquipmentSlot.FEET};
-		for (int i = 0; i < 4; i++) {
-			net.minecraft.item.ItemStack st = new net.minecraft.item.ItemStack(armor[i]);
-			st.set(net.minecraft.component.DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
-			dummy.equipStack(slots[i], st);
-		}
-		net.minecraft.item.ItemStack sword = new net.minecraft.item.ItemStack(net.minecraft.item.Items.NETHERITE_SWORD);
-		sword.set(net.minecraft.component.DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
-		dummy.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND, sword);
-	}
-
-	@Override
-	protected void afterDraw(DrawContext c, int mouseX, int mouseY, float delta) {
-		if (gw <= 0) return;
-		ensureDummy();
-		if (dummy == null) return;
-		int cxr = real(gx + gw / 2);
-		float fake = cxr + Math.max(-140f, Math.min(140f, rot));
-		InventoryScreen.drawEntity(c, real(gx), real(gy), real(gx + gw), real(gy + gh), Math.round(62 * s), 0.0625f,
-			fake, (float) real(gy + gh / 3), dummy);
-		gw = 0;
+	private void small(DrawContext c, String t, int cx, int y, int maxW, int color) {
+		float sc = 0.75f;
+		String s = t;
+		while (textRenderer.getWidth(s) * sc > maxW && s.length() > 3) s = s.substring(0, s.length() - 2);
+		if (!s.equals(t)) s = s + "…";
+		c.getMatrices().pushMatrix();
+		c.getMatrices().translate(cx, y);
+		c.getMatrices().scale(sc, sc);
+		c.drawCenteredTextWithShadow(textRenderer, s, 0, 0, color);
+		c.getMatrices().popMatrix();
 	}
 
 	@Override
 	protected void draw(DrawContext c, float delta) {
-		header(c, "Texturen");
-		btn(c, px + pw - 160, py + 8, 100, 18, "Selber pixeln", () ->
-			client.setScreen(new ItemPickerScreen(this, ItemPickerScreen.Mode.PIXEL)));
+		if (cfg.mix == null) cfg.mix = new HashMap<>();
+		int acc = cfg.accent();
+		// ---- Kopfzeile ----
+		btn(c, px + 10, py + 8, 54, 18, "‹ Zurück", this::close);
+		c.getMatrices().pushMatrix();
+		c.getMatrices().translate(px + 74, py + 10);
+		c.getMatrices().scale(1.5f, 1.5f);
+		c.drawTextWithShadow(textRenderer, "HENRIIZZ", 0, 0, acc);
+		c.drawTextWithShadow(textRenderer, " Styles", textRenderer.getWidth("HENRIIZZ"), 0, 0xFFFFFFFF);
+		c.getMatrices().popMatrix();
+		String bgName = Backgrounds.ALL[Backgrounds.index(cfg.stylesBg)].name();
+		btn(c, px + pw - 330, py + 8, 132, 18, "Hintergrund: " + (bgName.length() > 12 ? bgName.substring(0, 11) + "…" : bgName), () -> {
+			bgOpen = !bgOpen;
+			bgScroll = 0;
+		});
+		Ui.rrad(c, px + pw - 194, py + 7, 158, 20, 6, 0xCC0C0C12);
+		search.render(c, mx, my, delta);
+		btn(c, px + pw - 28, py + 8, 18, 18, "×", () -> client.setScreen(null));
+		c.fill(px + 10, py + 31, px + pw - 10, py + 32, Ui.alpha(acc, 0x50));
 
-		// Kategorien links, in Gruppen, mit Bild
-		java.util.List<Object> rows = new java.util.ArrayList<>();
+		// ---- Kategorien links ----
+		int sx = px + 8, sy = py + 38, sh = ph - 38 - 36;
+		Ui.rrad(c, sx, sy, SIDE, sh, 8, 0x9A0C0C12);
+		List<Object> rows = new ArrayList<>();
 		for (String[] g : Textures.GROUPS) {
 			rows.add(g[0]);
 			for (int k = 1; k < g.length; k++) rows.add(Textures.cat(g[k]));
 		}
-		for (int r = 0; r < ROWS; r++) {
+		int vis = (sh - 8) / ROW;
+		catScroll = Math.max(0, Math.min(Math.max(0, rows.size() - vis), catScroll));
+		for (int r = 0; r < vis; r++) {
 			int i = catScroll + r;
 			if (i >= rows.size()) break;
-			int y = py + 34 + r * 21;
+			int y = sy + 4 + r * ROW;
 			Object o = rows.get(i);
 			if (o instanceof String head) {
-				text(c, head, px + 12, y + 8, cfg.accent());
-				c.fill(px + 12, y + 18, px + 150, y + 19, Ui.alpha(cfg.accent(), 0x55));
+				small(c, head.toUpperCase(), sx + SIDE / 2, y + 7, SIDE - 10, Ui.alpha(acc, 0xEE));
 				continue;
 			}
 			Textures.Cat ct = (Textures.Cat) o;
 			int idx = java.util.Arrays.asList(Textures.CATS).indexOf(ct);
 			boolean sel = idx == catIdx;
-			boolean hv = hit(px + 10, y, 140, 19);
-			Ui.rr(c, px + 10, y, 140, 19, sel ? Ui.alpha(cfg.accent(), 0xAA) : hv ? 0xEE262636 : 0xAA13131D);
-			icon(c, ct.paths()[0], px + 13, y + 2, 15);
-			text(c, ct.name(), px + 33, y + 6, 0xFFFFFFFF);
+			boolean hv = !bgOpen && hit(sx + 4, y, SIDE - 8, ROW - 2);
+			if (sel || hv) Ui.rrad(c, sx + 4, y, SIDE - 8, ROW - 2, 5, sel ? Ui.alpha(acc, 0x88) : 0x55FFFFFF);
+			if (sel) c.fill(sx + 4, y + 3, sx + 6, y + ROW - 5, 0xFFFFFFFF);
+			icon(c, ct.paths()[0], sx + 9, y + 1, 14);
+			c.drawTextWithShadow(textRenderer, ct.name(), sx + 27, y + 4, 0xFFFFFFFF);
+			int n = query.isBlank() ? vars(ct).size() : filtered(ct).size();
+			String cnt = String.valueOf(n);
+			c.drawTextWithShadow(textRenderer, cnt, sx + SIDE - 10 - textRenderer.getWidth(cnt), y + 4, n == 0 ? 0xFF555566 : 0xFF9999AA);
 			String chosen = cfg.mix.get(ct.name());
-			if (chosen != null && !chosen.isEmpty()) c.fill(px + 142, y + 8, px + 146, y + 12, 0xFF4ADE80);
-			add(px + 10, y, 140, 19, () -> {
-				if (catIdx != idx) {
-					Previews.clear();
-					GlintPreview.clear();
-				}
+			if (chosen != null && !chosen.isEmpty()) c.fill(sx + SIDE - 34, y + 7, sx + SIDE - 31, y + 10, 0xFF4ADE80);
+			if (!bgOpen) add(sx + 4, y, SIDE - 8, ROW - 2, () -> {
 				catIdx = idx;
 				varScroll = 0;
 			});
 		}
 
+		// ---- Styles rechts ----
 		Textures.Cat cat = Textures.CATS[catIdx];
-		List<Textures.Variant> vs = vars(cat);
-		text(c, cat.name() + " – " + vs.size() + " Pack(s)", px + 160, py + 34, cfg.accent());
-		Textures.Variant hovered = null;
+		List<Textures.Variant> vs = filtered(cat);
+		int gx = mainX(), gy = py + 56;
+		c.getMatrices().pushMatrix();
+		c.getMatrices().translate(gx, py + 38);
+		c.getMatrices().scale(1.3f, 1.3f);
+		c.drawTextWithShadow(textRenderer, cat.name(), 0, 0, 0xFFFFFFFF);
+		c.getMatrices().popMatrix();
+		String badge = vs.size() + " Styles";
+		int bx = gx + (int) (textRenderer.getWidth(cat.name()) * 1.3f) + 8;
+		Ui.rrad(c, bx, py + 37, textRenderer.getWidth(badge) + 10, 13, 6, Ui.alpha(acc, 0x66));
+		c.drawTextWithShadow(textRenderer, badge, bx + 5, py + 40, 0xFFFFFFFF);
+		String hint = "Klick = auswählen  ·  Alles anwenden = ins Spiel";
+		c.drawTextWithShadow(textRenderer, hint, px + pw - 14 - textRenderer.getWidth(hint), py + 40, 0xFF9999AA);
 		String selected = cfg.mix.get(cat.name());
-		if (vs.isEmpty()) text(c, "Keine Texturen gefunden.", px + 160, py + 54, 0xFF777788);
+		int cols = cols(), vrows = visRows();
+		int rowsTotal = (vs.size() + cols - 1) / cols;
+		varScroll = Math.max(0, Math.min(Math.max(0, rowsTotal - vrows), varScroll));
+		if (vs.isEmpty()) text(c, query.isBlank() ? "Keine Texturen gefunden." : "Nichts gefunden für \"" + query + "\".", gx, gy + 6, 0xFFAAAABB);
 		for (int i = 0; i < vs.size(); i++) {
-			int row = i / COLS - varScroll;
-			if (row < 0 || row >= VIS) continue;
-			int x = px + 160 + (i % COLS) * (CARD_W + 6), y = py + 48 + row * (CARD_H + 6);
+			int row = i / cols - varScroll;
+			if (row < 0 || row >= vrows) continue;
+			int x = gx + (i % cols) * (CW + GAP), y = gy + row * (CH + GAP);
 			Textures.Variant v = vs.get(i);
 			boolean sel = v.packId().equals(selected);
-			boolean hv = hit(x, y, CARD_W, CARD_H);
-			if (hv) hovered = v;
-			Ui.rrad(c, x - 1, y - 1, CARD_W + 2, CARD_H + 2, 8, sel ? 0xFF5EE6B4 : hv ? Ui.alpha(cfg.accent(), 0xCC) : 0x55FFFFFF);
-			Ui.rrad(c, x, y, CARD_W, CARD_H, 8, 0xFF1C1C22);
-			c.fillGradient(x + 3, y + 3, x + CARD_W - 3, y + CARD_H - 34, 0xFF2E2E36, 0xFF201E22);
-			preview(c, cat, v.packId(), x, y + 2, CARD_W, CARD_H - 36, 8);
-			String lab = v.label();
-			while (textRenderer.getWidth(lab) > CARD_W - 30 && lab.length() > 3) lab = lab.substring(0, lab.length() - 2);
-			c.drawTextWithShadow(textRenderer, lab, x + 8, y + CARD_H - 28, 0xFFFFFFFF);
-			c.drawTextWithShadow(textRenderer, cat.name(), x + 8, y + CARD_H - 16, 0xFF9999AA);
+			boolean hv = !bgOpen && hit(x, y, CW, CH);
+			Ui.rrad(c, x - 1, y - 1, CW + 2, CH + 2, 7, sel ? 0xFF5EE6B4 : hv ? Ui.alpha(acc, 0xEE) : 0x30FFFFFF);
+			Ui.rrad(c, x, y, CW, CH, 6, hv ? 0xE0222230 : 0xC8121218);
+			c.fillGradient(x + 3, y + 3, x + CW - 3, y + CH - 16, 0x22FFFFFF, 0x05FFFFFF);
+			preview(c, cat, v.packId(), x + 3, y + 3, CW - 6, CH - 19);
+			small(c, v.label(), x + CW / 2, y + CH - 11, CW - 6, sel ? 0xFF5EE6B4 : 0xFFFFFFFF);
 			if (sel) {
-				Ui.rrad(c, x + CARD_W - 22, y + CARD_H - 24, 16, 16, 8, 0xFF5EE6B4);
-				c.drawCenteredTextWithShadow(textRenderer, "✔", x + CARD_W - 14, y + CARD_H - 20, 0xFF103020);
+				Ui.rrad(c, x + CW - 13, y + 3, 10, 10, 5, 0xFF5EE6B4);
+				small(c, "✔", x + CW - 8, y + 5, 10, 0xFF103020);
 			}
-			add(x, y, CARD_W, CARD_H, () -> {
+			if (!bgOpen) add(x, y, CW, CH, () -> {
 				cfg.mix.put(cat.name(), v.packId());
 				Config.save();
 			});
 		}
-
-		// große Vorschau rechts
-		int rx = px + 430, ry = py + 34;
-		Ui.rrad(c, rx, ry, 160, 256, 8, 0xFF1C1C22);
-		c.fillGradient(rx + 3, ry + 3, rx + 157, ry + 200, 0xFF30303A, 0xFF1E1C22);
-		text(c, "Vorschau", rx + 8, ry + 6, 0xFF8888A0);
-		Textures.Variant pv = hovered != null ? hovered : vs.stream().filter(v -> v.packId().equals(selected)).findFirst().orElse(vs.isEmpty() ? null : vs.get(0));
-		if (cat.name().equals("Effects") && pv != null) {
-			// Mini-Skin mit dem Glint genau des Packs, über dem die Maus gerade ist
-			GlintPreview.draw(c, pv.packId(), cat.paths()[0], rx, ry + 18, 160, 180);
-			String lab = pv.label();
-			while (textRenderer.getWidth(lab) > 148 && lab.length() > 3) lab = lab.substring(0, lab.length() - 2);
-			c.drawTextWithShadow(textRenderer, lab, rx + 8, ry + 208, 0xFFFFFFFF);
-			c.drawTextWithShadow(textRenderer, "Enchanting Glint", rx + 8, ry + 220, 0xFF9999AA);
-		} else if (pv != null) {
-			preview(c, cat, pv.packId(), rx, ry + 14, 160, 186, 16);
-			String lab = pv.label();
-			while (textRenderer.getWidth(lab) > 148 && lab.length() > 3) lab = lab.substring(0, lab.length() - 2);
-			c.drawTextWithShadow(textRenderer, lab, rx + 8, ry + 208, 0xFFFFFFFF);
-			c.drawTextWithShadow(textRenderer, cat.name(), rx + 8, ry + 220, 0xFF9999AA);
+		// Scrollbalken
+		if (rowsTotal > vrows) {
+			int th = ph - 40 - 56, tx = px + pw - 10;
+			c.fill(tx, gy, tx + 3, gy + th, 0x33FFFFFF);
+			int kh = Math.max(16, th * vrows / rowsTotal), ky = gy + (th - kh) * varScroll / Math.max(1, rowsTotal - vrows);
+			c.fill(tx, ky, tx + 3, ky + kh, Ui.alpha(acc, 0xDD));
 		}
 
-		btn(c, px + 160, py + ph - 38, 150, 22, "Auswahl zurücksetzen", () -> {
+		// ---- Fußzeile ----
+		int fy = py + ph - 28;
+		c.fill(px + 10, fy - 4, px + pw - 10, fy - 3, 0x30FFFFFF);
+		long active = cfg.mix.values().stream().filter(s -> s != null && !s.isEmpty()).count();
+		text(c, active + " aktiv", px + 14, fy + 6, 0xFF9CFFB0);
+		if (!status.isEmpty()) text(c, status, px + 70, fy + 6, 0xFF9CFFB0);
+		btn(c, px + pw - 400, fy, 100, 20, "Selber pixeln", () -> client.setScreen(new ItemPickerScreen(this, ItemPickerScreen.Mode.PIXEL)));
+		btn(c, px + pw - 294, fy, 130, 20, "Auswahl zurücksetzen", () -> {
 			cfg.mix.remove(cat.name());
 			Config.save();
 		});
-		btn(c, px + pw - 170, py + ph - 38, 160, 22, "Alles anwenden", () -> {
+		btn(c, px + pw - 158, fy, 146, 20, "✔ Alles anwenden", () -> {
 			Config.save();
 			Previews.clear();
 			GlintPreview.clear();
 			status = Textures.applyAndReload();
 		});
-		if (!status.isEmpty()) text(c, status, px + 10, py + ph - 14, 0xFF9CFFB0);
-		else text(c, "Alle Packs aus deinem resourcepacks-Ordner, auch nicht aktivierte.", px + 160, py + ph - 14, 0xFF777788);
+
+		if (bgOpen) backgroundPicker(c);
+	}
+
+	/** Auswahl der animierten Hintergründe. */
+	private void backgroundPicker(DrawContext c) {
+		int ow = Math.min(pw - 60, 560), oh = ph - 70, ox = px + (pw - ow) / 2, oy = py + 40;
+		Ui.rrad(c, ox - 1, oy - 1, ow + 2, oh + 2, 10, Ui.alpha(cfg.accent(), 0xCC));
+		Ui.rrad(c, ox, oy, ow, oh, 10, 0xF00C0C12);
+		text(c, "Hintergrund wählen (" + Backgrounds.ALL.length + ")", ox + 12, oy + 9, 0xFFFFFFFF);
+		btn(c, ox + ow - 26, oy + 5, 18, 18, "×", () -> bgOpen = false);
+		int tw = 100, th = 56, gap = 8;
+		int cols = Math.max(1, (ow - 20 + gap) / (tw + gap));
+		int rows = Math.max(1, (oh - 40) / (th + 14 + gap));
+		int total = (Backgrounds.ALL.length + cols - 1) / cols;
+		bgScroll = Math.max(0, Math.min(Math.max(0, total - rows), bgScroll));
+		int x0 = ox + (ow - (cols * (tw + gap) - gap)) / 2;
+		double t = Util.getMeasuringTimeMs() / 1000.0;
+		int cur = Backgrounds.index(cfg.stylesBg);
+		for (int i = 0; i < Backgrounds.ALL.length; i++) {
+			int row = i / cols - bgScroll;
+			if (row < 0 || row >= rows) continue;
+			int x = x0 + (i % cols) * (tw + gap), y = oy + 30 + row * (th + 14 + gap);
+			boolean hv = hit(x, y, tw, th + 12), sel = i == cur;
+			c.fill(x - 1, y - 1, x + tw + 1, y + th + 1, sel ? 0xFF5EE6B4 : hv ? cfg.accent() : 0x40FFFFFF);
+			Backgrounds.draw(c, i, x, y, tw, th, t);
+			small(c, Backgrounds.ALL[i].name(), x + tw / 2, y + th + 3, tw, sel ? 0xFF5EE6B4 : 0xFFFFFFFF);
+			int idx = i;
+			add(x, y, tw, th + 12, () -> {
+				cfg.stylesBg = Backgrounds.ALL[idx].name();
+				Config.save();
+			});
+		}
+		if (total > rows) text(c, "Mausrad: mehr Hintergründe", ox + 12, oy + oh - 14, 0xFF8888A0);
 	}
 }

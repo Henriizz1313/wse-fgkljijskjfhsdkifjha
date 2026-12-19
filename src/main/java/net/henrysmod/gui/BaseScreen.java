@@ -33,6 +33,8 @@ public abstract class BaseScreen extends Screen {
 	private final List<int[]> rects2 = new ArrayList<>();
 	private final List<Runnable> runs2 = new ArrayList<>();
 	protected boolean tileEnabled = true;
+	/** Halbdurchsichtiges Panel (Hintergrund scheint durch). */
+	protected boolean glass;
 
 	protected BaseScreen(String title, Screen parent) {
 		super(Text.literal(title));
@@ -91,8 +93,8 @@ public abstract class BaseScreen extends Screen {
 		Themes.Theme th = Themes.get(cfg.theme);
 		c.getMatrices().pushMatrix();
 		c.getMatrices().scale(s, s);
-		int top = Ui.alpha(Ui.lerp(th.bg(), th.accent(), 0.08f), 0xF2);
-		int bottom = Ui.alpha(Ui.lerp(th.bg(), 0xFF000000, 0.35f), 0xF4);
+		int top = Ui.alpha(Ui.lerp(th.bg(), th.accent(), 0.08f), glass ? 0x8C : 0xF2);
+		int bottom = Ui.alpha(Ui.lerp(th.bg(), 0xFF000000, 0.35f), glass ? 0xA8 : 0xF4);
 		// weicher Schatten
 		Ui.rrad(c, px - 7, py - 4, pw + 14, ph + 14, 16, 0x18000000);
 		Ui.rrad(c, px - 4, py - 2, pw + 8, ph + 9, 14, 0x26000000);

@@ -100,6 +100,77 @@ public final class Fonts {
 		});
 	}
 
+	/** Eigene Schrift-ID: die Minecraft-Schrift bleibt unverändert, damit spezielle Namen (Client-/Server-Schriften, Leucht-Effekte) erhalten bleiben. */
+	public static final net.minecraft.util.Identifier FONT_ID = net.minecraft.util.Identifier.of("henriizz", "custom");
+	private static final net.minecraft.text.StyleSpriteSource CUSTOM = new net.minecraft.text.StyleSpriteSource.Font(FONT_ID);
+	private static boolean ready;
+	private static long readyChecked;
+
+	private static void write(Path root, Path ttf, float size) throws Exception {
+		Path fontDir = root.resolve("assets/henriizz/font");
+		Files.createDirectories(fontDir);
+		Files.writeString(root.resolve("pack.mcmeta"),
+			"{\"pack\":{\"description\":\"Henriizz Schrift\",\"pack_format\":75,\"min_format\":34,\"max_format\":99}}");
+		Files.copy(ttf, fontDir.resolve("henriizz_font.ttf"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+		// Sonderzeichen (Private Use Area), die Server/Clients für Namen und Icons nutzen, nie aus der eigenen Schrift nehmen
+		StringBuilder skip = new StringBuilder();
+		for (int cp = 0xE000; cp <= 0xF8FF; cp++) skip.append(String.format("\\u%04x", cp));
+		String json = "{\"providers\":[" +
+			"{\"type\":\"reference\",\"id\":\"minecraft:include/space\"}," +
+			"{\"type\":\"ttf\",\"file\":\"henriizz:henriizz_font.ttf\",\"size\":" + size + ",\"oversample\":4.0,\"shift\":[0.0,1.0],\"skip\":\"" + skip + "\"}," +
+			"{\"type\":\"reference\",\"id\":\"minecraft:default\"}]}";
+		Files.writeString(fontDir.resolve("custom.json"), json);
+		readyChecked = 0;
+	}
+
+	/** Alte Version des Packs (ersetzte die Minecraft-Schrift) beim Start auf die neue Art umschreiben. */
+	public static void migrate() {
+		try {
+			Config c = Config.get();
+			Path root = MinecraftClient.getInstance().getResourcePackDir().resolve(PACK_NAME);
+			Path old = root.resolve("assets/minecraft/font/default.json");
+			if (!Files.exists(old)) return;
+			Path ttf = root.resolve("assets/minecraft/font/henriizz_font.ttf");
+			Path tmp = Files.createTempFile("henriizz_font", ".ttf");
+			Files.copy(ttf, tmp, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			try (Stream<Path> st = Files.walk(root.resolve("assets/minecraft"))) {
+				st.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
+			}
+			write(root, tmp, c.gameFontSize > 0 ? c.gameFontSize : 9f);
+			Files.deleteIfExists(tmp);
+		} catch (Throwable ignored) {
+		}
+	}
+
+	/** Ist die eigene Schrift geladen (Pack aktiv)? Wird alle 2 Sekunden neu geprüft. */
+	private static boolean ready() {
+		long now = System.currentTimeMillis();
+		if (now - readyChecked > 2000) {
+			readyChecked = now;
+			try {
+				ready = Config.get().gameFont != null && !Config.get().gameFont.isEmpty()
+					&& MinecraftClient.getInstance().getResourceManager().getResource(net.minecraft.util.Identifier.of("henriizz", "font/custom.json")).isPresent();
+			} catch (Throwable t) {
+				ready = false;
+			}
+		}
+		return ready;
+	}
+
+	/** Besonderer Text (eigene Hex-Farbe, eigener Schatten, verschleiert): bleibt in der Original-Schrift, damit Effekte sichtbar bleiben. */
+	private static boolean special(net.minecraft.text.Style st) {
+		if (st == null) return false;
+		if (st.isObfuscated() || st.getShadowColor() != null) return true;
+		net.minecraft.text.TextColor col = st.getColor();
+		return col != null && col.getName().startsWith("#");
+	}
+
+	/** Vom TextRenderer aufgerufen: Standard-Schrift auf die eigene umleiten, außer bei besonderem Text. */
+	public static net.minecraft.text.StyleSpriteSource redirect(net.minecraft.text.StyleSpriteSource src, net.minecraft.text.Style st) {
+		if (!net.minecraft.text.StyleSpriteSource.DEFAULT.equals(src) || special(st) || !ready()) return src;
+		return CUSTOM;
+	}
+
 	/** Schreibt das Pack und lädt neu. f == null: zurück zur Minecraft-Schrift. */
 	public static String apply(F f, float size) {
 		MinecraftClient mc = MinecraftClient.getInstance();
@@ -117,16 +188,7 @@ public final class Fonts {
 					st.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
 				}
 			}
-			Path fontDir = root.resolve("assets/minecraft/font");
-			Files.createDirectories(fontDir);
-			Files.writeString(root.resolve("pack.mcmeta"),
-				"{\"pack\":{\"description\":\"Henriizz Schrift\",\"pack_format\":75,\"min_format\":34,\"max_format\":99}}");
-			Files.copy(f.file(), fontDir.resolve("henriizz_font.ttf"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-			String json = "{\"providers\":[" +
-				"{\"type\":\"reference\",\"id\":\"minecraft:include/space\"}," +
-				"{\"type\":\"ttf\",\"file\":\"minecraft:henriizz_font.ttf\",\"size\":" + size + ",\"oversample\":4.0,\"shift\":[0.0,1.0]}," +
-				"{\"type\":\"reference\",\"id\":\"minecraft:include/default\"}]}";
-			Files.writeString(fontDir.resolve("default.json"), json);
+			write(root, f.file(), size);
 			rpm.scanPacks();
 			rpm.enable(PACK_ID);
 			mc.options.refreshResourcePacks(rpm);

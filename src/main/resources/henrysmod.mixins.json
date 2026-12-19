@@ -16,6 +16,7 @@
 		"ChatHudMixin",
 		"PlayerListHudMixin",
 		"ClientPlayNetworkHandlerMixin",
-		"PlayerEntityRendererMixin"
+		"PlayerEntityRendererMixin",
+		"TextRendererMixin"
 	]
 }

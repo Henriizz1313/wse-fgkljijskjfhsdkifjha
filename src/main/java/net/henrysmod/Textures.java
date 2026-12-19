@@ -24,7 +24,19 @@ import java.util.stream.Stream;
 public final class Textures {
 	public record Cat(String name, String... paths) {}
 
-	public record Variant(String packId, String label) {}
+	public record Variant(String packId, String label, String tags) {
+		public Variant(String packId, String label) {
+			this(packId, label, "");
+		}
+
+		/** Passt die Variante zur Suche (Name oder Stichwörter, z.B. "winter")? */
+		public boolean matches(String q) {
+			if (q == null || q.isBlank()) return true;
+			String all = (label + " " + tags + " " + packId).toLowerCase(java.util.Locale.ROOT);
+			for (String w : q.toLowerCase(java.util.Locale.ROOT).trim().split("\\s+")) if (!all.contains(w)) return false;
+			return true;
+		}
+	}
 
 	/** Gruppen für die Liste links: Name und Kategorien in dieser Reihenfolge. */
 	public static final String[][] GROUPS = {
@@ -182,6 +194,10 @@ public final class Textures {
 			TexGen.Style s = TexGen.style(packId);
 			return s == null ? packId : s.name();
 		}
+		if (Art.is(packId)) {
+			Art.Design d = Art.design(packId);
+			return d == null ? packId : d.name();
+		}
 		String n = packId.startsWith("file/") ? packId.substring(5) : packId;
 		if (n.toLowerCase().endsWith(".zip")) n = n.substring(0, n.length() - 4);
 		return n;
@@ -208,7 +224,9 @@ public final class Textures {
 		}
 		if (Config.get().customs.contains(main) && Files.exists(customFile(main))) out.add(new Variant("custom", label("custom")));
 		// eingebaute Varianten (für jede Kategorie)
-		for (TexGen.Style s : TexGen.STYLES) out.add(new Variant(TexGen.PREFIX + s.id(), s.name()));
+		Art.Design[] arts = Art.of(c.name());
+		for (int i = 0; i < arts.length; i++) out.add(new Variant(Art.id(c.name(), i), arts[i].name(), "ersatz anders " + arts[i].tags()));
+		for (TexGen.Style s : TexGen.STYLES) out.add(new Variant(TexGen.PREFIX + s.id(), s.name(), TexGen.tags(s)));
 		return out;
 	}
 
@@ -221,6 +239,9 @@ public final class Textures {
 			if (packId.equals("custom")) {
 				Path f = customFile(path);
 				if (Files.exists(f)) img = ImageIO.read(f.toFile());
+			} else if (Art.is(packId)) {
+				BufferedImage r = Art.image(packId, path, image("vanilla", path));
+				if (r != null) img = r;
 			} else if (TexGen.is(packId)) {
 				TexGen.Style st = TexGen.style(packId);
 				BufferedImage base = image("vanilla", path);
@@ -300,6 +321,15 @@ public final class Textures {
 
 	private static void copy(String packId, String path, Path root) throws Exception {
 		Path out = root.resolve("assets/minecraft/textures/" + path + ".png");
+		if (Art.is(packId)) {
+			BufferedImage img = image(packId, path);
+			if (img == null) return;
+			Files.createDirectories(out.getParent());
+			ImageIO.write(img, "png", out.toFile());
+			String meta = Art.mcmeta(packId, path);
+			if (meta != null) Files.writeString(root.resolve("assets/minecraft/textures/" + path + ".png.mcmeta"), meta);
+			return;
+		}
 		if (TexGen.is(packId)) {
 			BufferedImage img = image(packId, path);
 			if (img == null) return;
@@ -364,6 +394,7 @@ public final class Textures {
 			String pack = cfg.mix.get(cat.name());
 			if (pack == null || pack.isEmpty()) continue;
 			for (String p : cat.paths()) copy(pack, p, root);
+			if (Art.is(pack)) for (String p : Art.extraPaths(cat.name())) copy(pack, p, root);
 		}
 		for (String p : cfg.customs) {
 			Path f = customFile(p);
