@@ -153,11 +153,13 @@ public final class Previews {
 			} else if (type == BLOCK) {
 				cube(r, cx, floor - unit * 0.9, unit * 1.25, ang, Math.toRadians(26), faces, 1f);
 			} else if (faces != null && faces[0] != null) {
-				double bob = Math.sin(ang) * unit * 0.1;
+				// Items drehen sich nicht (nur volle Blöcke), sie schweben nur leicht auf und ab
+				double bob = Math.sin(ang) * unit * 0.08;
 				double half = unit * 0.85, cy = floor - half - unit * 0.15 + bob;
-				double cs = Math.cos(ang);
-				double[][] p = {{cx - half * cs, cy - half}, {cx + half * cs, cy - half}, {cx + half * cs, cy + half}, {cx - half * cs, cy + half}};
-				r.quad(p, faces[0], cs < 0 ? 0.75f : 1f, 1f);
+				Mini3D.Face f0 = faces[0];
+				double hw = f0.h() > f0.w() ? half * f0.w() / f0.h() : half, hh = f0.w() > f0.h() ? half * f0.h() / f0.w() : half;
+				double[][] p = {{cx - hw, cy - hh}, {cx + hw, cy - hh}, {cx + hw, cy + hh}, {cx - hw, cy + hh}};
+				r.quad(p, f0, 1f, 1f);
 			}
 			int[] small = r.downsample();
 			System.arraycopy(small, 0, out, fr * w * h, w * h);

@@ -89,6 +89,13 @@ public class TexturesScreen extends BaseScreen {
 		} else if (cat.name().equals("End Crystal")) {
 			Mini3D.Face ob = Mini3D.Face.full(img(pack, "block/obsidian"));
 			Previews.draw(c, key, Previews.CRYSTAL, null, new Mini3D.Face[]{ob, ob, ob, ob, ob, ob}, img(pack, cat.paths()[0]), x, y, w, h);
+		} else if (cat.name().equals("Shield")) {
+			// Schild: Vorderseite aus der Entity-Textur ausschneiden (12 x 22 Pixel bei 64 x 64)
+			BufferedImage sh = img(pack, cat.paths()[0]);
+			if (sh != null) {
+				int k = Math.max(1, sh.getWidth() / 64);
+				Previews.draw(c, key, Previews.ITEM, new Mini3D.Face[]{new Mini3D.Face(sh, k, k, 12 * k, 22 * k)}, null, null, x, y, w, h);
+			}
 		} else if (isBlock(cat)) {
 			Previews.draw(c, key, Previews.BLOCK, blockFaces(cat, pack), null, null, x, y, w, h);
 		} else {
