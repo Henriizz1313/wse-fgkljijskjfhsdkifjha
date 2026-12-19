@@ -321,8 +321,12 @@ public class TexturesScreen extends BaseScreen {
 		List<String> names = new ArrayList<>();
 		for (SceneList.Scene sc : Backgrounds.ALL) names.add(sc.name());
 		names.addAll(Backgrounds.customs());
-		text(c, "Hintergrund wählen (" + names.size() + ")  ·  Eigenes Bild oder GIF einfach hier reinziehen", ox + 12, oy + 9, 0xFFFFFFFF);
+		text(c, "Hintergrund wählen (" + names.size() + ")  ·  Bild/GIF reinziehen", ox + 12, oy + 9, 0xFFFFFFFF);
 		btn(c, ox + ow - 26, oy + 5, 18, 18, "×", () -> bgOpen = false);
+		btn(c, ox + ow - 150, oy + 5, 118, 18, cfg.bgFit ? "Eigene: ganzes Bild" : "Eigene: füllen", () -> {
+			cfg.bgFit = !cfg.bgFit;
+			net.henrysmod.Config.save();
+		});
 		int tw = 100, th = 56, gap = 8;
 		int cols = Math.max(1, (ow - 20 + gap) / (tw + gap));
 		int rows = Math.max(1, (oh - 40) / (th + 14 + gap));

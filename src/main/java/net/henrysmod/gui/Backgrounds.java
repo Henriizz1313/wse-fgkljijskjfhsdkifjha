@@ -602,9 +602,10 @@ public final class Backgrounds {
 		float s = guiScale();
 		int rw = Math.max(16, Math.round(w * s)), rh = Math.max(16, Math.round(h * s));
 		boolean small = w < 220;
-		String key = name + (small ? "#thumb@" : "#big@") + rw + "x" + rh;
+		boolean fit = net.henrysmod.Config.get().bgFit;
+		String key = name + (small ? "#thumb@" : fit ? "#fit@" : "#big@") + rw + "x" + rh;
 		Path file = customDir().resolve(name.substring(CUSTOM.length()));
-		Anim a = anim(key, () -> load(file, rw, rh, small));
+		Anim a = anim(key, () -> load(file, rw, rh, small, fit && !small));
 		if (!small) {
 			if (a != null && !key.equals(bigAnimKey)) {
 				if (bigAnimKey != null && !bigAnimKey.startsWith(name + "#")) dropAnim(bigAnimKey);
@@ -672,7 +673,7 @@ public final class Backgrounds {
 	}
 
 	/** Bild/GIF laden, auf Bildschirmgröße zuschneiden (wie "cover") und in Texturen umwandeln. */
-	private static Frames load(Path file, int rw, int rh, boolean thumb) throws Exception {
+	private static Frames load(Path file, int rw, int rh, boolean thumb, boolean fit) throws Exception {
 		List<BufferedImage> frames = new ArrayList<>();
 		List<Integer> delays = new ArrayList<>();
 		if (file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".gif")) readGif(file, frames, delays, thumb);
@@ -693,13 +694,32 @@ public final class Backgrounds {
 		for (int i = 0; i < n; i += step) {
 			int sum = 0;
 			for (int k = i; k < Math.min(n, i + step); k++) sum += delays.get(k);
-			out.add(toNative(cover(frames.get(i), tw, th)));
+			out.add(toNative(fit ? fit(frames.get(i), tw, th) : cover(frames.get(i), tw, th)));
 			d.add(sum);
 			frames.set(i, null);
 		}
 		int[] da = new int[d.size()];
 		for (int i = 0; i < da.length; i++) da[i] = d.get(i);
 		return new Frames(out, da);
+	}
+
+	/** Ganzes Bild zeigen: dahinter dieselbe Szene stark unscharf und dunkler, damit keine schwarzen Balken entstehen. */
+	private static BufferedImage fit(BufferedImage src, int tw, int th) {
+		BufferedImage out = new BufferedImage(tw, th, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = out.createGraphics();
+		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+		// unscharfer Hintergrund: winzig verkleinern und wieder groß ziehen
+		BufferedImage tiny = cover(src, Math.max(4, tw / 24), Math.max(4, th / 24));
+		g.drawImage(tiny, 0, 0, tw, th, null);
+		g.setColor(new java.awt.Color(0, 0, 0, 110));
+		g.fillRect(0, 0, tw, th);
+		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+		g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+		double s = Math.min(tw / (double) src.getWidth(), th / (double) src.getHeight());
+		int dw = (int) Math.round(src.getWidth() * s), dh = (int) Math.round(src.getHeight() * s);
+		g.drawImage(src, (tw - dw) / 2, (th - dh) / 2, dw, dh, null);
+		g.dispose();
+		return out;
 	}
 
 	private static BufferedImage cover(BufferedImage src, int tw, int th) {

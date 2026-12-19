@@ -79,6 +79,8 @@ public class Config {
 	public int pickupTicks = 8;
 	/** Block Break Animation: 0 = Minecraft, sonst Bruchart aus BreakArt. */
 	public int bbStyle = 1;
+	/** Eigene Hintergrundbilder ganz zeigen (mit unscharfem Rand) statt zuschneiden. */
+	public boolean bgFit = true;
 	/** Eigene Aura sichtbar in F5 / in der Ich-Ansicht. */
 	public boolean cosAuraF5 = true, cosAuraFP = true;
 	/** Shockwave: Farbe (RGB) und Dicke. */

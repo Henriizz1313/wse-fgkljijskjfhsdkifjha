@@ -36,6 +36,10 @@ public class MenuBgScreen extends PickerScreen {
 		Ui.rrad(c, px, py, pw, ph, 10, 0x9A0A0A12);
 		header(c, "Custom Backgrounds");
 		text(c, "Hintergrund für Hauptmenü & Serverliste: " + label(cfg.menuBg), px + 16, py + 38, 0xFFFFFFFF);
+		toggle(c, px + pw - 290, py + 34, 134, 16, "Ganzes Bild", cfg.bgFit, () -> {
+			cfg.bgFit = !cfg.bgFit;
+			Config.save();
+		});
 		toggle(c, px + pw - 150, py + 34, 134, 16, "Unschärfe", cfg.menuBgBlur, () -> {
 			cfg.menuBgBlur = !cfg.menuBgBlur;
 			Config.save();
