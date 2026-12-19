@@ -17,6 +17,11 @@
 		"PlayerListHudMixin",
 		"ClientPlayNetworkHandlerMixin",
 		"PlayerEntityRendererMixin",
-		"TextRendererMixin"
+		"TextRendererMixin",
+		"ScreenBackgroundMixin",
+		"SkyRenderingMixin",
+		"ItemPickupParticleAccessor",
+		"ItemPickupParticleMixin",
+		"PickupInstanceMixin"
 	]
 }

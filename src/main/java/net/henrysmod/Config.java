@@ -62,6 +62,17 @@ public class Config {
 	public String trackerName = "";
 	public float uiScale = 1.0f;
 	public String stylesBg = "Regenwald bei Nacht";
+	// Custom Backgrounds (Hauptmenü & Serverliste): "" = normales Minecraft-Panorama
+	public String menuBg = "";
+	public boolean menuBgBlur = false;
+	// Custom Skies: "" = normaler Himmel
+	public String sky = "";
+	public boolean skySunMoon = true;
+	public boolean skyDayNight = true;
+	public boolean skySpin = false;
+	// Item Pickup Animation: 0 = Standard
+	public int pickupAnim = 0;
+	public int pickupTicks = 8;
 	public int theme = 0;
 
 	public Set<String> lockedItems = new LinkedHashSet<>();

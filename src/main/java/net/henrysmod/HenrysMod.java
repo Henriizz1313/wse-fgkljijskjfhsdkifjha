@@ -169,6 +169,13 @@ public class HenrysMod implements ClientModInitializer {
 		});
 
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+			// Custom Backgrounds: Knopf im Hauptmenü, um den Hintergrund direkt dort zu wechseln
+			if (screen instanceof net.minecraft.client.gui.screen.TitleScreen && Config.on("menubg")) {
+				net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).add(
+					net.minecraft.client.gui.widget.ButtonWidget.builder(Text.literal("Hintergrund"),
+							b -> client.setScreen(License.ok() ? new net.henrysmod.gui.MenuBgScreen(screen) : new net.henrysmod.gui.ActivationScreen(null)))
+						.dimensions(4, 4, 80, 20).build());
+			}
 			if (!isModScreen(screen)) {
 				// Klicks auf Giveaway-Fenster und INVSEE+-Fenster
 				ScreenMouseEvents.allowMouseClick(screen).register((scr, ev) -> {

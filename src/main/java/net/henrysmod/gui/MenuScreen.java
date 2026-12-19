@@ -32,7 +32,10 @@ public class MenuScreen extends BaseScreen {
 		new Mod("invseeplus", "INVSEE+", "Info-Fenster", Items.SPYGLASS, 0, () -> new ItemPickerScreen(null, ItemPickerScreen.Mode.INVSEE)),
 		new Mod("textures", "HENRIIZZ", "Styles", Items.GRASS_BLOCK, 0, () -> new TexturesScreen(null)),
 		new Mod("cosmetics", "Cosmetics", null, Items.ELYTRA, 0, () -> new CosmeticsScreen(null)),
-		new Mod("font", "Schriftart", null, Items.WRITABLE_BOOK, 0, () -> new GameFontScreen(null))
+		new Mod("font", "Schriftart", null, Items.WRITABLE_BOOK, 0, () -> new GameFontScreen(null)),
+		new Mod("menubg", "Custom", "Backgrounds", Items.ITEM_FRAME, 0, () -> new MenuBgScreen(null)),
+		new Mod("sky", "Custom", "Skies", Items.SUNFLOWER, 0, () -> new SkyScreen(null)),
+		new Mod("pickup", "Item Pickup", "Animation", Items.HOPPER, 0, () -> new PickupScreen(null))
 	);
 	private int rowOffset;
 	private static final int COLS = 4, VIS_ROWS = 2;
