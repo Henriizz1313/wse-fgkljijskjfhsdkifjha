@@ -95,6 +95,8 @@ public abstract class BaseScreen extends Screen {
 		c.getMatrices().scale(s, s);
 		int top = Ui.alpha(Ui.lerp(th.bg(), th.accent(), 0.08f), glass ? 0x14 : 0xF2);
 		int bottom = Ui.alpha(Ui.lerp(th.bg(), 0xFF000000, 0.35f), glass ? 0x30 : 0xF4);
+		// Design-Effekt über den ganzen Bildschirm (hinter dem Menü)
+		if (cfg.themeFx) ThemeFx.draw(c, 0, 0, vw, vh, th, 1f, false, glass ? 0.8f : 1f);
 		// weicher Schatten
 		if (!glass) {
 			Ui.rrad(c, px - 7, py - 4, pw + 14, ph + 14, 16, 0x18000000);
@@ -109,6 +111,8 @@ public abstract class BaseScreen extends Screen {
 		c.fill(px + 16, py + 31, px + pw - 16, py + 32, Ui.alpha(th.accent(), 0x40));
 		if (!glass) Ui.decorate(c, px, py, pw, ph, th, false);
 		draw(c, delta);
+		// vordere Ebene: ein paar größere Teilchen fliegen über alles drüber
+		if (cfg.themeFx) ThemeFx.draw(c, 0, 0, vw, vh, th, 1f, true, 0.9f);
 		for (int i = rects.size() - 1; i >= 0; i--) {
 			int[] r = rects.get(i);
 			if (mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3]) {

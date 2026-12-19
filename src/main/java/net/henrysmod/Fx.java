@@ -170,6 +170,20 @@ public final class Fx {
 	}
 
 	/** Linie mit Dicke (für Funken und Ringe). */
+	/** Glatte Linie als gedrehtes Rechteck, mittig auf der Strecke (für saubere Ringe). */
+	private static void smooth(DrawContext c, double x0, double y0, double x1, double y1, float th, int col) {
+		double dx = x1 - x0, dy = y1 - y0, len = Math.sqrt(dx * dx + dy * dy);
+		if (len < 0.2 || len > 400 || (col >>> 24) == 0) return;
+		var m = c.getMatrices();
+		m.pushMatrix();
+		m.translate((float) x0, (float) y0);
+		m.rotate((float) Math.atan2(dy, dx));
+		m.translate(0f, -th / 2f);
+		m.scale((float) (len + 0.6) / 16f, th / 16f);
+		c.fill(0, 0, 16, 16, col);
+		m.popMatrix();
+	}
+
 	private static void line(DrawContext c, double x0, double y0, double x1, double y1, int t, int col) {
 		line(c, x0, y0, x1, y1, t, col, 8);
 	}
@@ -212,19 +226,21 @@ public final class Fx {
 
 		for (Ring r : RINGS) {
 			float t = Math.min(1f, (r.age + partial) / r.life);
-			double rad = r.maxR * (1 - Math.pow(1 - t, 3));
-			float a = (float) Math.pow(1 - t, 1.4) * fxa;
-			int seg = 40;
+			double rad = r.maxR * (1 - Math.pow(1 - t, 2.2));
+			float a = (float) Math.min(1, t * 6) * (float) Math.pow(1 - t, 1.2) * fxa;
+			int seg = 72;
 			double[] prev = null;
 			for (int i = 0; i <= seg; i++) {
 				double ang = Math.PI * 2 * i / seg;
 				double[] q = project(r.x + Math.cos(ang) * rad, r.y, r.z + Math.sin(ang) * rad, w, h);
 				if (q != null && prev != null && budget > 0) {
-					budget -= 3;
-					int mxp = (int) ((q[0] + prev[0]) / 2), myp = (int) ((q[1] + prev[1]) / 2);
-					net.henrysmod.gui.Ui.glowDot(c, mxp, myp, Math.round(r.thick * 7), argb(r.color, a * 0.35f));
-					net.henrysmod.gui.Ui.dot(c, (int) q[0], (int) q[1], Math.max(2, Math.round(r.thick * 1.8f)), argb(r.color, a));
-					net.henrysmod.gui.Ui.dot(c, mxp, myp, Math.max(2, Math.round(r.thick * 1.8f)), argb(r.color, a));
+					budget -= 2;
+					// Breite passt sich der Entfernung an, damit der Ring wie flach auf dem Boden liegt
+					float px = (float) (r.thick * 0.09 / (q[2] * CAM[11]) * h);
+					float core = Math.max(0.8f, Math.min(4f, px));
+					smooth(c, prev[0], prev[1], q[0], q[1], core * 3.2f, argb(r.color, a * 0.16f));
+					smooth(c, prev[0], prev[1], q[0], q[1], core * 1.8f, argb(r.color, a * 0.35f));
+					smooth(c, prev[0], prev[1], q[0], q[1], core, argb(0xFFFFFFFF, a * 0.9f));
 				}
 				prev = q;
 			}
@@ -574,9 +590,10 @@ public final class Fx {
 
 	/** Schallwelle: zwei glatte, weiße Ringe, die über den Boden laufen. */
 	private static void shockEffect(Ctx c) {
-		ring(c.x, c.y + 0.05, c.z, 4.6, 14, 0xFFFFFFFF, 2f);
-		c.later(3, () -> ring(c.x, c.y + 0.05, c.z, 3.2, 12, 0xCCFFFFFF, 1.5f));
-		c.later(6, () -> ring(c.x, c.y + 0.05, c.z, 2.0, 10, 0x99FFFFFF, 1f));
+		// wie Schallwellen auf dem Boden: ein großer und ein kleiner Ring gleichzeitig, dann noch einer nach
+		ring(c.x, c.y + 0.05, c.z, 3.6, 22, 0xFFE8F0FF, 1.6f);
+		ring(c.x, c.y + 0.05, c.z, 1.6, 22, 0xFFE8F0FF, 1.3f);
+		c.later(5, () -> ring(c.x, c.y + 0.05, c.z, 2.6, 20, 0xFFDDE8FF, 1.2f));
 	}
 
 	/** Echter Minecraft-Blitz (nur Optik, kein Schaden, Ton stumm). */

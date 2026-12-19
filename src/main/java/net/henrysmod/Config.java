@@ -33,6 +33,8 @@ public class Config {
 	public boolean cosHeadSpin = true;
 	public String cosEyes = "";
 	public boolean cosSwordSide = false;
+	/** Design-Effekte (Sakura, Schnee ...) über den ganzen Bildschirm. */
+	public boolean themeFx = true;
 	public int cosAuraColor = 0, cosPetColor = 0;
 	public float cosAuraSize = 1f, cosPetSize = 1f, cosOvSpeed = 1f, cosOvStrength = 1f;
 	public String licenseKey = "";

@@ -150,54 +150,11 @@ public final class Ui {
 	public static void decorate(DrawContext c, int x, int y, int w, int h, Themes.Theme th, boolean mini) {
 		long t = Util.getMeasuringTimeMs();
 		String fx = th.fx();
-		if (!fx.isEmpty()) {
-			int n = mini ? 16 : 56;
-			for (int i = 0; i < n; i++) {
-				float fx0 = hash(i * 31 + 7);
-				double sp = 0.00003 + hash(i * 17 + 3) * 0.00005;
-				double ph = (t * sp + hash(i * 5 + 11)) % 1.0;
-				int px, py, size = (i % 4 == 0) ? 2 : 1;
-				int col = 0xDDFFFFFF;
-				switch (fx) {
-					case "snow" -> {
-						py = y + (int) (ph * h);
-						px = x + 2 + (int) (fx0 * (w - 4) + Math.sin(t / 800.0 + i) * 3);
-					}
-					case "embers" -> {
-						py = y + h - (int) (ph * h);
-						px = x + 2 + (int) (fx0 * (w - 4) + Math.sin(t / 500.0 + i) * 4);
-						col = alpha(i % 2 == 0 ? th.accent() : th.accent2(), (int) (255 * (1 - ph)));
-					}
-					case "bubbles" -> {
-						py = y + h - (int) (ph * h);
-						px = x + 2 + (int) (fx0 * (w - 4) + Math.sin(t / 700.0 + i) * 3);
-						col = alpha(th.accent2(), 0xAA);
-						size = 3;
-					}
-					case "end" -> {
-						py = y + (int) (hash(i * 3 + 1) * h + Math.sin(t / 900.0 + i) * 5);
-						px = x + (int) (fx0 * w + Math.cos(t / 1100.0 + i) * 5);
-						col = alpha(i % 2 == 0 ? th.accent() : th.accent2(), (int) (120 + 120 * Math.sin(t / 600.0 + i)));
-					}
-					default -> { // stars
-						py = y + 2 + (int) (hash(i * 3 + 1) * (h - 4));
-						px = x + 2 + (int) (fx0 * (w - 4));
-						col = alpha(i % 5 == 0 ? th.accent2() : 0xFFFFFF, (int) (130 + 125 * Math.sin(t / 500.0 + i * 1.7)));
-					}
-				}
-				px = Math.max(x, Math.min(x + w - size, px));
-				py = Math.max(y, Math.min(y + h - size, py));
-				if (fx.equals("bubbles")) {
-					outline(c, px, py, size, size, col);
-				} else glowDot(c, px, py, size * 3 + 1, col);
-			}
-			if (fx.equals("stars")) {
-				rr(c, x + w / 5, y + h / 3, w / 2, h / 4, alpha(th.accent(), 0x14));
-				rr(c, x + w / 2, y + h / 2, w / 3, h / 4, alpha(th.accent2(), 0x14));
-			}
-			if (fx.equals("embers")) {
-				for (int k = 0; k < 6; k++) c.fill(x + 2, y + h - 2 - k * 2, x + w - 2, y + h - k * 2, alpha(th.accent(), 0x12 + 0x0E * (6 - k)));
-			}
+		// Teilchen: im großen Menü übernimmt das der Vollbild-Effekt (BaseScreen), sonst hier im Rechteck
+		if (mini || !Config.get().themeFx) {
+			c.enableScissor(x, y, x + w, y + h);
+			ThemeFx.draw(c, x, y, w, h, th, mini ? 0.6f : 1f, false, 1f);
+			c.disableScissor();
 		}
 		if (fx.equals("snow")) {
 			for (int bx = 0; bx < w; bx += 4) {
