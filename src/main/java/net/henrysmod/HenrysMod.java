@@ -92,6 +92,7 @@ public class HenrysMod implements ClientModInitializer {
 			killCheck();
 			Giveaway.tick();
 			Fx.tick();
+			BlockBreak.tick(mc);
 			hitFallback(mc);
 			Config cfg = Config.get();
 			if (Config.on("cosmetics") && !cfg.cosAura.isEmpty() && mc.player != null && mc.player.age % 2 == 0)

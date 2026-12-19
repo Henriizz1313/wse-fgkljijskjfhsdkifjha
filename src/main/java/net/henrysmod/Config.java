@@ -77,6 +77,11 @@ public class Config {
 	// Item Pickup Animation: 0 = Standard
 	public int pickupAnim = 0;
 	public int pickupTicks = 8;
+	/** Block Break Animation: 0 = Minecraft, sonst Bruchart aus BreakArt. */
+	public int bbStyle = 1;
+	/** Shockwave: Farbe (RGB) und Dicke. */
+	public int shockColor = 0xFFFFFF;
+	public float shockThick = 1f;
 	public int theme = 0;
 
 	public Set<String> lockedItems = new LinkedHashSet<>();

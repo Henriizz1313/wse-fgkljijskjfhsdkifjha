@@ -1,5 +1,6 @@
 package net.henrysmod.gui;
 
+import net.henrysmod.Config;
 import net.henrysmod.Fx;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -10,7 +11,7 @@ public class EffectsScreen extends BaseScreen {
 
 	public EffectsScreen(Screen parent) {
 		super("Effects", parent);
-		ph = 322;
+		ph = 372;
 	}
 
 	private int get(int row) {
@@ -43,7 +44,22 @@ public class EffectsScreen extends BaseScreen {
 			v -> cfg.fxAlpha = v, Screens::pctF);
 		slider(c, "fxd", px + 240, py + 262, 200, "Effekt-Menge (weniger = mehr FPS)", 0.2f, 1.0f, cfg.fxDensity,
 			v -> cfg.fxDensity = v, Screens::pctF);
-		text(c, "Shockwave und Blitzschlag findest du in der Effekt-Auswahl (◀ ▶).", px + 20, py + 296, 0xFF777788);
+		// Shockwave: Farbe und Dicke
+		text(c, "Shockwave-Farbe", px + 20, py + 294, 0xFFFFFFFF);
+		int[] pal = {0xFFFFFF, 0xFF3B3B, 0xFF8A1A, 0xFFD21A, 0x7CFF4A, 0x1AD6C8, 0x3DB7FF, 0x2F5BFF, 0x9B4DFF, 0xFF3DD2, 0xFF8AB8, 0x111111};
+		for (int i = 0; i < pal.length; i++) {
+			int sx = px + 20 + i * 17, sy = py + 306;
+			final int pc = pal[i];
+			Ui.rrad(c, sx - 1, sy - 1, 16, 16, 4, cfg.shockColor == pc ? 0xFFFFFFFF : 0x40FFFFFF);
+			Ui.rrad(c, sx, sy, 14, 14, 3, 0xFF000000 | pc);
+			add(sx, sy, 14, 14, () -> {
+				cfg.shockColor = pc;
+				Config.save();
+			});
+		}
+		slider(c, "shockT", px + 240, py + 296, 200, "Shockwave-Dicke", 0.3f, 3f, cfg.shockThick,
+			v -> cfg.shockThick = v, Screens::pctF);
+		text(c, "Shockwave und Blitzschlag findest du in der Effekt-Auswahl (◀ ▶).", px + 20, py + 342, 0xFF777788);
 		// Vorschau-Box mit deinem Skin
 		Ui.rr(c, bx, by, bw, bh, 0xCC10101A);
 		text(c, "Vorschau", bx + 6, by + 4, 0xFF8888A0);

@@ -29,7 +29,7 @@ public class TexturesScreen extends BaseScreen {
 	private static final int CW = 62, CH = 74, GAP = 6, SIDE = 156, ROW = 18;
 
 	public TexturesScreen(Screen parent) {
-		super("HENRIIZZ Styles", parent);
+		super("Styles", parent);
 		pw = 600;
 		ph = 352;
 		glass = true;
@@ -171,8 +171,7 @@ public class TexturesScreen extends BaseScreen {
 		c.getMatrices().pushMatrix();
 		c.getMatrices().translate(px + 74, py + 10);
 		c.getMatrices().scale(1.5f, 1.5f);
-		c.drawTextWithShadow(textRenderer, "HENRIIZZ", 0, 0, acc);
-		c.drawTextWithShadow(textRenderer, " Styles", textRenderer.getWidth("HENRIIZZ"), 0, 0xFFFFFFFF);
+		c.drawTextWithShadow(textRenderer, "Styles", 0, 0, acc);
 		c.getMatrices().popMatrix();
 		String bgName = Backgrounds.label(cfg.stylesBg);
 		btn(c, px + pw - 330, py + 8, 132, 18, "Hintergrund: " + (bgName.length() > 12 ? bgName.substring(0, 11) + "…" : bgName), () -> {

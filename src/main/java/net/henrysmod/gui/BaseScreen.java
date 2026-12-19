@@ -93,21 +93,32 @@ public abstract class BaseScreen extends Screen {
 		Themes.Theme th = Themes.get(cfg.theme);
 		c.getMatrices().pushMatrix();
 		c.getMatrices().scale(s, s);
-		int top = Ui.alpha(Ui.lerp(th.bg(), th.accent(), 0.08f), glass ? 0x14 : 0xF2);
-		int bottom = Ui.alpha(Ui.lerp(th.bg(), 0xFF000000, 0.35f), glass ? 0x30 : 0xF4);
-		// Design-Effekt über den ganzen Bildschirm (hinter dem Menü)
+		// Glas-Look: halb durchsichtig, Milchglas-Verlauf, heller Rand und Glanz oben
+		int top = Ui.alpha(Ui.lerp(th.bg(), th.accent(), 0.10f), glass ? 0x14 : 0xC8);
+		int bottom = Ui.alpha(Ui.lerp(th.bg(), 0xFF000000, 0.30f), glass ? 0x30 : 0xDC);
+		// Design-Effekt über den ganzen Bildschirm (hinter dem Menü, scheint durchs Glas)
 		if (cfg.themeFx) ThemeFx.draw(c, 0, 0, vw, vh, th, 1f, false, glass ? 0.8f : 1f);
 		// weicher Schatten
 		if (!glass) {
-			Ui.rrad(c, px - 7, py - 4, pw + 14, ph + 14, 16, 0x18000000);
-			Ui.rrad(c, px - 4, py - 2, pw + 8, ph + 9, 14, 0x26000000);
+			Ui.rrad(c, px - 8, py - 4, pw + 16, ph + 16, 18, 0x14000000);
+			Ui.rrad(c, px - 4, py - 2, pw + 8, ph + 9, 14, 0x22000000);
 		}
-		// Rand mit Akzent, dann Verlauf
-		Ui.rrad(c, px - 1, py - 1, pw + 2, ph + 2, 11, Ui.alpha(th.accent(), glass ? 0x50 : 0x90));
-		Ui.rrad(c, px, py, pw, ph, 10, top);
+		// Rand: Akzent außen, feiner heller Glasrand innen
+		Ui.rrad(c, px - 1, py - 1, pw + 2, ph + 2, 12, Ui.alpha(th.accent(), glass ? 0x50 : 0x70));
+		Ui.rrad(c, px, py, pw, ph, 11, Ui.alpha(0xFFFFFFFF, glass ? 0x10 : 0x26));
+		Ui.rrad(c, px + 1, py + 1, pw - 2, ph - 2, 10, top);
 		c.fillGradient(px + 4, py + 4, px + pw - 4, py + ph - 4, top, bottom);
+		if (!glass) {
+			// Milchglas-Glanz: heller Schimmer oben, sanft auslaufend
+			c.fillGradient(px + 6, py + 2, px + pw - 6, py + Math.min(70, ph / 3), 0x1CFFFFFF, 0x00FFFFFF);
+			// schräger Lichtstreifen
+			for (int k = 0; k < 18; k++) {
+				int x0 = px + pw / 5 + k * 3;
+				c.fillGradient(x0, py + 3, x0 + 2, py + ph / 2, Ui.alpha(0xFFFFFF, 0x07), 0);
+			}
+		}
 		// Glanzlinie oben und Trennlinie unter dem Titel
-		c.fill(px + 12, py + 1, px + pw - 12, py + 2, 0x22FFFFFF);
+		c.fill(px + 12, py + 1, px + pw - 12, py + 2, 0x40FFFFFF);
 		c.fill(px + 16, py + 31, px + pw - 16, py + 32, Ui.alpha(th.accent(), 0x40));
 		if (!glass) Ui.decorate(c, px, py, pw, ph, th, false);
 		draw(c, delta);

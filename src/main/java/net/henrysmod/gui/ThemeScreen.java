@@ -22,13 +22,18 @@ public class ThemeScreen extends BaseScreen {
 			int x = x0 + (i % 3) * (cw + gap);
 			int y = y0 + (i / 3) * (ch + gap);
 			boolean sel = cfg.theme == i;
-			if (sel) Ui.rr(c, x - 2, y - 2, cw + 4, ch + 4, th.accent());
-			Ui.rr(c, x, y, cw, ch, 0xFF000000 | (th.bg() & 0xFFFFFF));
+			boolean hv = hit(x, y, cw, ch);
+			Ui.rrad(c, x - 2, y - 2, cw + 4, ch + 4, 10, sel ? th.accent() : hv ? Ui.alpha(th.accent(), 0x90) : 0x30FFFFFF);
+			Ui.rrad(c, x, y, cw, ch, 8, 0xFF000000 | (th.bg() & 0xFFFFFF));
+			c.fillGradient(x + 2, y + 2, x + cw - 2, y + ch - 2, Ui.alpha(th.accent(), 0x30), Ui.alpha(th.accent2(), 0x10));
 			Ui.decorate(c, x, y, cw, ch, th, true);
+			// Glas-Glanz
+			c.fillGradient(x + 3, y + 2, x + cw - 3, y + ch / 2, 0x22FFFFFF, 0x00FFFFFF);
+			c.fill(x + 8, y + 1, x + cw - 8, y + 2, 0x50FFFFFF);
 			// Mini-Vorschau: Titel und zwei Kacheln
 			c.drawCenteredTextWithShadow(textRenderer, "Henriizz Mod", x + cw / 2, y + 10, th.accent());
-			Ui.rr(c, x + 14, y + 22, 50, 12, Ui.alpha(0xFFFFFF, 0x1C));
-			Ui.rr(c, x + cw - 64, y + 22, 50, 12, Ui.alpha(th.accent(), 0x55));
+			Ui.rrad(c, x + 14, y + 22, 50, 12, 5, 0x30FFFFFF);
+			Ui.rrad(c, x + cw - 64, y + 22, 50, 12, 5, Ui.alpha(th.accent(), 0x70));
 			c.drawCenteredTextWithShadow(textRenderer, th.name() + (sel ? " ✔" : ""), x + cw / 2, y + ch - 12, 0xFFFFFFFF);
 			final int idx = i;
 			add(x, y, cw, ch, () -> {

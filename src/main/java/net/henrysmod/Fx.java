@@ -179,7 +179,7 @@ public final class Fx {
 		m.translate((float) x0, (float) y0);
 		m.rotate((float) Math.atan2(dy, dx));
 		m.translate(0f, -th / 2f);
-		m.scale((float) (len + 0.6) / 16f, th / 16f);
+		m.scale((float) (len + 0.25) / 16f, th / 16f);
 		c.fill(0, 0, 16, 16, col);
 		m.popMatrix();
 	}
@@ -228,19 +228,16 @@ public final class Fx {
 			float t = Math.min(1f, (r.age + partial) / r.life);
 			double rad = r.maxR * (1 - Math.pow(1 - t, 2.2));
 			float a = (float) Math.min(1, t * 6) * (float) Math.pow(1 - t, 1.2) * fxa;
-			int seg = 72;
+			int seg = 128;
 			double[] prev = null;
 			for (int i = 0; i <= seg; i++) {
 				double ang = Math.PI * 2 * i / seg;
 				double[] q = project(r.x + Math.cos(ang) * rad, r.y, r.z + Math.sin(ang) * rad, w, h);
 				if (q != null && prev != null && budget > 0) {
-					budget -= 2;
-					// Breite passt sich der Entfernung an, damit der Ring wie flach auf dem Boden liegt
-					float px = (float) (r.thick * 0.09 / (q[2] * CAM[11]) * h);
-					float core = Math.max(0.8f, Math.min(4f, px));
-					smooth(c, prev[0], prev[1], q[0], q[1], core * 3.2f, argb(r.color, a * 0.16f));
-					smooth(c, prev[0], prev[1], q[0], q[1], core * 1.8f, argb(r.color, a * 0.35f));
-					smooth(c, prev[0], prev[1], q[0], q[1], core, argb(0xFFFFFFFF, a * 0.9f));
+					budget -= 1;
+					// ein einziger sauberer Strich; Breite passt sich der Entfernung an (liegt flach auf dem Boden)
+					float px = (float) (r.thick * 0.07 / (q[2] * CAM[11]) * h);
+					smooth(c, prev[0], prev[1], q[0], q[1], Math.max(0.9f, Math.min(6f, px)), argb(r.color, a));
 				}
 				prev = q;
 			}
@@ -591,9 +588,12 @@ public final class Fx {
 	/** Schallwelle: zwei glatte, weiße Ringe, die über den Boden laufen. */
 	private static void shockEffect(Ctx c) {
 		// wie Schallwellen auf dem Boden: ein großer und ein kleiner Ring gleichzeitig, dann noch einer nach
-		ring(c.x, c.y + 0.05, c.z, 3.6, 22, 0xFFE8F0FF, 1.6f);
-		ring(c.x, c.y + 0.05, c.z, 1.6, 22, 0xFFE8F0FF, 1.3f);
-		c.later(5, () -> ring(c.x, c.y + 0.05, c.z, 2.6, 20, 0xFFDDE8FF, 1.2f));
+		Config cf = Config.get();
+		int col = 0xFF000000 | cf.shockColor;
+		float th = Math.max(0.3f, Math.min(4f, cf.shockThick));
+		ring(c.x, c.y + 0.05, c.z, 3.6, 22, col, 1.4f * th);
+		ring(c.x, c.y + 0.05, c.z, 1.6, 22, col, 1.2f * th);
+		c.later(5, () -> ring(c.x, c.y + 0.05, c.z, 2.6, 20, col, 1.1f * th));
 	}
 
 	/** Echter Minecraft-Blitz (nur Optik, kein Schaden, Ton stumm). */
@@ -722,7 +722,18 @@ public final class Fx {
 	public static final List<PP> PREVIEW = new ArrayList<>();
 	private static long lastStep;
 
+	/** Vorschau-Ringe der Shockwave: {x, y, maxR, start(ms), dauer(ms), dicke}. */
+	private static final List<float[]> PRINGS = new ArrayList<>();
+
 	public static void spawnPreview(Def d, float cx, float feetY, float h, float mult) {
+		if (d.name().equals("Shockwave")) {
+			float th = Math.max(0.3f, Math.min(4f, Config.get().shockThick));
+			long now = Util.getMeasuringTimeMs();
+			PRINGS.add(new float[]{cx, feetY, 70, now, 1100, 1.6f * th});
+			PRINGS.add(new float[]{cx, feetY, 32, now, 1100, 1.4f * th});
+			PRINGS.add(new float[]{cx, feetY, 52, now + 250, 1000, 1.3f * th});
+			return;
+		}
 		pLayer(d.shape(), Math.max(12, Math.round(40 * mult)), cx, feetY, h, d.c1());
 		pLayer(d.shape(), Math.max(8, Math.round(24 * mult)), cx, feetY, h, d.c2());
 	}
@@ -783,6 +794,21 @@ public final class Fx {
 				p.vx *= 0.95f;
 				p.vy *= 0.95f;
 				if (++p.life >= p.max) it.remove();
+			}
+		}
+		int scol = Config.get().shockColor & 0xFFFFFF;
+		PRINGS.removeIf(r -> now > (long) r[3] + (long) r[4]);
+		for (float[] r : PRINGS) {
+			if (now < (long) r[3]) continue;
+			float t = Math.min(1f, (now - r[3]) / r[4]);
+			double rad = r[2] * (1 - Math.pow(1 - t, 2.2));
+			float a = (float) Math.min(1, t * 6) * (float) Math.pow(1 - t, 1.2);
+			double[] prev = null;
+			for (int i = 0; i <= 96; i++) {
+				double ang = Math.PI * 2 * i / 96;
+				double[] q = {r[0] + Math.cos(ang) * rad, r[1] + Math.sin(ang) * rad * 0.3};
+				if (prev != null) smooth(c, prev[0], prev[1], q[0], q[1], r[5], argb(0xFF000000 | scol, a));
+				prev = q;
 			}
 		}
 		for (PP p : PREVIEW) {
