@@ -1,420 +1,430 @@
 package net.henrysmod.gui;
 
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.texture.NativeImage;
+import net.minecraft.client.texture.NativeImageBackedTexture;
+import net.minecraft.util.Identifier;
 
-/** 50 animierte Hintergründe für HENRIIZZ Styles (Regen, Schnee, Sterne, Polarlicht, ...), nur aus Rechtecken gezeichnet. */
+import javax.imageio.ImageIO;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.GradientPaint;
+import java.awt.Graphics2D;
+import java.awt.RadialGradientPaint;
+import java.awt.RenderingHints;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Line2D;
+import java.awt.geom.Point2D;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Random;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Hintergründe für HENRIIZZ Styles: gemalte Szenen in echter Bildschirmauflösung (nicht pixelig) und darüber
+ * weiche Animationen aus Texturen (Regen, Schnee, Glühwürmchen, Blasen, Glut, Nebel, Blitze ...).
+ */
 public final class Backgrounds {
-	public record Bg(String name, int type, int top, int bottom, int a, int b, boolean extra) {}
+	public static final SceneList.Scene[] ALL = SceneList.ALL;
 
-	static final int RAIN = 0, SNOW = 1, STARS = 2, AURORA = 3, BUBBLES = 4, FIREFLIES = 5, MATRIX = 6, PETALS = 7,
-		EMBERS = 8, STORM = 9, WAVES = 10, CLOUDS = 11, SYNTH = 12, CONFETTI = 13, LEAVES = 14, LAVA = 15, RAINBOW = 16, PLAIN = 17;
+	private record Tex(Identifier id, int w, int h) {}
 
-	public static final Bg[] ALL = {
-		new Bg("Dunkel (Standard)", PLAIN, 0xFF14141C, 0xFF07070B, 0, 0, false),
-		new Bg("Regennacht", RAIN, 0xFF0C1424, 0xFF04070E, 0xFF8AB0E0, 0xFF2A3A5A, false),
-		new Bg("Regen in der Stadt", RAIN, 0xFF101828, 0xFF05080F, 0xFF9AB8E8, 0xFFFFD27A, true),
-		new Bg("Grüner Regen", RAIN, 0xFF0C1E14, 0xFF030A06, 0xFF8AE0A8, 0xFF1E4A2A, false),
-		new Bg("Lila Regen", RAIN, 0xFF1C1030, 0xFF08040E, 0xFFC8A0FF, 0xFF3A2060, false),
-		new Bg("Gewitter", STORM, 0xFF141826, 0xFF05060A, 0xFFA8B8D8, 0xFFFFFFFF, false),
-		new Bg("Sturm über dem Meer", STORM, 0xFF0A1A2A, 0xFF020810, 0xFF9AC8E8, 0xFFE0F0FF, true),
-		new Bg("Schneefall", SNOW, 0xFF1A2A44, 0xFF0A1220, 0xFFFFFFFF, 0xFFD8E8FF, false),
-		new Bg("Schneesturm", SNOW, 0xFF3A4A60, 0xFF1A2230, 0xFFFFFFFF, 0xFFE8F0FF, false),
-		new Bg("Winterwald", SNOW, 0xFF16263C, 0xFF0A1220, 0xFFFFFFFF, 0xFF0E2A1E, true),
-		new Bg("Weihnachtsnacht", SNOW, 0xFF1A0E24, 0xFF070410, 0xFFFFFFFF, 0xFFFF3048, true),
-		new Bg("Eisblau", SNOW, 0xFF2A5A80, 0xFF0E2238, 0xFFE8F8FF, 0xFFA8E0FF, false),
-		new Bg("Sternenhimmel", STARS, 0xFF0A0E24, 0xFF020308, 0xFFFFFFFF, 0xFFFFF2A8, false),
-		new Bg("Galaxie", STARS, 0xFF1E0A3A, 0xFF05020E, 0xFFFFC8F8, 0xFF8A4AFF, true),
-		new Bg("Sternschnuppen", STARS, 0xFF0E1430, 0xFF03040A, 0xFFFFFFFF, 0xFF8AD8FF, true),
-		new Bg("Mitternacht", STARS, 0xFF05081A, 0xFF000000, 0xFFB8C8FF, 0xFF4A5AA8, false),
-		new Bg("Polarlicht Grün", AURORA, 0xFF06101E, 0xFF020408, 0xFF3AFF8A, 0xFF1AD6FF, false),
-		new Bg("Polarlicht Lila", AURORA, 0xFF0E0820, 0xFF030208, 0xFFC04DFF, 0xFFFF6AD5, false),
-		new Bg("Polarlicht Winter", AURORA, 0xFF0A1428, 0xFF040810, 0xFF6AFFC8, 0xFFFFFFFF, true),
-		new Bg("Unterwasser", BUBBLES, 0xFF0A4A7A, 0xFF02142A, 0xFFB8ECFF, 0xFF1A6AA8, false),
-		new Bg("Seifenblasen Pink", BUBBLES, 0xFF5A1A4A, 0xFF1A0614, 0xFFFFC8F0, 0xFFFF6AD0, false),
-		new Bg("Aquarium", BUBBLES, 0xFF0A5A5A, 0xFF021818, 0xFFC8FFF4, 0xFF2AC8A8, true),
-		new Bg("Glühwürmchen", FIREFLIES, 0xFF0A1A12, 0xFF020604, 0xFFFFF27A, 0xFF1E3A22, false),
-		new Bg("Magischer Wald", FIREFLIES, 0xFF101A2E, 0xFF04060C, 0xFF7AF0FF, 0xFF1A2A3A, true),
-		new Bg("Sommernacht", FIREFLIES, 0xFF1A1430, 0xFF06040C, 0xFFFFD27A, 0xFF2A2040, false),
-		new Bg("Matrix", MATRIX, 0xFF020A04, 0xFF000000, 0xFF3AFF6A, 0xFF0A3A14, false),
-		new Bg("Cyber Blau", MATRIX, 0xFF020814, 0xFF000000, 0xFF3AC8FF, 0xFF0A2A4A, false),
-		new Bg("Hacker Rot", MATRIX, 0xFF140204, 0xFF000000, 0xFFFF3A4A, 0xFF4A0A10, false),
-		new Bg("Kirschblüten", PETALS, 0xFF3A2440, 0xFF140A18, 0xFFFFB8D8, 0xFFFF8AB8, false),
-		new Bg("Frühling", PETALS, 0xFF5A8ABF, 0xFF2A4A6A, 0xFFFFFFFF, 0xFFFFD0E8, false),
-		new Bg("Lagerfeuer", EMBERS, 0xFF1A0A04, 0xFF050201, 0xFFFFB03A, 0xFFFF5A1A, false),
-		new Bg("Nether", EMBERS, 0xFF3A0808, 0xFF0E0202, 0xFFFF8A3A, 0xFFFF2A1A, true),
-		new Bg("Vulkan", EMBERS, 0xFF2A0A0A, 0xFF000000, 0xFFFFD23A, 0xFFFF3A0A, true),
-		new Bg("Ozeanwellen", WAVES, 0xFF4AA8E0, 0xFF0A2A5A, 0xFF1A6AB0, 0xFF0A3A7A, false),
-		new Bg("Sonnenuntergang", WAVES, 0xFFFF8A4A, 0xFF5A1A4A, 0xFFE0506A, 0xFF7A2A5A, false),
-		new Bg("Neon Wellen", WAVES, 0xFF0A0418, 0xFF000000, 0xFFFF3AD0, 0xFF3AD0FF, true),
-		new Bg("Bonbon", WAVES, 0xFFFFC8E8, 0xFFB8E8FF, 0xFFFF8AC8, 0xFF8AC8FF, false),
-		new Bg("Wolkenhimmel", CLOUDS, 0xFF5AA8E8, 0xFFB8E0FF, 0xFFFFFFFF, 0xFFE8F4FF, false),
-		new Bg("Nebel", CLOUDS, 0xFF2A2E38, 0xFF101218, 0xFFC8CCD8, 0xFF8A90A0, false),
-		new Bg("Rosa Wolken", CLOUDS, 0xFFFF9AC8, 0xFFFFD8A8, 0xFFFFFFFF, 0xFFFFE8F4, false),
-		new Bg("Synthwave", SYNTH, 0xFF1A0438, 0xFFFF3A8A, 0xFFFF3AD0, 0xFFFFC83A, false),
-		new Bg("Retro Grid Blau", SYNTH, 0xFF020A2A, 0xFF1A6AE0, 0xFF3AD0FF, 0xFF8AF0FF, false),
-		new Bg("Miami", SYNTH, 0xFF3A0A5A, 0xFFFF8A4A, 0xFF3AFFE0, 0xFFFFE04A, false),
-		new Bg("Party", CONFETTI, 0xFF1A0A2A, 0xFF05020A, 0xFFFF3A8A, 0xFF3AD0FF, false),
-		new Bg("Silvester", CONFETTI, 0xFF05081A, 0xFF000000, 0xFFFFD23A, 0xFFFFFFFF, true),
-		new Bg("Herbstwald", LEAVES, 0xFF3A2414, 0xFF140A04, 0xFFE0702A, 0xFFC8402A, false),
-		new Bg("Goldener Herbst", LEAVES, 0xFF6A4A1A, 0xFF2A1A08, 0xFFFFC83A, 0xFFE08A2A, false),
-		new Bg("Lavalampe", LAVA, 0xFF3A1A6A, 0xFF12061E, 0xFFFF8A2A, 0xFFFFD06A, false),
-		new Bg("Lavalampe Blau", LAVA, 0xFF0A2A4A, 0xFF020A14, 0xFF3AE0FF, 0xFFB8F8FF, false),
-		new Bg("Regenbogen", RAINBOW, 0, 0, 0, 0, false),
-	};
+	private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
+		Thread t = new Thread(r, "HENRIIZZ-Backgrounds");
+		t.setDaemon(true);
+		t.setPriority(Thread.MIN_PRIORITY);
+		return t;
+	});
+	/** Fertig gemalte Bilder, die noch auf den Render-Thread warten. */
+	private static final Map<String, NativeImage> READY = new ConcurrentHashMap<>();
+	private static final Map<String, Boolean> PENDING = new ConcurrentHashMap<>();
+	private static final Map<String, Tex> TEX = new HashMap<>();
+	private static String bigKey;
+	private static int counter;
 
 	private Backgrounds() {
 	}
 
 	public static int index(String name) {
-		for (int i = 0; i < ALL.length; i++) if (ALL[i].name().equals(name)) return i;
-		return 1;
+		return SceneList.index(name);
 	}
 
-	private static int hash(int x, int y) {
-		int h = x * 73856093 ^ y * 19349663;
-		h ^= h >>> 13;
-		h *= 0x5bd1e995;
-		return (h ^ h >>> 15) & 0x7FFFFFFF;
+	// ---------- Texturen ----------
+
+	private static NativeImage toNative(BufferedImage img) throws Exception {
+		ByteArrayOutputStream bos = new ByteArrayOutputStream();
+		ImageIO.write(img, "png", bos);
+		return NativeImage.read(new ByteArrayInputStream(bos.toByteArray()));
 	}
 
-	private static int al(int col, float a) {
-		int aa = Math.max(0, Math.min(255, Math.round(((col >>> 24) / 255f) * a * 255)));
-		return (aa << 24) | (col & 0xFFFFFF);
+	private interface Maker {
+		BufferedImage make();
 	}
 
-	/** Rechteck, auf den Bereich begrenzt. */
-	private static void box(DrawContext c, int bx, int by, int bw, int bh, float x, float y, float w, float h, int col) {
-		int x1 = Math.max(bx, Math.round(x)), y1 = Math.max(by, Math.round(y));
-		int x2 = Math.min(bx + bw, Math.round(x + Math.max(1, w))), y2 = Math.min(by + bh, Math.round(y + Math.max(1, h)));
-		if (x2 > x1 && y2 > y1) c.fill(x1, y1, x2, y2, col);
+	/** Liefert die Textur zu key, oder null solange sie noch im Hintergrund gemalt wird. */
+	private static Tex get(String key, Maker maker) {
+		Tex t = TEX.get(key);
+		if (t != null) return t;
+		NativeImage ni = READY.remove(key);
+		if (ni != null) {
+			Identifier id = Identifier.of("henrysmod", "styles_bg/b" + (counter++));
+			int w = ni.getWidth(), h = ni.getHeight();
+			MinecraftClient.getInstance().getTextureManager().registerTexture(id, new NativeImageBackedTexture(() -> "henrysmod_bg", ni));
+			t = new Tex(id, w, h);
+			TEX.put(key, t);
+			PENDING.remove(key);
+			return t;
+		}
+		if (PENDING.putIfAbsent(key, Boolean.TRUE) == null) {
+			WORKER.submit(() -> {
+				try {
+					READY.put(key, toNative(maker.make()));
+				} catch (Throwable e) {
+					PENDING.remove(key);
+				}
+			});
+		}
+		return null;
 	}
 
-	/** Zeichnet Hintergrund i in den Bereich (x, y, w, h) zum Zeitpunkt t (Sekunden). */
+	private static void drop(String key) {
+		Tex t = TEX.remove(key);
+		if (t != null) MinecraftClient.getInstance().getTextureManager().destroyTexture(t.id());
+	}
+
+	private static float guiScale() {
+		var win = MinecraftClient.getInstance().getWindow();
+		return Math.max(1f, win.getFramebufferWidth() / (float) Math.max(1, win.getScaledWidth()));
+	}
+
+	private static void blit(DrawContext c, Tex t, int x, int y, int w, int h, int color) {
+		c.drawTexture(RenderPipelines.GUI_TEXTURED, t.id(), x, y, 0, 0, w, h, t.w(), t.h(), t.w(), t.h(), color);
+	}
+
+	// ---------- Zeichnen ----------
+
+	/** Hintergrund i in das Rechteck zeichnen; t = Zeit in Sekunden. Kleine Rechtecke zeigen eine stille Vorschau. */
 	public static void draw(DrawContext c, int i, int x, int y, int w, int h, double t) {
-		Bg b = ALL[Math.max(0, Math.min(ALL.length - 1, i))];
-		float k = Math.max(0.25f, Math.min(1.6f, (w * h) / (480f * 270f))); // Menge an Teilchen nach Fläche
-		if (b.type() == RAINBOW) {
-			float hue = (float) (t * 0.05 % 1.0);
-			c.fillGradient(x, y, x + w, y + h, 0xFF000000 | java.awt.Color.HSBtoRGB(hue, 0.55f, 0.55f),
-				0xFF000000 | java.awt.Color.HSBtoRGB((hue + 0.25f) % 1f, 0.6f, 0.3f));
+		i = Math.max(0, Math.min(ALL.length - 1, i));
+		float s = guiScale();
+		int rw = Math.round(w * s), rh = Math.round(h * s);
+		boolean small = w < 220;
+		final int idx = i;
+		Tex tex;
+		if (small) {
+			tex = get("thumb" + i + "@" + rw + "x" + rh, () -> SceneList.render(idx, rw, rh));
+		} else {
+			String key = "big" + i + "@" + rw + "x" + rh;
+			tex = get(key, () -> SceneList.render(idx, rw, rh));
+			if (tex != null && !key.equals(bigKey)) {
+				if (bigKey != null) drop(bigKey);
+				bigKey = key;
+			} else if (tex == null && bigKey != null) {
+				tex = TEX.get(bigKey); // altes Bild zeigen, bis das neue fertig ist
+			}
+		}
+		if (tex == null) {
+			c.fillGradient(x, y, x + w, y + h, 0xFF1A1C28, 0xFF07080C);
 			return;
 		}
-		c.fillGradient(x, y, x + w, y + h, b.top(), b.bottom());
-		switch (b.type()) {
-			case RAIN, STORM -> {
-				if (b.extra() && b.type() == RAIN) city(c, x, y, w, h, b);
-				if (b.extra() && b.type() == STORM) {
-					for (int l = 0; l < 3; l++) {
-						for (int px = 0; px < w; px += 4) {
-							float yy = y + h * (0.72f + l * 0.08f) + (float) Math.sin(px * 0.04 + t * (1.2 + l * 0.4) + l) * 4;
-							box(c, x, y, w, h, x + px, yy, 4, y + h - yy, al(0xFF0A2A44, 0.5f));
-						}
-					}
+		blit(c, tex, x, y, w, h, 0xFFFFFFFF);
+		if (!small) {
+			c.enableScissor(x, y, x + w, y + h);
+			effects(c, ALL[i], x, y, w, h, t, s);
+			c.disableScissor();
+		}
+	}
+
+	// ---------- Animationen ----------
+
+	private static final int TILE = 512;
+
+	private static BufferedImage canvas(int w, int h) {
+		return new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+	}
+
+	private static Graphics2D gfx(BufferedImage img) {
+		Graphics2D g = img.createGraphics();
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+		return g;
+	}
+
+	/** Kachel mit Regenstreifen (nahtlos wiederholbar). */
+	private static BufferedImage rainTile(long seed, int n, float minLen, float maxLen, float width, float maxA) {
+		BufferedImage img = canvas(TILE, TILE);
+		Graphics2D g = gfx(img);
+		Random r = new Random(seed);
+		for (int i = 0; i < n; i++) {
+			float x = r.nextFloat() * TILE, y = r.nextFloat() * TILE, len = minLen + r.nextFloat() * (maxLen - minLen);
+			float a = 0.25f + r.nextFloat() * (maxA - 0.25f), dx = len * 0.12f;
+			g.setStroke(new BasicStroke(width * (0.6f + r.nextFloat() * 0.6f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			for (int ox = -1; ox <= 1; ox++)
+				for (int oy = -1; oy <= 1; oy++) {
+					float sx = x + ox * TILE, sy = y + oy * TILE;
+					g.setPaint(new GradientPaint(sx, sy, new Color(1f, 1f, 1f, 0f), sx - dx, sy + len, new Color(1f, 1f, 1f, a)));
+					g.draw(new Line2D.Float(sx, sy, sx - dx, sy + len));
 				}
-				int n = (int) (150 * k * (b.type() == STORM ? 1.4f : 1f));
-				float wind = b.type() == STORM ? 0.35f : 0.12f;
-				for (int j = 0; j < n; j++) {
-					int hh = hash(j, 31);
-					float sp = 260 + hh % 220;
-					float len = 7 + hh % 7;
-					float yy = (float) ((hh % 997 + t * sp) % (h + 30)) - 20;
-					float xx = (float) (((hh >> 8) % 1000) / 1000f * (w + 60) - 30 + yy * wind);
-					int col = al(b.a(), 0.25f + (hh % 5) * 0.08f);
-					box(c, x, y, w, h, x + xx, y + yy, 1, len * 0.5f, col);
-					box(c, x, y, w, h, x + xx + wind * len * 0.5f, y + yy + len * 0.5f, 1, len * 0.5f, col);
+		}
+		g.dispose();
+		return img;
+	}
+
+	/** Kachel mit weichen Schneeflocken. */
+	private static BufferedImage snowTile(long seed, int n, float minR, float maxR) {
+		BufferedImage img = canvas(TILE, TILE);
+		Graphics2D g = gfx(img);
+		Random r = new Random(seed);
+		for (int i = 0; i < n; i++) {
+			float x = r.nextFloat() * TILE, y = r.nextFloat() * TILE, rad = minR + r.nextFloat() * (maxR - minR);
+			float a = 0.5f + r.nextFloat() * 0.5f;
+			for (int ox = -1; ox <= 1; ox++)
+				for (int oy = -1; oy <= 1; oy++) {
+					float sx = x + ox * TILE, sy = y + oy * TILE;
+					g.setPaint(new RadialGradientPaint(new Point2D.Float(sx, sy), rad, new float[]{0f, 0.5f, 1f},
+						new Color[]{new Color(1f, 1f, 1f, a), new Color(1f, 1f, 1f, a * 0.7f), new Color(1f, 1f, 1f, 0f)}));
+					g.fill(new Ellipse2D.Float(sx - rad, sy - rad, rad * 2, rad * 2));
 				}
-				// Spritzer am Boden
-				for (int j = 0; j < 14 * k; j++) {
-					int hh = hash(j, 77);
-					double ph = (t * 1.3 + (hh % 100) / 100.0) % 1.0;
-					float xx = (hh >> 7) % Math.max(1, w);
-					float r = (float) (ph * 10);
-					box(c, x, y, w, h, x + xx - r, y + h - 6 - (hh % 30), r * 2, 1, al(b.a(), (float) (0.5 * (1 - ph))));
+		}
+		g.dispose();
+		return img;
+	}
+
+	/** Weiches Licht (für Glühwürmchen, Glut, Sterne, Nebel). */
+	private static BufferedImage glowSprite() {
+		int n = 64;
+		BufferedImage img = canvas(n, n);
+		Graphics2D g = gfx(img);
+		g.setPaint(new RadialGradientPaint(new Point2D.Float(n / 2f, n / 2f), n / 2f, new float[]{0f, 0.12f, 0.35f, 1f},
+			new Color[]{new Color(1f, 1f, 1f, 1f), new Color(1f, 1f, 1f, 0.85f), new Color(1f, 1f, 1f, 0.25f), new Color(1f, 1f, 1f, 0f)}));
+		g.fillRect(0, 0, n, n);
+		g.dispose();
+		return img;
+	}
+
+	/** Luftblase mit Rand und Glanzpunkt. */
+	private static BufferedImage bubbleSprite() {
+		int n = 64;
+		BufferedImage img = canvas(n, n);
+		Graphics2D g = gfx(img);
+		g.setPaint(new RadialGradientPaint(new Point2D.Float(32, 32), 30, new float[]{0f, 0.75f, 0.93f, 1f},
+			new Color[]{new Color(1f, 1f, 1f, 0.04f), new Color(1f, 1f, 1f, 0.12f), new Color(1f, 1f, 1f, 0.75f), new Color(1f, 1f, 1f, 0f)}));
+		g.fill(new Ellipse2D.Float(2, 2, 60, 60));
+		g.setColor(new Color(1f, 1f, 1f, 0.9f));
+		g.fill(new Ellipse2D.Float(16, 14, 10, 7));
+		g.dispose();
+		return img;
+	}
+
+	/** Blüten- bzw. Blattform (weiß, wird eingefärbt). */
+	private static BufferedImage petalSprite() {
+		int n = 48;
+		BufferedImage img = canvas(n, n);
+		Graphics2D g = gfx(img);
+		java.awt.geom.Path2D.Float p = new java.awt.geom.Path2D.Float();
+		p.moveTo(24, 4);
+		p.quadTo(44, 18, 24, 44);
+		p.quadTo(4, 18, 24, 4);
+		g.setPaint(new GradientPaint(10, 4, new Color(1f, 1f, 1f, 1f), 38, 44, new Color(0.78f, 0.78f, 0.78f, 1f)));
+		g.fill(p);
+		g.setColor(new Color(0f, 0f, 0f, 0.15f));
+		g.setStroke(new BasicStroke(1.2f));
+		g.draw(new Line2D.Float(24, 8, 24, 40));
+		g.dispose();
+		return img;
+	}
+
+	private static Tex sprite(String key, Maker m) {
+		return get("fx_" + key, m);
+	}
+
+	private static int argb(int rgb, float a) {
+		return (Math.max(0, Math.min(255, Math.round(a * 255))) << 24) | (rgb & 0xFFFFFF);
+	}
+
+	private static float hash(int i, int salt) {
+		int h = i * 73856093 ^ salt * 19349663;
+		h ^= h >>> 13;
+		h *= 0x5bd1e995;
+		h ^= h >>> 15;
+		return (h & 0xFFFFFF) / (float) 0xFFFFFF;
+	}
+
+	/** Kachel wiederholt über das Rechteck legen, verschoben um (ox, oy) echte Pixel; scale = Kachelgröße. */
+	private static void tiled(DrawContext c, Tex tile, int x, int y, int w, int h, float s, double ox, double oy, float scale, int color) {
+		if (tile == null) return;
+		float size = TILE * scale;
+		float rw = w * s, rh = h * s;
+		float sx = (float) (((ox % size) + size) % size) - size, sy = (float) (((oy % size) + size) % size) - size;
+		var m = c.getMatrices();
+		m.pushMatrix();
+		m.translate(x, y);
+		m.scale(1f / s, 1f / s);
+		for (float ty = sy; ty < rh; ty += size)
+			for (float tx = sx; tx < rw; tx += size) {
+				m.pushMatrix();
+				m.translate(tx, ty);
+				m.scale(scale, scale);
+				blit(c, tile, 0, 0, TILE, TILE, color);
+				m.popMatrix();
+			}
+		m.popMatrix();
+	}
+
+	/** Ein Sprite an Position (px, py) in GUI-Koordinaten mit Größe size (echte Pixel), Drehung rot. */
+	private static void put(DrawContext c, Tex sp, float px, float py, float size, float rot, float s, int color) {
+		if (sp == null) return;
+		var m = c.getMatrices();
+		m.pushMatrix();
+		m.translate(px, py);
+		m.scale(1f / s, 1f / s);
+		if (rot != 0) m.rotate(rot);
+		m.scale(size / sp.w(), size / sp.w());
+		blit(c, sp, -sp.w() / 2, -sp.h() / 2, sp.w(), sp.h(), color);
+		m.popMatrix();
+	}
+
+	private static void effects(DrawContext c, SceneList.Scene sc, int x, int y, int w, int h, double t, float s) {
+		int col = sc.fxColor();
+		float u = h * s / 1080f; // Maßstab in echten Pixeln
+		switch (sc.fx()) {
+			case SceneList.RAIN, SceneList.STORM -> {
+				boolean storm = sc.fx() == SceneList.STORM;
+				Tex far = sprite("rain_far", () -> rainTile(11, 260, 18, 40, 1.1f, 0.55f));
+				Tex near = sprite("rain_near", () -> rainTile(29, 70, 50, 110, 2.0f, 0.8f));
+				float wind = storm ? 0.25f : 0.12f;
+				double v1 = t * 900 * u, v2 = t * 1500 * u;
+				tiled(c, far, x, y, w, h, s, -v1 * wind, v1, u * 1.2f, argb(col, 0.45f));
+				tiled(c, near, x, y, w, h, s, -v2 * wind, v2, u * 1.6f, argb(col, storm ? 0.6f : 0.5f));
+				ripples(c, x, y, w, h, t, s, col);
+				if (storm) lightning(c, x, y, w, h, t);
+			}
+			case SceneList.SNOW, SceneList.BLIZZARD -> {
+				boolean bl = sc.fx() == SceneList.BLIZZARD;
+				Tex far = sprite("snow_far", () -> snowTile(5, 220, 1.6f, 3.2f));
+				Tex near = sprite("snow_near", () -> snowTile(17, 45, 3.5f, 7f));
+				double sway = Math.sin(t * 0.7) * 40 * u;
+				double v1 = t * (bl ? 260 : 55) * u, v2 = t * (bl ? 520 : 110) * u;
+				double side = bl ? -t * 700 * u : 0;
+				tiled(c, far, x, y, w, h, s, sway + side * 0.6, v1, u * 1.3f, argb(col, 0.8f));
+				tiled(c, near, x, y, w, h, s, sway * 1.6 + side, v2, u * 1.5f, argb(col, 0.95f));
+			}
+			case SceneList.STARS -> {
+				Tex g = sprite("glow", Backgrounds::glowSprite);
+				for (int i = 0; i < 26; i++) {
+					float px = x + hash(i, 1) * w, py = y + hash(i, 2) * h * 0.6f;
+					float tw = (float) (0.5 + 0.5 * Math.sin(t * (1.5 + hash(i, 3) * 2.5) + i * 1.7));
+					put(c, g, px, py, (10 + tw * 12) * u, 0, s, argb(col, 0.25f + tw * 0.6f));
 				}
-				if (b.type() == STORM) {
-					double ph = (t * 0.45) % 7.0;
-					if (ph < 0.25) {
-						float a = (float) (ph < 0.08 ? 0.45 : ph < 0.14 ? 0.1 : 0.3);
-						c.fill(x, y, x + w, y + h, al(b.b(), a));
-						int bx = x + (hash((int) (t / 7), 3) % Math.max(1, w));
-						float cx = bx, cy = y;
-						for (int s = 0; s < 12; s++) {
-							float nx = cx + (hash(s, (int) (t / 7)) % 21 - 10), ny = cy + h * 0.05f;
-							box(c, x, y, w, h, Math.min(cx, nx), cy, Math.abs(nx - cx) + 2, ny - cy + 1, 0xEEFFFFFF);
-							cx = nx;
-							cy = ny;
-						}
+				// Sternschnuppe alle paar Sekunden
+				double cyc = t / 6.0;
+				int n = (int) Math.floor(cyc);
+				float f = (float) (cyc - n);
+				if (f < 0.18f) {
+					float k = f / 0.18f, sx = x + (0.15f + hash(n, 4) * 0.7f) * w, sy = y + (0.05f + hash(n, 5) * 0.25f) * h;
+					for (int j = 0; j < 14; j++) {
+						float kk = Math.max(0, k - j * 0.012f);
+						put(c, g, sx + kk * w * 0.25f, sy + kk * h * 0.12f, (16 - j) * u, 0, s, argb(0xFFFFFF, (1 - k) * (1 - j / 14f) * 0.9f));
 					}
 				}
 			}
-			case SNOW -> {
-				if (b.extra()) trees(c, x, y, w, h, b, t);
-				int n = (int) ((b.name().contains("sturm") ? 260 : 140) * k);
-				float wind = b.name().contains("sturm") ? 60 : 0;
-				for (int j = 0; j < n; j++) {
-					int hh = hash(j, 11);
-					float sp = 18 + hh % 40;
-					float sz = 1 + hh % 3;
-					float yy = (float) ((hh % 991 + t * sp * (b.name().contains("sturm") ? 3 : 1)) % (h + 10)) - 5;
-					float xx = (float) ((((hh >> 9) % 1000) / 1000f * w + Math.sin(t * 0.8 + j) * 8 + t * wind) % (w + 10));
-					box(c, x, y, w, h, x + xx, y + yy, sz, sz, al(b.a(), 0.45f + (hh % 4) * 0.15f));
-				}
-				// Schnee am Boden
-				for (int px = 0; px < w; px += 3) {
-					float yy = y + h - 6 - (float) Math.sin(px * 0.05) * 3 - 3;
-					box(c, x, y, w, h, x + px, yy, 3, y + h - yy, al(0xFFF4F8FF, 0.85f));
+			case SceneList.FIREFLIES -> {
+				Tex g = sprite("glow", Backgrounds::glowSprite);
+				for (int i = 0; i < 45; i++) {
+					double ph = hash(i, 7) * 100;
+					float px = x + (float) ((hash(i, 1) + 0.06 * Math.sin(t * 0.3 + ph) + 0.03 * Math.sin(t * 0.9 + ph * 2)) * w);
+					float py = y + (float) ((0.45 + hash(i, 2) * 0.55 + 0.05 * Math.cos(t * 0.4 + ph)) * h);
+					float blink = (float) Math.max(0, Math.sin(t * (0.8 + hash(i, 3)) + ph));
+					put(c, g, px, py, (26 + hash(i, 4) * 26) * u, 0, s, argb(col, blink * 0.9f));
 				}
 			}
-			case STARS -> {
-				if (b.name().equals("Galaxie")) {
-					for (int j = 0; j < 40 * k; j++) {
-						int hh = hash(j, 91);
-						float u = (hh % 1000) / 1000f;
-						float xx = u * w, yy = h * 0.5f + (float) Math.sin(u * 6 + 1) * h * 0.18f + (hh >> 10) % 30 - 15;
-						box(c, x, y, w, h, x + xx - 12, y + yy - 6, 24, 12, al(b.b(), 0.06f));
-					}
-				}
-				for (int j = 0; j < 160 * k; j++) {
-					int hh = hash(j, 5);
-					float xx = (hh % 10007) / 10007f * w, yy = ((hh >> 4) % 10009) / 10009f * h;
-					float tw = (float) (0.35 + 0.65 * Math.abs(Math.sin(t * (0.6 + (hh % 7) * 0.2) + j)));
-					int sz = hh % 11 == 0 ? 2 : 1;
-					box(c, x, y, w, h, x + xx, y + yy, sz, sz, al(hh % 5 == 0 ? b.b() : b.a(), tw));
-				}
-				if (b.extra()) {
-					double ph = (t * 0.35) % 3.0;
-					if (ph < 1) {
-						int seed = (int) (t * 0.35 / 3.0);
-						float sx = x + (hash(seed, 1) % Math.max(1, w)) * 0.8f + w * 0.2f, sy = y + (hash(seed, 2) % Math.max(1, h / 2));
-						float px = (float) (sx - ph * w * 0.4), py = (float) (sy + ph * h * 0.3);
-						for (int s = 0; s < 14; s++)
-							box(c, x, y, w, h, px + s * 3, py - s * 2.2f, 2, 1, al(0xFFFFFFFF, (1 - s / 14f) * (float) (1 - ph)));
-					}
+			case SceneList.BUBBLES -> {
+				Tex b = sprite("bubble", Backgrounds::bubbleSprite);
+				for (int i = 0; i < 40; i++) {
+					float sp = 0.04f + hash(i, 3) * 0.08f;
+					float k = (float) ((hash(i, 2) + t * sp) % 1.0);
+					float px = x + (hash(i, 1) * w) + (float) Math.sin(t * 1.5 + i) * 8;
+					float py = y + h * (1.05f - k * 1.15f);
+					put(c, b, px, py, (8 + hash(i, 4) * 26) * u, 0, s, argb(col, 0.85f));
 				}
 			}
-			case AURORA -> {
-				for (int j = 0; j < 90 * k; j++) {
-					int hh = hash(j, 7);
-					box(c, x, y, w, h, x + (hh % 10007) / 10007f * w, y + ((hh >> 4) % 10009) / 10009f * h * 0.7f, 1, 1, al(0xFFFFFFFF, 0.5f));
-				}
-				for (int band = 0; band < 3; band++) {
-					int col = band == 1 ? b.b() : b.a();
-					for (int px = 0; px < w; px += 3) {
-						float yy = h * (0.22f + band * 0.1f) + (float) (Math.sin(px * 0.012 + t * 0.5 + band * 1.7) * h * 0.08
-							+ Math.sin(px * 0.031 + t * 0.9 + band) * h * 0.03);
-						float a = (float) (0.22 + 0.15 * Math.sin(px * 0.02 + t * 1.3 + band));
-						int y1 = Math.max(y, y + Math.round(yy)), y2 = Math.min(y + h, y1 + Math.round(h * 0.22f));
-						if (y2 > y1) c.fillGradient(x + px, y1, Math.min(x + w, x + px + 3), y2, al(col, a), al(col, 0));
-					}
-				}
-				if (b.extra()) {
-					for (int j = 0; j < 90 * k; j++) {
-						int hh = hash(j, 13);
-						float yy = (float) ((hh % 991 + t * (14 + hh % 20)) % (h + 10)) - 5;
-						float xx = (float) (((hh >> 9) % 1000) / 1000f * w + Math.sin(t + j) * 6);
-						box(c, x, y, w, h, x + xx, y + yy, 1 + hh % 2, 1 + hh % 2, al(0xFFFFFFFF, 0.7f));
-					}
+			case SceneList.PETALS, SceneList.LEAVES -> {
+				Tex p = sprite("petal", Backgrounds::petalSprite);
+				boolean leaf = sc.fx() == SceneList.LEAVES;
+				int[] cols = leaf ? new int[]{0xE0702A, 0xC8402A, 0xF0A83A, 0xFFC83A} : new int[]{col, 0xFFD8E8, 0xFF9AC8};
+				for (int i = 0; i < 55; i++) {
+					float sp = 0.05f + hash(i, 3) * 0.06f;
+					float k = (float) ((hash(i, 2) + t * sp) % 1.0);
+					float px = x + (float) (((hash(i, 1) - k * 0.35f) % 1 + 1) % 1) * w + (float) Math.sin(t * 1.2 + i) * 20;
+					float py = y + h * (k * 1.15f - 0.08f);
+					float rot = (float) (t * (0.6 + hash(i, 5) * 1.5) + i);
+					put(c, p, px, py, (leaf ? 22 : 14) * u + hash(i, 4) * 12 * u, rot, s, argb(cols[i % cols.length], 0.95f));
 				}
 			}
-			case BUBBLES -> {
-				for (int j = 0; j < 8; j++) {
-					float lx = (float) ((hash(j, 3) % 1000) / 1000f * w + Math.sin(t * 0.3 + j) * 20);
-					box(c, x, y, w, h, x + lx, y, 6 + hash(j, 4) % 14, h, al(0xFFFFFFFF, 0.025f));
-				}
-				for (int j = 0; j < 70 * k; j++) {
-					int hh = hash(j, 17);
-					float sz = 2 + hh % 6;
-					float yy = h + 10 - (float) ((hh % 991 + t * (20 + hh % 35)) % (h + 20));
-					float xx = (float) (((hh >> 9) % 1000) / 1000f * w + Math.sin(t * 1.5 + j) * 4);
-					ring(c, x, y, w, h, x + xx, y + yy, sz, al(b.a(), 0.55f));
-				}
-				if (b.extra()) {
-					for (int j = 0; j < 5; j++) {
-						float fx = (float) (((hash(j, 8) % 1000) / 1000f * w + t * (15 + j * 4)) % (w + 40)) - 20;
-						float fy = h * (0.3f + j * 0.12f) + (float) Math.sin(t + j) * 6;
-						int col = new int[]{0xFFFF8A1A, 0xFFFFD21A, 0xFFFF4A6A, 0xFF4AD0FF, 0xFFFFFFFF}[j];
-						box(c, x, y, w, h, x + fx, y + fy, 8, 4, col);
-						box(c, x, y, w, h, x + fx - 3, y + fy - 1, 3, 6, col);
-					}
+			case SceneList.EMBERS -> {
+				Tex g = sprite("glow", Backgrounds::glowSprite);
+				for (int i = 0; i < 70; i++) {
+					float sp = 0.06f + hash(i, 3) * 0.12f;
+					float k = (float) ((hash(i, 2) + t * sp) % 1.0);
+					float px = x + hash(i, 1) * w + (float) Math.sin(t * 2 + i) * 14 * k;
+					float py = y + h * (1.05f - k * 1.1f);
+					float fl = (float) (0.6 + 0.4 * Math.sin(t * 9 + i * 3));
+					put(c, g, px, py, (6 + hash(i, 4) * 14) * u, 0, s, argb(i % 3 == 0 ? 0xFFE07A : col, (1 - k) * fl));
 				}
 			}
-			case FIREFLIES -> {
-				if (b.extra()) trees(c, x, y, w, h, b, t);
-				for (int j = 0; j < 45 * k; j++) {
-					int hh = hash(j, 23);
-					float xx = (float) ((hh % 1000) / 1000f * w + Math.sin(t * 0.4 + j) * 25);
-					float yy = (float) (((hh >> 10) % 1000) / 1000f * h + Math.cos(t * 0.33 + j * 1.7) * 18);
-					float gl = (float) (0.3 + 0.7 * Math.max(0, Math.sin(t * 1.6 + j * 2.3)));
-					box(c, x, y, w, h, x + xx - 3, y + yy - 3, 7, 7, al(b.a(), 0.12f * gl));
-					box(c, x, y, w, h, x + xx - 1, y + yy - 1, 3, 3, al(b.a(), 0.35f * gl));
-					box(c, x, y, w, h, x + xx, y + yy, 1, 1, al(0xFFFFFFFF, gl));
+			case SceneList.FOG -> {
+				Tex g = sprite("glow", Backgrounds::glowSprite);
+				for (int i = 0; i < 9; i++) {
+					float px = x + (float) (((hash(i, 1) + t * (0.008 + hash(i, 3) * 0.01)) % 1.2) - 0.1) * w;
+					float py = y + h * (0.45f + hash(i, 2) * 0.5f);
+					put(c, g, px, py, (700 + hash(i, 4) * 600) * u, 0, s, argb(col, 0.10f));
 				}
 			}
-			case MATRIX -> {
-				for (int col = 0; col < w; col += 7) {
-					int hh = hash(col, 41);
-					float sp = 40 + hh % 70;
-					float head = (float) ((hh % 997 + t * sp) % (h + 80)) - 20;
-					for (int s = 0; s < 12; s++) {
-						float yy = head - s * 6;
-						float a = s == 0 ? 1f : 0.6f * (1 - s / 12f);
-						box(c, x, y, w, h, x + col, y + yy, 3, 4, al(s == 0 ? 0xFFE8FFE8 : b.a(), a));
-					}
-				}
-			}
-			case PETALS, LEAVES, CONFETTI -> {
-				int n = (int) ((b.type() == CONFETTI ? 120 : 70) * k);
-				int[] cols = b.type() == CONFETTI ? new int[]{0xFFFF3A8A, 0xFF3AD0FF, 0xFFFFE04A, 0xFF7AFF5A, 0xFFB04AFF, b.b()}
-					: new int[]{b.a(), b.b(), 0xFFFFFFFF};
-				if (b.type() == CONFETTI && b.extra()) firework(c, x, y, w, h, t);
-				for (int j = 0; j < n; j++) {
-					int hh = hash(j, 29);
-					float sp = 22 + hh % 30;
-					float yy = (float) ((hh % 991 + t * sp) % (h + 10)) - 5;
-					float xx = (float) ((((hh >> 9) % 1000) / 1000f * w + Math.sin(t * 1.1 + j) * 14 + t * 12) % (w + 10));
-					double rot = t * (1 + hh % 3) + j;
-					float ww = (float) (1 + Math.abs(Math.cos(rot)) * (b.type() == LEAVES ? 4 : 3)), hh2 = b.type() == LEAVES ? 3 : 2;
-					box(c, x, y, w, h, x + xx, y + yy, ww, hh2, cols[hh % cols.length]);
-				}
-			}
-			case EMBERS -> {
-				if (b.extra()) {
-					for (int px = 0; px < w; px += 4) {
-						float yy = h * 0.85f + (float) Math.sin(px * 0.03 + t * 0.7) * 4;
-						box(c, x, y, w, h, x + px, y + yy, 4, h - yy, al(b.b(), 0.55f));
-					}
-				}
-				c.fillGradient(x, y + h * 2 / 3, x + w, y + h, al(b.b(), 0f), al(b.b(), 0.35f));
-				for (int j = 0; j < 110 * k; j++) {
-					int hh = hash(j, 37);
-					float yy = h + 5 - (float) ((hh % 991 + t * (25 + hh % 50)) % (h + 10));
-					float xx = (float) (((hh >> 9) % 1000) / 1000f * w + Math.sin(t * 2 + j) * 6);
-					float life = yy / h;
-					box(c, x, y, w, h, x + xx, y + yy, 1 + hh % 2, 1 + hh % 2, al(hh % 3 == 0 ? b.b() : b.a(), 0.3f + 0.7f * life));
-				}
-			}
-			case WAVES -> {
-				for (int l = 0; l < 4; l++) {
-					int col = l % 2 == 0 ? b.a() : b.b();
-					for (int px = 0; px < w; px += 3) {
-						float yy = h * (0.45f + l * 0.13f) + (float) (Math.sin(px * (0.02 + l * 0.006) + t * (0.8 + l * 0.3) + l * 2) * (6 + l * 2));
-						box(c, x, y, w, h, x + px, y + yy, 3, h - yy, al(col, b.extra() ? 0.35f : 0.45f));
-						if (b.extra()) box(c, x, y, w, h, x + px, y + yy, 3, 1, al(col, 1f));
-					}
-				}
-			}
-			case CLOUDS -> {
-				for (int j = 0; j < 9; j++) {
-					int hh = hash(j, 43);
-					float cw = 60 + hh % 90, ch = 16 + hh % 18;
-					float xx = (float) (((hh % 1000) / 1000f * (w + cw) + t * (6 + hh % 10)) % (w + cw)) - cw;
-					float yy = ((hh >> 10) % 1000) / 1000f * h * 0.8f;
-					int col = j % 2 == 0 ? b.a() : b.b();
-					for (int s = 0; s < 3; s++) {
-						float ox = s * cw * 0.25f, oy = s == 1 ? -ch * 0.35f : 0;
-						if (x + xx + ox < x + w && x + xx + ox + cw * 0.5f > x && y + yy + oy >= y && y + yy + oy + ch <= y + h)
-							Ui.rrad(c, Math.round(x + xx + ox), Math.round(y + yy + oy), Math.round(Math.min(cw * 0.5f, x + w - (x + xx + ox))), Math.round(ch), ch / 2f, al(col, 0.35f));
-					}
-				}
-			}
-			case SYNTH -> {
-				int hor = y + Math.round(h * 0.55f);
-				int sr = Math.round(Math.min(w, h) * 0.2f), scx = x + w / 2, scy = hor - sr / 3;
-				for (int r = 0; r < sr; r++) {
-					int yy = scy - sr + r * 2 * sr / sr;
-					int yRow = scy - sr + r;
-					if (yRow >= hor) break;
-					float dy = (yRow - scy) / (float) sr;
-					int half = (int) (Math.sqrt(Math.max(0, 1 - dy * dy)) * sr);
-					boolean gap = yRow > scy - sr * 0.2f && ((yRow - scy) / 3) % 2 == 0;
-					if (!gap) c.fill(scx - half, yRow, scx + half, yRow + 1, Ui.lerp(b.b(), b.a(), (yRow - (scy - sr)) / (float) (sr * 2)));
-				}
-				c.fill(x, hor, x + w, y + h, 0xFF0A0418);
-				for (int l = 0; l < 12; l++) {
-					double f = ((l + (t * 0.6) % 1.0) / 12.0);
-					int yy = hor + (int) (f * f * (y + h - hor));
-					box(c, x, y, w, h, x, yy, w, 1, al(b.a(), 0.3f + 0.7f * (float) f));
-				}
-				for (int v = -10; v <= 10; v++) {
-					for (int s = 0; s < 30; s++) {
-						float f = s / 30f;
-						float px = scx + v * (w / 20f) * (0.08f + f * 1.4f);
-						float py = hor + f * (y + h - hor);
-						box(c, x, y, w, h, px, py, 1, (y + h - hor) / 30f + 1, al(b.a(), 0.6f));
-					}
-				}
-			}
-			case LAVA -> {
-				for (int j = 0; j < 7; j++) {
-					int hh = hash(j, 53);
-					float r = (8 + hh % 14) * Math.max(0.5f, k);
-					float xx = (float) ((hh % 1000) / 1000f * w + Math.sin(t * 0.3 + j) * 20);
-					float yy = (float) (h / 2f + Math.sin(t * (0.2 + (hh % 5) * 0.05) + j * 1.3) * h * 0.4f);
-					int ix = Math.round(x + xx - r), iy = Math.round(y + yy - r), sz = Math.round(r * 2);
-					if (ix >= x && iy >= y && ix + sz <= x + w && iy + sz <= y + h) {
-						Ui.rrad(c, ix, iy, sz, sz, r, al(b.a(), 0.75f));
-						Ui.rrad(c, ix + sz / 4, iy + sz / 5, sz / 3, sz / 3, sz / 6f, al(b.b(), 0.6f));
-					}
+			case SceneList.SPARKLE -> {
+				Tex g = sprite("glow", Backgrounds::glowSprite);
+				for (int i = 0; i < 60; i++) {
+					float px = x + (0.5f + (hash(i, 1) - 0.5f) * (0.2f + hash(i, 2) * 0.6f)) * w;
+					float py = y + h * (0.6f + hash(i, 2) * 0.4f);
+					float tw = (float) Math.max(0, Math.sin(t * (2 + hash(i, 3) * 3) + i * 2.3));
+					put(c, g, px, py, (8 + tw * 14) * u, 0, s, argb(col, tw * 0.8f));
 				}
 			}
 			default -> {
 			}
 		}
-		// leichte Vignette, damit der Inhalt lesbar bleibt
-		c.fillGradient(x, y + h - h / 4, x + w, y + h, 0x00000000, 0x55000000);
 	}
 
-	private static void ring(DrawContext c, int bx, int by, int bw, int bh, float x, float y, float s, int col) {
-		box(c, bx, by, bw, bh, x + 1, y, s - 2, 1, col);
-		box(c, bx, by, bw, bh, x + 1, y + s - 1, s - 2, 1, col);
-		box(c, bx, by, bw, bh, x, y + 1, 1, s - 2, col);
-		box(c, bx, by, bw, bh, x + s - 1, y + 1, 1, s - 2, col);
-		box(c, bx, by, bw, bh, x + 2, y + 2, 1, 1, 0xCCFFFFFF);
-	}
-
-	private static void city(DrawContext c, int x, int y, int w, int h, Bg b) {
-		int px = 0, j = 0;
-		while (px < w) {
-			int hh = hash(j++, 61);
-			int bw = 16 + hh % 30, bh = (int) (h * (0.18f + (hh % 100) / 100f * 0.3f));
-			box(c, x, y, w, h, x + px, y + h - bh, bw - 2, bh, 0xFF070A12);
-			for (int wy = y + h - bh + 4; wy < y + h - 4; wy += 6)
-				for (int wx = x + px + 3; wx < x + px + bw - 5; wx += 5)
-					if (hash(wx, wy) % 4 == 0) box(c, x, y, w, h, wx, wy, 2, 3, al(b.b(), 0.55f));
-			px += bw;
+	/** Kleine Regentropfen-Ringe am Boden. */
+	private static void ripples(DrawContext c, int x, int y, int w, int h, double t, float s, int col) {
+		Tex b = sprite("bubble", Backgrounds::bubbleSprite);
+		for (int i = 0; i < 18; i++) {
+			double cyc = t * (0.8 + hash(i, 6) * 0.6) + hash(i, 7);
+			int n = (int) Math.floor(cyc);
+			float k = (float) (cyc - n);
+			float px = x + hash(i * 31 + n, 1) * w, py = y + h * (0.78f + hash(i * 31 + n, 2) * 0.22f);
+			var m = c.getMatrices();
+			m.pushMatrix();
+			m.translate(px, py);
+			m.scale(1, 0.3f);
+			put(c, b, 0, 0, (6 + k * 40) * (h * s / 1080f), 0, s, argb(col, (1 - k) * 0.55f));
+			m.popMatrix();
 		}
 	}
 
-	private static void trees(DrawContext c, int x, int y, int w, int h, Bg b, double t) {
-		int col = b.name().equals("Weihnachtsnacht") ? 0xFF0E2A1E : b.b();
-		for (int j = 0; j < 14; j++) {
-			int hh = hash(j, 71);
-			float tx = (hh % 1000) / 1000f * w, th = h * (0.18f + (hh >> 10) % 100 / 100f * 0.18f);
-			for (int s = 0; s < th; s += 2) {
-				float half = (s / th) * th * 0.32f;
-				box(c, x, y, w, h, x + tx - half, y + h - th + s, half * 2, 2, col);
-			}
-			if (b.name().equals("Weihnachtsnacht")) {
-				for (int s = 0; s < 6; s++) {
-					float ly = h - th + th * (0.2f + s * 0.13f), lx = tx + (float) Math.sin(s * 2.1) * th * 0.1f;
-					boolean on = Math.sin(t * 3 + s + j) > 0;
-					box(c, x, y, w, h, x + lx, y + ly, 2, 2, on ? new int[]{0xFFFF3048, 0xFFFFD838, 0xFF38A8FF}[s % 3] : 0xFF3A3A3A);
-				}
-			}
-		}
-	}
-
-	private static void firework(DrawContext c, int x, int y, int w, int h, double t) {
-		for (int f = 0; f < 3; f++) {
-			double ph = (t * 0.5 + f * 0.37) % 1.0;
-			int seed = (int) (t * 0.5 + f * 0.37);
-			float cx = x + (hash(seed, f) % Math.max(1, w)), cy = y + h * 0.15f + (hash(seed, f + 9) % Math.max(1, h / 3));
-			int col = new int[]{0xFFFF3A8A, 0xFFFFD23A, 0xFF3AD0FF}[f];
-			for (int s = 0; s < 16; s++) {
-				double a = s * Math.PI / 8;
-				float r = (float) (ph * Math.min(w, h) * 0.18);
-				box(c, x, y, w, h, cx + (float) Math.cos(a) * r, cy + (float) Math.sin(a) * r + (float) (ph * ph * 10), 2, 2, al(col, (float) (1 - ph)));
-			}
-		}
+	/** Blitze: kurze helle Aufhellung des ganzen Bildes in unregelmäßigen Abständen. */
+	private static void lightning(DrawContext c, int x, int y, int w, int h, double t) {
+		double cyc = t / 7.0;
+		int n = (int) Math.floor(cyc);
+		double f = (cyc - n) * 7.0 - hash(n, 9) * 4.0; // Sekunden seit dem Blitz
+		if (f < 0 || f > 0.6) return;
+		float a = (float) (f < 0.08 ? 0.55 : f < 0.16 ? 0.1 : f < 0.24 ? 0.4 : 0.4 * (1 - (f - 0.24) / 0.36));
+		c.fill(x, y, x + w, y + h, argb(0xDDE6FF, Math.max(0, a)));
 	}
 }

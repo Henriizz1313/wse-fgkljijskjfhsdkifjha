@@ -178,14 +178,14 @@ public class TexturesScreen extends BaseScreen {
 			bgOpen = !bgOpen;
 			bgScroll = 0;
 		});
-		Ui.rrad(c, px + pw - 194, py + 7, 158, 20, 6, 0xCC0C0C12);
+		Ui.rrad(c, px + pw - 194, py + 7, 158, 20, 6, 0x900C0C12);
 		search.render(c, mx, my, delta);
 		btn(c, px + pw - 28, py + 8, 18, 18, "×", () -> client.setScreen(null));
 		c.fill(px + 10, py + 31, px + pw - 10, py + 32, Ui.alpha(acc, 0x50));
 
 		// ---- Kategorien links ----
 		int sx = px + 8, sy = py + 38, sh = ph - 38 - 36;
-		Ui.rrad(c, sx, sy, SIDE, sh, 8, 0x9A0C0C12);
+		Ui.rrad(c, sx, sy, SIDE, sh, 8, 0x660C0C12);
 		List<Object> rows = new ArrayList<>();
 		for (String[] g : Textures.GROUPS) {
 			rows.add(g[0]);
@@ -249,8 +249,8 @@ public class TexturesScreen extends BaseScreen {
 			boolean sel = v.packId().equals(selected);
 			boolean hv = !bgOpen && hit(x, y, CW, CH);
 			Ui.rrad(c, x - 1, y - 1, CW + 2, CH + 2, 7, sel ? 0xFF5EE6B4 : hv ? Ui.alpha(acc, 0xEE) : 0x30FFFFFF);
-			Ui.rrad(c, x, y, CW, CH, 6, hv ? 0xE0222230 : 0xC8121218);
-			c.fillGradient(x + 3, y + 3, x + CW - 3, y + CH - 16, 0x22FFFFFF, 0x05FFFFFF);
+			Ui.rrad(c, x, y, CW, CH, 6, hv ? 0xB0222230 : 0x80101016);
+			c.fillGradient(x + 3, y + 3, x + CW - 3, y + CH - 16, 0x1AFFFFFF, 0x03FFFFFF);
 			preview(c, cat, v.packId(), x + 3, y + 3, CW - 6, CH - 19);
 			small(c, v.label(), x + CW / 2, y + CH - 11, CW - 6, sel ? 0xFF5EE6B4 : 0xFFFFFFFF);
 			if (sel) {
@@ -295,7 +295,7 @@ public class TexturesScreen extends BaseScreen {
 	private void backgroundPicker(DrawContext c) {
 		int ow = Math.min(pw - 60, 560), oh = ph - 70, ox = px + (pw - ow) / 2, oy = py + 40;
 		Ui.rrad(c, ox - 1, oy - 1, ow + 2, oh + 2, 10, Ui.alpha(cfg.accent(), 0xCC));
-		Ui.rrad(c, ox, oy, ow, oh, 10, 0xF00C0C12);
+		Ui.rrad(c, ox, oy, ow, oh, 10, 0xD80C0C12);
 		text(c, "Hintergrund wählen (" + Backgrounds.ALL.length + ")", ox + 12, oy + 9, 0xFFFFFFFF);
 		btn(c, ox + ow - 26, oy + 5, 18, 18, "×", () -> bgOpen = false);
 		int tw = 100, th = 56, gap = 8;

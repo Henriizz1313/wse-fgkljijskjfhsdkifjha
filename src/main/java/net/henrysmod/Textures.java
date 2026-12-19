@@ -87,14 +87,14 @@ public final class Textures {
 		new Cat("Leggings", ex("item/%_leggings", ARMOR)),
 		new Cat("Boots", ex("item/%_boots", ARMOR)),
 		new Cat("Elytra", "item/elytra", "entity/equipment/wings/elytra"),
-		new Cat("Shield", "entity/shield/shield_base_nopattern", "entity/shield/shield_base"),
+		new Cat("Shield", "entity/shield_base_nopattern", "entity/shield_base"),
 		new Cat("Bow", "item/bow", "item/bow_pulling_0", "item/bow_pulling_1", "item/bow_pulling_2"),
 		new Cat("Arrows", "item/arrow", "item/spectral_arrow", "entity/projectiles/arrow"),
 		new Cat("Crossbow", "item/crossbow_standby", "item/crossbow_pulling_0", "item/crossbow_pulling_1", "item/crossbow_pulling_2", "item/crossbow_arrow", "item/crossbow_firework"),
 		new Cat("Trident", "item/trident", "entity/trident"),
 		new Cat("Totem", "item/totem_of_undying"),
 		new Cat("Golden Apple", "item/golden_apple"),
-		new Cat("Ench. Golden Apple", "item/enchanted_golden_apple", "item/golden_apple"),
+		new Cat("Ench. Golden Apple", "item/enchanted_golden_apple"),
 		new Cat("Ender Pearl", "item/ender_pearl"),
 		new Cat("Potions", "item/potion", "item/splash_potion", "item/lingering_potion", "item/glass_bottle"),
 		new Cat("XP Bottle", "item/experience_bottle"),
@@ -104,10 +104,13 @@ public final class Textures {
 		new Cat("Hotbar", "gui/sprites/hud/hotbar", "gui/sprites/hud/hotbar_selection", "gui/sprites/hud/heart/full", "gui/sprites/hud/heart/container",
 			"gui/sprites/hud/food_full", "gui/sprites/hud/food_empty"),
 		new Cat("Particles", "particle/flame", "particle/soul_fire_flame", "particle/heart", "particle/critical_hit", "particle/enchanted_hit"),
-		new Cat("Effects", "misc/enchanted_glint_item", "misc/enchanted_glint_entity"),
+		new Cat("Effects", "misc/enchanted_glint_item", "misc/enchanted_glint_armor"),
 	};
 
 	private static final Map<String, BufferedImage> CACHE = new HashMap<>();
+
+	/** Texturen, die es in Minecraft nicht gibt: der Ench. Golden Apple nutzt dort die Textur vom normalen Golden Apple. */
+	private static final Map<String, String> ALIAS = Map.of("item/enchanted_golden_apple", "item/golden_apple");
 	private static final Map<String, java.util.Set<String>> ZIP_INDEX = new HashMap<>();
 
 	/** Alle Packs im resourcepacks-Ordner (aktiviert oder nicht), als "file/Name". */
@@ -212,6 +215,7 @@ public final class Textures {
 				String p = r.getPackId();
 				if (p.equals("vanilla")) out.add(new Variant(p, label(p)));
 			}
+			if (out.isEmpty() && ALIAS.containsKey(main)) out.add(new Variant("vanilla", label("vanilla")));
 			for (String pid : folderPacks()) if (hasDisk(pid, entry(main))) out.add(new Variant(pid, label(pid)));
 			for (Resource r : rm().getAllResources(id(main))) {
 				String p = r.getPackId();
@@ -257,6 +261,7 @@ public final class Textures {
 						}
 					}
 				}
+				if ((img == null || img == MISSING) && packId.equals("vanilla") && ALIAS.containsKey(path)) img = image("vanilla", ALIAS.get(path));
 			}
 		} catch (Exception ignored) {
 		}
@@ -278,6 +283,7 @@ public final class Textures {
 
 	public static BufferedImage effective(String path) {
 		try {
+			if (ALIAS.containsKey(path) && !exists(path)) return effective(ALIAS.get(path));
 			List<Resource> rs = rm().getAllResources(id(path));
 			if (!rs.isEmpty()) {
 				try (InputStream in = rs.get(rs.size() - 1).getInputStream()) {
@@ -362,6 +368,14 @@ public final class Textures {
 			}
 			return;
 		}
+		if (packId.equals("vanilla") && ALIAS.containsKey(path) && !exists(path)) {
+			BufferedImage img = image("vanilla", path);
+			if (img != null) {
+				Files.createDirectories(out.getParent());
+				ImageIO.write(img, "png", out.toFile());
+			}
+			return;
+		}
 		for (Resource r : rm().getAllResources(id(path))) {
 			if (!r.getPackId().equals(packId)) continue;
 			Files.createDirectories(out.getParent());
@@ -394,6 +408,12 @@ public final class Textures {
 			String pack = cfg.mix.get(cat.name());
 			if (pack == null || pack.isEmpty()) continue;
 			for (String p : cat.paths()) copy(pack, p, root);
+			if (cat.name().equals("Ench. Golden Apple")) {
+				// eigenes Modell, damit der Ench. Golden Apple seine eigene Textur nutzt (statt der vom normalen Golden Apple)
+				Path model = root.resolve("assets/minecraft/models/item/enchanted_golden_apple.json");
+				Files.createDirectories(model.getParent());
+				Files.writeString(model, "{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"minecraft:item/enchanted_golden_apple\"}}");
+			}
 			if (Art.is(pack)) for (String p : Art.extraPaths(cat.name())) copy(pack, p, root);
 		}
 		for (String p : cfg.customs) {

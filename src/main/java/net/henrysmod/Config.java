@@ -61,7 +61,7 @@ public class Config {
 	public boolean ipOpen = true;
 	public String trackerName = "";
 	public float uiScale = 1.0f;
-	public String stylesBg = "Regennacht";
+	public String stylesBg = "Regenwald bei Nacht";
 	public int theme = 0;
 
 	public Set<String> lockedItems = new LinkedHashSet<>();

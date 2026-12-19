@@ -93,19 +93,21 @@ public abstract class BaseScreen extends Screen {
 		Themes.Theme th = Themes.get(cfg.theme);
 		c.getMatrices().pushMatrix();
 		c.getMatrices().scale(s, s);
-		int top = Ui.alpha(Ui.lerp(th.bg(), th.accent(), 0.08f), glass ? 0x8C : 0xF2);
-		int bottom = Ui.alpha(Ui.lerp(th.bg(), 0xFF000000, 0.35f), glass ? 0xA8 : 0xF4);
+		int top = Ui.alpha(Ui.lerp(th.bg(), th.accent(), 0.08f), glass ? 0x14 : 0xF2);
+		int bottom = Ui.alpha(Ui.lerp(th.bg(), 0xFF000000, 0.35f), glass ? 0x30 : 0xF4);
 		// weicher Schatten
-		Ui.rrad(c, px - 7, py - 4, pw + 14, ph + 14, 16, 0x18000000);
-		Ui.rrad(c, px - 4, py - 2, pw + 8, ph + 9, 14, 0x26000000);
+		if (!glass) {
+			Ui.rrad(c, px - 7, py - 4, pw + 14, ph + 14, 16, 0x18000000);
+			Ui.rrad(c, px - 4, py - 2, pw + 8, ph + 9, 14, 0x26000000);
+		}
 		// Rand mit Akzent, dann Verlauf
-		Ui.rrad(c, px - 1, py - 1, pw + 2, ph + 2, 11, Ui.alpha(th.accent(), 0x90));
+		Ui.rrad(c, px - 1, py - 1, pw + 2, ph + 2, 11, Ui.alpha(th.accent(), glass ? 0x50 : 0x90));
 		Ui.rrad(c, px, py, pw, ph, 10, top);
 		c.fillGradient(px + 4, py + 4, px + pw - 4, py + ph - 4, top, bottom);
 		// Glanzlinie oben und Trennlinie unter dem Titel
 		c.fill(px + 12, py + 1, px + pw - 12, py + 2, 0x22FFFFFF);
 		c.fill(px + 16, py + 31, px + pw - 16, py + 32, Ui.alpha(th.accent(), 0x40));
-		Ui.decorate(c, px, py, pw, ph, th, false);
+		if (!glass) Ui.decorate(c, px, py, pw, ph, th, false);
 		draw(c, delta);
 		for (int i = rects.size() - 1; i >= 0; i--) {
 			int[] r = rects.get(i);
