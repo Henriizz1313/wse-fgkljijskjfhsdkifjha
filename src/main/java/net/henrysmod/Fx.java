@@ -317,7 +317,7 @@ public final class Fx {
 	/** Glatte Linie als gedrehtes Rechteck, mittig auf der Strecke (für saubere Ringe). */
 	private static void smooth(DrawContext c, double x0, double y0, double x1, double y1, float th, int col) {
 		double dx = x1 - x0, dy = y1 - y0, len = Math.sqrt(dx * dx + dy * dy);
-		if (len < 0.2 || len > 400 || (col >>> 24) == 0) return;
+		if (len < 0.05 || len > 400 || (col >>> 24) == 0) return;
 		var m = c.getMatrices();
 		m.pushMatrix();
 		m.translate((float) x0, (float) y0);
@@ -375,16 +375,30 @@ public final class Fx {
 			float t = Math.min(1f, (r.age + partial) / r.life);
 			double rad = r.maxR * (1 - Math.pow(1 - t, 2.2));
 			float a = (float) Math.min(1, t * 6) * (float) Math.pow(1 - t, 1.2) * fxa;
-			int seg = 128;
+			double[] ctr = project(r.x, r.y, r.z, w, h);
+			float thPx = ctr == null ? 2f : (float) Math.max(0.9, Math.min(6, r.thick * 0.07 / (ctr[2] * CAM[11]) * h));
+			// Umfang auf dem Bildschirm schätzen: jedes Stück soll deutlich länger als dick sein,
+			// sonst zerfällt der Kreis in kleine Vierecke
+			double circ = 0;
+			double[] p0 = null, pf = null;
+			for (int i = 0; i <= 16; i++) {
+				double ang = Math.PI * 2 * i / 16;
+				double[] q = project(r.x + Math.cos(ang) * rad, r.y, r.z + Math.sin(ang) * rad, w, h);
+				if (q != null && p0 != null) circ += Math.hypot(q[0] - p0[0], q[1] - p0[1]);
+				p0 = q;
+			}
+			int seg = (int) Math.max(10, Math.min(160, circ / Math.max(4.0, thPx * 3.5)));
+			if (circ < thPx * 4) continue;
 			double[] prev = null;
 			for (int i = 0; i <= seg; i++) {
 				double ang = Math.PI * 2 * i / seg;
 				double[] q = project(r.x + Math.cos(ang) * rad, r.y, r.z + Math.sin(ang) * rad, w, h);
 				if (q != null && prev != null && budget > 0) {
 					budget -= 1;
-					// ein einziger sauberer Strich; Breite passt sich der Entfernung an (liegt flach auf dem Boden)
 					float px = (float) (r.thick * 0.07 / (q[2] * CAM[11]) * h);
-					smooth(c, prev[0], prev[1], q[0], q[1], Math.max(0.9f, Math.min(6f, px)), argb(r.color, a));
+					px = Math.max(0.9f, Math.min(6f, px));
+					px = (float) Math.min(px, Math.max(0.9, circ / 25));
+					smooth(c, prev[0], prev[1], q[0], q[1], px, argb(r.color, a));
 				}
 				prev = q;
 			}
@@ -738,9 +752,9 @@ public final class Fx {
 		Config cf = Config.get();
 		int col = 0xFF000000 | cf.shockColor;
 		float th = Math.max(0.3f, Math.min(4f, cf.shockThick));
-		ring(c.x, c.y + 0.05, c.z, 3.6, 22, col, 1.4f * th);
-		ring(c.x, c.y + 0.05, c.z, 1.6, 22, col, 1.2f * th);
-		c.later(5, () -> ring(c.x, c.y + 0.05, c.z, 2.6, 20, col, 1.1f * th));
+		ring(c.x, c.y + 0.05, c.z, 6.0, 26, col, 1.5f * th);
+		ring(c.x, c.y + 0.05, c.z, 3.0, 24, col, 1.3f * th);
+		c.later(5, () -> ring(c.x, c.y + 0.05, c.z, 4.5, 24, col, 1.2f * th));
 	}
 
 	/** Echter Minecraft-Blitz (nur Optik, kein Schaden, Ton stumm). */
@@ -876,9 +890,9 @@ public final class Fx {
 		if (d.name().equals("Shockwave")) {
 			float th = Math.max(0.3f, Math.min(4f, Config.get().shockThick));
 			long now = Util.getMeasuringTimeMs();
-			PRINGS.add(new float[]{cx, feetY, 70, now, 1100, 1.6f * th});
-			PRINGS.add(new float[]{cx, feetY, 32, now, 1100, 1.4f * th});
-			PRINGS.add(new float[]{cx, feetY, 52, now + 250, 1000, 1.3f * th});
+			PRINGS.add(new float[]{cx, feetY, 82, now, 1100, 1.6f * th});
+			PRINGS.add(new float[]{cx, feetY, 45, now, 1100, 1.4f * th});
+			PRINGS.add(new float[]{cx, feetY, 68, now + 250, 1000, 1.3f * th});
 			return;
 		}
 		pLayer(d.shape(), Math.max(12, Math.round(40 * mult)), cx, feetY, h, d.c1());
@@ -951,8 +965,9 @@ public final class Fx {
 			double rad = r[2] * (1 - Math.pow(1 - t, 2.2));
 			float a = (float) Math.min(1, t * 6) * (float) Math.pow(1 - t, 1.2);
 			double[] prev = null;
-			for (int i = 0; i <= 96; i++) {
-				double ang = Math.PI * 2 * i / 96;
+			int ps = (int) Math.max(10, Math.min(96, rad * 4.2 / Math.max(3.0, r[5] * 3.5)));
+			for (int i = 0; i <= ps; i++) {
+				double ang = Math.PI * 2 * i / ps;
 				double[] q = {r[0] + Math.cos(ang) * rad, r[1] + Math.sin(ang) * rad * 0.3};
 				if (prev != null) smooth(c, prev[0], prev[1], q[0], q[1], r[5], argb(0xFF000000 | scol, a));
 				prev = q;
