@@ -43,8 +43,211 @@ final class SkyMore {
 		int horizonGlow = -1;
 		double horizonAmt;
 
+		// ---- Superhelden- & Wallpaper-Bausteine ----
+		int skyCol = -1, skyLight;
+		double skyH = 0.1, skyLit = 0.35;
+		int beamCol = -1, beams;
+		double[] emblem;
+		int emblemCol;
+		double emblemR;
+		int toneCol = -1;
+		double toneAmt;
+		double[] pop;
+		int popCol;
+		int webCol = -1;
+		double[] webAt;
+		int gridCol = -1;
+		int glitch = 0;
+
 		S(String name) {
 			this.name = name;
+		}
+
+		/** Stadt-Silhouette rundherum am Horizont mit leuchtenden Fenstern. */
+		S skyline(int col, int light, double height, double lit) {
+			skyCol = col;
+			skyLight = light;
+			skyH = height;
+			skyLit = lit;
+			return this;
+		}
+
+		/** Suchscheinwerfer, die aus der Stadt in den Himmel strahlen. */
+		S beams(int col, int n) {
+			beamCol = col;
+			beams = n;
+			return this;
+		}
+
+		/** Leuchtendes Helden-Zeichen (Stern im Kreis) in den Wolken. */
+		S emblem(double x, double y, double z, int col, double r) {
+			emblem = norm(x, y, z);
+			emblemCol = col;
+			emblemR = r;
+			return this;
+		}
+
+		/** Comic-Punkteraster. */
+		S halftone(int col, double amt) {
+			toneCol = col;
+			toneAmt = amt;
+			return this;
+		}
+
+		/** Pop-Art-Strahlen um eine Richtung. */
+		S pop(double x, double y, double z, int col) {
+			pop = norm(x, y, z);
+			popCol = col;
+			return this;
+		}
+
+		/** Großes Netz über den Himmel gespannt. */
+		S web(double x, double y, double z, int col) {
+			webAt = norm(x, y, z);
+			webCol = col;
+			return this;
+		}
+
+		/** Neon-Gitter auf dem Boden (Synthwave). */
+		S grid(int col) {
+			gridCol = col;
+			return this;
+		}
+
+		S glitch() {
+			glitch = 1;
+			return this;
+		}
+
+		private static double h2(int a, int b) {
+			int n = a * 374761393 + b * 668265263;
+			n = (n ^ (n >>> 13)) * 1274126177;
+			return ((n ^ (n >>> 16)) & 0x7fffffff) / (double) 0x7fffffff;
+		}
+
+		private static double frac(double v) {
+			return v - Math.floor(v);
+		}
+
+		/** Lokale Koordinaten in der Tangentialebene um Richtung e: {u, v} (in tan-Einheiten) oder null hinter. */
+		private static double[] tan(double x, double y, double z, double[] e) {
+			double dp = x * e[0] + y * e[1] + z * e[2];
+			if (dp <= 0.05) return null;
+			double[] e1 = Math.abs(e[1]) > 0.9 ? norm(1, 0, 0) : norm(-e[2], 0, e[0]);
+			double[] e2 = {e[1] * e1[2] - e[2] * e1[1], e[2] * e1[0] - e[0] * e1[2], e[0] * e1[1] - e[1] * e1[0]};
+			return new double[]{(x * e1[0] + y * e1[1] + z * e1[2]) / dp, (x * e2[0] + y * e2[1] + z * e2[2]) / dp};
+		}
+
+		private void heroFx(double[] c, double x, double y, double z) {
+			double az = Math.atan2(x, -z), azN = (az + Math.PI) / (Math.PI * 2);
+			if (toneCol != -1) {
+				double k = 70, cu = azN * k * 4, cv = y * k;
+				double fx = frac(cu) - 0.5, fy = frac(cv) - 0.5;
+				double rad = 0.48 * (0.25 + 0.75 * smooth(0.9, 0, Math.abs(y)));
+				double d = Math.sqrt(fx * fx + fy * fy);
+				blend(c, toneCol, (1 - smooth(rad - 0.06, rad, d)) * toneAmt);
+			}
+			if (pop != null) {
+				double[] t = tan(x, y, z, pop);
+				if (t != null) {
+					double phi = Math.atan2(t[1], t[0]);
+					double st = Math.sin(phi * 14);
+					blend(c, popCol, smooth(-0.05, 0.05, st) * 0.55 * smooth(0.05, 0.35, Math.sqrt(t[0] * t[0] + t[1] * t[1])));
+				}
+			}
+			if (glitch > 0) {
+				int band = (int) Math.floor((y + 1) * 60);
+				double g1 = h2(band, 7);
+				if (g1 > 0.82) {
+					int col = g1 > 0.94 ? 0xFF2A6A : g1 > 0.88 ? 0x2AF0FF : 0xF0F0F0;
+					double seg = h2(band, (int) Math.floor(azN * 18));
+					if (seg > 0.4) blend(c, col, 0.35);
+				}
+			}
+			if (webCol != -1) {
+				double[] t = tan(x, y, z, webAt);
+				if (t != null) {
+					double rho = Math.sqrt(t[0] * t[0] + t[1] * t[1]), phi = Math.atan2(t[1], t[0]);
+					int n = 12;
+					double step = Math.PI * 2 / n, k = Math.floor(phi / step + 0.5);
+					double dl = rho * Math.abs(Math.sin(phi - k * step));
+					double line = 1 - smooth(0.0025, 0.006, dl);
+					double local = (phi / step) - Math.floor(phi / step);
+					double sag = 1 - 0.12 * Math.sin(local * Math.PI);
+					double ring = 0;
+					for (int i = 1; i <= 9; i++) {
+						double rr = i * 0.19 * sag;
+						ring = Math.max(ring, 1 - smooth(0.003, 0.007, Math.abs(rho - rr)));
+					}
+					double fade = 1 - smooth(1.4, 1.9, rho);
+					blend(c, webCol, Math.max(line, ring) * fade * 0.9);
+				}
+			}
+			if (beamCol != -1 && y > -0.02) {
+				for (int b = 0; b < beams; b++) {
+					double a0 = h2(b, 31) * Math.PI * 2, tilt = 0.25 + 0.5 * h2(b, 32);
+					double[] d = norm(Math.sin(a0) * Math.cos(1.2 - tilt), Math.sin(1.2 - tilt) + 0.6, -Math.cos(a0) * Math.cos(1.2 - tilt));
+					double[] base = norm(Math.sin(a0), 0, -Math.cos(a0));
+					double[] n = norm(base[1] * d[2] - base[2] * d[1], base[2] * d[0] - base[0] * d[2], base[0] * d[1] - base[1] * d[0]);
+					double off = Math.abs(x * n[0] + y * n[1] + z * n[2]);
+					double side = x * base[0] + z * base[2];
+					if (side <= 0) continue;
+					double width = 0.02 + 0.05 * y;
+					add(c, beamCol, Math.exp(-Math.pow(off / width, 2)) * 0.45 * (1 - smooth(0.3, 0.95, y)));
+				}
+			}
+			if (emblem != null) {
+				double[] t = tan(x, y, z, emblem);
+				if (t != null) {
+					double rr = Math.sqrt(t[0] * t[0] + t[1] * t[1]) / Math.tan(emblemR), phi = Math.atan2(t[1], t[0]) + Math.PI / 2;
+					add(c, emblemCol, Math.exp(-rr * 1.2) * 0.35);
+					double ringD = Math.abs(rr - 0.92);
+					double starR = 0.32 + 0.38 * Math.pow(Math.abs(Math.cos(phi * 5 / 2)), 3);
+					double inStar = 1 - smooth(starR - 0.04, starR, rr);
+					double disc = 1 - smooth(0.98, 1.02, rr);
+					// heller Lichtkreis, das Zeichen bleibt als dunkle Form darin stehen
+					blend(c, mix(emblemCol, 0xFFFFFF, 0.45), disc * (1 - inStar) * 0.85);
+					blend(c, mix(emblemCol, 0x000000, 0.75), disc * inStar * 0.9);
+					add(c, 0xFFFFFF, (1 - smooth(0.0, 0.05, ringD)) * 0.4);
+				}
+			}
+			if (skyCol != -1 && y < skyH * 1.6 + 0.05 && y > -0.4) {
+				// hintere Reihe: höher, etwas heller (Dunst), vordere Reihe: dunkel mit Fenstern
+				for (int layer = 0; layer < 2; layer++) {
+					int bins = layer == 0 ? 70 : 110;
+					double shift = layer == 0 ? 0.37 : 0;
+					double pos = (azN + shift) * bins;
+					int bin = (int) Math.floor(pos);
+					double fr = pos - bin;
+					double hb = 0.02 + skyH * (0.3 + 0.7 * Math.pow(h2(bin, 3 + layer * 17), 1.4)) * (layer == 0 ? 1.35 : 1);
+					if (h2(bin, 9 + layer) > 0.9) hb += skyH * 0.45;
+					double w0 = 0.06 + 0.12 * h2(bin, 11 + layer);
+					if (fr < w0 || fr > 1 - w0 * 0.5) hb *= 0.55;
+					boolean antenna = layer == 1 && h2(bin, 5) > 0.82 && y < hb + skyH * 0.3 && Math.abs(fr - 0.5) < 0.03;
+					if (!(y < hb || antenna)) continue;
+					int col = layer == 0 ? mix(skyCol, out(c), 0.35) : skyCol;
+					double wx = frac(pos * 7), wy = frac(y * 170);
+					if (!antenna && wx > 0.25 && wx < 0.7 && wy > 0.2 && wy < 0.7 && y < hb - 0.008 && y > 0.004) {
+						int wcol = (int) Math.floor(pos * 7), wrow = (int) Math.floor(y * 170);
+						if (h2(wcol + layer * 999, wrow) < skyLit * (layer == 0 ? 0.6 : 1)) col = mix(col, skyLight, (layer == 0 ? 0.35 : 0.6) + 0.4 * h2(wrow, wcol));
+					}
+					if (antenna && y > hb + skyH * 0.27) col = 0xFF3030;
+					double[] k = c3(col);
+					for (int i = 0; i < 3; i++) c[i] = k[i];
+				}
+			}
+		}
+
+		private void gridFloor(double[] c, double x, double y, double z) {
+			if (gridCol == -1 || y >= -0.005) return;
+			double t = -1 / y, gx = x * t, gz = z * t;
+			double dist = Math.sqrt(gx * gx + gz * gz);
+			double lw = 0.03 + dist * 0.004;
+			double l = Math.max(1 - smooth(0, lw, Math.abs(frac(gx * 0.5) - 0.5) * 2 - (1 - lw * 2)), 0);
+			double lx = Math.abs(frac(gx * 0.5) - 0.5), lz = Math.abs(frac(gz * 0.5) - 0.5);
+			double line = Math.max(smooth(0.5 - lw, 0.5, lx), smooth(0.5 - lw, 0.5, lz));
+			double fade = Math.exp(-dist * 0.02);
+			add(c, gridCol, line * fade * 1.2 + Math.exp(-Math.abs(y) * 30) * 0.4);
 		}
 
 		S grad(double... st) {
@@ -278,7 +481,11 @@ final class SkyMore {
 				double n = Math.abs(fbm(x * 6, y * 6 + 3, z * 6, 4, seed + 61) - 0.5) * 2;
 				add(c, 0xC8FFF8, Math.pow(1 - n, 8) * 0.35 * smooth(0, 0.6, y));
 			}
-			return out(below(y, c, ground));
+			heroFx(c, x, y, z);
+			double[] fin = below(y, c, ground);
+			if (skyCol != -1 && y < 0) fin = c3(skyCol);
+			gridFloor(fin, x, y, z);
+			return out(fin);
 		}
 
 		Preset preset() {
@@ -386,6 +593,39 @@ final class SkyMore {
 				.stars(0.7).horizon(0xFFA050, 0.22).night().seed(99),
 			new S("Sonnenfinsternis").grad(-1, 0x06080C, 0, 0x3A4058, 0.3, 0x141A2C, 1, 0x05070E)
 				.sun(0.3, 0.55, -0.78, 0xFFE8C0, 0.06, 0.25).eclipse().stars(0.6).night().seed(101),
+			// ---------- Superhelden ----------
+			new S("Helden-Nacht").grad(-1, 0x04060C, 0, 0x1A2440, 0.3, 0x0C1430, 1, 0x04060E)
+				.clouds(0.8, 0.5, 1.4, 0x7A8AB0, 0x0C1020, 0.85).moon(-0.6, 0.35, -0.7, 0xF0F0E8, 0.05).stars(0.4)
+				.beams(0xE8F0FF, 5).emblem(0.15, 0.5, -0.85, 0xFFE07A, 0.14).skyline(0x05070C, 0xFFD27A, 0.204, 0.35).night().seed(103),
+			new S("Netz-Abend").grad(-1, 0x0A0406, 0, 0xE04A2A, 0.2, 0x8A1A3A, 0.6, 0x2A0A3A, 1, 0x0A0418)
+				.sun(0.5, 0.05, -0.85, 0xFFB050, 0.07, 0.6).web(-0.3, 0.75, -0.6, 0xE8E8F0)
+				.skyline(0x0A0408, 0xFFC86A, 0.221, 0.3).night().seed(105),
+			new S("Helden-Morgen").grad(-1, 0x1A1E2A, 0, 0xFFC88A, 0.2, 0x8AC0F0, 1, 0x2A6ACC)
+				.sun(0.1, 0.08, -1, 0xFFE0A0, 0.05, 0.7).clouds(1.0, 0.5, 1.3, 0xFFFFFF, 0xC8A0A0, 0.8)
+				.skyline(0x1A2030, 0xFFE8A0, 0.187, 0.15).seed(107),
+			new S("Comic-Himmel").grad(-1, 0x1A1A2A, 0, 0xFFE04A, 0.3, 0xFF8A2A, 1, 0xE03A3A)
+				.pop(0, 0.4, -0.9, 0xFFF4A0).halftone(0xB02020, 0.45).skyline(0x10101A, 0xFFF0A0, 0.17, 0.25).seed(109),
+			new S("Comic-Nacht").grad(-1, 0x05030C, 0, 0x3A2A8A, 0.3, 0x1A1A5A, 1, 0x0A0820)
+				.halftone(0x6A5AE0, 0.4).moon(0.4, 0.45, -0.8, 0xFFF4C8, 0.09).stars(0.5)
+				.skyline(0x05040C, 0x7AE0FF, 0.204, 0.3).night().seed(111),
+			new S("Blitzheld-Sturm").grad(-1, 0x06080C, 0, 0x2A3448, 0.3, 0x141A28, 1, 0x080A10)
+				.clouds(0.6, 0.35, 1.2, 0x8A9AC8, 0x0A0C14, 1).beams(0xA8D8FF, 3).skyline(0x05060A, 0x9AD8FF, 0.204, 0.2).night().seed(113),
+			// ---------- Wallpaper-Welten ----------
+			new S("Cyberpunk-Stadt").grad(-1, 0x0A0414, 0, 0xFF3AB0, 0.15, 0x7A2AD0, 0.5, 0x1A1A5A, 1, 0x060418)
+				.stars(0.3).beams(0x3AF0FF, 4).skyline(0x0A0612, 0xFF5AE0, 0.255, 0.5).night().seed(115),
+			new S("Synthwave-Gitter").grad(-1, 0x12041E, 0, 0xFF6AC8, 0.15, 0xA04AE0, 0.5, 0x2A1A7A, 1, 0x0A0628)
+				.sun(0, 0.1, -1, 0xFFC04A, 0.2, 0.5).stars(0.8).grid(0xFF3AD8).ground(0x0A0214).night().seed(117),
+			new S("Anime-Abend").grad(-1, 0x2A1A3A, 0, 0xFFB08A, 0.2, 0xFF8AB0, 0.55, 0x8A7AE0, 1, 0x3A4AB0)
+				.sun(-0.3, 0.06, -0.95, 0xFFE8B0, 0.06, 0.8).clouds(1.2, 0.48, 1.0, 0xFFE8F0, 0xC86A9A, 0.95)
+				.skyline(0x2A1A3A, 0xFFE0A0, 0.119, 0.25).seed(119),
+			new S("Glitch-Welt").grad(-1, 0x05050A, 0, 0x1A2A3A, 0.4, 0x0A1420, 1, 0x05080E)
+				.glitch().stars(0.6).grid(0x2AF0FF).ground(0x020408).night().seed(121),
+			new S("Galaxie-Wirbel").grad(-1, 0x020208, 0, 0x0A0A24, 1, 0x020208)
+				.nebula(0xB04AFF, 0x3A8AFF, 0xFF4AB0, 0.9).milky(0xB0A0FF).stars(2).night().seed(123),
+			new S("Roter Riesenmond").grad(-1, 0x0A0204, 0, 0x3A0A14, 0.3, 0x1A040A, 1, 0x060104)
+				.moon(0.2, 0.3, -0.9, 0xFF5A3A, 0.3).stars(1).night().seed(125),
+			new S("Zwei Sonnen").grad(-1, 0x3A2A1A, 0, 0xFFD8A0, 0.3, 0xE8A060, 1, 0x8A5A3A)
+				.sun(0.4, 0.1, -0.9, 0xFFE0A0, 0.05, 0.6).moon2(0.15, 0.16, -0.95, 0xFFA060, 0.07).seed(127),
 		};
 		Preset[] out = new Preset[l.length];
 		for (int i = 0; i < l.length; i++) out[i] = l[i].preset();

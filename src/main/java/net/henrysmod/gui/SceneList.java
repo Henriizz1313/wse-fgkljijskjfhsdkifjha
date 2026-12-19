@@ -29,6 +29,7 @@ public final class SceneList {
 	private static Scene[] merge() {
 		java.util.List<Scene> l = new java.util.ArrayList<>(java.util.Arrays.asList(BASE).subList(0, BASE.length - 2));
 		l.addAll(java.util.Arrays.asList(SceneMore.ALL));
+		l.addAll(java.util.Arrays.asList(SceneHero.ALL));
 		l.add(BASE[BASE.length - 2]);
 		l.add(BASE[BASE.length - 1]);
 		return l.toArray(new Scene[0]);
