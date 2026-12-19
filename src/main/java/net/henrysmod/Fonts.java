@@ -1,7 +1,7 @@
 package net.henrysmod;
 
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.resource.ResourcePackManager;
+import net.minecraft.resource.ResourcePackManager;
 
 import java.awt.Font;
 import java.nio.file.Files;
