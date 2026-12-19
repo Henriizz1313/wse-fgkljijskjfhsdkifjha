@@ -95,8 +95,10 @@ public class HenrysMod implements ClientModInitializer {
 			BlockBreak.tick(mc);
 			hitFallback(mc);
 			Config cfg = Config.get();
-			if (Config.on("cosmetics") && !cfg.cosAura.isEmpty() && mc.player != null && mc.player.age % 2 == 0)
-				Fx.aura(mc.player, cfg.cosAura, mc.options.getPerspective().isFirstPerson(), cfg.cosAuraSize);
+			if (Config.on("cosmetics") && !cfg.cosAura.isEmpty() && mc.player != null && mc.player.age % 2 == 0) {
+				boolean fpv = mc.options.getPerspective().isFirstPerson();
+				if (fpv ? cfg.cosAuraFP : cfg.cosAuraF5) Fx.aura(mc.player, cfg.cosAura, fpv, cfg.cosAuraSize);
+			}
 			Online.tick();
 			// Auren anderer Mod-Nutzer in der Nähe
 			if (Config.on("cosmetics") && mc.player != null && mc.world != null && mc.player.age % 2 == 0)

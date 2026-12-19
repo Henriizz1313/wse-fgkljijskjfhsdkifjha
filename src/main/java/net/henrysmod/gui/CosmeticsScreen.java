@@ -300,6 +300,18 @@ public class CosmeticsScreen extends BaseScreen {
 					Config.save();
 				}, BaseScreen::pct);
 				y += 26;
+				if (aura) {
+					int hw = (w - 4) / 2;
+					toggle(c, x, y, hw, 18, "In F5", cfg.cosAuraF5, () -> {
+						cfg.cosAuraF5 = !cfg.cosAuraF5;
+						Config.save();
+					});
+					toggle(c, x + hw + 4, y, hw, 18, "Ich-Ansicht", cfg.cosAuraFP, () -> {
+						cfg.cosAuraFP = !cfg.cosAuraFP;
+						Config.save();
+					});
+					y += 24;
+				}
 			}
 			case 5 -> {
 				slider(c, "ovSpeed", x, y, w, "Schimmer-Tempo", 0.1f, 3f, cfg.cosOvSpeed, v -> {

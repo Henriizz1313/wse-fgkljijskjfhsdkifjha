@@ -170,6 +170,150 @@ public final class Fx {
 	}
 
 	/** Linie mit Dicke (für Funken und Ringe). */
+	/** 3D-Aura, die in der Ich-Ansicht gezeichnet werden soll (sonst null). */
+	private static Cosmetics.Item auraFP(MinecraftClient mc) {
+		if (!mc.options.getPerspective().isFirstPerson() || !Config.on("cosmetics") || mc.options.hudHidden || !Config.get().cosAuraFP) return null;
+		Cosmetics.Item it = Cosmetics.find(Cosmetics.AURA, Config.get().cosAura);
+		return it != null && "3d".equals(it.tex()) ? it : null;
+	}
+
+	private static int W, H;
+
+	private static double[] pr(double x, double y, double z) {
+		return project(x, y, z, W, H);
+	}
+
+	/** Kreis in der Welt (waagrecht) als glatte Linie. */
+	private static void wRing(DrawContext c, double cx, double cy, double cz, double r, int col, float th, int seg) {
+		double[] prev = null;
+		for (int i = 0; i <= seg; i++) {
+			double a = Math.PI * 2 * i / seg;
+			double[] q = pr(cx + Math.cos(a) * r, cy, cz + Math.sin(a) * r);
+			if (q != null && prev != null) smooth(c, prev[0], prev[1], q[0], q[1], wTh(th, q), col);
+			prev = q;
+		}
+	}
+
+	private static void wLine(DrawContext c, double x0, double y0, double z0, double x1, double y1, double z1, int col, float th) {
+		double[] a = pr(x0, y0, z0), b = pr(x1, y1, z1);
+		if (a != null && b != null) smooth(c, a[0], a[1], b[0], b[1], wTh(th, b), col);
+	}
+
+	private static float wTh(float th, double[] q) {
+		return (float) Math.max(0.8, Math.min(8, th * 0.05 / (q[2] * CAM[11]) * H));
+	}
+
+	private static void wDot(DrawContext c, double x, double y, double z, float size, int col) {
+		double[] q = pr(x, y, z);
+		if (q == null) return;
+		int s = (int) Math.max(2, Math.min(40, size / (q[2] * CAM[11]) * H));
+		net.henrysmod.gui.Ui.glowDot(c, (int) q[0], (int) q[1], s * 3, argb(col, ((col >>> 24) / 255f) * 0.45f));
+		net.henrysmod.gui.Ui.dot(c, (int) q[0], (int) q[1], Math.max(1, s / 2), argb(0xFFFFFFFF, (col >>> 24) / 255f));
+	}
+
+	/** Die 3D-Auren in der Ich-Ansicht: gleiche Formen wie in F5, auf den Bildschirm projiziert. */
+	private static void drawAuraFP(DrawContext c, MinecraftClient mc, int w, int h, float partial) {
+		Cosmetics.Item it = auraFP(mc);
+		Config cf = Config.get();
+		W = w;
+		H = h;
+		int col = 0xFF000000 | (cf.cosAuraColor != 0 ? cf.cosAuraColor : it.color() & 0xFFFFFF);
+		int light = net.henrysmod.Models.Util.mixColor(col, 0xFFFFFFFF, 0.5f);
+		float sz = Math.max(0.4f, Math.min(2.2f, cf.cosAuraSize));
+		Vec3d p = mc.player.getLerpedPos(partial);
+		double x = p.x, y = p.y + 0.03, z = p.z, t = Util.getMeasuringTimeMs() / 1000.0;
+		double R = 0.75 * sz;
+		float fa = Math.max(0.05f, Math.min(1f, cf.fxAlpha));
+		int cA = argb(col, 0.85f * fa), lA = argb(light, 0.9f * fa);
+		switch (it.id()) {
+			case "glow_rings" -> {
+				for (int k = 0; k < 3; k++) {
+					double ph = (t * 0.5 + k / 3.0) % 1.0;
+					wRing(c, x, y + ph * 1.9 * sz, z, R * (1 - ph * 0.3), argb(col, (float) Math.sin(ph * Math.PI) * fa), 1.4f, 64);
+				}
+			}
+			case "helix", "petal_swirl" -> {
+				for (int k = 0; k < 36; k++) {
+					double f = k / 36.0, a = f * Math.PI * 4 + t * 2.2;
+					for (int s2 = 0; s2 < 2; s2++) {
+						double aa = a + s2 * Math.PI;
+						wDot(c, x + Math.cos(aa) * R * 0.8, y + f * 2 * sz, z + Math.sin(aa) * R * 0.8, 0.05f, s2 == 0 ? cA : lA);
+					}
+				}
+			}
+			case "magic_circle" -> {
+				wRing(c, x, y, z, R, cA, 1.6f, 72);
+				wRing(c, x, y, z, R * 0.82, lA, 1f, 72);
+				for (int k = 0; k < 5; k++) {
+					double a0 = t * 0.4 + k * Math.PI * 4 / 5, a1 = a0 + Math.PI * 4 / 5;
+					wLine(c, x + Math.cos(a0) * R * 0.82, y, z + Math.sin(a0) * R * 0.82, x + Math.cos(a1) * R * 0.82, y, z + Math.sin(a1) * R * 0.82, cA, 1.1f);
+				}
+			}
+			case "ripples" -> {
+				for (int k = 0; k < 3; k++) {
+					double ph = (t * 0.45 + k / 3.0) % 1.0;
+					wRing(c, x, y, z, R * 1.3 * ph, argb(col, (float) (1 - ph) * fa), 1.4f, 64);
+				}
+			}
+			case "flame_ring" -> {
+				wRing(c, x, y, z, R, cA, 1.4f, 64);
+				for (int k = 0; k < 16; k++) {
+					double a = k * Math.PI / 8 + t * 0.4, hh = (0.25 + 0.15 * Math.sin(t * 9 + k)) * sz;
+					double fx2 = x + Math.cos(a) * R, fz2 = z + Math.sin(a) * R;
+					wLine(c, fx2, y, fz2, fx2, y + hh, fz2, argb(0xFFFFB040, 0.8f * fa), 2.2f);
+					wDot(c, fx2, y + hh, fz2, 0.04f, argb(0xFFFFE08A, 0.8f * fa));
+				}
+			}
+			case "pillar" -> {
+				for (int k = 0; k < 10; k++) {
+					double a = k * Math.PI / 5 + t * 0.3;
+					double fx2 = x + Math.cos(a) * R, fz2 = z + Math.sin(a) * R;
+					for (int s2 = 0; s2 < 6; s2++)
+						wLine(c, fx2, y + s2 * 0.35 * sz, fz2, fx2, y + (s2 + 1) * 0.35 * sz, fz2, argb(col, (0.55f - s2 * 0.09f) * fa), 1.6f);
+				}
+				wRing(c, x, y, z, R, cA, 1.2f, 64);
+			}
+			case "lightning" -> {
+				java.util.Random r = new java.util.Random((long) Math.floor(t * 8));
+				for (int b = 0; b < 3; b++) {
+					double a = r.nextDouble() * Math.PI * 2, px0 = x + Math.cos(a) * R, pz0 = z + Math.sin(a) * R, py0 = y + 2 * sz;
+					for (int s2 = 0; s2 < 6; s2++) {
+						double nx = px0 + (r.nextDouble() - 0.5) * 0.25, nz = pz0 + (r.nextDouble() - 0.5) * 0.25, ny = py0 - 0.33 * sz;
+						wLine(c, px0, py0, pz0, nx, ny, nz, lA, 1.4f);
+						px0 = nx;
+						pz0 = nz;
+						py0 = ny;
+					}
+				}
+			}
+			case "snow_globe", "sparkles" -> {
+				for (int k = 0; k < 30; k++) {
+					double ph = (t * 0.25 + k * 0.137) % 1.0, a = k * 2.4;
+					double rr = R * (0.4 + 0.6 * ((k * 0.618) % 1.0));
+					double yy = it.id().equals("snow_globe") ? y + (1 - ph) * 2.2 * sz : y + ((k * 0.31) % 1.0) * 2 * sz;
+					float tw = it.id().equals("sparkles") ? (float) Math.max(0, Math.sin(t * 3 + k)) : 1f;
+					wDot(c, x + Math.cos(a + t * 0.3) * rr, yy, z + Math.sin(a + t * 0.3) * rr, 0.035f, argb(k % 3 == 0 ? light : col, tw * fa));
+				}
+			}
+			case "galaxy_disc" -> {
+				for (int arm = 0; arm < 3; arm++)
+					for (int k = 0; k < 24; k++) {
+						double f = k / 24.0, a = arm * Math.PI * 2 / 3 + f * 3.5 + t * 0.6;
+						wDot(c, x + Math.cos(a) * R * f * 1.2, y, z + Math.sin(a) * R * f * 1.2, 0.03f + 0.02f * (float) (1 - f), k % 4 == 0 ? lA : cA);
+					}
+			}
+			default -> { // orbs, crystal_ring, heart_ring ...
+				wRing(c, x, y, z, R, argb(col, 0.4f * fa), 1f, 64);
+				int n = it.id().equals("orbs") ? 5 : 10;
+				for (int k = 0; k < n; k++) {
+					double a = k * Math.PI * 2 / n + t * 1.1;
+					double yy = it.id().equals("orbs") ? y + 1 * sz + Math.sin(t * 2 + k) * 0.2 : y + 0.15 + Math.sin(t * 2 + k) * 0.05;
+					wDot(c, x + Math.cos(a) * R, yy, z + Math.sin(a) * R, it.id().equals("orbs") ? 0.09f : 0.05f, k % 2 == 0 ? cA : lA);
+				}
+			}
+		}
+	}
+
 	/** Glatte Linie als gedrehtes Rechteck, mittig auf der Strecke (für saubere Ringe). */
 	private static void smooth(DrawContext c, double x0, double y0, double x1, double y1, float th, int col) {
 		double dx = x1 - x0, dy = y1 - y0, len = Math.sqrt(dx * dx + dy * dy);
@@ -211,7 +355,9 @@ public final class Fx {
 	/** Zeichnet alle Effekte als weiches 2D-Overlay (Projektion der Weltposition auf den Bildschirm). */
 	public static void render(DrawContext c) {
 		MinecraftClient mc = MinecraftClient.getInstance();
-		if ((PARTS.isEmpty() && RINGS.isEmpty()) || mc.player == null) return;
+		if (mc.player == null) return;
+		boolean fpAura = auraFP(mc) != null;
+		if (PARTS.isEmpty() && RINGS.isEmpty() && !fpAura) return;
 		float partial = Math.min(1f, (Util.getMeasuringTimeMs() - lastTickMs) / 50f);
 		Vec3d cam = mc.player.getCameraPosVec(partial);
 		double yaw = Math.toRadians(mc.player.getYaw(partial));
@@ -223,6 +369,7 @@ public final class Fx {
 		int w = c.getScaledWindowWidth(), h = c.getScaledWindowHeight();
 		float fxa = Math.max(0.05f, Math.min(1f, Config.get().fxAlpha));
 		budget = BUDGET;
+		if (fpAura) drawAuraFP(c, mc, w, h, partial);
 
 		for (Ring r : RINGS) {
 			float t = Math.min(1f, (r.age + partial) / r.life);

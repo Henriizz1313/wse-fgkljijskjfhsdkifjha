@@ -318,8 +318,6 @@ public final class Models {
 				}
 				b.main();
 			}
-			case "frost_halo" -> halo(b, 0xFF8FD8FF, 0xFFCFF0FF);
-			case "obsidian_halo" -> halo(b, 0xFF7A3CE0, 0xFF3A1A6A);
 			case "horns_malachit" -> horns(b, 0xFF2F9A4A, 0xFFA8FF9A);
 			case "horns_rhodonit" -> horns(b, 0xFFC03A8A, 0xFFFFB8E0);
 			case "horns_tansanit" -> horns(b, 0xFF5A4AD0, 0xFFC8C0FF);

@@ -156,7 +156,7 @@ public class CosmeticFeature extends FeatureRenderer {
 			if (hm != null) renderModel(queue, m, hm, t, light, cfg.cosHeadSpin, helmet);
 			else if (head.id().startsWith("bandana_")) bandana(queue, m, head, t, light, helmet);
 			else {
-				boolean floats = head.id().equals("halo") || head.id().equals("crystal") || head.id().equals("orbit");
+				boolean floats = head.id().endsWith("halo") || head.id().equals("crystal") || head.id().equals("orbit");
 				if (helmet && !floats) overHelmet(m);
 				head(queue, m, head, t, light);
 			}
@@ -164,7 +164,7 @@ public class CosmeticFeature extends FeatureRenderer {
 		}
 
 		Cosmetics.Item aura = Cosmetics.find(Cosmetics.AURA, cfg.cosAura);
-		if (aura != null && "3d".equals(aura.tex())) {
+		if (aura != null && "3d".equals(aura.tex()) && (pv != null || !self || Config.get().cosAuraF5)) {
 			int ac = cfg.cosAuraColor != 0 ? (0xFF000000 | cfg.cosAuraColor) : aura.color();
 			aura3d(queue, m, aura.id(), ac, Math.max(0.4f, Math.min(2.2f, cfg.cosAuraSize)), t);
 		}
@@ -376,13 +376,45 @@ public class CosmeticFeature extends FeatureRenderer {
 			case "halo" -> {
 				m.translate(0f, -0.82f + (float) Math.sin(t * 2) * 0.025f, 0f);
 				m.multiply(new Quaternionf().rotationX((float) Math.toRadians(8 * Math.sin(t * 1.3))));
-				m.multiply(new Quaternionf().rotationY((float) (t * 1.4)));
-				ring(q, m, 0.30f, 0.06f, col, light, false);
-				ring(q, m, 0.30f, 0.06f, tint(col, pulse), FULL_LIGHT, true);
-				for (int i = 0; i < 4; i++) {
-					double a = i * Math.PI / 2;
+				m.multiply(new Quaternionf().rotationY((float) (t * 0.6)));
+				// poliertes Gold, das von innen leuchtet
+				torus(q, m, 0.27f, 0.028f, 0xFFE8B43A, 0xFFFFF4C8, 0.9f, FULL_LIGHT, false);
+				torus(q, m, 0.27f, 0.05f, (Math.round(70 * pulse) << 24) | 0xFFE066, 0, 0, FULL_LIGHT, true);
+			}
+			case "obsidian_halo" -> {
+				m.translate(0f, -0.82f + (float) Math.sin(t * 2) * 0.025f, 0f);
+				m.multiply(new Quaternionf().rotationX((float) Math.toRadians(6 * Math.sin(t * 1.1))));
+				m.multiply(new Quaternionf().rotationY((float) (t * 0.5)));
+				// tiefschwarzes, glänzendes Obsidian mit lila Schimmer und weißem Glanzlicht
+				torus(q, m, 0.27f, 0.034f, 0xFF0E0A16, 0xFFD8C8FF, 1f, light | 0x00A0, false);
+				torus(q, m, 0.27f, 0.052f, (Math.round(55 * pulse) << 24) | 0x8A3CFF, 0, 0, FULL_LIGHT, true);
+				// glühende Splitter wie bei weinendem Obsidian
+				for (int i = 0; i < 6; i++) {
+					double a = i * Math.PI / 3 + t * 0.3;
 					float x = (float) Math.cos(a) * 0.27f, z = (float) Math.sin(a) * 0.27f;
-					glowBox(q, m, x - 0.02f, -0.02f, z - 0.02f, x + 0.02f, 0.02f, z + 0.02f, 0xFFFFFFFF, pulse);
+					float k = 0.5f + 0.5f * (float) Math.sin(t * 3 + i * 1.7);
+					float sz = 0.012f + 0.008f * k;
+					glowBox(q, m, x - sz, -0.036f - sz, z - sz, x + sz, -0.036f + sz, z + sz, 0xFFB46CFF, 0.6f + 0.4f * k);
+				}
+			}
+			case "frost_halo" -> {
+				m.translate(0f, -0.82f + (float) Math.sin(t * 2) * 0.025f, 0f);
+				m.multiply(new Quaternionf().rotationX((float) Math.toRadians(6 * Math.sin(t * 1.2))));
+				m.multiply(new Quaternionf().rotationY((float) (t * 0.5)));
+				// klares Eis: durchscheinend hellblau, weiße Glanzkante
+				torus(q, m, 0.27f, 0.03f, 0xD08FD0F0, 0xFFFFFFFF, 1f, FULL_LIGHT, false);
+				torus(q, m, 0.27f, 0.05f, (Math.round(60 * pulse) << 24) | 0x9FE4FF, 0, 0, FULL_LIGHT, true);
+				// Eiskristalle stehen nach oben und unten aus dem Ring
+				for (int i = 0; i < 8; i++) {
+					double a = i * Math.PI / 4;
+					float x = (float) Math.cos(a) * 0.27f, z = (float) Math.sin(a) * 0.27f;
+					float hh = i % 2 == 0 ? 0.09f : 0.055f;
+					m.push();
+					m.translate(x, 0f, z);
+					m.multiply(new Quaternionf().rotationY((float) -a));
+					octa(q, m, 0.018f, hh, 0xE0DFF6FF, FULL_LIGHT, false);
+					octa(q, m, 0.018f, hh, Math.round(90 * pulse) << 24 | 0xBFEFFF, FULL_LIGHT, true);
+					m.pop();
 				}
 			}
 			case "crown" -> {
@@ -467,6 +499,42 @@ public class CosmeticFeature extends FeatureRenderer {
 	private static void glowBox(OrderedRenderCommandQueue q, MatrixStack m, float x0, float y0, float z0, float x1, float y1, float z1, int col, float k) {
 		submit(q, m, RenderLayers.entityTranslucent(WHITE), (e, vc) -> box(vc, e, x0, y0, z0, x1, y1, z1, col, FULL_LIGHT));
 		submit(q, m, RenderLayers.eyes(WHITE), (e, vc) -> box(vc, e, x0, y0, z0, x1, y1, z1, tint(col, k), FULL_LIGHT));
+	}
+
+	/**
+	 * Glatter Ring (Torus) mit echter Rundung: Licht von oben, Glanzlicht, dunkle Unterseite.
+	 * spec = Farbe des Glanzlichts, gloss 0..1 = wie stark es glänzt. glow = leuchtende Hülle.
+	 */
+	private static void torus(OrderedRenderCommandQueue q, MatrixStack m, float big, float tube, int col, int spec, float gloss, int light, boolean glow) {
+		submit(q, m, glow ? RenderLayers.eyes(WHITE) : RenderLayers.entityTranslucent(WHITE), (e, vc) -> {
+			int su = 64, sv = 14;
+			for (int i = 0; i < su; i++) {
+				double a0 = Math.PI * 2 * i / su, a1 = Math.PI * 2 * (i + 1) / su;
+				for (int j = 0; j < sv; j++) {
+					double b0 = Math.PI * 2 * j / sv, b1 = Math.PI * 2 * (j + 1) / sv;
+					float[] p00 = tp(big, tube, a0, b0), p10 = tp(big, tube, a1, b0), p11 = tp(big, tube, a1, b1), p01 = tp(big, tube, a0, b1);
+					if (glow) quad2(vc, e, p00, p10, p11, p01, col, light);
+					else quadG(vc, e, p00, p10, p11, p01, shadeT(col, spec, gloss, a0, b0), shadeT(col, spec, gloss, a1, b0), shadeT(col, spec, gloss, a1, b1), shadeT(col, spec, gloss, a0, b1), light);
+				}
+			}
+		});
+	}
+
+	private static float[] tp(float big, float tube, double a, double b) {
+		float r = big + tube * (float) Math.cos(b);
+		return p(r * (float) Math.cos(a), -tube * (float) Math.sin(b), r * (float) Math.sin(a), 0.5f, 0.5f);
+	}
+
+	/** Farbe eines Torus-Punkts: Normale nach oben = hell, nach unten = dunkel, plus scharfes Glanzlicht. */
+	private static int shadeT(int col, int spec, float gloss, double a, double b) {
+		float up = (float) Math.sin(b); // 1 = oben
+		float out = (float) Math.cos(b);
+		float diff = 0.45f + 0.55f * Math.max(0f, up * 0.8f + out * 0.35f);
+		int c = tint(col, diff);
+		// Glanzlicht: schmale helle Linie oben-außen, wandert leicht um den Ring
+		float hl = (float) Math.pow(Math.max(0, up * 0.75f + out * 0.45f + 0.08f * Math.sin(a * 2)), 14) * gloss;
+		int base = Models.Util.mixColor(c, 0xFF000000 | (spec & 0xFFFFFF), Math.min(1f, hl));
+		return (col & 0xFF000000) | (base & 0xFFFFFF);
 	}
 
 	/** Flacher Ring auf Höhe 0. */
@@ -804,7 +872,10 @@ public class CosmeticFeature extends FeatureRenderer {
 			}
 			var list = en.getValue();
 			submit(q, m, RenderLayers.entityTranslucent(WHITE), (e, vc) -> {
-				for (PetModels.Box b : list) box(vc, e, b.x0(), b.y0(), b.z0(), b.x1(), b.y1(), b.z1(), b.color(), light);
+				for (PetModels.Box b : list) {
+					int bc = recol != 0 ? recolor(b.color(), recol) : b.color();
+					cleanBox(vc, e, new Models.Box(g, b.x0(), b.y0(), b.z0(), b.x1(), b.y1(), b.z1(), bc, 0), bc, light);
+				}
 			});
 			m.pop();
 		}
@@ -857,7 +928,7 @@ public class CosmeticFeature extends FeatureRenderer {
 	}
 
 	private static void modelBox(VertexConsumer vc, MatrixStack.Entry e, Models.Box b, int col, int light, boolean shade) {
-		if (shade && !b.pixel()) {
+		if (shade) {
 			cleanBox(vc, e, b, col, light);
 			return;
 		}

@@ -79,6 +79,8 @@ public class Config {
 	public int pickupTicks = 8;
 	/** Block Break Animation: 0 = Minecraft, sonst Bruchart aus BreakArt. */
 	public int bbStyle = 1;
+	/** Eigene Aura sichtbar in F5 / in der Ich-Ansicht. */
+	public boolean cosAuraF5 = true, cosAuraFP = true;
 	/** Shockwave: Farbe (RGB) und Dicke. */
 	public int shockColor = 0xFFFFFF;
 	public float shockThick = 1f;
@@ -185,6 +187,8 @@ public class Config {
 
 	/** Ist das Modul eingeschaltet (und die Mod insgesamt)? */
 	public static boolean on(String id) {
+		// entfernte Module
+		if (id.equals("tracker") || id.equals("invsee")) return false;
 		Config c = get();
 		Boolean b = c.modules.get(id);
 		return c.enabled && (b == null || b) && License.ok();

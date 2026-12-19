@@ -17,7 +17,25 @@ public class TotemScreen extends BaseScreen {
 		header(c, "Totem Pop Size");
 		text(c, "Größe der Totem-Animation auf dem Bildschirm (0% = aus)", px + 20, py + 38, 0xFFAAAAB8);
 		slider(c, "totem", px + 30, py + 70, pw - 60, "Größe", 0.0f, 1.0f, cfg.totemSize, v -> cfg.totemSize = v, Screens::pctF);
-		btn(c, px + pw / 2 - 80, py + 120, 160, 22, "Totem Pop zeigen", () -> TotemAnim.start(new ItemStack(Items.TOTEM_OF_UNDYING)));
+		btn(c, px + pw / 2 - 80, py + 120, 160, 22, "Totem Pop zeigen", this::pop);
+		if (client.player == null) centered(c, "Im Spiel wird ein echter Totem Pop gezeigt", px + pw / 2, py + 148, 0xFF777788);
+	}
+
+	/** Menü zu und ein echter Totem Pop draußen im Spiel (Animation, Partikel, Ton) – nur für dich sichtbar. */
+	private void pop() {
+		var mc = client;
+		if (mc.player == null || mc.world == null) {
+			TotemAnim.start(new ItemStack(Items.TOTEM_OF_UNDYING));
+			return;
+		}
+		mc.setScreen(null);
+		mc.execute(() -> {
+			ItemStack st = new ItemStack(Items.TOTEM_OF_UNDYING);
+			mc.particleManager.addEmitter(mc.player, net.minecraft.particle.ParticleTypes.TOTEM_OF_UNDYING, 30);
+			mc.world.playSoundClient(mc.player.getX(), mc.player.getY(), mc.player.getZ(), net.minecraft.sound.SoundEvents.ITEM_TOTEM_USE,
+				net.minecraft.sound.SoundCategory.PLAYERS, 1f, 1f, false);
+			mc.gameRenderer.showFloatingItem(st);
+		});
 	}
 
 	@Override
