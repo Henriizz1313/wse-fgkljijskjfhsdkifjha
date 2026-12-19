@@ -1365,6 +1365,7 @@ final class ArtDesigns {
 				}
 			}),
 		});
+		ArtMore.extend(m);
 	}
 
 	static int hue(float v) {

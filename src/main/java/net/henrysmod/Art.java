@@ -46,6 +46,32 @@ public final class Art {
 		public BufferedImage src;
 		public boolean outline = true;
 		float ax1 = 5, ay1 = 27, ax2 = 27, ay2 = 5;
+		/** Platzierung: Motive aus dem 32er-Entwurf verkleinert/verschoben malen. */
+		AffineTransform xf, inv;
+
+		/** Alles Folgende als 32er-Motiv in das Quadrat (x, y, size) malen. */
+		public P place(float x, float y, float size) {
+			return place(x, y, size, 0);
+		}
+
+		public P place(float x, float y, float size, double rot) {
+			xf = AffineTransform.getTranslateInstance(x + size / 2, y + size / 2);
+			xf.rotate(rot);
+			xf.scale(size / 32f, size / 32f);
+			xf.translate(-16, -16);
+			try {
+				inv = xf.createInverse();
+			} catch (Exception e) {
+				inv = null;
+			}
+			return this;
+		}
+
+		public P unplace() {
+			xf = null;
+			inv = null;
+			return this;
+		}
 
 		public P(int w, int h, float unit) {
 			this.w = w;
@@ -59,6 +85,7 @@ public final class Art {
 			Graphics2D g = m.createGraphics();
 			g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
 			g.scale(sc, sc);
+			if (xf != null) g.transform(xf);
 			g.setColor(Color.WHITE);
 			g.fill(s);
 			g.dispose();
@@ -77,7 +104,13 @@ public final class Art {
 			for (int y = 0; y < h; y++)
 				for (int x = 0; x < w; x++) {
 					if (!mk[y * w + x]) continue;
-					int c = m.at((x + 0.5f) / sc, (y + 0.5f) / sc);
+					float qx = (x + 0.5f) / sc, qy = (y + 0.5f) / sc;
+					if (inv != null) {
+						java.awt.geom.Point2D q = inv.transform(new java.awt.geom.Point2D.Float(qx, qy), null);
+						qx = (float) q.getX();
+						qy = (float) q.getY();
+					}
+					int c = m.at(qx, qy);
 					if ((c >>> 24) == 0) continue;
 					if (bevel) {
 						boolean ul = !in(mk, x - 1, y) || !in(mk, x, y - 1);
@@ -148,8 +181,15 @@ public final class Art {
 
 		/** Einzelner Punkt (in Entwurfs-Koordinaten), füllt eine Entwurfs-Einheit. */
 		public P dot(float x, float y, int c) {
+			float k = 1;
+			if (xf != null) {
+				java.awt.geom.Point2D q = xf.transform(new java.awt.geom.Point2D.Float(x, y), null);
+				x = (float) q.getX();
+				y = (float) q.getY();
+				k = (float) Math.sqrt(Math.abs(xf.getDeterminant()));
+			}
 			int x0 = (int) Math.floor(x * sc), y0 = (int) Math.floor(y * sc);
-			int n = Math.max(1, Math.round(sc));
+			int n = Math.max(1, Math.round(sc * k));
 			for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) put(x0 + i, y0 + j, c);
 			return this;
 		}
@@ -197,6 +237,7 @@ public final class Art {
 			Graphics2D g = m.createGraphics();
 			g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
 			g.scale(sc, sc);
+			if (xf != null) g.transform(xf);
 			g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, Math.max(1, Math.round(size))));
 			g.setColor(Color.WHITE);
 			int tw = g.getFontMetrics().stringWidth(s);

@@ -8,6 +8,7 @@ import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.util.Util;
 
 import java.awt.image.BufferedImage;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -88,7 +89,7 @@ public class TexturesScreen extends BaseScreen {
 
 	@Override
 	public void render(DrawContext c, int mouseX, int mouseY, float delta) {
-		Backgrounds.draw(c, Backgrounds.index(cfg.stylesBg), 0, 0, width, height, Util.getMeasuringTimeMs() / 1000.0);
+		Backgrounds.drawBg(c, cfg.stylesBg, 0, 0, width, height, Util.getMeasuringTimeMs() / 1000.0);
 		super.render(c, mouseX, mouseY, delta);
 	}
 
@@ -173,7 +174,7 @@ public class TexturesScreen extends BaseScreen {
 		c.drawTextWithShadow(textRenderer, "HENRIIZZ", 0, 0, acc);
 		c.drawTextWithShadow(textRenderer, " Styles", textRenderer.getWidth("HENRIIZZ"), 0, 0xFFFFFFFF);
 		c.getMatrices().popMatrix();
-		String bgName = Backgrounds.ALL[Backgrounds.index(cfg.stylesBg)].name();
+		String bgName = Backgrounds.label(cfg.stylesBg);
 		btn(c, px + pw - 330, py + 8, 132, 18, "Hintergrund: " + (bgName.length() > 12 ? bgName.substring(0, 11) + "…" : bgName), () -> {
 			bgOpen = !bgOpen;
 			bgScroll = 0;
@@ -291,34 +292,92 @@ public class TexturesScreen extends BaseScreen {
 		if (bgOpen) backgroundPicker(c);
 	}
 
-	/** Auswahl der animierten Hintergründe. */
+	/** Eigene Bilder/GIFs: einfach ins Fenster ziehen. */
+	@Override
+	public void onFilesDropped(List<Path> paths) {
+		String last = null;
+		int bad = 0;
+		for (Path f : paths) {
+			try {
+				String n = Backgrounds.importFile(f);
+				if (n == null) bad++;
+				else last = n;
+			} catch (Exception e) {
+				bad++;
+			}
+		}
+		if (last != null) {
+			cfg.stylesBg = last;
+			Config.save();
+			status = "Hintergrund " + Backgrounds.label(last) + " hinzugefügt!";
+			bgOpen = true;
+		} else if (bad > 0) status = "Nur PNG, JPG, BMP oder GIF gehen als Hintergrund.";
+	}
+
+	/** Auswahl der Hintergründe: 50 Szenen, eigene Dateien und ein Feld zum Reinziehen. */
 	private void backgroundPicker(DrawContext c) {
-		int ow = Math.min(pw - 60, 560), oh = ph - 70, ox = px + (pw - ow) / 2, oy = py + 40;
+		int ow = Math.min(pw - 60, 640), oh = ph - 70, ox = px + (pw - ow) / 2, oy = py + 40;
 		Ui.rrad(c, ox - 1, oy - 1, ow + 2, oh + 2, 10, Ui.alpha(cfg.accent(), 0xCC));
 		Ui.rrad(c, ox, oy, ow, oh, 10, 0xD80C0C12);
-		text(c, "Hintergrund wählen (" + Backgrounds.ALL.length + ")", ox + 12, oy + 9, 0xFFFFFFFF);
+		List<String> names = new ArrayList<>();
+		for (SceneList.Scene sc : Backgrounds.ALL) names.add(sc.name());
+		names.addAll(Backgrounds.customs());
+		text(c, "Hintergrund wählen (" + names.size() + ")  ·  Eigenes Bild oder GIF einfach hier reinziehen", ox + 12, oy + 9, 0xFFFFFFFF);
 		btn(c, ox + ow - 26, oy + 5, 18, 18, "×", () -> bgOpen = false);
 		int tw = 100, th = 56, gap = 8;
 		int cols = Math.max(1, (ow - 20 + gap) / (tw + gap));
 		int rows = Math.max(1, (oh - 40) / (th + 14 + gap));
-		int total = (Backgrounds.ALL.length + cols - 1) / cols;
+		int count = names.size() + 1;
+		int total = (count + cols - 1) / cols;
 		bgScroll = Math.max(0, Math.min(Math.max(0, total - rows), bgScroll));
 		int x0 = ox + (ow - (cols * (tw + gap) - gap)) / 2;
 		double t = Util.getMeasuringTimeMs() / 1000.0;
-		int cur = Backgrounds.index(cfg.stylesBg);
-		for (int i = 0; i < Backgrounds.ALL.length; i++) {
+		for (int i = 0; i < count; i++) {
 			int row = i / cols - bgScroll;
 			if (row < 0 || row >= rows) continue;
 			int x = x0 + (i % cols) * (tw + gap), y = oy + 30 + row * (th + 14 + gap);
-			boolean hv = hit(x, y, tw, th + 12), sel = i == cur;
+			boolean hv = hit(x, y, tw, th + 12);
+			if (i == names.size()) {
+				// Feld zum Reinziehen
+				int col = hv ? cfg.accent() : 0x80FFFFFF;
+				for (int k = 0; k < tw; k += 6) {
+					c.fill(x + k, y, x + Math.min(tw, k + 3), y + 1, col);
+					c.fill(x + k, y + th - 1, x + Math.min(tw, k + 3), y + th, col);
+				}
+				for (int k = 0; k < th; k += 6) {
+					c.fill(x, y + k, x + 1, y + Math.min(th, k + 3), col);
+					c.fill(x + tw - 1, y + k, x + tw, y + Math.min(th, k + 3), col);
+				}
+				small(c, "+", x + tw / 2, y + 14, tw, col);
+				small(c, "Bild / GIF", x + tw / 2, y + 26, tw, 0xFFFFFFFF);
+				small(c, "hier reinziehen", x + tw / 2, y + 36, tw, 0xFFAAAABB);
+				small(c, "Ordner öffnen", x + tw / 2, y + th + 3, tw, hv ? cfg.accent() : 0xFF9999AA);
+				add(x, y, tw, th + 12, () -> {
+					try {
+						java.nio.file.Files.createDirectories(Backgrounds.customDir());
+						Util.getOperatingSystem().open(Backgrounds.customDir().toUri());
+					} catch (Exception ignored) {
+					}
+				});
+				continue;
+			}
+			String name = names.get(i);
+			boolean sel = name.equals(cfg.stylesBg) || (i < Backgrounds.ALL.length && !cfg.stylesBg.startsWith(Backgrounds.CUSTOM) && i == Backgrounds.index(cfg.stylesBg));
 			c.fill(x - 1, y - 1, x + tw + 1, y + th + 1, sel ? 0xFF5EE6B4 : hv ? cfg.accent() : 0x40FFFFFF);
-			Backgrounds.draw(c, i, x, y, tw, th, t);
-			small(c, Backgrounds.ALL[i].name(), x + tw / 2, y + th + 3, tw, sel ? 0xFF5EE6B4 : 0xFFFFFFFF);
-			int idx = i;
+			Backgrounds.drawBg(c, name, x, y, tw, th, t);
+			String lb = name.startsWith(Backgrounds.CUSTOM) ? Backgrounds.label(name) : name;
+			small(c, lb, x + tw / 2, y + th + 3, tw, sel ? 0xFF5EE6B4 : 0xFFFFFFFF);
 			add(x, y, tw, th + 12, () -> {
-				cfg.stylesBg = Backgrounds.ALL[idx].name();
+				cfg.stylesBg = name;
 				Config.save();
 			});
+			if (name.startsWith(Backgrounds.CUSTOM) && hv) {
+				btn(c, x + tw - 13, y + 2, 11, 11, "×", () -> {
+					Backgrounds.delete(name);
+					if (cfg.stylesBg.equals(name)) cfg.stylesBg = Backgrounds.ALL[0].name();
+					Config.save();
+				});
+			}
 		}
 		if (total > rows) text(c, "Mausrad: mehr Hintergründe", ox + 12, oy + oh - 14, 0xFF8888A0);
 	}

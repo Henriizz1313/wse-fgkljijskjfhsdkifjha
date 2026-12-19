@@ -18,8 +18,13 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
@@ -58,10 +63,13 @@ public final class Backgrounds {
 
 	// ---------- Texturen ----------
 
-	private static NativeImage toNative(BufferedImage img) throws Exception {
-		ByteArrayOutputStream bos = new ByteArrayOutputStream();
-		ImageIO.write(img, "png", bos);
-		return NativeImage.read(new ByteArrayInputStream(bos.toByteArray()));
+	private static NativeImage toNative(BufferedImage img) {
+		int w = img.getWidth(), h = img.getHeight();
+		int[] px = img.getRGB(0, 0, w, h, null, 0, w);
+		NativeImage ni = new NativeImage(w, h, false);
+		for (int y = 0; y < h; y++)
+			for (int x = 0; x < w; x++) ni.setColorArgb(x, y, px[y * w + x]);
+		return ni;
 	}
 
 	private interface Maker {
@@ -426,5 +434,289 @@ public final class Backgrounds {
 		if (f < 0 || f > 0.6) return;
 		float a = (float) (f < 0.08 ? 0.55 : f < 0.16 ? 0.1 : f < 0.24 ? 0.4 : 0.4 * (1 - (f - 0.24) / 0.36));
 		c.fill(x, y, x + w, y + h, argb(0xDDE6FF, Math.max(0, a)));
+	}
+
+	// ================= Eigene Hintergründe (Bild oder animiertes GIF) =================
+
+	public static final String CUSTOM = "custom:";
+	private static final long BUDGET = 200_000_000L;
+
+	private record Frames(List<NativeImage> imgs, int[] delays) {}
+
+	private record Anim(Tex[] frames, int[] delays, int total) {}
+
+	private static final Map<String, Frames> READY_ANIM = new ConcurrentHashMap<>();
+	private static final Map<String, Boolean> FAILED = new ConcurrentHashMap<>();
+	private static final Map<String, Anim> ANIM = new HashMap<>();
+	private static String bigAnimKey;
+	private static List<String> customCache;
+	private static long customTime;
+
+	public static Path customDir() {
+		return net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("henrysmod").resolve("backgrounds");
+	}
+
+	public static boolean supported(Path f) {
+		String n = f.getFileName().toString().toLowerCase(Locale.ROOT);
+		return n.endsWith(".png") || n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".gif") || n.endsWith(".bmp");
+	}
+
+	/** Alle eigenen Hintergründe ("custom:datei.gif"). */
+	public static List<String> customs() {
+		long now = System.currentTimeMillis();
+		if (customCache == null || now - customTime > 2000) {
+			List<String> out = new ArrayList<>();
+			try (var st = Files.list(customDir())) {
+				st.filter(f -> Files.isRegularFile(f) && supported(f)).sorted().forEach(f -> out.add(CUSTOM + f.getFileName()));
+			} catch (Exception ignored) {
+			}
+			customCache = out;
+			customTime = now;
+		}
+		return customCache;
+	}
+
+	/** Datei in den Hintergrund-Ordner kopieren; gibt den Namen zurück (oder null, wenn das Format nicht geht). */
+	public static String importFile(Path src) throws IOException {
+		if (!supported(src)) return null;
+		Files.createDirectories(customDir());
+		String name = src.getFileName().toString().replaceAll("[^A-Za-z0-9._-]", "_");
+		Files.copy(src, customDir().resolve(name), StandardCopyOption.REPLACE_EXISTING);
+		forget(CUSTOM + name);
+		customCache = null;
+		return CUSTOM + name;
+	}
+
+	public static void delete(String name) {
+		if (!name.startsWith(CUSTOM)) return;
+		forget(name);
+		try {
+			Files.deleteIfExists(customDir().resolve(name.substring(CUSTOM.length())));
+		} catch (IOException ignored) {
+		}
+		customCache = null;
+	}
+
+	private static void forget(String name) {
+		for (String k : new ArrayList<>(ANIM.keySet()))
+			if (k.startsWith(name + "#")) {
+				Anim a = ANIM.remove(k);
+				for (Tex t : a.frames()) MinecraftClient.getInstance().getTextureManager().destroyTexture(t.id());
+				if (k.equals(bigAnimKey)) bigAnimKey = null;
+			}
+		FAILED.keySet().removeIf(k -> k.startsWith(name + "#"));
+	}
+
+	/** Anzeigename eines Hintergrunds. */
+	public static String label(String name) {
+		if (name != null && name.startsWith(CUSTOM)) {
+			String f = name.substring(CUSTOM.length());
+			int dot = f.lastIndexOf('.');
+			return "Eigenes: " + (dot > 0 ? f.substring(0, dot) : f);
+		}
+		return ALL[index(name)].name();
+	}
+
+	/** Hintergrund nach Namen zeichnen (Szene oder eigene Datei). */
+	public static void drawBg(DrawContext c, String name, int x, int y, int w, int h, double t) {
+		if (name != null && name.startsWith(CUSTOM)) drawCustom(c, name, x, y, w, h, t);
+		else draw(c, index(name), x, y, w, h, t);
+	}
+
+	private static void drawCustom(DrawContext c, String name, int x, int y, int w, int h, double t) {
+		float s = guiScale();
+		int rw = Math.max(16, Math.round(w * s)), rh = Math.max(16, Math.round(h * s));
+		boolean small = w < 220;
+		String key = name + (small ? "#thumb@" : "#big@") + rw + "x" + rh;
+		Path file = customDir().resolve(name.substring(CUSTOM.length()));
+		Anim a = anim(key, () -> load(file, rw, rh, small));
+		if (!small) {
+			if (a != null && !key.equals(bigAnimKey)) {
+				if (bigAnimKey != null && !bigAnimKey.startsWith(name + "#")) dropAnim(bigAnimKey);
+				bigAnimKey = key;
+			} else if (a == null && bigAnimKey != null) a = ANIM.get(bigAnimKey);
+		}
+		if (a == null) {
+			c.fillGradient(x, y, x + w, y + h, 0xFF1A1C28, 0xFF07080C);
+			if (!small) {
+				var tr = MinecraftClient.getInstance().textRenderer;
+				String msg = FAILED.containsKey(key) ? "Datei konnte nicht gelesen werden" : "Lädt " + label(name) + " ...";
+				c.drawCenteredTextWithShadow(tr, msg, x + w / 2, y + h / 2, 0xFFAAAABB);
+			}
+			return;
+		}
+		int f = 0;
+		if (a.frames().length > 1 && a.total() > 0) {
+			long ms = (long) (t * 1000) % a.total();
+			while (f < a.frames().length - 1 && ms >= a.delays()[f]) ms -= a.delays()[f++];
+		}
+		blit(c, a.frames()[f], x, y, w, h, 0xFFFFFFFF);
+	}
+
+	private static void dropAnim(String key) {
+		Anim a = ANIM.remove(key);
+		if (a != null) for (Tex t : a.frames()) MinecraftClient.getInstance().getTextureManager().destroyTexture(t.id());
+	}
+
+	private interface FrameMaker {
+		Frames make() throws Exception;
+	}
+
+	private static Anim anim(String key, FrameMaker maker) {
+		Anim a = ANIM.get(key);
+		if (a != null) return a;
+		Frames fr = READY_ANIM.remove(key);
+		if (fr != null) {
+			Tex[] tex = new Tex[fr.imgs().size()];
+			int total = 0;
+			for (int i = 0; i < tex.length; i++) {
+				NativeImage ni = fr.imgs().get(i);
+				Identifier id = Identifier.of("henrysmod", "styles_bg/c" + (counter++));
+				int w = ni.getWidth(), h = ni.getHeight();
+				MinecraftClient.getInstance().getTextureManager().registerTexture(id, new NativeImageBackedTexture(() -> "henrysmod_custom_bg", ni));
+				tex[i] = new Tex(id, w, h);
+				total += fr.delays()[i];
+			}
+			a = new Anim(tex, fr.delays(), total);
+			ANIM.put(key, a);
+			PENDING.remove(key);
+			return a;
+		}
+		if (FAILED.containsKey(key)) return null;
+		if (PENDING.putIfAbsent(key, Boolean.TRUE) == null) {
+			WORKER.submit(() -> {
+				try {
+					READY_ANIM.put(key, maker.make());
+				} catch (Throwable e) {
+					FAILED.put(key, Boolean.TRUE);
+					PENDING.remove(key);
+				}
+			});
+		}
+		return null;
+	}
+
+	/** Bild/GIF laden, auf Bildschirmgröße zuschneiden (wie "cover") und in Texturen umwandeln. */
+	private static Frames load(Path file, int rw, int rh, boolean thumb) throws Exception {
+		List<BufferedImage> frames = new ArrayList<>();
+		List<Integer> delays = new ArrayList<>();
+		if (file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".gif")) readGif(file, frames, delays, thumb);
+		if (frames.isEmpty()) {
+			BufferedImage b = ImageIO.read(file.toFile());
+			if (b == null) throw new IOException("unbekanntes Format");
+			frames.add(b);
+			delays.add(100);
+		}
+		int n = frames.size();
+		double sc = 1;
+		if (n > 1) sc = Math.max(0.5, Math.min(1, Math.sqrt(BUDGET / (n * (double) rw * rh * 4))));
+		int tw = Math.max(16, (int) Math.round(rw * sc)), th = Math.max(16, (int) Math.round(rh * sc));
+		int maxFrames = (int) Math.max(1, BUDGET / ((double) tw * th * 4));
+		int step = Math.max(1, (n + maxFrames - 1) / maxFrames);
+		List<NativeImage> out = new ArrayList<>();
+		List<Integer> d = new ArrayList<>();
+		for (int i = 0; i < n; i += step) {
+			int sum = 0;
+			for (int k = i; k < Math.min(n, i + step); k++) sum += delays.get(k);
+			out.add(toNative(cover(frames.get(i), tw, th)));
+			d.add(sum);
+			frames.set(i, null);
+		}
+		int[] da = new int[d.size()];
+		for (int i = 0; i < da.length; i++) da[i] = d.get(i);
+		return new Frames(out, da);
+	}
+
+	private static BufferedImage cover(BufferedImage src, int tw, int th) {
+		BufferedImage out = new BufferedImage(tw, th, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = out.createGraphics();
+		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+		g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+		double s = Math.max(tw / (double) src.getWidth(), th / (double) src.getHeight());
+		int dw = (int) Math.ceil(src.getWidth() * s), dh = (int) Math.ceil(src.getHeight() * s);
+		g.drawImage(src, (tw - dw) / 2, (th - dh) / 2, dw, dh, null);
+		g.dispose();
+		return out;
+	}
+
+	/** GIF Bild für Bild lesen, Teilbilder richtig übereinanderlegen. */
+	private static void readGif(Path file, List<BufferedImage> frames, List<Integer> delays, boolean firstOnly) throws IOException {
+		var readers = ImageIO.getImageReadersByFormatName("gif");
+		if (!readers.hasNext()) return;
+		javax.imageio.ImageReader r = readers.next();
+		try (var in = ImageIO.createImageInputStream(file.toFile())) {
+			r.setInput(in, false);
+			int sw = -1, sh = -1;
+			try {
+				var sm = r.getStreamMetadata();
+				if (sm != null) {
+					var root = (javax.imageio.metadata.IIOMetadataNode) sm.getAsTree("javax_imageio_gif_stream_1.0");
+					var lsd = root.getElementsByTagName("LogicalScreenDescriptor");
+					if (lsd.getLength() > 0) {
+						var e = (javax.imageio.metadata.IIOMetadataNode) lsd.item(0);
+						sw = Integer.parseInt(e.getAttribute("logicalScreenWidth"));
+						sh = Integer.parseInt(e.getAttribute("logicalScreenHeight"));
+					}
+				}
+			} catch (Exception ignored) {
+			}
+			BufferedImage canvas = null;
+			for (int i = 0; ; i++) {
+				BufferedImage fr;
+				try {
+					fr = r.read(i);
+				} catch (IndexOutOfBoundsException e) {
+					break;
+				}
+				int left = 0, top = 0, delay = 10;
+				String disposal = "none";
+				try {
+					var root = (javax.imageio.metadata.IIOMetadataNode) r.getImageMetadata(i).getAsTree("javax_imageio_gif_image_1.0");
+					var id = root.getElementsByTagName("ImageDescriptor");
+					if (id.getLength() > 0) {
+						var e = (javax.imageio.metadata.IIOMetadataNode) id.item(0);
+						left = Integer.parseInt(e.getAttribute("imageLeftPosition"));
+						top = Integer.parseInt(e.getAttribute("imageTopPosition"));
+					}
+					var gce = root.getElementsByTagName("GraphicControlExtension");
+					if (gce.getLength() > 0) {
+						var e = (javax.imageio.metadata.IIOMetadataNode) gce.item(0);
+						delay = Integer.parseInt(e.getAttribute("delayTime"));
+						disposal = e.getAttribute("disposalMethod");
+					}
+				} catch (Exception ignored) {
+				}
+				if (canvas == null) {
+					if (sw <= 0 || sh <= 0) {
+						sw = fr.getWidth() + left;
+						sh = fr.getHeight() + top;
+					}
+					canvas = new BufferedImage(sw, sh, BufferedImage.TYPE_INT_ARGB);
+				}
+				BufferedImage before = "restoreToPrevious".equals(disposal) ? copy(canvas) : null;
+				Graphics2D g = canvas.createGraphics();
+				g.drawImage(fr, left, top, null);
+				g.dispose();
+				frames.add(copy(canvas));
+				delays.add(Math.max(20, (delay <= 1 ? 10 : delay) * 10));
+				if ("restoreToBackgroundColor".equals(disposal)) {
+					Graphics2D g2 = canvas.createGraphics();
+					g2.setComposite(java.awt.AlphaComposite.Clear);
+					g2.fillRect(left, top, fr.getWidth(), fr.getHeight());
+					g2.dispose();
+				} else if (before != null) canvas = before;
+				if (firstOnly || frames.size() >= 600) break;
+			}
+		} finally {
+			r.dispose();
+		}
+	}
+
+	private static BufferedImage copy(BufferedImage src) {
+		BufferedImage out = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = out.createGraphics();
+		g.drawImage(src, 0, 0, null);
+		g.dispose();
+		return out;
 	}
 }
