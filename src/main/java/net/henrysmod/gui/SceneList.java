@@ -26,6 +26,14 @@ public final class SceneList {
 		return img;
 	}
 
+	private static Scene[] merge() {
+		java.util.List<Scene> l = new java.util.ArrayList<>(java.util.Arrays.asList(BASE).subList(0, BASE.length - 2));
+		l.addAll(java.util.Arrays.asList(SceneMore.ALL));
+		l.add(BASE[BASE.length - 2]);
+		l.add(BASE[BASE.length - 1]);
+		return l.toArray(new Scene[0]);
+	}
+
 	public static int index(String name) {
 		for (int i = 0; i < ALL.length; i++) if (ALL[i].name().equals(name)) return i;
 		return 0;
@@ -106,7 +114,7 @@ public final class SceneList {
 		p.vignette(0.5f);
 	}
 
-	static final Scene[] ALL = {
+	private static final Scene[] BASE = {
 		new Scene("Regenwald bei Nacht", RAIN, 0xB8C8E0, (p, w, h, u) ->
 			rainForest(p, w, h, u, new int[]{0x070B14, 0x111C2C, 0x1C2A3C}, 0x34465C, 0x0E1824, 0x07100C, 0xFFC870, true)),
 		new Scene("Regen im Wald (Dämmerung)", RAIN, 0xD8D0D8, (p, w, h, u) ->
@@ -448,4 +456,8 @@ public final class SceneList {
 			p.vignette(0.4f);
 		}),
 	};
+
+	/** Alle 100 Szenen: die ersten 48, dann 50 neue, am Ende die zwei schlichten. */
+	static final Scene[] ALL = merge();
+
 }

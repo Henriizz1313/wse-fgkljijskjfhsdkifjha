@@ -21,7 +21,8 @@ import java.util.Random;
  * Licht und Nebel. Alles wird aus weichen Verläufen aufgebaut, damit es nicht pixelig aussieht.
  */
 final class ScenePainter {
-	private final Graphics2D g;
+	final Graphics2D g;
+	private final BufferedImage img;
 	private final int w, h;
 	private final Random r;
 	private final float u; // Maßstab: 1 = 1080 Pixel Höhe
@@ -29,6 +30,7 @@ final class ScenePainter {
 	ScenePainter(BufferedImage img, long seed) {
 		this.w = img.getWidth();
 		this.h = img.getHeight();
+		this.img = img;
 		this.g = img.createGraphics();
 		this.r = new Random(seed);
 		this.u = h / 1080f;
@@ -40,6 +42,81 @@ final class ScenePainter {
 
 	void done() {
 		g.dispose();
+		finish(img, r.nextLong());
+	}
+
+	/**
+	 * Macht das Bild realistischer: helle Stellen (Sonne, Lampen, Mond, Fenster) bekommen einen weichen Lichtschein
+	 * wie bei einer Kamera, und ein feines Filmkorn verhindert Farbstreifen in den Verläufen.
+	 */
+	static void finish(BufferedImage img, long seed) {
+		int w = img.getWidth(), h = img.getHeight();
+		int dw = Math.max(8, w / 8), dh = Math.max(8, h / 8);
+		BufferedImage small = new BufferedImage(dw, dh, BufferedImage.TYPE_INT_RGB);
+		Graphics2D sg = small.createGraphics();
+		sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+		sg.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+		sg.drawImage(img, 0, 0, dw, dh, null);
+		sg.dispose();
+		int[] sp = small.getRGB(0, 0, dw, dh, null, 0, dw);
+		float[][] ch = new float[3][dw * dh];
+		for (int i = 0; i < sp.length; i++) {
+			int c = sp[i];
+			float rr = ((c >> 16) & 255) / 255f, gg = ((c >> 8) & 255) / 255f, bb = (c & 255) / 255f;
+			float lum = 0.3f * rr + 0.59f * gg + 0.11f * bb;
+			float f = Math.max(0, (lum - 0.5f) / 0.5f);
+			f = f * f;
+			ch[0][i] = rr * f;
+			ch[1][i] = gg * f;
+			ch[2][i] = bb * f;
+		}
+		int rad = Math.max(2, dh / 40);
+		for (float[] a : ch)
+			for (int pass = 0; pass < 3; pass++) {
+				boxBlur(a, dw, dh, rad, true);
+				boxBlur(a, dw, dh, rad, false);
+			}
+		for (int i = 0; i < sp.length; i++)
+			sp[i] = 0xFF000000 | clamp255(ch[0][i] * 255) << 16 | clamp255(ch[1][i] * 255) << 8 | clamp255(ch[2][i] * 255);
+		small.setRGB(0, 0, dw, dh, sp, 0, dw);
+		BufferedImage bloom = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+		Graphics2D bg = bloom.createGraphics();
+		bg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+		bg.drawImage(small, 0, 0, w, h, null);
+		bg.dispose();
+		int[] px = img.getRGB(0, 0, w, h, null, 0, w);
+		int[] bl = bloom.getRGB(0, 0, w, h, null, 0, w);
+		Random rnd = new Random(seed);
+		for (int i = 0; i < px.length; i++) {
+			int c = px[i], b = bl[i];
+			float grain = (rnd.nextFloat() + rnd.nextFloat() - 1f) * 3.2f;
+			int out = c & 0xFF000000;
+			for (int sh = 16; sh >= 0; sh -= 8) {
+				float a = ((c >> sh) & 255) / 255f, l = ((b >> sh) & 255) / 255f * 0.85f;
+				float v = 1 - (1 - a) * (1 - l); // Lichtschein „aufhellend“ dazumischen
+				out |= clamp255(v * 255 + grain) << sh;
+			}
+			px[i] = out;
+		}
+		img.setRGB(0, 0, w, h, px, 0, w);
+	}
+
+	private static int clamp255(float v) {
+		return Math.max(0, Math.min(255, Math.round(v)));
+	}
+
+	private static void boxBlur(float[] a, int w, int h, int rad, boolean horiz) {
+		int n = horiz ? w : h, lines = horiz ? h : w;
+		float[] line = new float[n];
+		for (int l = 0; l < lines; l++) {
+			for (int i = 0; i < n; i++) line[i] = a[horiz ? l * w + i : i * w + l];
+			float sum = 0;
+			for (int i = -rad; i <= rad; i++) sum += line[Math.max(0, Math.min(n - 1, i))];
+			for (int i = 0; i < n; i++) {
+				a[horiz ? l * w + i : i * w + l] = sum / (2 * rad + 1);
+				sum += line[Math.min(n - 1, i + rad + 1)] - line[Math.max(0, i - rad)];
+			}
+		}
 	}
 
 	// ---------- Farben ----------

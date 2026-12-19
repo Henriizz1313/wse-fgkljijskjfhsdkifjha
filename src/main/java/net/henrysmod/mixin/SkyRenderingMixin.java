@@ -1,6 +1,5 @@
 package net.henrysmod.mixin;
 
-import net.henrysmod.Config;
 import net.henrysmod.SkyBox;
 import net.minecraft.client.render.SkyRendering;
 import net.minecraft.client.util.math.MatrixStack;
@@ -30,6 +29,6 @@ public abstract class SkyRenderingMixin {
 
 	@Inject(method = "renderCelestialBodies", at = @At("HEAD"), cancellable = true)
 	private void henrysmod$bodies(MatrixStack m, float a, float b, float c, MoonPhase phase, float d, float e, CallbackInfo ci) {
-		if (SkyBox.drawn() && !Config.get().skySunMoon) ci.cancel();
+		if (SkyBox.drawn()) ci.cancel(); // Vanilla-Sonne, -Mond und -Sterne weg
 	}
 }

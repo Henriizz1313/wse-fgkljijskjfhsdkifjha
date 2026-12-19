@@ -23,15 +23,11 @@ public class SkyScreen extends PickerScreen {
 		Ui.rrad(c, px, py, pw, ph, 10, 0x9A0A0A12);
 		header(c, "Custom Skies");
 		int bw = 128;
-		toggle(c, px + 16, py + 36, bw, 16, "Sonne & Mond", cfg.skySunMoon, () -> {
-			cfg.skySunMoon = !cfg.skySunMoon;
-			Config.save();
-		});
-		toggle(c, px + 22 + bw, py + 36, bw, 16, "Tag & Nacht", cfg.skyDayNight, () -> {
+		toggle(c, px + 16, py + 36, bw, 16, "Tag & Nacht", cfg.skyDayNight, () -> {
 			cfg.skyDayNight = !cfg.skyDayNight;
 			Config.save();
 		});
-		toggle(c, px + 28 + bw * 2, py + 36, bw, 16, "Langsam drehen", cfg.skySpin, () -> {
+		toggle(c, px + 22 + bw, py + 36, bw, 16, "Langsam drehen", cfg.skySpin, () -> {
 			cfg.skySpin = !cfg.skySpin;
 			Config.save();
 		});
@@ -55,6 +51,7 @@ public class SkyScreen extends PickerScreen {
 				Config.save();
 			},
 			SkyBox.dir(), "Himmel-Bild");
+		text(c, net.henrysmod.SkyPresets.ALL.length + " Himmel · ohne Vanilla-Sonne, Mond & Sterne", px + 34 + bw * 2, py + 40, 0xFF9999AA);
 		centered(c, (status.isEmpty() ? "Aktuell: " + cur : status) + st + " · Klick = sofort setzen · Bild reinziehen · Mausrad = mehr",
 			px + pw / 2, py + ph - 30, status.isEmpty() ? 0xFFB8B8CC : 0xFF9CFFB0);
 		centered(c, "Beste Bilder: 360°-Panorama (2:1) oder Würfel-Kreuz (4:3) · normale Fotos werden nahtlos rundherum gelegt",

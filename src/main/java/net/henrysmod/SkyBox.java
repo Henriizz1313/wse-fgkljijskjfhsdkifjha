@@ -216,7 +216,7 @@ public final class SkyBox {
 			NativeImage ni = READY_THUMB.remove(tk);
 			if (ni != null) {
 				id = Identifier.of("henrysmod", "sky/thumb" + (gen++));
-				MinecraftClient.getInstance().getTextureManager().registerTexture(id, new NativeImageBackedTexture(() -> "henrysmod_sky_thumb", ni));
+				MinecraftClient.getInstance().getTextureManager().registerTexture(id, new net.henrysmod.gui.SmoothTexture("henrysmod_sky_thumb", ni));
 				THUMB.put(tk, id);
 				THUMB_SIZE.put(tk, new int[]{rw, rh});
 				PENDING_THUMB.remove(tk);

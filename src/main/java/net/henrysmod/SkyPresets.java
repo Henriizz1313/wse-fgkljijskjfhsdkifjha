@@ -217,12 +217,12 @@ public final class SkyPresets {
 	}
 
 	/** Farbe als double[3] (0..1). */
-	private static double[] c3(int hex) {
+	static double[] c3(int hex) {
 		return new double[]{((hex >> 16) & 255) / 255.0, ((hex >> 8) & 255) / 255.0, (hex & 255) / 255.0};
 	}
 
 	/** Farbverlauf nach Höhe: stops = {pos, 0xRRGGBB, pos, 0xRRGGBB, ...} (pos aufsteigend, -1..1). */
-	private static double[] grad(double y, double... stops) {
+	static double[] grad(double y, double... stops) {
 		int n = stops.length / 2;
 		if (y <= stops[0]) return c3((int) stops[1]);
 		for (int i = 0; i < n - 1; i++) {
@@ -237,14 +237,14 @@ public final class SkyPresets {
 		return c3((int) stops[n * 2 - 1]);
 	}
 
-	private static void add(double[] c, int hex, double k) {
+	static void add(double[] c, int hex, double k) {
 		double[] a = c3(hex);
 		c[0] += a[0] * k;
 		c[1] += a[1] * k;
 		c[2] += a[2] * k;
 	}
 
-	private static void blend(double[] c, int hex, double k) {
+	static void blend(double[] c, int hex, double k) {
 		k = Math.max(0, Math.min(1, k));
 		double[] a = c3(hex);
 		c[0] += (a[0] - c[0]) * k;
@@ -252,18 +252,18 @@ public final class SkyPresets {
 		c[2] += (a[2] - c[2]) * k;
 	}
 
-	private static int out(double[] c) {
+	static int out(double[] c) {
 		return rgb(c[0], c[1], c[2]);
 	}
 
-	private static double hash(int x, int y, int z, int s) {
+	static double hash(int x, int y, int z, int s) {
 		int h = x * 374761393 + y * 668265263 + z * 1274126177 + s * 982451653;
 		h = (h ^ (h >>> 13)) * 1274126177;
 		h ^= h >>> 16;
 		return (h & 0x7FFFFFFF) / (double) 0x7FFFFFFF;
 	}
 
-	private static double noise(double x, double y, double z, int s) {
+	static double noise(double x, double y, double z, int s) {
 		int ix = (int) Math.floor(x), iy = (int) Math.floor(y), iz = (int) Math.floor(z);
 		double fx = x - ix, fy = y - iy, fz = z - iz;
 		fx = fx * fx * (3 - 2 * fx);
@@ -276,11 +276,11 @@ public final class SkyPresets {
 		return lerp(lerp(a, b, fy), lerp(c, d, fy), fz);
 	}
 
-	private static double lerp(double a, double b, double t) {
+	static double lerp(double a, double b, double t) {
 		return a + (b - a) * t;
 	}
 
-	private static double fbm(double x, double y, double z, int oct, int s) {
+	static double fbm(double x, double y, double z, int oct, int s) {
 		double sum = 0, amp = 0.5, norm = 0;
 		for (int i = 0; i < oct; i++) {
 			sum += noise(x, y, z, s + i * 31) * amp;
@@ -294,7 +294,7 @@ public final class SkyPresets {
 	}
 
 	/** Sterne: Punkte auf einem 3D-Gitter, je Zelle höchstens einer. */
-	private static double stars(double x, double y, double z, double scale, double prob, double sigma, int s) {
+	static double stars(double x, double y, double z, double scale, double prob, double sigma, int s) {
 		double px = x * scale, py = y * scale, pz = z * scale;
 		int ix = (int) Math.floor(px), iy = (int) Math.floor(py), iz = (int) Math.floor(pz);
 		int nx = px - ix < 0.5 ? -1 : 1, ny = py - iy < 0.5 ? -1 : 1, nz = pz - iz < 0.5 ? -1 : 1;
@@ -314,24 +314,24 @@ public final class SkyPresets {
 		return best;
 	}
 
-	private static double starField(double x, double y, double z, double density) {
+	static double starField(double x, double y, double z, double density) {
 		double v = stars(x, y, z, 260, 0.06 * density, 0.2, 11) * 0.9;
 		v += stars(x, y, z, 90, 0.05 * density, 0.11, 23) * 1.4;
 		v += stars(x, y, z, 35, 0.025 * density, 0.06, 37) * 1.8;
 		return v;
 	}
 
-	private static double[] norm(double x, double y, double z) {
+	static double[] norm(double x, double y, double z) {
 		double l = Math.sqrt(x * x + y * y + z * z);
 		return new double[]{x / l, y / l, z / l};
 	}
 
-	private static double ang(double x, double y, double z, double[] s) {
+	static double ang(double x, double y, double z, double[] s) {
 		return Math.acos(Math.max(-1, Math.min(1, x * s[0] + y * s[1] + z * s[2])));
 	}
 
 	/** Wolken auf einer flachen Ebene über dir (wirken nach hinten kleiner, wie echte Wolken). */
-	private static double clouds(double x, double y, double z, double scale, double cover, double soft, int s, double stretch) {
+	static double clouds(double x, double y, double z, double scale, double cover, double soft, int s, double stretch) {
 		if (y <= 0.01) return 0;
 		double k = scale / (y + 0.12);
 		double v = fbm(x * k, z * k * stretch, 3.7, 6, s);
@@ -352,7 +352,7 @@ public final class SkyPresets {
 	private static final double[] SYN_SUN = norm(0, 0.13, -1);
 	private static final double[] GALAXY = norm(0.35, 0.55, 0.75);
 
-	private static double[] below(double y, double[] c, int ground) {
+	static double[] below(double y, double[] c, int ground) {
 		if (y >= 0) return c;
 		double t = smooth(0, -0.25, y);
 		double[] g = c3(ground);
@@ -630,7 +630,7 @@ public final class SkyPresets {
 		return out(below(y, c, 0x4A5462));
 	}
 
-	public static final Preset[] ALL = {
+	private static final Preset[] BASE = {
 		new Preset("Sternennacht", true, SkyPresets::starryNight),
 		new Preset("Milchstraße", true, SkyPresets::milkyWay),
 		new Preset("Polarlicht", true, SkyPresets::aurora),
@@ -648,6 +648,16 @@ public final class SkyPresets {
 		new Preset("Mondnacht", true, SkyPresets::moonNight),
 		new Preset("Regenbogen", false, SkyPresets::rainbow)
 	};
+
+	/** 16 + 50 Himmel. */
+	public static final Preset[] ALL = merge();
+
+	private static Preset[] merge() {
+		Preset[] more = SkyMore.all();
+		Preset[] out = java.util.Arrays.copyOf(BASE, BASE.length + more.length);
+		System.arraycopy(more, 0, out, BASE.length, more.length);
+		return out;
+	}
 
 	public static Preset find(String name) {
 		for (Preset p : ALL) if (p.name().equals(name)) return p;

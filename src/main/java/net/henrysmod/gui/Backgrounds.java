@@ -84,7 +84,7 @@ public final class Backgrounds {
 		if (ni != null) {
 			Identifier id = Identifier.of("henrysmod", "styles_bg/b" + (counter++));
 			int w = ni.getWidth(), h = ni.getHeight();
-			MinecraftClient.getInstance().getTextureManager().registerTexture(id, new NativeImageBackedTexture(() -> "henrysmod_bg", ni));
+			MinecraftClient.getInstance().getTextureManager().registerTexture(id, new SmoothTexture("henrysmod_bg", ni));
 			t = new Tex(id, w, h);
 			TEX.put(key, t);
 			PENDING.remove(key);
@@ -142,11 +142,86 @@ public final class Backgrounds {
 			c.fillGradient(x, y, x + w, y + h, 0xFF1A1C28, 0xFF07080C);
 			return;
 		}
+		if (small) {
+			blit(c, tex, x, y, w, h, 0xFFFFFFFF);
+			return;
+		}
+		c.enableScissor(x, y, x + w, y + h);
+		// langsame Kamerafahrt: leichtes Zoomen und Schwenken, damit das Bild lebt
+		float zoom = 1.06f + 0.03f * (float) Math.sin(t * 0.07);
+		float panX = (float) Math.sin(t * 0.05) * 0.012f * w, panY = (float) Math.cos(t * 0.043) * 0.008f * h;
+		var m = c.getMatrices();
+		m.pushMatrix();
+		m.translate(x + w / 2f + panX, y + h / 2f + panY);
+		m.scale(zoom, zoom);
+		m.translate(-(x + w / 2f), -(y + h / 2f));
 		blit(c, tex, x, y, w, h, 0xFFFFFFFF);
-		if (!small) {
-			c.enableScissor(x, y, x + w, y + h);
-			effects(c, ALL[i], x, y, w, h, t, s);
-			c.disableScissor();
+		m.popMatrix();
+		if (ALL[i].fx() != SceneList.NONE) mist(c, ALL[i], x, y, w, h, t, s);
+		effects(c, ALL[i], x, y, w, h, t, s);
+		c.disableScissor();
+	}
+
+	/** Nahtloser Nebel-/Wolkenstreifen (wiederholt sich waagerecht, oben und unten weich ausgeblendet). */
+	private static BufferedImage mistStrip(long seed) {
+		int sw = 1024, sh = 256, per = 8;
+		BufferedImage img = canvas(sw, sh);
+		Random r = new Random(seed);
+		float[][] grid = new float[4][];
+		for (int o = 0; o < 4; o++) {
+			int gx = per << o, gy = 4 << o;
+			grid[o] = new float[gx * (gy + 1)];
+			for (int k = 0; k < grid[o].length; k++) grid[o][k] = r.nextFloat();
+		}
+		for (int y = 0; y < sh; y++)
+			for (int x = 0; x < sw; x++) {
+				float v = 0, amp = 0.5f, norm = 0;
+				for (int o = 0; o < 4; o++) {
+					int gx = per << o, gy = 4 << o;
+					float fx = x / (float) sw * gx, fy = y / (float) sh * gy;
+					int x0 = (int) fx, y0 = (int) fy;
+					float tx = fx - x0, ty = fy - y0;
+					tx = tx * tx * (3 - 2 * tx);
+					ty = ty * ty * (3 - 2 * ty);
+					int x1 = (x0 + 1) % gx, y1 = Math.min(gy, y0 + 1);
+					float[] gr = grid[o];
+					float a = gr[y0 * gx + x0 % gx] + (gr[y0 * gx + x1] - gr[y0 * gx + x0 % gx]) * tx;
+					float b = gr[y1 * gx + x0 % gx] + (gr[y1 * gx + x1] - gr[y1 * gx + x0 % gx]) * tx;
+					v += (a + (b - a) * ty) * amp;
+					norm += amp;
+					amp *= 0.5f;
+				}
+				v /= norm;
+				float dens = Math.max(0, Math.min(1, (v - 0.42f) / 0.35f));
+				dens = dens * dens * (3 - 2 * dens);
+				float edge = (float) Math.sin(Math.PI * y / (sh - 1));
+				int al = Math.round(dens * edge * edge * 255);
+				img.setRGB(x, y, (al << 24) | 0xFFFFFF);
+			}
+		return img;
+	}
+
+	/** Zwei Lagen Nebel/Wolken, die langsam durchs Bild ziehen. */
+	private static void mist(DrawContext c, SceneList.Scene sc, int x, int y, int w, int h, double t, float s) {
+		Tex strip = sprite("mist", () -> mistStrip(77));
+		if (strip == null) return;
+		boolean water = sc.fx() == SceneList.BUBBLES;
+		int col = water ? 0xA8E0FF : sc.fx() == SceneList.EMBERS ? 0x8A3A2A : 0xFFFFFF;
+		float a1 = water ? 0.10f : sc.fx() == SceneList.FOG ? 0.22f : 0.11f;
+		band(c, strip, x, y + h * 0.08f, w, h * 0.32f, t * w * 0.006, argb(col, a1 * 0.8f));
+		band(c, strip, x, y + h * 0.5f, w, h * 0.4f, -t * w * 0.011 + w * 0.37, argb(col, a1));
+	}
+
+	private static void band(DrawContext c, Tex strip, int x, float by, int w, float bh, double ox, int color) {
+		float tileW = bh * 4f; // Seitenverhältnis des Streifens beibehalten
+		float sx = (float) (((ox % tileW) + tileW) % tileW) - tileW;
+		var m = c.getMatrices();
+		for (float tx = sx; tx < w; tx += tileW) {
+			m.pushMatrix();
+			m.translate(x + tx, by);
+			m.scale(tileW / strip.w(), bh / strip.h());
+			blit(c, strip, 0, 0, strip.w(), strip.h(), color);
+			m.popMatrix();
 		}
 	}
 
@@ -573,7 +648,7 @@ public final class Backgrounds {
 				NativeImage ni = fr.imgs().get(i);
 				Identifier id = Identifier.of("henrysmod", "styles_bg/c" + (counter++));
 				int w = ni.getWidth(), h = ni.getHeight();
-				MinecraftClient.getInstance().getTextureManager().registerTexture(id, new NativeImageBackedTexture(() -> "henrysmod_custom_bg", ni));
+				MinecraftClient.getInstance().getTextureManager().registerTexture(id, new SmoothTexture("henrysmod_custom_bg", ni));
 				tex[i] = new Tex(id, w, h);
 				total += fr.delays()[i];
 			}
