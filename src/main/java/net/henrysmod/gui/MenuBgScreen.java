@@ -35,7 +35,11 @@ public class MenuBgScreen extends PickerScreen {
 	protected void draw(DrawContext c, float delta) {
 		Ui.rrad(c, px, py, pw, ph, 10, 0x9A0A0A12);
 		header(c, "Custom Backgrounds");
-		text(c, "Hintergrund für Hauptmenü & Serverliste: " + label(cfg.menuBg), px + 16, py + 38, 0xFFFFFFFF);
+		text(c, "Aktuell: " + label(cfg.menuBg), px + 16, py + 38, 0xFFFFFFFF);
+		btn(c, px + pw - 430, py + 34, 134, 16, LinkImport.busy() ? "Lädt …" : "Bild aus Link laden", () -> {
+			status = "Bild wird geladen …";
+			LinkImport.start(client.keyboard.getClipboard(), f -> filesDropped(List.of(f)), e -> status = e);
+		});
 		toggle(c, px + pw - 290, py + 34, 134, 16, "Ganzes Bild", cfg.bgFit, () -> {
 			cfg.bgFit = !cfg.bgFit;
 			Config.save();
@@ -70,7 +74,7 @@ public class MenuBgScreen extends PickerScreen {
 				Config.save();
 			},
 			Backgrounds.customDir(), "Bild / GIF");
-		String info = status.isEmpty() ? "Klick = sofort als Hintergrund · eigene PNG/JPG/GIF einfach ins Fenster ziehen · Mausrad = mehr" : status;
+		String info = status.isEmpty() ? "Klick = setzen · Bild reinziehen oder Bild-Link kopieren → „Bild aus Link laden“ · Mausrad = mehr" : status;
 		centered(c, info, px + pw / 2, py + ph - 20, status.isEmpty() ? 0xFF8888A0 : 0xFF9CFFB0);
 	}
 

@@ -5,7 +5,7 @@ import java.awt.image.BufferedImage;
 /** Die 50 Hintergrund-Szenen von HENRIIZZ Styles: gemaltes Bild plus Animation (Regen, Schnee, ...). */
 public final class SceneList {
 	public static final int NONE = 0, RAIN = 1, STORM = 2, SNOW = 3, BLIZZARD = 4, STARS = 5, FIREFLIES = 6, BUBBLES = 7,
-		PETALS = 8, LEAVES = 9, EMBERS = 10, FOG = 11, SPARKLE = 12;
+		PETALS = 8, LEAVES = 9, EMBERS = 10, FOG = 11, SPARKLE = 12, RAVENS = 13;
 
 	interface Paint {
 		void paint(ScenePainter p, float w, float h, float u);

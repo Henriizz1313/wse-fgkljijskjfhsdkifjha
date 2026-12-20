@@ -292,6 +292,55 @@ public final class Backgrounds {
 		return img;
 	}
 
+	/** Grauer Rabe von der Seite (Blick nach rechts); up = Flügel oben. */
+	private static BufferedImage ravenSprite(boolean up) {
+		int n = 96;
+		BufferedImage img = canvas(n, n);
+		Graphics2D g = gfx(img);
+		java.awt.geom.Path2D.Float body = new java.awt.geom.Path2D.Float();
+		// Körper mit Kopf, Schnabel und Fächerschwanz
+		body.moveTo(16, 50);
+		body.lineTo(4, 44);
+		body.lineTo(6, 56);
+		body.lineTo(18, 54);
+		body.curveTo(34, 60, 56, 58, 66, 52);
+		body.curveTo(72, 52, 76, 50, 78, 47);
+		body.lineTo(90, 48);
+		body.lineTo(79, 43);
+		body.curveTo(76, 39, 68, 39, 64, 43);
+		body.curveTo(52, 42, 30, 42, 16, 50);
+		body.closePath();
+		java.awt.geom.Path2D.Float wing = new java.awt.geom.Path2D.Float();
+		if (up) {
+			wing.moveTo(34, 47);
+			wing.curveTo(36, 30, 30, 16, 18, 4);
+			wing.curveTo(30, 10, 40, 14, 46, 20);
+			wing.curveTo(50, 12, 54, 10, 58, 8);
+			wing.curveTo(58, 24, 56, 38, 54, 46);
+		} else {
+			wing.moveTo(34, 50);
+			wing.curveTo(34, 64, 28, 78, 18, 92);
+			wing.curveTo(30, 86, 38, 80, 44, 74);
+			wing.curveTo(48, 82, 52, 86, 56, 90);
+			wing.curveTo(58, 74, 56, 60, 54, 52);
+		}
+		wing.closePath();
+		g.setPaint(new GradientPaint(0, 40, new Color(0.62f, 0.64f, 0.68f, 1f), 0, 60, new Color(0.38f, 0.40f, 0.44f, 1f)));
+		g.fill(body);
+		g.setPaint(new GradientPaint(0, up ? 4 : 92, new Color(0.30f, 0.32f, 0.36f, 1f), 0, 48, new Color(0.55f, 0.57f, 0.61f, 1f)));
+		g.fill(wing);
+		g.setColor(new Color(0.15f, 0.15f, 0.17f, 0.9f));
+		g.setStroke(new BasicStroke(1.4f));
+		for (int i = 0; i < 3; i++) {
+			float k = 0.35f + i * 0.2f;
+			g.draw(new Line2D.Float(44, up ? 46 - 0 : 50, up ? 18 + k * 40 : 18 + k * 40, up ? 4 + k * 20 : 92 - k * 20));
+		}
+		g.setColor(new Color(1f, 1f, 1f, 0.9f));
+		g.fill(new Ellipse2D.Float(73, 43, 2.6f, 2.6f));
+		g.dispose();
+		return img;
+	}
+
 	/** Luftblase mit Rand und Glanzpunkt. */
 	private static BufferedImage bubbleSprite() {
 		int n = 64;
@@ -477,6 +526,28 @@ public final class Backgrounds {
 					float py = y + h * (0.6f + hash(i, 2) * 0.4f);
 					float tw = (float) Math.max(0, Math.sin(t * (2 + hash(i, 3) * 3) + i * 2.3));
 					put(c, g, px, py, (8 + tw * 14) * u, 0, s, argb(col, tw * 0.8f));
+				}
+			}
+			case SceneList.RAVENS -> {
+				Tex up = sprite("raven_up", () -> ravenSprite(true));
+				Tex down = sprite("raven_down", () -> ravenSprite(false));
+				for (int i = 0; i < 9; i++) {
+					boolean left = hash(i, 9) < 0.4f;
+					float sp = 0.025f + hash(i, 3) * 0.035f;
+					float k = (float) ((hash(i, 2) + t * sp) % 1.0);
+					float far = 0.45f + hash(i, 4) * 0.8f;
+					float px = x + (left ? 1.1f - k * 1.2f : k * 1.2f - 0.1f) * w;
+					float py = y + h * (0.08f + hash(i, 1) * 0.42f) + (float) Math.sin(t * 0.9 + i * 2.1) * 18 * u * far;
+					// Flügelschlag: ab und zu gleiten
+					double fl = t * (2.4 + hash(i, 5) * 1.2) + i;
+					boolean glide = Math.sin(t * 0.35 + i * 1.3) > 0.55;
+					Tex fr = glide ? up : (((int) Math.floor(fl * 2)) % 2 == 0 ? up : down);
+					var m = c.getMatrices();
+					m.pushMatrix();
+					m.translate(px, py);
+					if (left) m.scale(-1f, 1f);
+					put(c, fr, 0, 0, 78 * u * far, (float) Math.sin(t * 0.7 + i) * 0.08f, s, argb(col, 0.55f + 0.4f * far));
+					m.popMatrix();
 				}
 			}
 			default -> {

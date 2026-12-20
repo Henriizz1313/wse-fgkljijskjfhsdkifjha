@@ -329,6 +329,85 @@ final class SceneHero {
 		p.tree(x - w * 0.2f, y, w * 0.25f, new int[]{m(grass, 0x000000, 0.2f), grass, m(grass, 0xFFFFFF, 0.2f)}, 0x4A3020);
 	}
 
+	/** Figur aus runden Gliedern: pts = Kopf, Hals, Hüfte, Ellbogen L, Hand L, Ellbogen R, Hand R, Knie L, Fuß L, Knie R, Fuß R (relativ, 1 = Körperhöhe). */
+	static void figure(ScenePainter p, float x, float y, float size, float[] pts, int col, int accent) {
+		Graphics2D g = p.g;
+		float[] q = new float[pts.length];
+		for (int i = 0; i < pts.length; i++) q[i] = (i % 2 == 0 ? x : y) + pts[i] * size;
+		BasicStroke limb = new BasicStroke(size * 0.075f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+		BasicStroke torso = new BasicStroke(size * 0.13f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+		g.setColor(c(col, 1));
+		g.setStroke(torso);
+		g.draw(new Line2D.Float(q[2], q[3], q[4], q[5]));
+		g.setStroke(limb);
+		int[][] chains = {{2, 6, 8}, {2, 10, 12}, {4, 14, 16}, {4, 18, 20}};
+		for (int[] ch : chains) {
+			Path2D l = new Path2D.Float();
+			l.moveTo(q[ch[0]], q[ch[0] + 1] + (ch[0] == 2 ? size * 0.03f : 0));
+			l.lineTo(q[ch[1]], q[ch[1] + 1]);
+			l.lineTo(q[ch[2]], q[ch[2] + 1]);
+			g.draw(l);
+		}
+		float hr = size * 0.07f;
+		g.fill(new Ellipse2D.Float(q[0] - hr, q[1] - hr, hr * 2, hr * 2.15f));
+		if (accent != -1) {
+			// leuchtender Streifen über der Brust + Augen
+			g.setStroke(new BasicStroke(size * 0.018f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			g.setColor(c(accent, 0.95f));
+			float mx = (q[2] + q[4]) / 2, my = (q[3] + q[5]) / 2;
+			g.draw(new Line2D.Float(q[2], q[3] + size * 0.04f, mx, my));
+			p.glow(mx, my - size * 0.06f, size * 0.12f, accent, 0.35f);
+			g.fill(new Ellipse2D.Float(q[0] - hr * 0.1f, q[1] - hr * 0.15f, hr * 0.55f, hr * 0.25f));
+		}
+	}
+
+	/** Umhang von den Schultern nach hinten (wind = Richtung und Stärke). */
+	static void cape(ScenePainter p, float sx, float sy, float len, float wind, int col) {
+		Path2D cp = new Path2D.Float();
+		cp.moveTo(sx - len * 0.08f, sy);
+		cp.curveTo(sx + wind * len * 0.3f, sy + len * 0.3f, sx + wind * len * 0.9f, sy + len * 0.5f, sx + wind * len, sy + len * 0.85f);
+		cp.curveTo(sx + wind * len * 0.7f, sy + len * 0.75f, sx + wind * len * 0.5f, sy + len * 0.95f, sx + wind * len * 0.25f, sy + len);
+		cp.curveTo(sx + wind * len * 0.1f, sy + len * 0.6f, sx + len * 0.05f, sy + len * 0.3f, sx + len * 0.08f, sy);
+		cp.closePath();
+		p.g.setColor(c(col, 1));
+		p.g.fill(cp);
+	}
+
+	/** Gotischer Turm mit Spitze. */
+	static void spire(ScenePainter p, float x, float base, float w, float hgt, int col) {
+		Graphics2D g = p.g;
+		g.setColor(c(col, 1));
+		g.fill(new Rectangle2D.Float(x - w / 2, base - hgt, w, hgt + p.h()));
+		Path2D roof = new Path2D.Float();
+		roof.moveTo(x - w * 0.6f, base - hgt);
+		roof.lineTo(x, base - hgt - w * 1.8f);
+		roof.lineTo(x + w * 0.6f, base - hgt);
+		roof.closePath();
+		g.fill(roof);
+		g.setColor(c(0xFFD27A, 0.8f));
+		for (float wy = base - hgt + w * 0.5f; wy < base - w * 0.3f; wy += w * 0.9f)
+			if (p.rnd(0, 1) < 0.45f) {
+				Path2D win = new Path2D.Float();
+				win.moveTo(x - w * 0.12f, wy + w * 0.35f);
+				win.lineTo(x - w * 0.12f, wy + w * 0.08f);
+				win.quadTo(x, wy - w * 0.08f, x + w * 0.12f, wy + w * 0.08f);
+				win.lineTo(x + w * 0.12f, wy + w * 0.35f);
+				win.closePath();
+				g.fill(win);
+			}
+	}
+
+	static void speedLines(ScenePainter p, float cx, float cy, int n, float r0, float r1, int col, float a) {
+		Graphics2D g = p.g;
+		for (int i = 0; i < n; i++) {
+			double ang = p.rnd(0, (float) (Math.PI * 2));
+			float a0 = p.rnd(r0, r0 * 1.4f), a1 = p.rnd(r1 * 0.7f, r1);
+			g.setStroke(new BasicStroke(p.rnd(1.5f, 5f) * p.u(), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			g.setColor(c(col, a * p.rnd(0.4f, 1f)));
+			g.draw(new Line2D.Double(cx + Math.cos(ang) * a0, cy + Math.sin(ang) * a0, cx + Math.cos(ang) * a1, cy + Math.sin(ang) * a1));
+		}
+	}
+
 	static final Scene[] ALL = {
 		// ---------- Superhelden (eigene Motive) ----------
 		new Scene("Helden-Stadt bei Nacht", NONE, 0xFFFFFF, (p, w, h, u) -> {
@@ -419,6 +498,163 @@ final class SceneHero {
 			p.stars(1400, h, 0xFFFFFF);
 			p.planet(w * 0.2f, h * 0.8f, 380 * u, 0x5AA8FF, 0x1A3A8A, false);
 			flyer(p, w * 0.66f, h * 0.36f, 2.4f * u, 0x2A3A6A, 0x8AE0FF);
+			p.vignette(0.5f);
+		}),
+		// ---------- eigene Superhelden ----------
+		new Scene("Rabenwächter", RAVENS, 0xB8BCC4, (p, w, h, u) -> {
+			p.sky(0x05060C, 0x141A2A, 0x2A3048);
+			p.stars(400, h * 0.5f, 0xFFFFFF);
+			p.moon(w * 0.68f, h * 0.3f, 210 * u, 0xE8E8E0);
+			p.clouds(10, h * 0.25f, h * 0.5f, 0x2A3044, 0.5f, 220);
+			for (int i = 0; i < 9; i++) spire(p, w * (0.05f + i * 0.115f), h * 0.92f, p.rnd(36, 70) * u, p.rnd(220, 520) * u, 0x0C0E16);
+			p.haze(h * 0.6f, h * 0.95f, 0x3A4058, 0.35f);
+			Graphics2D g = p.g;
+			// Mauervorsprung mit Wasserspeier-Sockel
+			g.setColor(c(0x07080E, 1));
+			g.fill(new Rectangle2D.Float(w * 0.18f, h * 0.7f, w * 0.34f, h * 0.05f));
+			g.fill(new Rectangle2D.Float(w * 0.22f, h * 0.75f, w * 0.06f, h * 0.3f));
+			float hx = w * 0.36f, hy = h * 0.7f, sz = 440 * u;
+			cape(p, hx - sz * 0.02f, hy - sz * 0.62f, sz * 0.75f, -0.9f, 0x2A2E3A);
+			// hockende Figur mit Kapuze
+			figure(p, hx, hy - sz, sz, new float[]{0.08f, 0.32f, 0.02f, 0.42f, -0.05f, 0.7f, 0.18f, 0.6f, 0.22f, 0.86f, -0.12f, 0.6f, -0.05f, 0.9f,
+				0.18f, 0.8f, 0.1f, 1f, -0.2f, 0.82f, -0.2f, 1f}, 0x10121A, 0x9AD8FF);
+			Path2D hood = new Path2D.Float();
+			hood.moveTo(hx + 0.0f * sz, hy - sz * 0.75f);
+			hood.quadTo(hx + 0.06f * sz, hy - sz * 0.8f, hx + 0.16f * sz, hy - sz * 0.66f);
+			hood.lineTo(hx + 0.02f * sz, hy - sz * 0.56f);
+			hood.closePath();
+			g.setColor(c(0x2A2E3A, 1));
+			g.fill(hood);
+			p.vignette(0.6f);
+		}),
+		new Scene("Sturmheldin", SPARKLE, 0x6AF0E0, (p, w, h, u) -> {
+			p.sky(0x0A1A3A, 0x2A4A8A, 0x6A8AC8, 0xC8D8F0);
+			p.clouds(20, h * 0.55f, h * 1.05f, 0xE8F0FF, 0.85f, 280);
+			float hx = w * 0.55f, hy = h * 0.42f, sz = 380 * u;
+			p.glow(hx, hy, sz * 1.6f, 0x6AF0E0, 0.35f);
+			speedLines(p, hx, hy, 70, sz * 0.7f, sz * 2.2f, 0xE8FFFF, 0.6f);
+			cape(p, hx - sz * 0.02f, hy - sz * 0.35f, sz * 0.85f, -1.2f, 0x0E7A8A);
+			// fliegend nach oben rechts, eine Faust voraus
+			figure(p, hx, hy - sz * 0.5f, sz, new float[]{0.16f, -0.02f, 0.1f, 0.12f, -0.12f, 0.48f, 0.28f, -0.06f, 0.46f, -0.24f, 0.0f, 0.22f, -0.1f, 0.36f,
+				-0.22f, 0.7f, -0.38f, 0.9f, -0.3f, 0.6f, -0.5f, 0.74f}, 0x1A2A3A, 0xFFD24A);
+			p.glow(hx + sz * 0.46f, hy - sz * 0.74f, sz * 0.22f, 0xFFF4A0, 0.7f);
+			p.vignette(0.35f);
+		}),
+		new Scene("Helden-Trio", FOG, 0xFFE0C8, (p, w, h, u) -> {
+			p.sky(0x1A1030, 0x6A3A6A, 0xFF8A5A, 0xFFD08A);
+			p.sun(w * 0.5f, h * 0.62f, 140 * u, 0xFFE8B0);
+			p.rays(w * 0.5f, h * 0.62f, 14, 0xFFE8B0, 0.12f, 0.6f);
+			p.ridge(h * 0.7f, 90 * u, 0.5f, 0x5A2A4A, 0x3A1A30);
+			Graphics2D g = p.g;
+			Path2D cliff = new Path2D.Float();
+			cliff.moveTo(w * 0.22f, h);
+			cliff.lineTo(w * 0.28f, h * 0.78f);
+			cliff.lineTo(w * 0.72f, h * 0.76f);
+			cliff.lineTo(w * 0.8f, h);
+			cliff.closePath();
+			g.setColor(c(0x0C0610, 1));
+			g.fill(cliff);
+			float sz = 260 * u, base = h * 0.77f;
+			cape(p, w * 0.5f, base - sz * 0.88f, sz * 0.8f, -0.7f, 0x2A0A14);
+			figure(p, w * 0.5f, base - sz, sz, new float[]{0, 0.07f, 0, 0.17f, 0, 0.55f, -0.16f, 0.33f, -0.08f, 0.5f, 0.16f, 0.33f, 0.08f, 0.5f,
+				-0.07f, 0.78f, -0.1f, 1f, 0.07f, 0.78f, 0.1f, 1f}, 0x0C0610, 0xFFD24A);
+			// mit Stab
+			float sx = w * 0.38f;
+			figure(p, sx, base - sz * 0.92f, sz * 0.92f, new float[]{0, 0.07f, 0, 0.17f, 0.02f, 0.55f, -0.14f, 0.36f, -0.2f, 0.2f, 0.14f, 0.35f, 0.12f, 0.5f,
+				-0.06f, 0.78f, -0.12f, 1f, 0.08f, 0.78f, 0.06f, 1f}, 0x0C0610, 0x6AF0E0);
+			g.setStroke(new BasicStroke(6 * u, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			g.setColor(c(0x0C0610, 1));
+			g.draw(new Line2D.Float(sx - sz * 0.19f, base - sz * 1.2f, sx - sz * 0.19f, base));
+			p.glow(sx - sz * 0.19f, base - sz * 1.2f, 40 * u, 0x6AF0E0, 0.8f);
+			// mit Flügeln
+			float wx = w * 0.62f, wy = base - sz * 0.62f;
+			for (int sgn = -1; sgn <= 1; sgn += 2) {
+				Path2D wing = new Path2D.Float();
+				wing.moveTo(wx, wy);
+				wing.curveTo(wx + sgn * sz * 0.25f, wy - sz * 0.45f, wx + sgn * sz * 0.55f, wy - sz * 0.5f, wx + sgn * sz * 0.62f, wy - sz * 0.6f);
+				wing.curveTo(wx + sgn * sz * 0.5f, wy - sz * 0.25f, wx + sgn * sz * 0.4f, wy, wx + sgn * sz * 0.2f, wy + sz * 0.15f);
+				wing.closePath();
+				g.setColor(c(0x0C0610, 1));
+				g.fill(wing);
+			}
+			figure(p, wx, base - sz * 0.95f, sz * 0.95f, new float[]{0, 0.07f, 0, 0.17f, 0, 0.55f, -0.12f, 0.36f, -0.12f, 0.54f, 0.12f, 0.36f, 0.12f, 0.54f,
+				-0.05f, 0.78f, -0.06f, 1f, 0.05f, 0.78f, 0.06f, 1f}, 0x0C0610, 0xFF6AB0);
+			p.vignette(0.45f);
+		}),
+		new Scene("Seilschwinger", NONE, 0xFFFFFF, (p, w, h, u) -> {
+			p.sky(0x1A2A5A, 0x4A7AC8, 0xA8C8F0, 0xFFE8C8);
+			p.city(h * 0.95f, 300 * u, 800 * u, 0x2A3450, new int[]{0xFFE8A0}, 0.15f);
+			Graphics2D g = p.g;
+			g.setColor(c(0x141A2A, 1));
+			g.fill(new Rectangle2D.Float(0, h * 0.05f, w * 0.12f, h));
+			g.fill(new Rectangle2D.Float(w * 0.86f, h * 0.15f, w * 0.14f, h));
+			float ax = w * 0.4f, ay = -10 * u, hx = w * 0.62f, hy = h * 0.58f, sz = 440 * u;
+			g.setStroke(new BasicStroke(3 * u, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			g.setColor(c(0xE8E0C8, 0.95f));
+			g.draw(new Line2D.Float(ax, ay, hx + sz * 0.15f, hy - sz * 0.5f));
+			Path2D arc = new Path2D.Float();
+			arc.moveTo(w * 0.25f, h * 0.35f);
+			arc.quadTo(w * 0.45f, h * 0.72f, hx, hy);
+			g.setStroke(new BasicStroke(10 * u, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			g.setColor(c(0xFFFFFF, 0.18f));
+			g.draw(arc);
+			figure(p, hx, hy - sz * 0.5f, sz, new float[]{0.04f, 0.02f, 0.02f, 0.13f, -0.06f, 0.45f, 0.1f, 0.04f, 0.15f, 0f, -0.14f, 0.24f, -0.24f, 0.38f,
+				-0.24f, 0.6f, -0.4f, 0.66f, 0.02f, 0.7f, -0.1f, 0.88f}, 0xE07A1A, 0x1AC8C0);
+			p.vignette(0.3f);
+		}),
+		new Scene("Rabenburg", RAVENS, 0xA8ACB4, (p, w, h, u) -> {
+			p.sky(0x08080E, 0x1A1A28, 0x3A3448);
+			p.moon(w * 0.3f, h * 0.28f, 170 * u, 0xE0E0D8);
+			p.clouds(14, h * 0.1f, h * 0.45f, 0x2A2A3A, 0.55f, 240);
+			Graphics2D g = p.g;
+			Path2D rock = new Path2D.Float();
+			rock.moveTo(w * 0.35f, h);
+			rock.lineTo(w * 0.45f, h * 0.72f);
+			rock.lineTo(w * 0.52f, h * 0.66f);
+			rock.lineTo(w * 0.82f, h * 0.68f);
+			rock.lineTo(w * 0.95f, h);
+			rock.closePath();
+			g.setColor(c(0x06060A, 1));
+			g.fill(rock);
+			spire(p, w * 0.56f, h * 0.67f, 60 * u, 300 * u, 0x06060A);
+			spire(p, w * 0.66f, h * 0.67f, 90 * u, 420 * u, 0x06060A);
+			spire(p, w * 0.76f, h * 0.68f, 55 * u, 240 * u, 0x06060A);
+			g.setColor(c(0x06060A, 1));
+			g.fill(new Rectangle2D.Float(w * 0.55f, h * 0.58f, w * 0.23f, h * 0.1f));
+			for (int i = 0; i < 6; i++) {
+				g.setColor(c(0xFFD27A, 0.8f));
+				g.fill(new Rectangle2D.Float(w * (0.565f + i * 0.035f), h * 0.61f, 8 * u, 14 * u));
+			}
+			p.haze(h * 0.75f, h, 0x3A3448, 0.5f);
+			p.vignette(0.6f);
+		}),
+		new Scene("Feuerfaust", EMBERS, 0xFF7A2A, (p, w, h, u) -> {
+			p.sky(0x0A0404, 0x2A0A08, 0x5A1A0A);
+			p.city(h * 0.75f, 200 * u, 500 * u, 0x140606, new int[]{0xFF8A3A}, 0.2f);
+			Graphics2D g = p.g;
+			g.setColor(c(0x0A0404, 1));
+			g.fill(new Rectangle2D.Float(0, h * 0.82f, w, h * 0.2f));
+			float hx = w * 0.5f, gy = h * 0.83f, sz = 330 * u;
+			p.glow(hx, gy, 520 * u, 0xFF6A1A, 0.45f);
+			g.setStroke(new BasicStroke(4 * u, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			for (int i = 0; i < 14; i++) {
+				float dir = (i % 2 == 0 ? 1 : -1) * p.rnd(0.15f, 1f);
+				Path2D cr = new Path2D.Float();
+				cr.moveTo(hx, gy);
+				float cx = hx, cy = gy;
+				for (int k = 0; k < 5; k++) {
+					cx += dir * p.rnd(40, 90) * u;
+					cy += p.rnd(5, 30) * u;
+					cr.lineTo(cx, cy);
+				}
+				g.setColor(c(0xFFB04A, 0.85f));
+				g.draw(cr);
+			}
+			cape(p, hx + sz * 0.02f, gy - sz * 0.7f, sz * 0.6f, 0.8f, 0x5A0A0A);
+			// kniet, Faust auf dem Boden
+			figure(p, hx, gy - sz * 0.82f, sz, new float[]{-0.08f, 0.06f, -0.04f, 0.15f, 0.08f, 0.5f, -0.1f, 0.38f, -0.06f, 0.8f, 0.05f, 0.36f, 0.02f, 0.62f,
+				0.0f, 0.72f, -0.18f, 0.82f, 0.26f, 0.66f, 0.3f, 0.82f}, 0x140606, 0xFF9A3A);
+			p.glow(hx - sz * 0.06f, gy - sz * 0.02f, 90 * u, 0xFFD24A, 0.9f);
 			p.vignette(0.5f);
 		}),
 		// ---------- Wallpaper-Welten ----------

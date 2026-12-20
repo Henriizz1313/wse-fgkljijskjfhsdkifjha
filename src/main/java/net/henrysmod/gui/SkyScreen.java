@@ -51,8 +51,12 @@ public class SkyScreen extends PickerScreen {
 				Config.save();
 			},
 			SkyBox.dir(), "Himmel-Bild");
-		text(c, net.henrysmod.SkyPresets.ALL.length + " Himmel · ohne Vanilla-Sonne, Mond & Sterne", px + 34 + bw * 2, py + 40, 0xFF9999AA);
-		centered(c, (status.isEmpty() ? "Aktuell: " + cur : status) + st + " · Klick = sofort setzen · Bild reinziehen · Mausrad = mehr",
+		text(c, net.henrysmod.SkyPresets.ALL.length + " Himmel", px + 34 + bw * 2, py + 40, 0xFF9999AA);
+		btn(c, px + pw - 150, py + 36, 134, 16, LinkImport.busy() ? "Lädt …" : "Bild aus Link laden", () -> {
+			status = "Bild wird geladen …";
+			LinkImport.start(client.keyboard.getClipboard(), f -> filesDropped(List.of(f)), e -> status = e);
+		});
+		centered(c, (status.isEmpty() ? "Aktuell: " + cur : status) + st + " · Klick = setzen · Bild reinziehen oder Link kopieren → „Bild aus Link laden“",
 			px + pw / 2, py + ph - 30, status.isEmpty() ? 0xFFB8B8CC : 0xFF9CFFB0);
 		centered(c, "Beste Bilder: 360°-Panorama (2:1) oder Würfel-Kreuz (4:3) · normale Fotos werden nahtlos rundherum gelegt",
 			px + pw / 2, py + ph - 18, 0xFF77778C);
