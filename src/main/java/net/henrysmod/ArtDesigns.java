@@ -25,6 +25,7 @@ final class ArtDesigns {
 	}
 
 	static BufferedImage render(String cat, Design d, String path, BufferedImage van) {
+		if (d.paint() instanceof GuiArt.Hd hd && !cat.equals("Inventory") && !cat.equals("Hotbar")) return hd.render(path, van);
 		switch (cat) {
 			case "End Crystal" -> {
 				if (path.startsWith("entity/")) return crystalEntity(d, van);
@@ -66,7 +67,9 @@ final class ArtDesigns {
 		}
 		p.src = van;
 		d.paint().paint(p, path);
-		return p.img();
+		// runde Kanten statt Pixel-Treppen (nicht bei Partikeln, Effekten und Hotbar)
+		if (cat.equals("Particles") || cat.equals("Effects") || cat.equals("Hotbar")) return p.img();
+		return ArtReal.smooth(p.img());
 	}
 
 	/** End Crystal: Vanilla-Layout 8-fach vergrößert, jede Würfelseite neu gemalt (64 x 64 Pixel pro Seite). */
@@ -1340,6 +1343,14 @@ final class ArtDesigns {
 			}),
 		});
 		ArtMore.extend(m);
+		// 10 realistische HD-Materialien für jede Sektion (außer Inventar/Hotbar/Feuer/Partikel/Effekte)
+		for (String k : new java.util.ArrayList<>(m.keySet())) {
+			if (java.util.Set.of("Inventory", "Hotbar", "Fire", "Particles", "Effects").contains(k)) continue;
+			Design[] old = m.get(k), add = ArtReal.designs();
+			Design[] all = java.util.Arrays.copyOf(old, old.length + add.length);
+			System.arraycopy(add, 0, all, old.length, add.length);
+			m.put(k, all);
+		}
 	}
 
 	static int hue(float v) {
