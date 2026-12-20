@@ -86,19 +86,86 @@ final class ScenePainter {
 		bg.dispose();
 		int[] px = img.getRGB(0, 0, w, h, null, 0, w);
 		int[] bl = bloom.getRGB(0, 0, w, h, null, 0, w);
+		// leichte Weichzeichnung (wie eine echte Kamera-Linse): harte Kanten werden natürlicher
+		int[] soft = softened(px, w, h, Math.max(1, Math.round(h / 900f)));
+		// feine Struktur (Wolken/Oberflächen-Rauschen), damit Flächen nicht glatt wie Plastik wirken
+		float[] tex = texture(w, h, seed);
 		Random rnd = new Random(seed);
 		for (int i = 0; i < px.length; i++) {
-			int c = px[i], b = bl[i];
-			float grain = (rnd.nextFloat() + rnd.nextFloat() - 1f) * 3.2f;
+			int c = px[i], b = bl[i], sf = soft[i];
+			float grain = (rnd.nextFloat() + rnd.nextFloat() - 1f) * 2.6f;
+			float tx = tex[i];
 			int out = c & 0xFF000000;
-			for (int sh = 16; sh >= 0; sh -= 8) {
-				float a = ((c >> sh) & 255) / 255f, l = ((b >> sh) & 255) / 255f * 0.85f;
-				float v = 1 - (1 - a) * (1 - l); // Lichtschein „aufhellend“ dazumischen
-				out |= clamp255(v * 255 + grain) << sh;
+			float[] v = new float[3];
+			for (int k = 0; k < 3; k++) {
+				int sh = 16 - k * 8;
+				float a = (((c >> sh) & 255) * 0.55f + ((sf >> sh) & 255) * 0.45f) / 255f, l = ((b >> sh) & 255) / 255f * 0.85f;
+				float x = 1 - (1 - a) * (1 - l); // Lichtschein „aufhellend“ dazumischen
+				x *= 1 + tx;
+				v[k] = x;
+			}
+			// filmischer Look: weiche S-Kurve, Schatten leicht kühl, Lichter leicht warm
+			float lum = 0.3f * v[0] + 0.59f * v[1] + 0.11f * v[2];
+			for (int k = 0; k < 3; k++) {
+				float x = Math.max(0, v[k]);
+				x = x * x * (3 - 2 * Math.min(1, x)) * 0.35f + x * 0.65f;
+				x = lum + (x - lum) * 1.08f;
+				float shadow = (1 - Math.min(1, lum * 2.2f)) * 0.025f, high = Math.max(0, lum - 0.6f) * 0.05f;
+				if (k == 2) x += shadow - high * 0.6f;
+				if (k == 0) x += high - shadow * 0.4f;
+				out |= clamp255(x * 255 + grain) << (16 - k * 8);
 			}
 			px[i] = out;
 		}
 		img.setRGB(0, 0, w, h, px, 0, w);
+	}
+
+	/** Weichgezeichnete Kopie (Box-Blur, 2 Durchgänge). */
+	private static int[] softened(int[] px, int w, int h, int rad) {
+		float[][] ch = new float[3][w * h];
+		for (int i = 0; i < px.length; i++) {
+			int c = px[i];
+			ch[0][i] = (c >> 16) & 255;
+			ch[1][i] = (c >> 8) & 255;
+			ch[2][i] = c & 255;
+		}
+		for (float[] a : ch)
+			for (int pass = 0; pass < 2; pass++) {
+				boxBlur(a, w, h, rad, true);
+				boxBlur(a, w, h, rad, false);
+			}
+		int[] out = new int[px.length];
+		for (int i = 0; i < out.length; i++) out[i] = clamp255(ch[0][i]) << 16 | clamp255(ch[1][i]) << 8 | clamp255(ch[2][i]);
+		return out;
+	}
+
+	/** Weiches Mehrstufen-Rauschen (±4 %), wie Struktur in Wolken, Wänden und Wasser. */
+	private static float[] texture(int w, int h, long seed) {
+		float[] out = new float[w * h];
+		Random r = new Random(seed ^ 0x5DEECE66DL);
+		float amp = 0.022f;
+		for (int oct = 0; oct < 4; oct++) {
+			int cell = Math.max(2, (int) (h / (12f * (1 << oct) * 1.0f)));
+			int gw = w / cell + 2, gh = h / cell + 2;
+			float[] g = new float[gw * gh];
+			for (int i = 0; i < g.length; i++) g[i] = r.nextFloat() * 2 - 1;
+			for (int y = 0; y < h; y++) {
+				float fy = y / (float) cell;
+				int y0 = (int) fy;
+				float ty = fy - y0;
+				ty = ty * ty * (3 - 2 * ty);
+				for (int x = 0; x < w; x++) {
+					float fx = x / (float) cell;
+					int x0 = (int) fx;
+					float tx = fx - x0;
+					tx = tx * tx * (3 - 2 * tx);
+					float a = g[y0 * gw + x0], b = g[y0 * gw + x0 + 1], c = g[(y0 + 1) * gw + x0], d = g[(y0 + 1) * gw + x0 + 1];
+					out[y * w + x] += ((a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty) * amp;
+				}
+			}
+			amp *= 0.6f;
+		}
+		return out;
 	}
 
 	private static int clamp255(float v) {
@@ -386,15 +453,33 @@ final class ScenePainter {
 		float x = -20 * u;
 		while (x < w) {
 			float bw = rnd(40, 120) * u, bh = rnd(hMin, hMax);
+			// Fassade mit Licht von oben, einer helleren Kante und Dunst unten
+			float top = baseY - bh;
+			g.setPaint(new LinearGradientPaint(0, top, 0, baseY + 40 * u, new float[]{0f, 1f}, new Color[]{c(mix(col, 0xFFFFFF, 0.07f)), c(mix(col, 0x000000, 0.25f))}));
+			g.fill(new Rectangle2D.Float(x, top, bw - 4 * u, bh + h));
+			g.setColor(c(mix(col, 0x000000, 0.35f)));
+			g.fill(new Rectangle2D.Float(x + (bw - 4 * u) * 0.72f, top, (bw - 4 * u) * 0.28f, bh + h));
+			g.setColor(c(0xFFFFFF, 0.06f));
+			g.fill(new Rectangle2D.Float(x, top, 1.5f * u, bh + h));
+			g.fill(new Rectangle2D.Float(x, top, bw - 4 * u, 1.5f * u));
+			if (r.nextFloat() < 0.3f) {
+				g.setColor(c(mix(col, 0xFFFFFF, 0.05f)));
+				g.fill(new Rectangle2D.Float(x + bw * 0.15f, top - 8 * u, bw * 0.4f, 8 * u));
+			}
 			g.setColor(c(col));
-			g.fill(new Rectangle2D.Float(x, baseY - bh, bw - 4 * u, bh + h));
-			if (r.nextFloat() < 0.25f) g.fill(new Rectangle2D.Float(x + bw * 0.4f, baseY - bh - 30 * u, 3 * u, 30 * u));
+			if (r.nextFloat() < 0.25f) {
+				g.fill(new Rectangle2D.Float(x + bw * 0.4f, top - 30 * u, 3 * u, 30 * u));
+				glow(x + bw * 0.4f + 1.5f * u, top - 30 * u, 7 * u, 0xFF3030, 0.8f);
+			}
 			float ww = 5 * u, wh = 7 * u;
 			for (float wy = baseY - bh + 10 * u; wy < baseY - 6 * u; wy += 14 * u)
 				for (float wx = x + 6 * u; wx < x + bw - 12 * u; wx += 11 * u)
 					if (r.nextFloat() < lit) {
 						int lc = lights[r.nextInt(lights.length)];
-						g.setColor(c(lc, rnd(0.55f, 0.95f)));
+						float wa = rnd(0.55f, 0.95f);
+						g.setColor(c(lc, wa * 0.18f));
+						g.fill(new Rectangle2D.Float(wx - 1.5f * u, wy - 1.5f * u, ww + 3 * u, wh + 3 * u));
+						g.setPaint(new LinearGradientPaint(0, wy, 0, wy + wh, new float[]{0f, 1f}, new Color[]{c(mix(lc, 0xFFFFFF, 0.25f), wa), c(mix(lc, 0x000000, 0.2f), wa)}));
 						g.fill(new Rectangle2D.Float(wx, wy, ww, wh));
 					}
 			x += bw;
