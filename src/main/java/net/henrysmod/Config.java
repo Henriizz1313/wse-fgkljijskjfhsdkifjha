@@ -75,6 +75,7 @@ public class Config {
 	public boolean skySunMoon = true;
 	public boolean skyDayNight = true;
 	public boolean skySpin = false;
+	public boolean skyBirds = true;
 	// Item Pickup Animation: 0 = Standard
 	public int pickupAnim = 0;
 	public int pickupTicks = 8;

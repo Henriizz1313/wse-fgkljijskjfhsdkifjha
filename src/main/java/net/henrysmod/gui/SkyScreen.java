@@ -51,7 +51,11 @@ public class SkyScreen extends PickerScreen {
 				Config.save();
 			},
 			SkyBox.dir(), "Himmel-Bild");
-		text(c, net.henrysmod.SkyPresets.ALL.length + " Himmel", px + 34 + bw * 2, py + 40, 0xFF9999AA);
+		toggle(c, px + 28 + bw * 2, py + 36, 110, 16, "Vögel", cfg.skyBirds, () -> {
+			cfg.skyBirds = !cfg.skyBirds;
+			Config.save();
+		});
+		text(c, net.henrysmod.SkyPresets.ALL.length + " Himmel", px + 146 + bw * 2, py + 40, 0xFF9999AA);
 		btn(c, px + pw - 150, py + 36, 134, 16, LinkImport.busy() ? "Lädt …" : "Bild aus Link laden", () -> {
 			status = "Bild wird geladen …";
 			LinkImport.start(client.keyboard.getClipboard(), f -> filesDropped(List.of(f)), e -> status = e);

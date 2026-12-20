@@ -58,6 +58,10 @@ final class SkyMore {
 		double[] webAt;
 		int gridCol = -1;
 		int glitch = 0;
+		int fogCol = -1;
+		double fogAmt;
+		/** Welche Vögel an diesem Himmel fliegen: 0 = keine, 1 = Vögel, 2 = Raben, 3 = Möwen. */
+		static final java.util.Map<String, Integer> BIRDS = new java.util.HashMap<>();
 
 		S(String name) {
 			this.name = name;
@@ -111,6 +115,18 @@ final class SkyMore {
 		/** Neon-Gitter auf dem Boden (Synthwave). */
 		S grid(int col) {
 			gridCol = col;
+			return this;
+		}
+
+		/** Nebel: Himmel wird zum Horizont hin milchig. */
+		S fog(int col, double amt) {
+			fogCol = col;
+			fogAmt = amt;
+			return this;
+		}
+
+		S birds(int kind) {
+			BIRDS.put(name, kind);
 			return this;
 		}
 
@@ -482,6 +498,7 @@ final class SkyMore {
 				add(c, 0xC8FFF8, Math.pow(1 - n, 8) * 0.35 * smooth(0, 0.6, y));
 			}
 			heroFx(c, x, y, z);
+			if (fogCol != -1) blend(c, fogCol, fogAmt * (0.35 + 0.65 * Math.exp(-Math.abs(y) * 3.5)) * (0.85 + 0.3 * (fbm(x * 2, y * 2, z * 2, 3, seed + 77) - 0.5)));
 			double[] fin = below(y, c, ground);
 			if (skyCol != -1 && y < 0) fin = c3(skyCol);
 			gridFloor(fin, x, y, z);
@@ -624,6 +641,27 @@ final class SkyMore {
 				.nebula(0xB04AFF, 0x3A8AFF, 0xFF4AB0, 0.9).milky(0xB0A0FF).stars(2).night().seed(123),
 			new S("Roter Riesenmond").grad(-1, 0x0A0204, 0, 0x3A0A14, 0.3, 0x1A040A, 1, 0x060104)
 				.moon(0.2, 0.3, -0.9, 0xFF5A3A, 0.3).stars(1).night().seed(125),
+			// ---------- Nebel, Raben & Vögel ----------
+			new S("Rabennebel").grad(-1, 0x2A2C30, 0, 0x6A6E76, 0.3, 0x54585F, 1, 0x3A3D44)
+				.clouds(0.8, 0.48, 1.3, 0x9A9EA6, 0x2A2C32, 1).fog(0x7A7E86, 0.4).ground(0x3A3C40).birds(2).seed(131),
+			new S("Nebelmorgen").grad(-1, 0x8A8C90, 0, 0xD8D4CC, 0.25, 0xB8C0CC, 1, 0x8A9AB0)
+				.sun(0.4, 0.12, -0.9, 0xFFF0D0, 0.06, 0.35).fog(0xE0DCD4, 0.6).ground(0x8A8C88).birds(1).seed(133),
+			new S("Düsterwald-Himmel").grad(-1, 0x141818, 0, 0x3A4440, 0.35, 0x2A3230, 1, 0x141A1A)
+				.clouds(0.7, 0.55, 1.4, 0x4A5450, 0x141A18, 1).moon(-0.3, 0.3, -0.9, 0xD8E0D8, 0.06).fog(0x3A4440, 0.45).night().birds(2).seed(135),
+			new S("Gewitterfront").grad(-1, 0x1A1C20, 0, 0x5A606A, 0.2, 0x3A404A, 1, 0x1A1E26)
+				.clouds(0.55, 0.32, 1.1, 0x9AA0AA, 0x1A1E26, 1).fog(0x4A505A, 0.25).birds(2).seed(137),
+			new S("Klarer Sommertag").grad(-1, 0x6A8AA8, 0, 0xCCE4F8, 0.2, 0x7AB8F0, 1, 0x2A6ADA)
+				.sun(0.3, 0.6, -0.7, 0xFFF8E0, 0.035, 0.6).clouds(1.2, 0.58, 1.1, 0xFFFFFF, 0xB8C8D8, 0.95).birds(1).seed(139),
+			new S("Meeresbrise").grad(-1, 0x2A5A7A, 0, 0xD8EEF8, 0.25, 0x8AC8F0, 1, 0x3A8AD0)
+				.sun(-0.5, 0.35, -0.8, 0xFFF4D8, 0.04, 0.5).clouds(1.5, 0.62, 2.2, 0xFFFFFF, 0xC0D0E0, 0.85).birds(3).seed(141),
+			new S("Goldene Stunde").grad(-1, 0x3A2A1A, 0, 0xFFC07A, 0.15, 0xF0A0A0, 0.5, 0x8A9AD8, 1, 0x4A6AC0)
+				.sun(0.6, 0.06, -0.8, 0xFFD890, 0.05, 0.9).clouds(1.1, 0.55, 1.6, 0xFFE0B8, 0xA06A7A, 0.9).birds(1).seed(143),
+			new S("Mondnebel").grad(-1, 0x0A0C14, 0, 0x2A3448, 0.3, 0x141C2C, 1, 0x06080E)
+				.moon(0.2, 0.4, -0.85, 0xF0F0E8, 0.07).stars(0.6).fog(0x3A4458, 0.45).night().birds(2).seed(145),
+			new S("Rosa Wolkenmeer").grad(-1, 0xF0B8C8, 0, 0xFFD8E0, 0.3, 0xE8A8D8, 1, 0x8A7AE0)
+				.sun(-0.2, 0.1, -1, 0xFFF0E0, 0.05, 0.6).clouds(1.0, 0.45, 1.2, 0xFFF0F4, 0xD890B8, 0.95).ground(0xF0C8D8).birds(1).seed(147),
+			new S("Herbstnebel").grad(-1, 0x5A4A3A, 0, 0xD8B890, 0.3, 0xA8A0A0, 1, 0x6A7A90)
+				.sun(-0.6, 0.15, -0.75, 0xFFD8A0, 0.05, 0.4).fog(0xC8B498, 0.5).ground(0x6A5A48).birds(2).seed(149),
 			new S("Zwei Sonnen").grad(-1, 0x3A2A1A, 0, 0xFFD8A0, 0.3, 0xE8A060, 1, 0x8A5A3A)
 				.sun(0.4, 0.1, -0.9, 0xFFE0A0, 0.05, 0.6).moon2(0.15, 0.16, -0.95, 0xFFA060, 0.07).seed(127),
 		};

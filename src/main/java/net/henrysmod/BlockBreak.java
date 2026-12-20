@@ -91,11 +91,11 @@ public final class BlockBreak {
 		if (have != null) return have;
 		int[] b = base(BLOCKS[Math.floorMod(block, BLOCKS.length)]);
 		int[] o = stage >= 0 ? (style == 0 ? vanilla(stage) : BreakArt.stage(style, stage)) : null;
-		NativeImage ni = new NativeImage(32, 32, true);
-		for (int y = 0; y < 32; y++)
-			for (int x = 0; x < 32; x++) {
-				int d = b[(y / 2) * 16 + x / 2];
-				int q = o == null ? 0 : o[y * 32 + x];
+		NativeImage ni = new NativeImage(64, 64, true);
+		for (int y = 0; y < 64; y++)
+			for (int x = 0; x < 64; x++) {
+				int d = b[(y / 4) * 16 + x / 4];
+				int q = o == null ? 0 : o[y * 64 + x];
 				int out = d;
 				if ((q >>> 24) >= 26) {
 					int r = Math.min(255, 2 * ((q >> 16) & 255) * ((d >> 16) & 255) / 255);
@@ -113,12 +113,12 @@ public final class BlockBreak {
 
 	/** Die echten Minecraft-Risse (für die Vorschau von "Minecraft"), auf 32x32 vergrößert. */
 	private static int[] vanilla(int stage) {
-		int[] out = new int[32 * 32];
+		int[] out = new int[64 * 64];
 		try {
 			var res = MinecraftClient.getInstance().getResourceManager().getResource(Identifier.ofVanilla("textures/block/destroy_stage_" + stage + ".png"));
 			if (res.isPresent()) try (InputStream in = res.get().getInputStream(); NativeImage ni = NativeImage.read(in)) {
 				int w = ni.getWidth(), h = ni.getHeight();
-				for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) out[y * 32 + x] = ni.getColorArgb(x * w / 32, y * h / 32);
+				for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) out[y * 64 + x] = ni.getColorArgb(x * w / 64, y * h / 64);
 			}
 		} catch (Throwable ignored) {
 		}
