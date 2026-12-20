@@ -46,6 +46,7 @@ public class Config {
 	public List<Cosmetics.Profile> avatars = new ArrayList<>();
 	public boolean iconOn = false;
 	public boolean iconGlow = true;
+	public boolean iconF5 = true;
 	public int iconDesign = 0;
 	public int iconColor = 0xFFFFC21A;
 	public Map<String, String> mix = new HashMap<>();

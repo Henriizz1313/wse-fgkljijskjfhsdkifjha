@@ -93,6 +93,7 @@ public class HenrysMod implements ClientModInitializer {
 			Giveaway.tick();
 			Fx.tick();
 			BlockBreak.tick(mc);
+			net.henrysmod.gui.TotemScreen.tick(mc);
 			hitFallback(mc);
 			Config cfg = Config.get();
 			if (Config.on("cosmetics") && !cfg.cosAura.isEmpty() && mc.player != null && mc.player.age % 2 == 0) {
@@ -119,6 +120,7 @@ public class HenrysMod implements ClientModInitializer {
 
 		// HUD: eigene Effekte, Totem-Animation, Giveaway-Fenster, INVSEE+, runde Hotbar
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "fx"), (ctx, tick) -> Fx.render(ctx));
+		HudElementRegistry.addLast(Identifier.of("henrysmod", "nameicon"), (ctx, tick) -> NameIcon.renderF5(ctx, tick.getTickProgress(false)));
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "totem"), (ctx, tick) -> {
 			if (MinecraftClient.getInstance().currentScreen instanceof TotemScreen) return;
 			TotemAnim.render(ctx, ctx.getScaledWindowWidth(), ctx.getScaledWindowHeight());

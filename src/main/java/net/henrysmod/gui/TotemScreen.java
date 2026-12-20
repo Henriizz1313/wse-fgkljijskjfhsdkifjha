@@ -29,6 +29,8 @@ public class TotemScreen extends BaseScreen {
 			return;
 		}
 		mc.setScreen(null);
+		reopenParent = parent;
+		reopenAt = System.currentTimeMillis() + 2600;
 		mc.execute(() -> {
 			ItemStack st = new ItemStack(Items.TOTEM_OF_UNDYING);
 			mc.particleManager.addEmitter(mc.player, net.minecraft.particle.ParticleTypes.TOTEM_OF_UNDYING, 30);
@@ -36,6 +38,17 @@ public class TotemScreen extends BaseScreen {
 				net.minecraft.sound.SoundCategory.PLAYERS, 1f, 1f, false);
 			mc.gameRenderer.showFloatingItem(st);
 		});
+	}
+
+	private static long reopenAt;
+	private static Screen reopenParent;
+
+	/** Nach dem Totem Pop das Menü wieder öffnen (wird jeden Tick aufgerufen). */
+	public static void tick(net.minecraft.client.MinecraftClient mc) {
+		if (reopenAt == 0 || System.currentTimeMillis() < reopenAt) return;
+		reopenAt = 0;
+		if (mc.currentScreen == null && mc.player != null) mc.setScreen(new TotemScreen(reopenParent));
+		reopenParent = null;
 	}
 
 	@Override
