@@ -604,8 +604,17 @@ public final class Backgrounds {
 
 	public static boolean supported(Path f) {
 		String n = f.getFileName().toString().toLowerCase(Locale.ROOT);
-		return n.endsWith(".png") || n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".gif") || n.endsWith(".bmp");
+		return n.endsWith(".png") || n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".gif") || n.endsWith(".bmp")
+			|| n.endsWith(".hvid") || n.endsWith(".mp4") || n.endsWith(".m4v") || n.endsWith(".mov");
 	}
+
+	private static boolean isVideoSrc(String n) {
+		n = n.toLowerCase(Locale.ROOT);
+		return n.endsWith(".mp4") || n.endsWith(".m4v") || n.endsWith(".mov");
+	}
+
+	/** Videos, die gerade umgewandelt werden (Name → Fortschritt 0..1). */
+	public static final Map<String, Double> CONVERTING = new ConcurrentHashMap<>();
 
 	/** Alle eigenen Hintergründe ("custom:datei.gif"). */
 	public static List<String> customs() {
@@ -613,9 +622,10 @@ public final class Backgrounds {
 		if (customCache == null || now - customTime > 2000) {
 			List<String> out = new ArrayList<>();
 			try (var st = Files.list(customDir())) {
-				st.filter(f -> Files.isRegularFile(f) && supported(f)).sorted().forEach(f -> out.add(CUSTOM + f.getFileName()));
+				st.filter(f -> Files.isRegularFile(f) && supported(f) && !isVideoSrc(f.getFileName().toString())).sorted().forEach(f -> out.add(CUSTOM + f.getFileName()));
 			} catch (Exception ignored) {
 			}
+			for (String k : CONVERTING.keySet()) if (!out.contains(k)) out.add(k);
 			customCache = out;
 			customTime = now;
 		}
@@ -627,6 +637,27 @@ public final class Backgrounds {
 		if (!supported(src)) return null;
 		Files.createDirectories(customDir());
 		String name = src.getFileName().toString().replaceAll("[^A-Za-z0-9._-]", "_");
+		if (isVideoSrc(name)) {
+			// MP4 → .hvid im Hintergrund umwandeln (dauert ein paar Sekunden)
+			String vid = name.substring(0, name.lastIndexOf('.')) + ".hvid";
+			Path out = customDir().resolve(vid);
+			CONVERTING.put(CUSTOM + vid, 0.0);
+			Thread t = new Thread(() -> {
+				try {
+					VideoConvert.convert(src, out, part -> CONVERTING.put(CUSTOM + vid, part));
+				} catch (Throwable e) {
+					FAILED.put(CUSTOM + vid + "#convert", true);
+				} finally {
+					CONVERTING.remove(CUSTOM + vid);
+					customCache = null;
+				}
+			}, "HenriizzMod-VideoConvert");
+			t.setDaemon(true);
+			t.start();
+			VideoBg.forget(out);
+			customCache = null;
+			return CUSTOM + vid;
+		}
 		Files.copy(src, customDir().resolve(name), StandardCopyOption.REPLACE_EXISTING);
 		forget(CUSTOM + name);
 		customCache = null;
@@ -636,6 +667,7 @@ public final class Backgrounds {
 	public static void delete(String name) {
 		if (!name.startsWith(CUSTOM)) return;
 		forget(name);
+		VideoBg.forget(customDir().resolve(name.substring(CUSTOM.length())));
 		try {
 			Files.deleteIfExists(customDir().resolve(name.substring(CUSTOM.length())));
 		} catch (IOException ignored) {
@@ -676,6 +708,19 @@ public final class Backgrounds {
 		boolean fit = net.henrysmod.Config.get().bgFit;
 		String key = name + (small ? "#thumb@" : fit ? "#fit@" : "#big@") + rw + "x" + rh;
 		Path file = customDir().resolve(name.substring(CUSTOM.length()));
+		if (name.toLowerCase(Locale.ROOT).endsWith(".hvid")) {
+			boolean ok = !CONVERTING.containsKey(name) && Files.exists(file) && VideoBg.draw(c, file, x, y, w, h, t, small, fit && !small);
+			if (!ok) {
+				c.fillGradient(x, y, x + w, y + h, 0xFF1A1C28, 0xFF07080C);
+				var tr = MinecraftClient.getInstance().textRenderer;
+				Double part = CONVERTING.get(name);
+				String msg = part != null ? "Video wird umgewandelt ... " + Math.round(part * 100) + "%"
+					: FAILED.containsKey(name + "#convert") ? "Video konnte nicht gelesen werden" : "Video lädt ...";
+				if (small) msg = part != null ? Math.round(part * 100) + "%" : "...";
+				c.drawCenteredTextWithShadow(tr, msg, x + w / 2, y + h / 2 - 4, 0xFFAAAABB);
+			}
+			return;
+		}
 		Anim a = anim(key, () -> load(file, rw, rh, small, fit && !small));
 		if (!small) {
 			if (a != null && !key.equals(bigAnimKey)) {

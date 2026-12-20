@@ -207,4 +207,75 @@ public final class ArtReal {
 		out.setRGB(0, 0, W, H, px, 0, W);
 		return out;
 	}
+
+	// ---------- Bunte Farben (wie bei Farb-Paketen: jede Textur in vielen Farben, mit echter Schattierung) ----------
+
+	public record Tint(String name, int color, int dark, int light) {}
+
+	public static final Tint[] TINTS = {
+		new Tint("Rubinrot", 0xE0283A, 0x3A0408, 0xFFC0C4),
+		new Tint("Korallenrot", 0xFF5A4A, 0x4A1008, 0xFFD8CC),
+		new Tint("Orange", 0xFF8A1A, 0x4A1A00, 0xFFE0B0),
+		new Tint("Bernstein", 0xFFB41A, 0x4A2A00, 0xFFF0C0),
+		new Tint("Zitronengelb", 0xFFE83A, 0x4A3A00, 0xFFFCE0),
+		new Tint("Limette", 0x9AE83A, 0x1A3A00, 0xEAFFD0),
+		new Tint("Smaragdgrün", 0x2AC86A, 0x02301A, 0xC8FFE0),
+		new Tint("Minze", 0x6AF0C0, 0x0A3A2A, 0xE0FFF4),
+		new Tint("Türkis", 0x1AC8C0, 0x003A3A, 0xC8FFFA),
+		new Tint("Himmelblau", 0x5AC0FF, 0x08243A, 0xE0F4FF),
+		new Tint("Königsblau", 0x2A5AFF, 0x060E4A, 0xC8D8FF),
+		new Tint("Indigo", 0x5A3AE0, 0x10063A, 0xD8CCFF),
+		new Tint("Violett", 0x9A4AF0, 0x1E063A, 0xEAD4FF),
+		new Tint("Magenta", 0xE03AD0, 0x3A0636, 0xFFD0F8),
+		new Tint("Pink", 0xFF6AB0, 0x4A0A28, 0xFFE0F0),
+		new Tint("Rosé", 0xF0A8C0, 0x4A2A36, 0xFFF0F6),
+		new Tint("Pfirsich", 0xFFB890, 0x4A2414, 0xFFF4EA),
+		new Tint("Lavendel", 0xC0A8F0, 0x2A2040, 0xF6F0FF),
+		new Tint("Eisblau", 0xB8E8FF, 0x203A4A, 0xFFFFFF),
+		new Tint("Schneeweiß", 0xF0F0F4, 0x5A5A66, 0xFFFFFF),
+		new Tint("Silbergrau", 0xA0A4B0, 0x1E2028, 0xF4F6FA),
+		new Tint("Schiefer", 0x5A6070, 0x0A0C12, 0xC8CCD8),
+		new Tint("Mitternacht", 0x2A2A3A, 0x040408, 0x8A8AA8),
+		new Tint("Schokobraun", 0x8A5030, 0x1E0C04, 0xE8C8A8),
+	};
+
+	public static Art.Design[] colorDesigns() {
+		Art.Design[] out = new Art.Design[TINTS.length];
+		for (int i = 0; i < TINTS.length; i++) {
+			Tint t = TINTS[i];
+			out[i] = new Art.Design(t.name(), "bunt farbe farben color " + t.name().toLowerCase(), t.color(), (GuiArt.Hd) (path, van) -> tint(t, van));
+		}
+		return out;
+	}
+
+	/** Färbt die Original-Textur um: Helligkeit bleibt (Schatten, Details), Farbe wird neu – dann 4-fach geglättet. */
+	public static BufferedImage tint(Tint t, BufferedImage van) {
+		if (van == null) return null;
+		int w = van.getWidth(), h = van.getHeight();
+		if (w > 512 || h > 1024) return null;
+		int[] s = van.getRGB(0, 0, w, h, null, 0, w);
+		float lo = 1, hi = 0;
+		float[] lum = new float[s.length];
+		for (int i = 0; i < s.length; i++) {
+			int c = s[i];
+			lum[i] = (0.3f * ((c >> 16) & 255) + 0.59f * ((c >> 8) & 255) + 0.11f * (c & 255)) / 255f;
+			if ((c >>> 24) > 20) {
+				lo = Math.min(lo, lum[i]);
+				hi = Math.max(hi, lum[i]);
+			}
+		}
+		float span = Math.max(0.2f, hi - lo);
+		int[] o = new int[s.length];
+		for (int i = 0; i < s.length; i++) {
+			int a = s[i] >>> 24;
+			if (a == 0) continue;
+			double v = (lum[i] - lo) / span;
+			v = 0.08 + v * 0.92;
+			int col = v < 0.55 ? mix(t.dark(), t.color(), v / 0.55) : mix(t.color(), t.light(), (v - 0.55) / 0.45 * 0.85);
+			o[i] = a << 24 | col;
+		}
+		BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+		img.setRGB(0, 0, w, h, o, 0, w);
+		return w * h <= 128 * 128 ? smooth(img) : img;
+	}
 }

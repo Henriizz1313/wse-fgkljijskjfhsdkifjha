@@ -46,7 +46,7 @@ public final class Textures {
 		{"Rüstung", "Helmet", "Chestplate", "Leggings", "Boots", "Elytra", "Shield"},
 		{"Fernkampf", "Bow", "Arrows", "Crossbow", "Trident"},
 		{"Heilung & Items", "Totem", "Golden Apple", "Ench. Golden Apple", "Ender Pearl", "Potions", "XP Bottle"},
-		{"Welt", "Cobweb", "Fire", "TNT"},
+		{"Welt", "Cobweb", "Fire", "TNT", "Cobblestone"},
 		{"Oberfläche", "Inventory", "Hotbar", "Particles", "Effects"},
 	};
 
@@ -99,6 +99,7 @@ public final class Textures {
 		new Cat("Potions", "item/potion", "item/splash_potion", "item/lingering_potion", "item/glass_bottle"),
 		new Cat("XP Bottle", "item/experience_bottle"),
 		new Cat("Cobweb", "block/cobweb"),
+		new Cat("Cobblestone", "block/cobblestone"),
 		new Cat("Fire", "block/fire_0", "block/fire_1"),
 		new Cat("Inventory", "gui/container/inventory"),
 		new Cat("Hotbar", "gui/sprites/hud/hotbar", "gui/sprites/hud/hotbar_selection", "gui/sprites/hud/heart/full", "gui/sprites/hud/heart/container",

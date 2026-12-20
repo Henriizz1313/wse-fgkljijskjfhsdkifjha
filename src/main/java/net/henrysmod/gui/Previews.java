@@ -116,6 +116,9 @@ public final class Previews {
 			new Mini3D.Face(t, uu + 2 * s, s, s, s), new Mini3D.Face(t, uu, s, s, s)};
 	}
 
+	/** Zeit in Sekunden für eine leichte Drehung (negativ = still). */
+	public static double spin = -1;
+
 	/** Zeichnet die Vorschau (still, scharf) in das Feld x, y, w, h. */
 	public static void draw(DrawContext c, String key, int type, Mini3D.Face[] faces, Mini3D.Face[] base, BufferedImage crystal,
 							int x, int y, int w, int h) {
@@ -125,17 +128,26 @@ public final class Previews {
 			if (crystal == null) return;
 			Mini3D.Face[] glass = crystalFaces(crystal, 0), core = crystalFaces(crystal, 32);
 			double tilt = Math.toRadians(54.7);
-			cube(c, cx, cy, unit * 0.28f, Math.toRadians(45), tilt, core, 1f);
-			cube(c, cx, cy, unit * 0.40f, Math.toRadians(20), tilt, glass, 0.75f);
-			cube(c, cx, cy, unit * 0.52f, Math.toRadians(70), tilt * 0.8, glass, 0.6f);
+			double s = spin < 0 ? 0 : spin;
+			float bob = spin < 0 ? 0 : (float) Math.sin(s * 1.6) * unit * 0.025f;
+			cube(c, cx, cy + bob, unit * 0.28f, Math.toRadians(45) - s * 1.1, tilt, core, 1f);
+			cube(c, cx, cy + bob, unit * 0.40f, Math.toRadians(20) + s * 0.7, tilt, glass, 0.75f);
+			cube(c, cx, cy + bob, unit * 0.52f, Math.toRadians(70) - s * 0.45, tilt * 0.8, glass, 0.6f);
 		} else if (type == BLOCK) {
 			if (faces == null) return;
-			cube(c, cx, cy + unit * 0.02f, unit * 0.5f, yaw, pitch, faces, 1f);
+			double sway = spin < 0 ? 0 : Math.sin(spin * 0.8) * 0.35;
+			cube(c, cx, cy + unit * 0.02f, unit * 0.5f, yaw + sway, pitch, faces, 1f);
 		} else if (faces != null && faces[0] != null) {
 			Mini3D.Face f0 = faces[0];
 			float half = unit * 0.4f;
 			float hw = f0.h() > f0.w() ? half * f0.w() / f0.h() : half, hh = f0.w() > f0.h() ? half * f0.h() / f0.w() : half;
-			face(c, f0, new float[]{cx - hw, cy - hh}, new float[]{cx + hw, cy - hh}, new float[]{cx - hw, cy + hh}, 1f, 1f);
+			if (spin >= 0) {
+				// leichtes Hin- und Herdrehen um die senkrechte Achse, dazu sanftes Schweben
+				double a = Math.sin(spin * 0.9) * 0.5;
+				float k = (float) Math.cos(a), sh = (float) Math.sin(a) * hh * 0.12f, bob = (float) Math.sin(spin * 1.7) * unit * 0.02f;
+				face(c, f0, new float[]{cx - hw * k, cy - hh + sh + bob}, new float[]{cx + hw * k, cy - hh - sh + bob}, new float[]{cx - hw * k, cy + hh + sh + bob}, 1f, 1f);
+			} else
+				face(c, f0, new float[]{cx - hw, cy - hh}, new float[]{cx + hw, cy - hh}, new float[]{cx - hw, cy + hh}, 1f, 1f);
 		}
 	}
 }

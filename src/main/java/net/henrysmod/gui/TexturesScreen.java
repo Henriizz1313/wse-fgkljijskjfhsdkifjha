@@ -21,6 +21,10 @@ import java.util.Map;
 public class TexturesScreen extends BaseScreen {
 	private int catIdx;
 	private int catScroll, varScroll, bgScroll;
+	/** weiches Scrollen (Zeilen) und Wisch-Übergang beim Kategorie-Wechsel */
+	private float varAnim, catAnim;
+	private long wipeAt, lastFrame;
+	private int wipeDir = 1;
 	private boolean bgOpen;
 	private String status = "";
 	private String query = "";
@@ -44,6 +48,7 @@ public class TexturesScreen extends BaseScreen {
 		py = 6;
 		pw = vw - 12;
 		ph = vh - 12;
+		wipeAt = Util.getMeasuringTimeMs();
 		search = makeField(px + pw - 190, py + 9, 150, 16, "Suchen ... (z.B. Winter)");
 		search.setText(query);
 		search.setChangedListener(t -> {
@@ -126,7 +131,7 @@ public class TexturesScreen extends BaseScreen {
 
 	private static boolean isBlock(Textures.Cat cat) {
 		return switch (cat.name()) {
-			case "Obsidian", "Glowstone", "Respawn Anchor", "TNT" -> true;
+			case "Obsidian", "Glowstone", "Respawn Anchor", "TNT", "Cobblestone" -> true;
 			default -> false;
 		};
 	}
@@ -193,10 +198,21 @@ public class TexturesScreen extends BaseScreen {
 		}
 		int vis = (sh - 8) / ROW;
 		catScroll = Math.max(0, Math.min(Math.max(0, rows.size() - vis), catScroll));
-		for (int r = 0; r < vis; r++) {
-			int i = catScroll + r;
-			if (i >= rows.size()) break;
-			int y = sy + 4 + r * ROW;
+		long nowMs = Util.getMeasuringTimeMs();
+		float dt = lastFrame == 0 ? 0.016f : Math.min(0.1f, (nowMs - lastFrame) / 1000f);
+		lastFrame = nowMs;
+		float ease = 1 - (float) Math.exp(-dt * 16);
+		catAnim += (catScroll - catAnim) * ease;
+		if (Math.abs(catScroll - catAnim) < 0.002f) catAnim = catScroll;
+		varAnim += (varScroll - varAnim) * ease;
+		if (Math.abs(varScroll - varAnim) < 0.002f) varAnim = varScroll;
+		c.enableScissor(sx, sy + 2, sx + SIDE, sy + sh - 2);
+		int firstRow = (int) Math.floor(catAnim);
+		for (int r = -1; r <= vis; r++) {
+			int i = firstRow + r;
+			if (i < 0 || i >= rows.size()) continue;
+			int y = sy + 4 + Math.round((i - catAnim) * ROW);
+			boolean inside = y >= sy && y + ROW - 2 <= sy + sh;
 			Object o = rows.get(i);
 			if (o instanceof String head) {
 				small(c, head.toUpperCase(), sx + SIDE / 2, y + 7, SIDE - 10, Ui.alpha(acc, 0xEE));
@@ -205,7 +221,7 @@ public class TexturesScreen extends BaseScreen {
 			Textures.Cat ct = (Textures.Cat) o;
 			int idx = java.util.Arrays.asList(Textures.CATS).indexOf(ct);
 			boolean sel = idx == catIdx;
-			boolean hv = !bgOpen && hit(sx + 4, y, SIDE - 8, ROW - 2);
+			boolean hv = !bgOpen && inside && hit(sx + 4, y, SIDE - 8, ROW - 2);
 			if (sel || hv) Ui.rrad(c, sx + 4, y, SIDE - 8, ROW - 2, 5, sel ? Ui.alpha(acc, 0x88) : 0x55FFFFFF);
 			if (sel) c.fill(sx + 4, y + 3, sx + 6, y + ROW - 5, 0xFFFFFFFF);
 			icon(c, ct.paths()[0], sx + 9, y + 1, 14);
@@ -215,11 +231,17 @@ public class TexturesScreen extends BaseScreen {
 			c.drawTextWithShadow(textRenderer, cnt, sx + SIDE - 10 - textRenderer.getWidth(cnt), y + 4, n == 0 ? 0xFF555566 : 0xFF9999AA);
 			String chosen = cfg.mix.get(ct.name());
 			if (chosen != null && !chosen.isEmpty()) c.fill(sx + SIDE - 34, y + 7, sx + SIDE - 31, y + 10, 0xFF4ADE80);
-			if (!bgOpen) add(sx + 4, y, SIDE - 8, ROW - 2, () -> {
+			if (!bgOpen && inside) add(sx + 4, y, SIDE - 8, ROW - 2, () -> {
+				if (idx == catIdx) return;
+				wipeDir = idx > catIdx ? 1 : -1;
 				catIdx = idx;
 				varScroll = 0;
+				varAnim = 0;
+				wipeAt = Util.getMeasuringTimeMs();
 			});
 		}
+
+		c.disableScissor();
 
 		// ---- Styles rechts ----
 		Textures.Cat cat = Textures.CATS[catIdx];
@@ -240,33 +262,57 @@ public class TexturesScreen extends BaseScreen {
 		int cols = cols(), vrows = visRows();
 		int rowsTotal = (vs.size() + cols - 1) / cols;
 		varScroll = Math.max(0, Math.min(Math.max(0, rowsTotal - vrows), varScroll));
+		// Wisch-Übergang: neue Kategorie wird von der Seite hereingewischt (mit leuchtender Kante)
+		float wt = Math.min(1f, (nowMs - wipeAt) / 380f);
+		float we = 1 - (float) Math.pow(1 - wt, 3);
+		int areaR = px + pw - 14, areaB = gy + vrows * (CH + GAP);
+		int areaW = areaR - (gx - 2);
+		int slide = Math.round((1 - we) * 26 * wipeDir);
+		int edge = wipeDir > 0 ? gx - 2 + Math.round(areaW * we) : areaR - Math.round(areaW * we);
+		if (wt < 1) {
+			if (wipeDir > 0) c.enableScissor(gx - 2, gy - 2, Math.max(gx - 1, edge), areaB);
+			else c.enableScissor(Math.min(areaR - 1, edge), gy - 2, areaR, areaB);
+		} else c.enableScissor(gx - 2, gy - 2, areaR, areaB);
 		if (vs.isEmpty()) text(c, query.isBlank() ? "Keine Texturen gefunden." : "Nichts gefunden für \"" + query + "\".", gx, gy + 6, 0xFFAAAABB);
+		double time = nowMs / 1000.0;
 		for (int i = 0; i < vs.size(); i++) {
-			int row = i / cols - varScroll;
-			if (row < 0 || row >= vrows) continue;
-			int x = gx + (i % cols) * (CW + GAP), y = gy + row * (CH + GAP);
+			float rowF = i / cols - varAnim;
+			if (rowF <= -1 || rowF >= vrows) continue;
+			int x = gx + (i % cols) * (CW + GAP) + slide, y = gy + Math.round(rowF * (CH + GAP));
+			boolean inside = y >= gy - 2 && y + CH <= areaB + 2;
 			Textures.Variant v = vs.get(i);
 			boolean sel = v.packId().equals(selected);
-			boolean hv = !bgOpen && hit(x, y, CW, CH);
+			boolean hv = !bgOpen && inside && wt >= 1 && hit(x, y, CW, CH);
 			Ui.rrad(c, x - 1, y - 1, CW + 2, CH + 2, 7, sel ? 0xFF5EE6B4 : hv ? Ui.alpha(acc, 0xEE) : 0x30FFFFFF);
 			Ui.rrad(c, x, y, CW, CH, 6, hv ? 0xB0222230 : 0x80101016);
 			c.fillGradient(x + 3, y + 3, x + CW - 3, y + CH - 16, 0x1AFFFFFF, 0x03FFFFFF);
+			Previews.spin = time + i * 0.37;
 			preview(c, cat, v.packId(), x + 3, y + 3, CW - 6, CH - 19);
+			Previews.spin = -1;
 			small(c, v.label(), x + CW / 2, y + CH - 11, CW - 6, sel ? 0xFF5EE6B4 : 0xFFFFFFFF);
 			if (sel) {
 				Ui.rrad(c, x + CW - 13, y + 3, 10, 10, 5, 0xFF5EE6B4);
 				small(c, "✔", x + CW - 8, y + 5, 10, 0xFF103020);
 			}
-			if (!bgOpen) add(x, y, CW, CH, () -> {
+			if (!bgOpen && inside) add(x, y, CW, CH, () -> {
 				cfg.mix.put(cat.name(), v.packId());
 				Config.save();
 			});
+		}
+		c.disableScissor();
+		if (wt < 1) {
+			// leuchtende Wisch-Kante
+			for (int k = 0; k < 10; k++) {
+				int a = (int) ((1 - we) * 0xC0 * (1 - k / 10f));
+				int ex = edge - wipeDir * k;
+				c.fill(ex, gy - 2, ex + 1, areaB, Ui.alpha(acc, a));
+			}
 		}
 		// Scrollbalken
 		if (rowsTotal > vrows) {
 			int th = ph - 40 - 56, tx = px + pw - 10;
 			c.fill(tx, gy, tx + 3, gy + th, 0x33FFFFFF);
-			int kh = Math.max(16, th * vrows / rowsTotal), ky = gy + (th - kh) * varScroll / Math.max(1, rowsTotal - vrows);
+			int kh = Math.max(16, th * vrows / rowsTotal), ky = gy + Math.round((th - kh) * varAnim / Math.max(1, rowsTotal - vrows));
 			c.fill(tx, ky, tx + 3, ky + kh, Ui.alpha(acc, 0xDD));
 		}
 
@@ -310,7 +356,7 @@ public class TexturesScreen extends BaseScreen {
 			Config.save();
 			status = "Hintergrund " + Backgrounds.label(last) + " hinzugefügt!";
 			bgOpen = true;
-		} else if (bad > 0) status = "Nur PNG, JPG, BMP oder GIF gehen als Hintergrund.";
+		} else if (bad > 0) status = "Nur PNG, JPG, BMP, GIF oder MP4-Video gehen als Hintergrund.";
 	}
 
 	/** Auswahl der Hintergründe: 50 Szenen, eigene Dateien und ein Feld zum Reinziehen. */

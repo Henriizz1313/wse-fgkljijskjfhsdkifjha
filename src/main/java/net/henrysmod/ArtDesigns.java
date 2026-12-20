@@ -19,7 +19,7 @@ final class ArtDesigns {
 
 	static boolean isBlock(String cat) {
 		return switch (cat) {
-			case "Obsidian", "Glowstone", "Respawn Anchor", "TNT" -> true;
+			case "Obsidian", "Glowstone", "Respawn Anchor", "TNT", "Cobblestone" -> true;
 			default -> false;
 		};
 	}
@@ -1343,10 +1343,13 @@ final class ArtDesigns {
 			}),
 		});
 		ArtMore.extend(m);
-		// 10 realistische HD-Materialien für jede Sektion (außer Inventar/Hotbar/Feuer/Partikel/Effekte)
+		m.put("Cobblestone", new Design[0]);
+		// 10 realistische HD-Materialien + 24 bunte Farben für jede Sektion (außer Inventar/Hotbar/Feuer/Partikel/Effekte)
 		for (String k : new java.util.ArrayList<>(m.keySet())) {
 			if (java.util.Set.of("Inventory", "Hotbar", "Fire", "Particles", "Effects").contains(k)) continue;
-			Design[] old = m.get(k), add = ArtReal.designs();
+			Design[] mats = ArtReal.designs(), cols = ArtReal.colorDesigns();
+			Design[] old = m.get(k), add = java.util.Arrays.copyOf(mats, mats.length + cols.length);
+			System.arraycopy(cols, 0, add, mats.length, cols.length);
 			Design[] all = java.util.Arrays.copyOf(old, old.length + add.length);
 			System.arraycopy(add, 0, all, old.length, add.length);
 			m.put(k, all);

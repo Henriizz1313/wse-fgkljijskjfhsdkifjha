@@ -95,6 +95,6 @@ public class MenuBgScreen extends PickerScreen {
 			cfg.menuBg = last;
 			Config.save();
 			status = label(last) + " hinzugefügt und gesetzt!";
-		} else if (bad > 0) status = "Nur PNG, JPG, BMP oder GIF gehen als Hintergrund.";
+		} else if (bad > 0) status = "Nur PNG, JPG, BMP, GIF oder MP4-Video gehen als Hintergrund.";
 	}
 }

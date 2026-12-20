@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
  * Das Bild landet nur auf dem eigenen PC.
  */
 public final class LinkImport {
-	private static final long MAX = 40L * 1024 * 1024;
+	private static final long MAX = 120L * 1024 * 1024;
 	private static final String UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
 	private static final HttpClient HTTP = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(10)).build();
 	private static volatile boolean busy;
@@ -67,7 +67,7 @@ public final class LinkImport {
 
 	private static Path fetch(String url, int depth) throws Exception {
 		HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(30)).header("User-Agent", UA)
-			.header("Accept", "image/avif,image/webp,image/png,image/jpeg,image/gif,text/html;q=0.9,*/*;q=0.8").GET().build();
+			.header("Accept", "image/avif,image/webp,image/png,image/jpeg,image/gif,video/mp4,text/html;q=0.9,*/*;q=0.8").GET().build();
 		HttpResponse<InputStream> res = HTTP.send(req, HttpResponse.BodyHandlers.ofInputStream());
 		if (res.statusCode() >= 400) {
 			res.body().close();
@@ -109,6 +109,7 @@ public final class LinkImport {
 
 	private static String findImage(String html) {
 		String[] pats = {
+			"<meta[^>]+property=[\"']og:video(?::url|:secure_url)?[\"'][^>]+content=[\"']([^\"']+\\.mp4[^\"']*)[\"']",
 			"<meta[^>]+property=[\"']og:image(?::secure_url)?[\"'][^>]+content=[\"']([^\"']+)[\"']",
 			"<meta[^>]+content=[\"']([^\"']+)[\"'][^>]+property=[\"']og:image[\"']",
 			"<meta[^>]+name=[\"']twitter:image[\"'][^>]+content=[\"']([^\"']+)[\"']",
@@ -129,7 +130,7 @@ public final class LinkImport {
 		long total = 0;
 		while ((n = in.read(buf)) > 0) {
 			total += n;
-			if (total > MAX) throw new Exception("Das Bild ist zu groß (über 40 MB).");
+			if (total > MAX) throw new Exception("Die Datei ist zu groß (über 120 MB).");
 			out.write(buf, 0, n);
 		}
 		return out.toByteArray();
@@ -141,6 +142,7 @@ public final class LinkImport {
 		if ((d[0] & 0xFF) == 0xFF && (d[1] & 0xFF) == 0xD8) return "jpg";
 		if (d[0] == 'G' && d[1] == 'I' && d[2] == 'F') return "gif";
 		if (d[0] == 'B' && d[1] == 'M') return "bmp";
+		if (d[4] == 'f' && d[5] == 't' && d[6] == 'y' && d[7] == 'p') return "mp4";
 		return null;
 	}
 
