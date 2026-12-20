@@ -371,6 +371,146 @@ public final class PetModels {
 				b.add(new Box("earR", 2.4f, -10, -1.7f, 3.6f, -8.4f, -1.5f, l));
 				return new Pet(b, Map.of("head", new float[]{0, -6, -1}, "earL", new float[]{-2.4f, -9, -0.7f}, "earR", new float[]{2.4f, -9, -0.7f}), 2f);
 			}
+			case "hedgehog" -> {
+				int c = 0xFF8A6A4A, sp = 0xFF4A3A2A, f = 0xFFE8D0B0;
+				b.add(new Box("body", -2.5f, -4.5f, -2.5f, 2.5f, -1, 3.5f, c));
+				for (int i = 0; i < 8; i++) {
+					float x = -2.5f + (i % 4) * 1.5f, z = -1.5f + (i / 4) * 2.5f;
+					b.add(new Box("body", x, -5.6f, z, x + 1f, -4.4f, z + 1.6f, sp));
+				}
+				b.addAll(legs(2, -1.8f, 2.4f, 1, f));
+				b.add(new Box("head", -1.6f, -4f, -5f, 1.6f, -1.5f, -2.5f, f));
+				b.add(new Box("head", -0.6f, -3.2f, -6.2f, 0.6f, -2.2f, -5f, f));
+				b.add(new Box("head", -0.35f, -3f, -6.45f, 0.35f, -2.5f, -6.1f, BLACK));
+				b.addAll(eyes("shiny", 1.0f, -3.6f, -5f, 1.0f, BLACK));
+				return new Pet(b, Map.of("head", new float[]{0, -3, -2.5f}), 2f);
+			}
+			case "raccoon" -> {
+				int c = 0xFF8A8A92, dk = 0xFF2A2A30, w = WHITE;
+				b.add(new Box("body", -2, -6, -3, 2, -2, 4, c));
+				b.addAll(legs(2, -2.5f, 2.5f, 2, dk));
+				b.add(new Box("head", -2.5f, -9, -6.5f, 2.5f, -5, -2.5f, c));
+				b.add(new Box("head", -2.6f, -7.8f, -6.6f, 2.6f, -6.6f, -6.4f, dk));
+				b.add(new Box("head", -1, -6.8f, -8f, 1, -5.4f, -6.5f, w));
+				b.add(new Box("head", -0.4f, -6.9f, -8.2f, 0.4f, -6.3f, -7.9f, BLACK));
+				b.addAll(eyes("shiny", 1.4f, -7.8f, -6.6f, 1.1f, 0xFFF4F4F4));
+				b.add(new Box("earL", -2.5f, -10.4f, -4.5f, -1, -9, -3.5f, c));
+				b.add(new Box("earR", 1, -10.4f, -4.5f, 2.5f, -9, -3.5f, c));
+				for (int i = 0; i < 5; i++) b.add(new Box("tail", -1.3f, -5.5f, 4 + i * 1.4f, 1.3f, -3f, 5.4f + i * 1.4f, i % 2 == 0 ? c : dk));
+				return new Pet(b, Map.of("head", new float[]{0, -6, -3}, "tail", new float[]{0, -4.5f, 4},
+					"earL", new float[]{-1.8f, -9, -4}, "earR", new float[]{1.8f, -9, -4}), 5f);
+			}
+			case "parrot" -> {
+				int g = 0xFF2AB84A, r = 0xFFE0302A, y = 0xFFFFD04A, bl = 0xFF2A6AD8;
+				b.add(new Box("body", -1.5f, -7, -1.5f, 1.5f, -2, 1.8f, g));
+				b.add(new Box("body", -0.8f, -1, -0.4f, -0.2f, 0, 0.2f, 0xFF3A3A3A));
+				b.add(new Box("body", 0.2f, -1, -0.4f, 0.8f, 0, 0.2f, 0xFF3A3A3A));
+				b.add(new Box("body", -1.2f, -2, -1.2f, 1.2f, -1, 1.2f, g));
+				b.add(new Box("head", -1.6f, -10, -2, 1.6f, -7, 1.2f, r));
+				b.add(new Box("head", -0.6f, -8.8f, -3.2f, 0.6f, -7.4f, -2f, y));
+				b.addAll(eyes("shiny", 0.9f, -9.2f, -2f, 0.9f, BLACK));
+				b.add(new Box("wingL", -2.1f, -6.6f, -1.2f, -1.5f, -2.6f, 1.6f, bl));
+				b.add(new Box("wingR", 1.5f, -6.6f, -1.2f, 2.1f, -2.6f, 1.6f, bl));
+				b.add(new Box("tail", -0.8f, -3, 1.6f, 0.8f, 1.5f, 2.6f, r));
+				return new Pet(b, Map.of("head", new float[]{0, -7, 0}, "wingL", new float[]{-1.8f, -6.4f, 0}, "wingR", new float[]{1.8f, -6.4f, 0},
+					"tail", new float[]{0, -2.5f, 2}), 3f);
+			}
+			case "mouse" -> {
+				int c = 0xFFB8B4B0, p = 0xFFF5A3B8;
+				b.add(new Box("body", -1.5f, -3.5f, -2, 1.5f, -0.6f, 2.5f, c));
+				b.addAll(legs(1.4f, -1.5f, 1.6f, 0.6f, p));
+				b.add(new Box("head", -1.3f, -4f, -4.5f, 1.3f, -1.4f, -1.8f, c));
+				b.add(new Box("head", -0.3f, -2.6f, -4.8f, 0.3f, -2.1f, -4.5f, p));
+				b.addAll(eyes("shiny", 0.8f, -3.4f, -4.5f, 0.8f, BLACK));
+				b.add(new Box("earL", -2.4f, -5.6f, -3.2f, -0.8f, -3.8f, -2.8f, c));
+				b.add(new Box("earR", 0.8f, -5.6f, -3.2f, 2.4f, -3.8f, -2.8f, c));
+				b.add(new Box("earL", -2f, -5.2f, -3.3f, -1.2f, -4.2f, -3.2f, p));
+				b.add(new Box("earR", 1.2f, -5.2f, -3.3f, 2f, -4.2f, -3.2f, p));
+				b.add(new Box("tail", -0.25f, -1.6f, 2.5f, 0.25f, -1.1f, 7f, p));
+				return new Pet(b, Map.of("head", new float[]{0, -2.5f, -2}, "tail", new float[]{0, -1.4f, 2.5f},
+					"earL", new float[]{-1.6f, -4f, -3}, "earR", new float[]{1.6f, -4f, -3}), 7f);
+			}
+			case "snail" -> {
+				int sh = 0xFFC8843A, sh2 = 0xFF8A5A2A, bd = 0xFFE8D8A8;
+				b.add(new Box("body", -1.2f, -1.4f, -4, 1.2f, 0, 3.5f, bd));
+				b.add(new Box("body", -1.8f, -5.8f, -1.4f, 1.8f, -1.2f, 3f, sh));
+				b.add(new Box("body", -1.9f, -4.6f, -0.4f, 1.9f, -2.4f, 2f, sh2));
+				b.add(new Box("head", -0.9f, -2.6f, -5, 0.9f, -1, -3.6f, bd));
+				b.add(new Box("head", -0.8f, -4.6f, -4.8f, -0.4f, -2.6f, -4.4f, bd));
+				b.add(new Box("head", 0.4f, -4.6f, -4.8f, 0.8f, -2.6f, -4.4f, bd));
+				b.add(new Box("head", -0.9f, -5.1f, -4.9f, -0.3f, -4.5f, -4.3f, BLACK));
+				b.add(new Box("head", 0.3f, -5.1f, -4.9f, 0.9f, -4.5f, -4.3f, BLACK));
+				return new Pet(b, Map.of("head", new float[]{0, -1.5f, -3.6f}), 1f);
+			}
+			case "crab" -> {
+				int r = 0xFFE0502A, d = 0xFFB0381A;
+				b.add(new Box("body", -3, -3, -2, 3, -1, 2, r));
+				for (int i = 0; i < 3; i++) {
+					b.add(new Box("body", -4.4f, -1.6f, -1.4f + i * 1.2f, -3, -0.2f, -1f + i * 1.2f, d));
+					b.add(new Box("body", 3, -1.6f, -1.4f + i * 1.2f, 4.4f, -0.2f, -1f + i * 1.2f, d));
+				}
+				b.add(new Box("earL", -4.6f, -4.2f, -3.6f, -2.6f, -2.4f, -2f, r));
+				b.add(new Box("earR", 2.6f, -4.2f, -3.6f, 4.6f, -2.4f, -2f, r));
+				b.add(new Box("head", -1.2f, -4.6f, -2.1f, -0.6f, -3f, -1.5f, d));
+				b.add(new Box("head", 0.6f, -4.6f, -2.1f, 1.2f, -3f, -1.5f, d));
+				b.add(new Box("head", -1.3f, -5.2f, -2.2f, -0.5f, -4.4f, -1.4f, BLACK));
+				b.add(new Box("head", 0.5f, -5.2f, -2.2f, 1.3f, -4.4f, -1.4f, BLACK));
+				return new Pet(b, Map.of("head", new float[]{0, -3, -1.5f}, "earL", new float[]{-3.4f, -3, -2}, "earR", new float[]{3.4f, -3, -2}), 3f);
+			}
+			case "cow" -> {
+				int w = 0xFFF4F2EE, bk = 0xFF2A2A2E, p = 0xFFF5A3B8;
+				b.add(new Box("body", -2.2f, -6, -3.5f, 2.2f, -2.5f, 4, w));
+				b.add(new Box("body", -2.25f, -5.6f, -1, 0.5f, -3.4f, 2.5f, bk));
+				b.add(new Box("body", 0.8f, -5f, 1.6f, 2.25f, -3f, 3.6f, bk));
+				b.addAll(legs(2.2f, -3, 2.6f, 2.5f, w));
+				b.add(new Box("head", -2f, -9, -6.5f, 2f, -5.5f, -3, w));
+				b.add(new Box("head", -1.6f, -7f, -7.2f, 1.6f, -5.4f, -6.4f, p));
+				b.addAll(eyes("big", 1.2f, -8.4f, -6.5f, 1.2f, BLACK));
+				b.add(new Box("head", -2.8f, -9.6f, -5, -2f, -8.8f, -4.2f, 0xFFE8E0C8));
+				b.add(new Box("head", 2f, -9.6f, -5, 2.8f, -8.8f, -4.2f, 0xFFE8E0C8));
+				b.add(new Box("tail", -0.3f, -6, 4, 0.3f, -2.5f, 4.6f, w));
+				return new Pet(b, Map.of("head", new float[]{0, -6.5f, -3}, "tail", new float[]{0, -5.8f, 4}), 4f);
+			}
+			case "wolf_pup" -> {
+				int c = 0xFFB8BCC4, l = 0xFFE8EAEE, d = 0xFF6A6E76;
+				b.add(new Box("body", -2, -6, -3, 2, -2, 4, c));
+				b.add(new Box("body", -1.5f, -5, -3.2f, 1.5f, -2.5f, -2.9f, l));
+				b.addAll(legs(2, -2.5f, 2.5f, 2, c));
+				b.add(new Box("head", -2.4f, -9.4f, -6.5f, 2.4f, -5.4f, -2.5f, c));
+				b.add(new Box("head", -1.1f, -7.2f, -8.6f, 1.1f, -5.6f, -6.5f, l));
+				b.add(new Box("head", -0.5f, -7.3f, -8.9f, 0.5f, -6.6f, -8.5f, BLACK));
+				b.addAll(eyes("shiny", 1.4f, -8.4f, -6.5f, 1.1f, 0xFF3A8AD8));
+				b.add(new Box("earL", -2.4f, -11.6f, -5, -0.9f, -9.4f, -4, d));
+				b.add(new Box("earR", 0.9f, -11.6f, -5, 2.4f, -9.4f, -4, d));
+				b.add(new Box("tail", -0.8f, -6.4f, 4, 0.8f, -4.6f, 8.6f, c));
+				b.add(new Box("tail", -0.8f, -6.4f, 8.6f, 0.8f, -4.6f, 9.6f, l));
+				return new Pet(b, Map.of("head", new float[]{0, -6.5f, -3}, "tail", new float[]{0, -5.5f, 4},
+					"earL", new float[]{-1.6f, -9.4f, -4.5f}, "earR", new float[]{1.6f, -9.4f, -4.5f}), 8f);
+			}
+			case "seal" -> {
+				int c = 0xFFC8CCD4, d = 0xFF8A8E96;
+				b.add(new Box("body", -2.2f, -4, -3, 2.2f, 0, 4, c));
+				b.add(new Box("body", -3.6f, -1, -2, -2.2f, 0, 0, d));
+				b.add(new Box("body", 2.2f, -1, -2, 3.6f, 0, 0, d));
+				b.add(new Box("head", -2f, -7, -5, 2f, -3.4f, -1.6f, c));
+				b.add(new Box("head", -0.8f, -5f, -5.6f, 0.8f, -4f, -5f, 0xFFE8E8EC));
+				b.add(new Box("head", -0.35f, -5.2f, -5.7f, 0.35f, -4.8f, -5.5f, BLACK));
+				b.addAll(eyes("big", 1.1f, -6.4f, -5f, 1.3f, BLACK));
+				b.add(new Box("tail", -2f, -1, 4, 2f, 0, 6, d));
+				return new Pet(b, Map.of("head", new float[]{0, -4, -2}, "tail", new float[]{0, -0.5f, 4}), 3f);
+			}
+			case "octopus" -> {
+				int c = 0xFFB86AE0, l = 0xFFD8A8F0;
+				b.add(new Box("head", -2.6f, -8.4f, -2.6f, 2.6f, -3.4f, 2.6f, c));
+				b.add(new Box("head", -2f, -9.2f, -2f, 2f, -8.4f, 2f, c));
+				b.addAll(eyes("cute", 1.2f, -6.2f, -2.6f, 1.4f, BLACK));
+				for (int i = 0; i < 8; i++) {
+					double a = i * Math.PI / 4;
+					float x = (float) Math.cos(a) * 2f, z = (float) Math.sin(a) * 2f;
+					b.add(new Box("tail", x - 0.5f, -3.4f, z - 0.5f, x + 0.5f, 0, z + 0.5f, i % 2 == 0 ? c : l));
+				}
+				return new Pet(b, Map.of("head", new float[]{0, -4, 0}, "tail", new float[]{0, -3, 0}), 5f);
+			}
 			default -> { // Mini-Drache
 				int c = 0xFF7A3CE0, l = 0xFFB98CFF, y = 0xFFFFE066;
 				b.add(new Box("body", -1.5f, -5, -3, 1.5f, -2, 3, c));

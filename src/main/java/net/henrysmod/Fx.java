@@ -50,7 +50,12 @@ public final class Fx {
 		TOXIC = st(0x998CFF4A, 0.36f, 34, -0.0012f, 0), EMBER = st(0xFFFF6A1A, 0.09f, 26, -0.004f, 1),
 		ENDER = st(0xFFD07AFF, 0.12f, 30, 0f, 0), ELEC = st(0xFFCFEFFF, 0.12f, 6, 0f, 1),
 		FLY = st(0xFFD8FF6A, 0.11f, 80, 0f, 0), VOID = st(0xCC6A3ACF, 0.22f, 40, 0f, 0), VOID2 = st(0xFF1A1030, 0.18f, 40, 0f, 0),
-		MIST = st(0x66E6F4FF, 0.40f, 30, -0.0005f, 0);
+		MIST = st(0x66E6F4FF, 0.40f, 30, -0.0005f, 0),
+		RAVEN = st(0xFF3A3C42, 0.20f, 50, -0.0008f, 0), FROST = st(0x99DFF6FF, 0.30f, 36, -0.0006f, 0),
+		GOLD = st(0xFFFFD24A, 0.09f, 40, 0.0008f, 5), SMOKE2 = st(0x889A9AA4, 0.34f, 40, -0.0015f, 0),
+		DROP = st(0xDD6AD8FF, 0.10f, 26, 0.012f, 1), LAVA = st(0xFFFF6A1A, 0.12f, 30, 0.010f, 1),
+		WISP = st(0xFF8AF0FF, 0.16f, 60, -0.0004f, 0), STAR2 = st(0xFFE0D0FF, 0.10f, 40, 0f, 5),
+		DFLAME = st(0xFF6A3ACF, 0.22f, 26, -0.004f, 0), DFLAME2 = st(0xFF1A0A2A, 0.26f, 30, -0.003f, 0);
 
 	private static Style tint(int argb) {
 		return st(argb, 0.13f, 24, 0f, 0);
@@ -864,6 +869,21 @@ public final class Fx {
 			case "fireflies" -> { if (R.nextInt(3) == 0) c.p(FLY, ex + ca * rad * (0.6 + R.nextDouble()), y, ez + sa * rad * (0.6 + R.nextDouble()),
 				(R.nextDouble() - 0.5) * 0.02, (R.nextDouble() - 0.5) * 0.01, (R.nextDouble() - 0.5) * 0.02); }
 			case "void" -> { double r = rad * 1.4; c.p(R.nextBoolean() ? VOID : VOID2, ex + ca * r, y, ez + sa * r, -ca * 0.025 - sa * 0.02, -0.005, -sa * 0.025 + ca * 0.02); }
+			case "raven_swarm" -> { double b = t * 1.3 + R.nextDouble() * 0.4, r = rad * 1.4;
+				c.p(RAVEN, ex + Math.cos(b) * r, ey + top * (0.6 + R.nextDouble() * 0.5), ez + Math.sin(b) * r, -Math.sin(b) * 0.06, 0.004, Math.cos(b) * 0.06); }
+			case "frost_breath" -> { c.p(FROST, ex + ca * rad, y, ez + sa * rad, ca * 0.01, 0.006, sa * 0.01); if (R.nextInt(3) == 0) c.p(FLAKE2, ex + Math.cos(a2) * rad, y, ez + Math.sin(a2) * rad, 0, -0.004, 0); }
+			case "cherry_rain" -> { for (int i = 0; i < 2; i++) { double b = R.nextDouble() * Math.PI * 2, r = rad * (0.3 + R.nextDouble());
+				c.p(i == 0 ? SAKURA : SAKURA2, ex + Math.cos(b) * r, ey + (firstPerson ? 2.0 : h + 0.8), ez + Math.sin(b) * r, 0.01, -0.02, 0.006); } }
+			case "gold_dust" -> { c.p(GOLD, ex + ca * rad * R.nextDouble(), y, ez + sa * rad * R.nextDouble(), 0, 0.003, 0); c.p(GLIT_W, ex + Math.cos(a2) * rad, y, ez + Math.sin(a2) * rad, 0, 0, 0); }
+			case "smoke_ring" -> { double b = t * 2, r = rad * 1.1; c.p(SMOKE2, ex + Math.cos(b) * r, ey + 0.15, ez + Math.sin(b) * r, -Math.sin(b) * 0.02, 0.004, Math.cos(b) * 0.02);
+				c.p(SMOKE2, ex + Math.cos(b + Math.PI) * r, ey + 0.15, ez + Math.sin(b + Math.PI) * r, Math.sin(b) * 0.02, 0.004, -Math.cos(b) * 0.02); }
+			case "water_drops" -> { c.p(DROP, ex + ca * rad, ey + top, ez + sa * rad, 0, -0.02, 0); if (R.nextInt(4) == 0) c.p(BUBBLE, ex + Math.cos(a2) * rad, ey + 0.1, ez + Math.sin(a2) * rad, 0, 0.01, 0); }
+			case "lava_drip" -> { c.p(LAVA, ex + ca * rad, ey + top, ez + sa * rad, 0, -0.01, 0); c.p(EMBER, ex + Math.cos(a2) * rad, ey + 0.1, ez + Math.sin(a2) * rad, 0, 0.05, 0); }
+			case "spirit_wisps" -> { for (int i = 0; i < 3; i++) { double b = t * 0.9 + i * Math.PI * 2 / 3, yy = ey + top * (0.5 + 0.3 * Math.sin(t * 1.3 + i));
+				c.p(WISP, ex + Math.cos(b) * rad * 1.2, yy, ez + Math.sin(b) * rad * 1.2, 0, 0.002, 0); } }
+			case "stardust_trail" -> { for (int i = 0; i < 2; i++) { double b = t * 2.2 + i * Math.PI, yy = ey + ((t * 0.4 + i * 0.5) % 1.0) * top;
+				c.p(STAR2, ex + Math.cos(b) * rad, yy, ez + Math.sin(b) * rad, 0, 0, 0); c.p(GLIT_W, ex + Math.cos(b) * rad, yy, ez + Math.sin(b) * rad, 0, -0.002, 0); } }
+			case "dark_flame" -> { c.p(DFLAME, ex + ca * rad, y, ez + sa * rad, 0, 0.03, 0); c.p(DFLAME2, ex + Math.cos(a2) * rad, y, ez + Math.sin(a2) * rad, 0, 0.025, 0); }
 			default -> { for (int i = 0; i < 2; i++) { double b = R.nextDouble() * Math.PI * 2;
 				c.p(ROD, ex + Math.cos(b) * rad, ey + R.nextDouble() * top, ez + Math.sin(b) * rad, -Math.sin(b) * 0.03, 0.03, Math.cos(b) * 0.03); } }
 		}

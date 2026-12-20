@@ -545,6 +545,95 @@ public final class Models {
 				b.pair(4.4f, -9.6f, -0.6f, 5f, -6.6f, 0.6f, 0xFFF4F2EE, false);
 				b.pair(4.4f, -7f, -2f, 6.6f, -2.8f, 2f, 0xFFFF8AB8, false);
 			}
+			case "flower_crown" -> {
+				int[] fl = {0xFFFF8AB8, 0xFFFFE07A, 0xFFB98CFF, 0xFFFFFFFF, 0xFF8AC8FF};
+				for (int i = 0; i < 16; i++) {
+					double a = i * Math.PI * 2 / 16;
+					float x = (float) Math.cos(a) * 4.6f, z = (float) Math.sin(a) * 4.6f;
+					b.b(x - 0.6f, -8.6f, z - 0.6f, x + 0.6f, -8f, z + 0.6f, 0xFF4E8A3A);
+					if (i % 2 == 0) {
+						int col = fl[(i / 2) % fl.length];
+						b.b(x - 0.9f, -9.4f, z - 0.9f, x + 0.9f, -8.6f, z + 0.9f, col);
+						b.b(x - 0.35f, -9.5f, z - 0.35f, x + 0.35f, -9.3f, z + 0.35f, 0xFFFFD04A);
+					}
+				}
+			}
+			case "laurel" -> {
+				for (int i = 0; i < 14; i++) {
+					double a = Math.PI * 0.2 + i * Math.PI * 0.6 / 13;
+					for (int side = -1; side <= 1; side += 2) {
+						float x = side * (float) Math.cos(a - Math.PI / 2) * 4.5f, z = (float) Math.sin(a - Math.PI / 2) * -4.5f + 0.2f;
+						x = side * (float) Math.sin(a) * 4.5f;
+						z = (float) -Math.cos(a) * 4.5f;
+						b.b(x - 0.5f, -8.4f - (i % 2) * 0.4f, z - 0.5f, x + 0.5f, -7.6f - (i % 2) * 0.4f, z + 0.5f, i % 3 == 0 ? 0xFFFFE07A : 0xFFE0B04A);
+					}
+				}
+			}
+			case "pirate_hat" -> {
+				int hat = 0xFF1E1A22, trim = 0xFFD8B04A;
+				b.b(-4.6f, -10.4f, -4.6f, 4.6f, -8f, 4.6f, hat);
+				b.b(-6.6f, -11.6f, -5.4f, 6.6f, -9.6f, -4.4f, hat).b(-6.6f, -11.2f, -5.5f, 6.6f, -10.8f, -5.35f, trim);
+				b.pair(4.4f, -11.2f, -4.4f, 5.4f, -9.4f, 4.4f, hat, false);
+				b.b(-4.4f, -11.4f, 4.2f, 4.4f, -9.4f, 5.2f, hat);
+				b.b(-1.2f, -11.2f, -5.7f, 1.2f, -9.8f, -5.5f, 0xFFF4F2EE);
+				b.flat(-0.5f, -10.9f, -5.75f, 0.5f, -10.2f, -5.7f, hat);
+			}
+			case "chef_hat" -> {
+				int w = 0xFFFBFAF6;
+				b.b(-4.4f, -10f, -4.4f, 4.4f, -8f, 4.4f, w);
+				b.b(-5.2f, -14.4f, -5.2f, 5.2f, -10f, 5.2f, w);
+				for (int i = 0; i < 4; i++) {
+					float x = -3.4f + (i % 2) * 3.4f, z = -3.4f + (i / 2) * 3.4f;
+					b.b(x - 1.6f, -15.6f, z - 1.6f, x + 3.2f, -14f, z + 3.2f, 0xFFF4F2EE);
+				}
+				b.b(-4.45f, -8.9f, -4.45f, 4.45f, -8.5f, 4.45f, 0xFFE0E0E8);
+			}
+			case "knight_helm" -> {
+				int st = 0xFFB8BEC8, dk = 0xFF6A707A;
+				b.b(-4.7f, -9.2f, -4.7f, 4.7f, -2.4f, 4.7f, st);
+				b.b(-4.8f, -6.2f, -4.85f, 4.8f, -5.6f, -4.7f, 0xFF15151A);
+				for (int i = 0; i < 4; i++) b.flat(-3.6f + i * 2.2f, -4.6f, -4.8f, -3.1f + i * 2.2f, -3f, -4.72f, dk);
+				b.b(-0.5f, -10.6f, -4.6f, 0.5f, -9.2f, 4.6f, 0xFFD8202E);
+				b.b(-0.4f, -11.6f, 0f, 0.4f, -10.4f, 5.6f, 0xFFD8202E);
+				b.flat(-4.8f, -9.25f, -4.8f, 4.8f, -8.9f, 4.8f, 0xFFD8DEE8);
+			}
+			case "star_tiara" -> {
+				for (int i = 0; i < 9; i++) {
+					float x = -4f + i;
+					b.b(x - 0.3f, -8.5f, -4.75f, x + 0.3f, -8f, -4.55f, 0xFFE8E8F0);
+				}
+				b.gl(-0.9f, -11f, -4.85f, 0.9f, -9f, -4.65f, 0xFFFFF0A0).gl(-1.6f, -10.3f, -4.8f, 1.6f, -9.7f, -4.7f, 0xFFFFF0A0);
+				b.gl(-0.4f, -11.6f, -4.8f, 0.4f, -8.4f, -4.7f, 0xFFFFFFFF);
+				b.pair(2.4f, -9.8f, -4.75f, 3.4f, -8.5f, -4.6f, 0xFF8AE0FF, true);
+			}
+			case "bucket_hat" -> {
+				int c1 = 0xFF6A8A5A, c2 = 0xFF4E6A42;
+				b.b(-6.2f, -8.4f, -6.2f, 6.2f, -7.8f, 6.2f, c2);
+				b.b(-4.6f, -11.4f, -4.6f, 4.6f, -8.4f, 4.6f, c1);
+				b.b(-4.65f, -9.2f, -4.65f, 4.65f, -8.6f, 4.65f, 0xFF3A3A30);
+			}
+			case "wolf_ears" -> {
+				int g = 0xFF8A8E96, in = 0xFFE8D8D0;
+				b.grp("earL", -3f, -8f, 0).b(-4.4f, -11.4f, -1f, -1.6f, -8f, 1f, g).flat(-3.8f, -10.4f, -1.05f, -2.2f, -8.4f, -0.95f, in);
+				b.grp("earR", 3f, -8f, 0).b(1.6f, -11.4f, -1f, 4.4f, -8f, 1f, g).flat(2.2f, -10.4f, -1.05f, 3.8f, -8.4f, -0.95f, in).main();
+			}
+			case "feather_cap" -> {
+				b.b(-4.6f, -10.2f, -4.6f, 4.6f, -8f, 4.6f, 0xFF2A5A3A);
+				b.b(-4.6f, -9f, -6.4f, 4.6f, -8.4f, -4.6f, 0xFF2A5A3A);
+				b.b(-4.65f, -9f, -4.65f, 4.65f, -8.5f, 4.65f, 0xFFB01A2A);
+				b.grp("feather", 4.6f, -9f, 1f);
+				b.b(4.6f, -14f, 0.6f, 5.2f, -9f, 1.4f, 0xFFF4F2EE).b(4.7f, -16f, 0.8f, 5.1f, -14f, 1.2f, 0xFFD8202E);
+				b.main();
+			}
+			case "viking_helm" -> {
+				int st = 0xFF9AA0AA, br = 0xFF7A5A2A;
+				b.b(-4.7f, -10.2f, -4.7f, 4.7f, -7f, 4.7f, st);
+				b.b(-4.8f, -7.6f, -4.8f, 4.8f, -7f, 4.8f, br);
+				b.b(-0.5f, -7.2f, -4.9f, 0.5f, -4.6f, -4.7f, st);
+				b.pair(4.7f, -9.4f, -0.8f, 6.4f, -8.4f, 0.8f, 0xFFF0E8D8, false);
+				b.pair(6f, -12.4f, -0.7f, 7f, -9.4f, 0.7f, 0xFFF0E8D8, false);
+				b.pair(5.8f, -13.6f, -0.5f, 6.6f, -12.4f, 0.5f, 0xFFE0D8C8, false);
+			}
 			case "pumpkin_head" -> {
 				b.b(-5f, -9.2f, -5f, 5f, 0.6f, 5f, 0xFFE8801A);
 				for (float x : new float[]{-3f, 0f, 3f}) b.b(x - 0.3f, -9.25f, -5.05f, x + 0.3f, 0.6f, -4.95f, 0xFFC8640E);
@@ -690,6 +779,79 @@ public final class Models {
 				b.b(3.9f, 8f, -2.2f, 5.6f, 11.6f, 2.2f, 0xFF8A5A2A);
 				b.b(3.8f, 7.6f, -2.3f, 5.7f, 9.4f, 2.3f, 0xFF6A4220);
 				b.b(5.6f, 8.6f, -0.5f, 5.8f, 9.4f, 0.5f, 0xFFE0B04A);
+			}
+			case "umbrella" -> {
+				anchor = "diag";
+				b.b(-0.3f, -12f, 2.8f, 0.3f, 8f, 3.4f, 0xFF3A2A20);
+				b.b(-0.8f, 8f, 2.6f, 1.6f, 8.8f, 3.6f, 0xFF3A2A20);
+				for (int i = 0; i < 6; i++) b.b(-0.9f - i * 0.1f, -12f + i, 2.2f - i * 0.25f, 0.9f + i * 0.1f, -11f + i, 4f + i * 0.25f, i % 2 == 0 ? 0xFF2A6AD8 : 0xFF1A4AA8);
+			}
+			case "violin" -> {
+				anchor = "diag";
+				int wd = 0xFFA8501A, dk = 0xFF3A1A0A;
+				b.b(-2.2f, 3f, 2.3f, 2.2f, 7.6f, 3.7f, wd).b(-1.6f, 0f, 2.3f, 1.6f, 3f, 3.7f, wd).b(-1.2f, 2.6f, 2.3f, 1.2f, 3.6f, 3.7f, wd);
+				b.b(-0.4f, -6f, 2.8f, 0.4f, 0f, 3.5f, dk).b(-0.7f, -7.6f, 2.6f, 0.7f, -6f, 3.6f, dk);
+				b.flat(-0.6f, 4.6f, 3.7f, -0.3f, 6f, 3.75f, dk).flat(0.3f, 4.6f, 3.7f, 0.6f, 6f, 3.75f, dk);
+				b.b(-3.4f, -4f, 3.9f, -3.2f, 9f, 4.1f, 0xFF6A4A2A);
+			}
+			case "longbow" -> {
+				anchor = "diag";
+				for (int i = 0; i < 12; i++) {
+					float y = -10f + i * 1.8f, x = (float) Math.sin(i / 11.0 * Math.PI) * 1.6f;
+					b.b(x - 0.35f, y, 2.6f, x + 0.35f, y + 1.9f, 3.3f, i == 5 || i == 6 ? 0xFF3A2A20 : 0xFF8A5A2A);
+				}
+				b.b(-0.06f, -10f, 2.9f, 0.06f, 11.6f, 3f, 0xFFE8E0D0);
+			}
+			case "kite_shield" -> {
+				int c1 = 0xFF1A3A8A, tr = 0xFFD8B04A;
+				for (int i = 0; i < 10; i++) {
+					float w = 4f - Math.max(0, i - 4) * 0.62f;
+					b.b(-w, -0.4f + i * 1.1f, 2.3f, w, 0.7f + i * 1.1f, 3f, c1);
+				}
+				b.b(-0.4f, 0f, 3f, 0.4f, 9.6f, 3.2f, tr).b(-3.4f, 2.6f, 3f, 3.4f, 3.4f, 3.2f, tr);
+				b.gl(-0.8f, 2.2f, 3.15f, 0.8f, 3.8f, 3.3f, 0xFFFFE07A);
+			}
+			case "wizard_staff" -> {
+				anchor = "diag";
+				b.b(-0.4f, -10f, 2.8f, 0.4f, 12f, 3.6f, 0xFF5A3A20);
+				b.b(-1f, -11f, 2.5f, 1f, -10f, 3.9f, 0xFF3A2A18);
+				b.grp("orbit", 0, -12.4f, 3.2f).gl(-1.2f, -13.8f, 2f, 1.2f, -11.4f, 4.4f, 0xFF6AD8FF).gl(-0.6f, -13.2f, 2.6f, 0.6f, -12f, 3.8f, 0xFFFFFFFF).main();
+			}
+			case "medal" -> {
+				anchor = "chest";
+				b.b(-1.8f, 0f, -2.35f, -0.6f, 3.4f, -2.15f, 0xFF2A5AD8).b(0.6f, 0f, -2.35f, 1.8f, 3.4f, -2.15f, 0xFFD8202E);
+				b.b(-1.4f, 3.2f, -2.5f, 1.4f, 6f, -2.2f, 0xFFE0B04A);
+				b.gl(-0.6f, 4f, -2.6f, 0.6f, 5.2f, -2.45f, 0xFFFFF0A0);
+			}
+			case "belt_pouch" -> {
+				anchor = "belt";
+				b.b(-4.6f, 10.4f, -2.4f, 4.6f, 11.2f, 2.4f, 0xFF3A2414);
+				b.b(-0.6f, 10.3f, -2.5f, 0.6f, 11.3f, -2.35f, 0xFFD8B04A);
+				b.b(-3.6f, 11f, -2.9f, -1.4f, 13.2f, -2.3f, 0xFF7A4A24).b(-3.7f, 10.8f, -3f, -1.3f, 11.6f, -2.2f, 0xFF5A3418);
+			}
+			case "compass" -> {
+				anchor = "belt";
+				b.grp("swing", 4.6f, 10.5f, 0);
+				b.b(4.5f, 10.5f, -0.1f, 4.7f, 12f, 0.1f, 0xFFD8B04A);
+				b.b(3.6f, 12f, -1f, 5.6f, 14f, 0.4f, 0xFFD8B04A);
+				b.b(3.9f, 12.3f, -1.1f, 5.3f, 13.7f, -0.95f, 0xFFF4F0E0);
+				b.flat(4.55f, 12.5f, -1.15f, 4.65f, 13.1f, -1.1f, 0xFFD8202E);
+				b.main();
+			}
+			case "fairy" -> {
+				anchor = "float";
+				b.grp("orbit", 0, 2f, 0);
+				b.gl(8.4f, 0.4f, -0.6f, 9.6f, 2.2f, 0.6f, 0xFFFFF0C8);
+				b.gl(7.2f, -0.6f, -0.1f, 8.4f, 1.4f, 0.1f, 0xFFB8F0FF).gl(9.6f, -0.6f, -0.1f, 10.8f, 1.4f, 0.1f, 0xFFB8F0FF);
+				b.gl(8.7f, 2.2f, -0.3f, 9.3f, 3.2f, 0.3f, 0xFFFF8AC8);
+				b.main();
+			}
+			case "crystal_shard" -> {
+				anchor = "float";
+				b.grp("bobf", -8.5f, -1f, 0);
+				b.gl(-9.4f, -3f, -0.9f, -7.6f, 1f, 0.9f, 0xFFC890FF);
+				b.gl(-9f, -4.4f, -0.5f, -8f, -3f, 0.5f, 0xFFE8D0FF).gl(-9f, 1f, -0.5f, -8f, 2.2f, 0.5f, 0xFF9A6AE0);
+				b.main();
 			}
 			case "candy_cane" -> {
 				anchor = "diag";
