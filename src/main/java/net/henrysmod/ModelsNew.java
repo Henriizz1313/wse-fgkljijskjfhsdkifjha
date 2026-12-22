@@ -168,6 +168,52 @@ final class ModelsNew {
 				b.b(p[0] - 0.5f, p[1] - 2.3f, -0.5f, p[0] + 0.5f, p[1] - 1.6f, 0.5f, GOLD).gl(p[0] - 1f, p[1] - 1f, -1.65f, p[0] - 0.4f, p[1] - 0.4f, -1.45f, 0xFFFFFFFF);
 				disc(b, p[0], 0, 1.86f, p[1] - 0.25f, p[1] + 0.25f, GOLD);
 			});
+			case "candle_crown" -> {
+				for (int i = 0; i < 22; i++) {
+					double a = i * Math.PI / 11;
+					float r = 4.7f + (i % 2) * 0.35f, x = (float) Math.cos(a) * r, z = (float) Math.sin(a) * r;
+					b.b(x - 0.95f, -9.6f - (i % 3) * 0.2f, z - 0.95f, x + 0.95f, -7.9f, z + 0.95f, i % 3 == 0 ? 0xFF3AAA5A : i % 3 == 1 ? 0xFF1F7E3A : 0xFF2A9448);
+				}
+				for (int i = 0; i < 8; i++) {
+					double a = i * Math.PI / 4 + 0.39;
+					bulb(b, (float) Math.cos(a) * 5.2f, -9.4f, (float) Math.sin(a) * 5.2f, 0.5f, i % 2 == 0 ? RED : GOLD);
+				}
+				for (int i = 0; i < 4; i++) {
+					float x = i % 2 == 0 ? 0 : i == 1 ? 4.6f : -4.6f, z = i == 0 ? -4.6f : i == 2 ? 4.6f : 0;
+					disc(b, x, z, 0.95f, -12.8f, -9.4f, RED);
+					disc(b, x, z, 1f, -13f, -12.6f, 0xFFFF6A6A);
+					b.gl(x - 0.42f, -14.6f, z - 0.42f, x + 0.42f, -13.2f, z + 0.42f, 0xFFFFC04A).gl(x - 0.2f, -15.4f, z - 0.2f, x + 0.2f, -14.4f, z + 0.2f, 0xFFFFF0A0);
+				}
+			}
+			case "ski_goggles" -> {
+				b.b(-4.5f, -5.3f, -4.2f, 4.5f, -3.7f, 4.5f, 0xFF24303F).b(-4.55f, -4.8f, -4.1f, 4.55f, -4.2f, 4.55f, 0xFFFF6A2A);
+				b.b(-4.2f, -6.5f, -5.2f, 4.2f, -2.5f, -4f, 0xFFF4F6FA).b(-4.6f, -5.9f, -5.1f, 4.6f, -3.1f, -4f, 0xFFF4F6FA);
+				for (int i = 0; i < 8; i++) b.gl(-3.8f + i * 0.95f, -6f + (i == 0 || i == 7 ? 0.4f : 0), -5.55f, -2.82f + i * 0.95f, -3f - (i == 0 || i == 7 ? 0.4f : i == 3 || i == 4 ? 0.5f : 0), -5f, Util.mixColor(0xFF2A6AF0, 0xFFFF5AC8, i / 7f));
+				b.gl(-3.2f, -5.6f, -5.62f, -1.6f, -5.1f, -5.5f, 0xFFE8F8FF).gl(-3.2f, -5.1f, -5.62f, -2.6f, -4.6f, -5.5f, 0xFFE8F8FF);
+			}
+			case "skull_hat" -> {
+				int c = 0xFFF4ECDC, d = 0xFFD8CCB4;
+				b.b(-3f, -14f, -3.2f, 3f, -9.6f, 3f, c).b(-2.5f, -14.8f, -2.6f, 2.5f, -9.4f, 2.5f, c).b(-3.4f, -13.2f, -2.5f, 3.4f, -10.4f, 2.4f, c);
+				b.b(-2f, -9.8f, -3.1f, 2f, -8f, 0.6f, d);
+				for (int i = 0; i < 4; i++) b.b(-1.7f + i * 0.9f, -9.4f, -3.25f, -1f + i * 0.9f, -8.1f, -3f, WHITE);
+				b.pair(0.5f, -12.8f, -3.35f, 2.3f, -10.8f, -3f, BLACK, false).pair(1.1f, -12.1f, -3.45f, 1.7f, -11.5f, -3.2f, 0xFFB06AFF, true).b(-0.35f, -10.9f, -3.35f, 0.35f, -10.2f, -3f, BLACK);
+				disc(b, 0, 0, 1.1f, -17.6f, -14.6f, 0xFFF8F0E0);
+				disc(b, 0, 0, 1.5f, -15.1f, -14.6f, 0xFFF8F0E0);
+				b.b(0.8f, -16.6f, -0.4f, 1.3f, -14.6f, 0.3f, 0xFFF8F0E0).b(-1.2f, -16f, -0.7f, -0.7f, -14.6f, 0f, 0xFFF8F0E0);
+				b.gl(-0.5f, -19.6f, -0.5f, 0.5f, -17.9f, 0.5f, 0xFFB06AFF).gl(-0.25f, -20.5f, -0.25f, 0.25f, -19.3f, 0.25f, 0xFFF0D8FF);
+			}
+			case "black_cat_hat" -> {
+				int c = 0xFF221C2C, l = 0xFF3A3048;
+				b.b(-2.4f, -11f, -2.2f, 2.4f, -8f, 3.6f, c).b(-2f, -11.6f, -1.4f, 2f, -10.6f, 3f, c).pair(0.9f, -9f, -3.6f, 2.2f, -8f, -1.4f, l, false);
+				b.b(-2.2f, -14.8f, -4f, 2.2f, -10.8f, -0.4f, c).b(-1.8f, -15.2f, -3.6f, 1.8f, -10.6f, -0.8f, c);
+				for (int i = 0; i < 3; i++) b.pair(0.7f + i * 0.2f, -15.6f - i * 0.6f, -2.7f, 2.1f - i * 0.35f, -14.7f - i * 0.6f, -1.9f, i == 2 ? l : c, false);
+				b.pair(0.5f, -13.6f, -4.15f, 1.6f, -12.5f, -3.9f, 0xFFB8F04A, true).pair(0.9f, -13.6f, -4.25f, 1.2f, -12.5f, -4f, BLACK, false).b(-0.3f, -12.3f, -4.25f, 0.3f, -11.9f, -3.9f, 0xFFFF9AB0);
+				b.pair(1.4f, -12.1f, -4.1f, 3.3f, -11.95f, -3.95f, 0xFFD8D0E0, false).pair(1.4f, -11.7f, -4.1f, 3.1f, -11.55f, -3.95f, 0xFFD8D0E0, false);
+				b.b(-2.3f, -11.2f, -3.9f, 2.3f, -10.5f, -0.3f, 0xFFFF8A2A).gl(-0.5f, -10.8f, -4.4f, 0.5f, -9.8f, -3.7f, GOLD);
+				b.grp("tail", 0, -9.4f, 3.4f);
+				for (int i = 0; i < 6; i++) b.b(-0.5f, -10f - i * i * 0.28f, 3.3f + i * 0.75f - i * i * 0.05f, 0.5f, -8.9f - i * i * 0.28f, 4.3f + i * 0.75f - i * i * 0.05f, i == 5 ? l : c);
+				b.main();
+			}
 			case "snowflake_halo" -> {
 				b.spin = 40;
 				b.lift = 2.5f;
@@ -497,6 +543,32 @@ final class ModelsNew {
 				}
 				b.b(-2.4f, 0f, 4f, -0.2f, 1.7f, 4.9f, RED).b(0.2f, 0f, 4f, 2.4f, 1.7f, 4.9f, RED).b(-0.55f, 0.3f, 3.9f, 0.55f, 1.4f, 5.1f, 0xFFFF5A64).b(-1.5f, 1.4f, 4f, -0.5f, 3.8f, 4.5f, RED).b(0.5f, 1.4f, 4f, 1.5f, 3.8f, 4.5f, RED);
 			}
+			case "toy_drum" -> {
+				disc(b, 0, 5.4f, 3.2f, 2.2f, 8.4f, 0xFFD8242F);
+				for (int i = 0; i < 12; i++) {
+					double a = i * Math.PI / 6, e = (i + 1) * Math.PI / 6;
+					line(b, (float) Math.cos(a) * 3.3f, i % 2 == 0 ? 2.8f : 7.8f, 5.4f + (float) Math.sin(a) * 3.3f, (float) Math.cos(e) * 3.3f, i % 2 == 0 ? 7.8f : 2.8f, 5.4f + (float) Math.sin(e) * 3.3f, 0.13f, 7, 0xFFFFF4D8, false);
+				}
+				disc(b, 0, 5.4f, 3.5f, 1.8f, 2.8f, GOLD);
+				disc(b, 0, 5.4f, 3.5f, 7.8f, 8.8f, GOLD);
+				disc(b, 0, 5.4f, 3.05f, 1.6f, 1.9f, WHITE);
+				for (int s = -1; s <= 1; s += 2) {
+					line(b, s * 0.4f, 1.3f, 4.2f, s * 4.2f, -1.6f, 6.4f, 0.24f, 9, 0xFFB8743A, false);
+					ball(b, s * 0.3f, 1.2f, 4.1f, 0.6f, 0xFFF0D0A0);
+				}
+			}
+			case "coffin" -> {
+				int w = 0xFF6A4026, d = 0xFF4A2A18, l = 0xFF8A5A34;
+				float[] ww = {2f, 2.7f, 3.4f, 4f, 3.8f, 3.5f, 3.2f, 2.9f, 2.6f, 2.3f};
+				for (int i = 0; i < 10; i++) {
+					float y = -2f + i * 1.5f;
+					b.b(-ww[i], y, 2.3f, ww[i], y + 1.52f, 4.8f, d).b(-ww[i] + 0.45f, y + (i == 0 ? 0.45f : 0), 4.7f, ww[i] - 0.45f, y + (i == 9 ? 1.05f : 1.52f), 5.3f, i % 2 == 0 ? w : 0xFF724628);
+					b.pair(ww[i] - 0.35f, y, 2.3f, ww[i] + 0.12f, y + 1.52f, 5f, l, false);
+				}
+				b.b(-0.5f, 0.6f, 5.2f, 0.5f, 7.6f, 5.7f, GOLD).b(-1.8f, 2.2f, 5.2f, 1.8f, 3.2f, 5.7f, GOLD);
+				b.gl(-0.35f, 2.35f, 5.6f, 0.35f, 3.05f, 5.9f, 0xFFB06AFF);
+				for (float y : new float[]{0.4f, 5.4f, 9.6f}) b.pair(2f, y, 5.2f, 2.5f, y + 0.5f, 5.5f, 0xFFB8B8C4, false);
+			}
 			case "sleigh_bells" -> {
 				anchor = "belt";
 				b.b(-4.5f, 10.3f, -2.4f, 4.5f, 11.3f, 2.4f, 0xFF8A1E22);
@@ -626,6 +698,28 @@ final class ModelsNew {
 				case "gift2" -> gift(b, 0, 2f, 0, 2f, 3f, 0xFF3A7AE8, GOLD);
 				case "pumpkin" -> pumpkin(b, 0, 2f, 0, 2.3f);
 				case "bat" -> bat(b, 0, 0, 0, 1.8f);
+				case "bauble0", "bauble1", "bauble2" -> {
+					int c = k.equals("bauble0") ? RED : k.equals("bauble1") ? 0xFF3A7AE8 : GREEN;
+					ball(b, 0, 0.4f, 0, 2.1f, c);
+					disc(b, 0, 0, 2.18f, 0.1f, 0.7f, GOLD);
+					disc(b, 0, 0, 0.6f, -2.2f, -1.6f, GOLD);
+					b.b(-0.45f, -2.9f, -0.12f, 0.45f, -2.6f, 0.12f, GOLD).pair(0.3f, -2.8f, -0.12f, 0.5f, -2.1f, 0.12f, GOLD, false);
+					for (int s = -1; s <= 1; s += 2) b.gl(-1f, -0.9f, s * 1.75f - 0.1f, -0.4f, -0.3f, s * 1.75f + 0.1f, 0xFFFFFFFF);
+				}
+				case "ghost" -> {
+					int c = 0xFFF0FBFF;
+					ball(b, 0, -0.9f, 0, 1.9f, c);
+					disc(b, 0, 0, 1.9f, -0.9f, 1.7f, c);
+					for (int i = 0; i < 6; i++) {
+						double a = i * Math.PI / 3;
+						disc(b, (float) Math.cos(a) * 1.3f, (float) Math.sin(a) * 1.3f, 0.55f, 1.6f, i % 2 == 0 ? 2.8f : 2.2f, 0xFFD0ECF8);
+					}
+					for (int s = -1; s <= 1; s += 2) {
+						b.b(s * 0.75f - 0.32f, -1.7f, -2f, s * 0.75f + 0.32f, -0.8f, -1.6f, BLACK).b(s * 0.75f - 0.32f, -1.7f, 1.6f, s * 0.75f + 0.32f, -0.8f, 2f, BLACK);
+						b.b(s * 2.1f - 0.5f, 0f, -0.4f, s * 2.1f + 0.5f, 0.8f, 0.4f, c);
+					}
+					b.b(-0.3f, -0.4f, -2f, 0.3f, 0.3f, -1.7f, BLACK).b(-0.3f, -0.4f, 1.7f, 0.3f, 0.3f, 2f, BLACK);
+				}
 				case "candy0", "candy1", "candy2" -> {
 					int c = k.equals("candy0") ? 0xFFFF5A9A : k.equals("candy1") ? 0xFF5AC8FF : 0xFFFFB03A;
 					ball(b, 0, 0, 0, 1.5f, c);

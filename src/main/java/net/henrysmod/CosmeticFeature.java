@@ -1046,6 +1046,8 @@ public class CosmeticFeature extends FeatureRenderer {
 			case "snowflake_ring" -> minis(q, m, t, 9, 0.9f, 0.7f, 1.1f, i -> "flake");
 			case "gift_ring" -> minis(q, m, t, 6, 0.9f, 0.9f, 0.5f, i -> "gift" + i % 3);
 			case "pumpkin_ring" -> minis(q, m, t, 6, 0.9f, 0.8f, 0.5f, i -> "pumpkin");
+			case "bauble_ring" -> minis(q, m, t, 8, 0.9f, 0.8f, 1.0f, i -> "bauble" + i % 3);
+			case "ghost_ring" -> minis(q, m, t, 6, 0.95f, 0.9f, 0.9f, i -> "ghost");
 			case "bat_ring" -> minis(q, m, t, 8, 0.95f, 1.5f, 1.4f, i -> "bat");
 			case "candy_ring" -> minis(q, m, t, 8, 0.9f, 0.9f, 1.0f, i -> "candy" + i % 3);
 			case "fish_ring" -> minis(q, m, t, 9, 0.95f, 1.1f, 1.5f, i -> "fish" + i % 2);

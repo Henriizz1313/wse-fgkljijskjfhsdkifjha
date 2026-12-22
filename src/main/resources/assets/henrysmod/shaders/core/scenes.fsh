@@ -734,6 +734,162 @@ vec3 scene(vec2 p, float t) {
 }
 #endif
 
+// ---------------------------------------------------------------- 45 Blockwelt am Tag, 46 Blockwelt bei Nacht
+#if SCENE == 45 || SCENE == 46
+#define NIGHT (SCENE == 46)
+float hgt(vec2 c) { float h = fbm4(c * 0.045 + 3.0) * 17.0 + 5.0 * n2(c * 0.022 + 9.0) - 9.0; return floor(max(h * (0.45 + 0.55 * smoothstep(4.0, 40.0, c.y)), -1.0)); }
+/** Baum in jeder zweiten 7x7-Zelle: xz = Stamm, y = Boden, w = Stammhoehe (0 = kein Baum). */
+vec4 tree(vec2 c) { vec2 g = floor(c / 7.0), r = h22(g + 3.0); vec2 b = g * 7.0 + 2.0 + floor(r * 3.0); float h = hgt(b); return vec4(b.x, h, b.y, h2(g + 9.0) < 0.38 && h > 0.0 && b.y > 13.0 ? 4.0 + floor(r.x * 2.0) : 0.0); }
+/** Hoehe und Baum nur neu rechnen, wenn sich Spalte oder Zelle aendern - spart fast alles. b = Baum der Zelle.
+	0 Luft, 1 Gras, 2 Sand, 3 Stamm, 4 Laub, 5 Wasser, 6 Lampe */
+int blk(vec3 c, float h, vec4 b) {
+	if (c.y <= h) return h <= 0.0 ? 2 : 1; if (c.y <= -0.5) return 5; if (b.w < 1.0) return 0;
+	vec3 q = c - b.xyz; if (q.x == 0.0 && q.z == 0.0 && q.y <= b.w) return 3; float y = q.y - b.w; vec2 a = abs(q.xz);
+	if (y >= -1.0 && y <= 0.0 && max(a.x, a.y) <= 2.0 && a.x + a.y < 4.0) return 4; if (y >= 1.0 && y <= 2.0 && max(a.x, a.y) <= 1.0 && (y < 2.0 || a.x + a.y < 2.0)) return 4;
+	return NIGHT && q.y == 1.0 && q.x == 1.0 && q.z == -1.0 ? 6 : 0;
+}
+int blk(vec3 c) { return blk(c, hgt(c.xz), tree(c.xz)); }
+vec3 sky(vec3 d, float t) {
+	vec3 S = normalize(vec3(-0.45, 0.21, 1.0)); vec3 u = normalize(cross(vec3(0.0, 1.0, 0.0), S)), v = cross(S, u); vec2 m = vec2(dot(d, u), dot(d, v)); float q = max(abs(m.x), abs(m.y));
+	vec3 c = NIGHT ? mix(vec3(0.05, 0.08, 0.17), vec3(0.010, 0.014, 0.045), smoothstep(0.0, 0.5, d.y)) : mix(vec3(0.70, 0.84, 1.0), vec3(0.30, 0.52, 0.96), smoothstep(-0.05, 0.5, d.y));
+	if (NIGHT) { vec2 s = d.xy / d.z * 90.0; if (h2(floor(s)) > 0.988) c += (0.4 + 0.6 * h2(floor(s) + 4.0)) * (0.7 + 0.3 * sin(t * 2.0 + h2(floor(s)) * 900.0)); }
+	c += (NIGHT ? vec3(0.20, 0.26, 0.40) : vec3(1.0, 0.85, 0.5)) * exp(-q * 9.0) * 0.45; if (q < 0.085) { vec2 g = floor((m + 0.085) / 0.17 * 8.0); c = NIGHT ? vec3(0.92, 0.94, 1.0) * (0.82 + 0.18 * step(0.35, h2(g + 2.0))) : vec3(1.0, 0.97, 0.72); }
+	if (d.y > 0.02) { float z = 26.0 / d.y; vec2 x = floor((d.xz * z + vec2(t * 1.6, 0.0)) / 9.0); float k = step(0.60, n2(x * 0.32) * 0.75 + 0.25 * h2(x)) * exp(-z * 0.0035); c = mix(c, NIGHT ? vec3(0.13, 0.16, 0.25) : vec3(1.0), k * 0.80); }
+	return c;
+}
+vec3 scene(vec2 p, float t) {
+	float X = t * 1.1; vec3 o = vec3(X + 0.5, 13.6 + 0.4 * sin(t * 0.13), 0.0), d = normalize(vec3(p.x, p.y - 0.20, 0.95)); d.xz = rot(0.18 * sin(t * 0.05)) * d.xz; vec3 L = normalize(vec3(-0.42, 0.62, 0.35)); if (!NIGHT) L = normalize(vec3(-0.5, 0.8, -0.35));
+	vec3 c = floor(o), s = sign(d), iv = 1.0 / max(abs(d), vec3(1e-5)), sd = (s * (c - o) + s * 0.5 + 0.5) * iv, n = vec3(0.0); float z = 0.0; int id = 0; vec3 wc = vec3(0.0); float wz = -1.0, H = 0.0; vec4 T = vec4(0.0); vec2 lc = vec2(1e6), lg = vec2(1e6);
+	for (int i = 0; i < 110; i++) {
+		if (c.y > 21.0 && d.y > 0.0) break; vec3 m = step(sd.xyz, sd.yzx) * step(sd.xyz, sd.zxy); z = dot(m, sd); sd += m * iv; c += m * s; n = -m * s; if (z > 84.0) break; if (c.y > 15.0) continue;
+		if (c.xz != lc) { lc = c.xz; H = hgt(lc); vec2 g = floor(lc / 7.0); if (g != lg) { lg = g; T = tree(lc); } } id = blk(c, H, T); if (id == 5 && wz < 0.0) wz = z; if (id != 0 && id != 5) break; id = 0;
+	}
+	vec3 bg = sky(d, t), col = bg; float amb = NIGHT ? 0.20 : 0.62;
+	if (id != 0) {
+		vec3 q = o + d * z, f = q - c; vec2 uv = abs(n.x) > 0.5 ? f.zy : abs(n.y) > 0.5 ? f.xz : f.xy; vec2 px = floor(fract(uv) * 16.0) + 0.5; float r = h2(px + c.xz * 17.0 + c.y * 5.0), r2 = h2(floor(px / 2.0) + c.zx * 13.0);
+		vec3 k; if (id == 1) { float g = 13.0 - floor(3.0 * h2(vec2(px.x, c.x + c.z * 3.0))); bool top = n.y > 0.5; k = top || (px.y > g && blk(c + vec3(0.0, 1.0, 0.0)) == 0) ? mix(vec3(0.30, 0.50, 0.17), vec3(0.44, 0.66, 0.26), r) : mix(vec3(0.36, 0.25, 0.17), vec3(0.56, 0.41, 0.29), r * 0.6 + r2 * 0.4); if (!top && c.y < hgt(c.xz) - 2.0) k = mix(vec3(0.42), vec3(0.58), r2); }
+		else if (id == 2) k = mix(vec3(0.82, 0.76, 0.56), vec3(0.93, 0.88, 0.69), r); else if (id == 3) k = mix(vec3(0.28, 0.20, 0.11), vec3(0.46, 0.35, 0.20), h2(vec2(px.x, floor(px.y / 5.0) + c.y))); else if (id == 6) k = vec3(1.0, 0.75, 0.35) * (0.8 + 0.5 * r2); else k = mix(vec3(0.13, 0.29, 0.08), vec3(0.32, 0.54, 0.18), r * r2 * 1.6 + 0.1 * r);
+		float dif = max(0.0, dot(n, L)), sh = 1.0; vec3 a = c + n; if (dif > 0.0 && z < 60.0) for (int i = 0; i < 5; i++) { a += L * 1.25; int e = blk(floor(a + 0.5)); if (e != 0 && e != 5) { sh = 0.0; break; } }
+		float face = n.y > 0.5 ? 1.0 : abs(n.x) > 0.5 ? 0.72 : 0.84; vec3 l = (NIGHT ? vec3(0.55, 0.68, 1.0) : vec3(1.0)) * (amb * face + (NIGHT ? 0.22 : 0.52) * dif * sh);
+		if (NIGHT) { vec4 b = tree(c.xz); if (b.w > 0.5 && blk(b.xyz + vec3(1.0, 1.0, -1.0)) == 6) { float g = length(q - (b.xyz + vec3(1.5, 1.5, -0.5))); l += vec3(1.7, 0.85, 0.30) * exp(-g * 0.62); } } if (id == 6) l = vec3(1.7); col = k * l; col = mix(col, NIGHT ? vec3(0.06, 0.09, 0.18) : vec3(0.72, 0.85, 1.0), 1.0 - exp(-z * z * 0.00034));
+	}
+	if (wz > 0.0) { vec3 w = o + d * wz; vec2 g = floor(w.xz * 8.0) / 8.0; float r = n2(g * 1.6 + t * 0.6) * 0.6 + 0.4 * n2(g * 4.0 - t * 0.5); vec3 wa = (NIGHT ? vec3(0.04, 0.09, 0.24) : vec3(0.16, 0.38, 0.86)) * (0.75 + 0.5 * r); vec3 rf = sky(vec3(d.x, abs(d.y) + 0.03 * r, d.z), t); wa = mix(wa, rf, 0.25 + 0.35 * pow(1.0 - abs(d.y), 4.0)); col = mix(col, wa, 0.80); col = mix(col, bg, 1.0 - exp(-wz * wz * 0.00034)); }
+	if (NIGHT) for (int i = 0; i < 16; i++) { float f = float(i); vec2 g = vec2(h1(f) * 2.0 - 1.0 + 0.10 * sin(t * 0.4 + f), -0.34 + 0.34 * h1(f + 7.0) + 0.03 * sin(t * 0.7 + f * 2.0)); vec2 e = abs(floor((p - g) * 260.0)); col += vec3(0.85, 1.0, 0.35) * (step(max(e.x, e.y), 1.0) + 0.15 * exp(-length(p - g) * 60.0)) * pow(0.5 + 0.5 * sin(t * 1.3 + f * 4.0), 2.0); }
+	return NIGHT ? pow(col, vec3(0.86)) * 1.12 : col;
+}
+#endif
+
+// ---------------------------------------------------------------- 47 Kometenregen
+#if SCENE == 47
+vec3 scene(vec2 p, float t) {
+	vec3 c = mix(vec3(0.16, 0.10, 0.34), vec3(0.010, 0.014, 0.060), smoothstep(-0.25, 0.45, p.y)); float n = fbm(p * 2.2 + 3.0), m = fbm(p * 4.0 - 7.0); c += vec3(0.30, 0.10, 0.42) * smoothstep(0.45, 0.8, n) * 0.55 + vec3(0.05, 0.26, 0.42) * smoothstep(0.48, 0.8, m) * 0.5; c += stars(p, t) * 0.8;
+	vec2 dir = normalize(vec2(-0.86, -0.42)), nr = vec2(-dir.y, dir.x);
+	for (int i = 0; i < 9; i++) { float f = float(i), big = i < 2 ? 1.0 : 0.30 + 0.35 * h1(f), T = t * (0.045 + 0.10 * h1(f + 2.0) * step(1.5, f)) + h1(f + 5.0), k = floor(T), a = fract(T); vec2 s = vec2(1.15 + 0.5 * h1(k + f * 7.0), 0.62 * h1(k * 3.0 + f) + 0.05) , q = p - s - dir * a * 2.9; float x = -dot(q, dir), y = abs(dot(q, nr)), w = big * (0.004 + 0.045 * max(0.0, x)); vec3 e = mix(vec3(0.45, 0.80, 1.0), vec3(1.0, 0.72, 0.42), step(0.55, h1(f + 11.0))); if (x > 0.0) { float st = 0.65 + 0.7 * n2(vec2(dot(q, nr) * 130.0 / big, x * 5.0 - t * 1.5)); c += e * exp(-y * y / (w * w)) * exp(-x * 3.2 / big) * 0.85 * big * st; c += vec3(1.0) * exp(-y * 260.0 / big) * exp(-x * 11.0 / big) * 0.7; } float r = length(q); c += e * glow(r, 0.011 * big) * 0.9 + vec3(1.0) * exp(-r * 170.0 / big) * 1.4; }
+	float h1a = -0.22 + 0.16 * (ridge(p.x * 0.9 + 5.0, 3.0) - 0.62), h2a = -0.33 + 0.12 * (ridge(p.x * 1.3 + 1.0, 8.0) - 0.62); vec3 gl0 = vec3(0.30, 0.22, 0.50); if (p.y < h1a) c = mix(vec3(0.050, 0.040, 0.130), vec3(0.13, 0.10, 0.27), smoothstep(h1a - 0.18, h1a, p.y) * (0.6 + 0.6 * fbm(p * 14.0))); c = mix(c, vec3(0.16, 0.13, 0.32), 0.45 * exp(-abs(p.y - h2a - 0.02) * 22.0)); if (p.y < h2a) c = vec3(0.022, 0.018, 0.065); c = mix(c, vec3(0.010, 0.010, 0.034), pines(p + vec2(0.0, 0.40), 17.0, 3.0)); return aces(c * 1.4);
+}
+#endif
+
+// ---------------------------------------------------------------- 48 Mond mit aufgehender Erde
+#if SCENE == 48
+float cr(vec2 x, int N) { float h = 0.0, a = 0.55, f = 0.35; for (int i = 0; i < N; i++) { vec2 g = x * f + float(i) * 7.3, c = floor(g); for (int k = 0; k < 9; k++) { vec2 o = vec2(float(k % 3), float(k / 3)) - 1.0, r = h22(c + o); float R = 0.16 + 0.26 * r.x, d = length(o + 0.2 + 0.6 * r.yx - fract(g)) / R; if (h2(c + o + 3.0) > 0.45) h += a * (d < 1.0 ? (d * d - 0.85) * 0.5 : 0.075 * exp(-(d - 1.0) * 5.0)); } a *= 0.42; f *= 2.3; } return h * 0.5 + 0.22 * n2(x * 0.5) + (N > 2 ? 0.025 * fbm4(x * 5.0) : 0.012); }
+vec3 scene(vec2 p, float t) {
+	vec3 c = vec3(stars(p, t)) * 0.9; vec2 E = vec2(0.24, 0.155 + 0.012 * sin(t * 0.05)), q = (p - E) / 0.185; float r = length(q); c += vec3(0.12, 0.34, 0.85) * exp(-max(0.0, r - 1.0) * 7.0) * 0.55 * smoothstep(-1.2, 0.9, q.y + q.x * 0.3 + 0.4);
+	if (r < 1.0) { vec3 n = vec3(q, sqrt(1.0 - r * r)); vec3 m = n; m.xz = rot(t * 0.02 + 1.0) * m.xz; m.xy = rot(0.35) * m.xy; float la = f3(m * 2.1 + 4.0) + 0.35 * f3(m * 6.0), cl0 = f3(m * vec3(3.0, 5.0, 3.0) + vec3(t * 0.01, 9.0, 0.0)) + 0.35 * f3(m * 11.0); vec3 k = mix(vec3(0.015, 0.09, 0.30), vec3(0.03, 0.22, 0.46), la); k = mix(k, mix(vec3(0.10, 0.27, 0.08), vec3(0.46, 0.36, 0.20), smoothstep(0.75, 0.95, la)), smoothstep(0.70, 0.74, la)); k = mix(k, vec3(0.95), smoothstep(0.80, 0.95, abs(m.y) + 0.10 * la)); k = mix(k, vec3(1.0), smoothstep(0.68, 0.95, cl0) * 0.9); float l = smoothstep(-0.15, 0.55, dot(n, normalize(vec3(0.35, 0.75, 0.45)))); k = k * (0.012 + 1.35 * l) + vec3(0.25, 0.55, 1.0) * pow(1.0 - n.z, 3.0) * l * 0.9; c = mix(c, k, smoothstep(1.0, 0.985, r)); }
+	vec3 o = vec3(t * 0.10, 1.55, 0.0), d = vec3(p.x, p.y, 1.15); float hz = -0.050 - 0.085 * p.x * p.x + 0.045 * (ridge(p.x * 0.8 + t * 0.002, 5.0) - 0.62) + 0.004 * fbm(p.xx * 20.0 + t * 0.03); d.y = p.y - hz; float far = exp(-max(0.0, -d.y) * 26.0); d.y -= 0.035; d = normalize(d); if (p.y < hz) { float z = (o.y - 0.42) / -d.y; bool hit = false; for (int i = 0; i < 16; i++) { vec3 s = o + d * z; float g = s.y - cr(s.xz, 2); if (g < 0.002 * z) { hit = true; break; } z += g * (0.6 + 0.9 * min(1.0, z * 0.05)); if (z > 90.0) break; } if (z < 90.0) hit = true;
+		if (hit) { vec3 s = o + d * z; float e = 0.006 + 0.0022 * z, h = cr(s.xz, 4); vec3 n = normalize(vec3(h - cr(s.xz + vec2(e, 0.0), 4), e, h - cr(s.xz + vec2(0.0, e), 4))), L = normalize(vec3(0.85, 0.34, 0.25)); float l = max(0.0, dot(n, L)); vec3 k = vec3(0.50, 0.49, 0.47) * (0.75 + 0.5 * fbm4(s.xz * 3.0)); c = k * (l * 1.35 + 0.012) + k * vec3(0.05, 0.10, 0.20) * max(0.0, dot(n, normalize(vec3(0.2, 0.3, 1.0)))); c = mix(c, vec3(0.30, 0.295, 0.28) * (0.55 + 0.9 * fbm(vec2(p.x * 26.0 + t * 0.06, d.y * 90.0))), far * 0.75); } }
+	return aces(c * 1.25);
+}
+#endif
+
+// ---------------------------------------------------------------- 49 Bambuswald
+#if SCENE == 49
+vec3 scene(vec2 p, float t) {
+	vec2 S = vec2(0.10, 0.20); vec3 c = mix(vec3(0.80, 0.98, 0.62), vec3(0.36, 0.72, 0.40), smoothstep(0.0, 0.75, length(p - S))); c += vec3(0.9, 0.9, 0.5) * exp(-length(p - S) * 4.0) * 0.5;
+	for (int l = 0; l < 6; l++) {
+		float f = float(l), z = f / 5.0, N = mix(13.0, 3.1, z), bw = mix(0.15, 0.13, z); vec3 fo = mix(vec3(0.62, 0.86, 0.52), vec3(0.030, 0.105, 0.045), pow(z, 0.8)); float sw = 0.010 * (0.3 + z) * sin(t * 0.6 + f * 1.3) * (p.y + 0.5); float X = (p.x + sw + 0.03 * sin(t * 0.05) * z) * N + f * 3.7, i = floor(X); vec2 r = h22(vec2(i, f)); float x = fract(X) - 0.5 - (r.x - 0.5) * 0.55 - (r.y - 0.5) * 0.14 * p.y; float w = bw * (0.75 + 0.5 * r.y);
+		if (h2(vec2(i, f + 9.0)) > 0.12 && abs(x) < w) { float u = x / w, y = p.y * mix(8.0, 3.2, z) + r.x * 5.0, k = fract(y), nd = smoothstep(0.035, 0.0, min(k, 1.0 - k)); vec3 b = mix(vec3(0.22, 0.50, 0.14), vec3(0.62, 0.80, 0.26), clamp(0.55 - u * 0.75 + 0.18 * n2(vec2(u * 4.0, y * 2.0)), 0.0, 1.0)); b *= 1.0 - 0.55 * u * u; b = mix(b, vec3(0.80, 0.86, 0.60), nd * 0.55); b *= 1.0 - 0.35 * smoothstep(0.10, 0.03, k) * (1.0 - nd); c = mix(c, mix(b, fo, 0.62 * (1.0 - z) + 0.10 + 0.32 * smoothstep(0.6, 1.0, z)), smoothstep(1.0, 0.92, abs(u))); }
+		for (int j = 0; j < 7; j++) { float g = float(j); vec2 q = p - vec2((floor((p.x + sw) * N * 0.5) + 0.5) / N * 2.0, 0.0); float id = floor((p.x + sw) * N * 0.5) + f * 31.0 + g * 7.0; vec2 a = vec2(fract((p.x + sw) * N * 0.5) - 0.5, p.y * N * 0.5) - vec2((h1(id) - 0.5) * 0.5, (h1(id + 3.0) * 1.1 - 0.40) * N * 0.5); float an = -0.4 - 0.9 * h1(id + 5.0) + (h1(id + 6.0) < 0.5 ? 0.0 : -1.3) + 0.12 * sin(t * 1.1 + id); a = rot(an) * a; float L = 0.42, u = a.x / L + 0.5; if (u > 0.0 && u < 1.0) { float h = 0.050 * sin(PI * pow(u, 0.7)); float e = smoothstep(h, h * 0.75, abs(a.y)); vec3 le = mix(vec3(0.24, 0.58, 0.14), vec3(0.66, 0.88, 0.28), h1(id + 8.0)) * (a.y > 0.0 ? 1.08 : 0.85); c = mix(c, mix(le, fo, 0.60 * (1.0 - z) + 0.45 * smoothstep(0.7, 1.0, z)), e); } }
+		if (l < 5) c = mix(c, vec3(0.88, 1.0, 0.72), 0.10);
+	}
+	vec2 v = p - vec2(0.24, 0.62); float a = atan(v.x, -v.y), ry = smoothstep(0.42, 0.85, n2(vec2(a * 9.0 + t * 0.03, 1.0)) * 0.7 + 0.3 * n2(vec2(a * 23.0 - t * 0.05, 4.0))); c += vec3(0.95, 1.0, 0.60) * ry * exp(-length(v) * 1.5) * 0.55; for (int i = 0; i < 10; i++) { float f = float(i), T = t * (0.05 + 0.03 * h1(f)) + h1(f + 3.0); vec2 q = p - vec2(h1(f + floor(T)) * 1.9 - 0.95 + 0.06 * sin(T * 21.0 + f), 0.6 - fract(T) * 1.2); q = rot(T * 13.0 + f) * q; float e = length(q / vec2(0.016, 0.0036 + 0.003 * abs(sin(T * 17.0)))); c = mix(c, vec3(0.70, 0.86, 0.28), smoothstep(1.1, 0.8, e)); }
+	return clamp(c * 0.95, 0.0, 1.0);
+}
+#endif
+
+// ---------------------------------------------------------------- 50 Feuerwand
+#if SCENE == 50
+vec3 scene(vec2 p, float t) {
+	float y = p.y + 0.5; vec2 q = vec2(p.x * 2.4, y * 1.25 - t * 0.62); float w1 = fbm(q + vec2(0.0, -t * 0.2)), w2 = fbm(q * 1.6 + vec2(w1 * 1.3, -t * 0.45)); float n = fbm(vec2(q.x * 1.3 + w2 * 0.9, q.y * 1.5 + w1 * 0.8)); float h = n * 1.55 - y * 1.02 + 0.10 + 0.14 * sin(p.x * 3.0 + t * 0.3) * n2(vec2(p.x * 3.0, t * 0.5)); float a = clamp(h * 1.55, 0.0, 1.3);
+	vec3 c = vec3(0.030, 0.008, 0.012); c = mix(c, vec3(0.42, 0.03, 0.01), smoothstep(0.05, 0.35, a)); c = mix(c, vec3(1.0, 0.27, 0.02), smoothstep(0.26, 0.60, a)); c = mix(c, vec3(1.0, 0.66, 0.12), smoothstep(0.52, 0.86, a)); c = mix(c, vec3(1.0, 0.95, 0.66), smoothstep(0.82, 1.22, a)); c += vec3(0.55, 0.13, 0.02) * exp(-y * 2.2) * 0.35;
+	for (int i = 0; i < 46; i++) { float f = float(i), T = t * (0.13 + 0.17 * h1(f)) + h1(f + 4.0), k = fract(T), x = (h1(f + floor(T) * 3.0) * 2.0 - 1.0) + 0.10 * sin(k * 7.0 + f) * k; vec2 e = p - vec2(x, k * 1.15 - 0.55); float r = 0.0011 + 0.0022 * h1(f + 8.0); c += vec3(1.0, 0.50, 0.12) * (glow(length(e * vec2(1.0, 0.7)), r) * 1.5) * (1.0 - k) * (0.6 + 0.4 * sin(t * 9.0 + f * 5.0)); } return c;
+}
+#endif
+
+// ---------------------------------------------------------------- 51 Kaleidoskop
+#if SCENE == 51
+vec3 scene(vec2 p, float t) {
+	float r = length(p), a = atan(p.y, p.x) + t * 0.03, N = 12.0, s = TAU / N; a = abs(mod(a, s) - s * 0.5); vec2 q = r * vec2(cos(a), sin(a)); vec3 c = vec3(0.0); vec2 z = q * 2.6 + vec2(0.30 * sin(t * 0.11), 0.22 * cos(t * 0.14)); float k = 1.0;
+	for (int i = 0; i < 5; i++) { float f = float(i); z = abs(z) - vec2(0.52 + 0.10 * sin(t * 0.13 + f), 0.30 + 0.08 * cos(t * 0.17)); z = rot(0.62 + 0.10 * sin(t * 0.07 + f)) * z; z *= 1.32; k *= 1.32; float d = abs(min(abs(z.x), abs(z.y))) / k, e = abs(length(z) - 0.42) / k; vec3 h = 0.52 + 0.48 * cos(TAU * (f * 0.13 + r * 0.55 - t * 0.035 + vec3(0.0, 0.33, 0.67))); c += h * (0.0042 / (d + 0.0032) + 0.0050 / (e + 0.0040)) * 0.34; c += h * smoothstep(0.30, 0.0, length(z) - 0.10) * 0.13; }
+	c *= 0.75 + 0.35 * sin(r * 14.0 - t * 0.8); c += vec3(1.0, 0.85, 0.7) * exp(-r * 13.0) * 0.8; c = mix(vec3(0.030, 0.012, 0.070), c, 0.94); return aces(c * 0.92);
+}
+#endif
+
+// ---------------------------------------------------------------- 52 Regen auf dem Teich
+#if SCENE == 52
+vec2 rip(vec2 x, float t) { vec2 g = vec2(0.0); for (int l = 0; l < 3; l++) { float sc = 1.1 + 0.75 * float(l); vec2 u = x * sc + float(l) * 13.7, c = floor(u); for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = c + vec2(float(i), float(j)); float T = t * 0.42 + h2(o + 3.0 + float(l)), k = floor(T), a = T - k; vec2 q = u - o - 0.15 - 0.7 * h22(o + k * 7.0); float d = length(q), R = a * 1.35, w = d - R; g += q / max(d, 0.02) * sin(w * 42.0) * exp(-w * w * 120.0) * (1.0 - a) * (1.0 - a) * smoothstep(0.0, 0.05, a); } } return g; }
+vec3 scene(vec2 p, float t) {
+	float z = 1.0 / (0.92 - p.y * 0.85); vec2 x = vec2(p.x * z * 3.2, (z - 1.0) * 7.0 + t * 0.03); vec2 g = rip(x, t) * 0.55 / z + 0.05 * (vec2(n2(x * 2.0 + t * 0.4), n2(x * 2.0 - t * 0.35 + 7.0)) - 0.5); vec2 r = vec2(p.x + g.x * 0.42, p.y * 0.8 + 0.12 + g.y * 0.55); vec3 c = mix(vec3(0.035, 0.12, 0.15), vec3(0.30, 0.52, 0.56), smoothstep(-0.45, 0.65, r.y)); float br = fbm(r * vec2(3.0, 2.2) + 5.0); c = mix(c, vec3(0.030, 0.085, 0.070), smoothstep(0.47, 0.63, br) * 0.85); vec2 M = r - vec2(-0.32, 0.30); c += vec3(1.0, 0.88, 0.62) * (exp(-dot(M, M) * 26.0) * 0.75 + exp(-dot(M, M) * 4.0) * 0.22); c += vec3(0.75, 0.95, 1.0) * pow(max(0.0, g.y * 2.4 + 0.02), 1.3) * 0.75;
+	for (int i = 0; i < 9; i++) { float f = float(i); vec2 o = vec2(f == 0.0 ? -1.15 : f == 1.0 ? 1.35 : f == 2.0 ? 0.15 : (h1(f) - 0.5) * 6.4, f < 3.0 ? 0.15 + f * 0.75 : 0.2 + h1(f + 3.0) * 5.5) , q = x - o - g * 0.3 - 0.03 * sin(t * 0.3 + f); q.y *= 1.0; float R = 0.44 + 0.24 * h1(f + 5.0), a = atan(q.y, q.x) + f * 2.0, d = length(q) / R; float cut = smoothstep(0.16, 0.10, abs(mod(a, TAU) - PI) * d); float e = smoothstep(1.0, 0.965, d + 0.012 * sin(a * 13.0)) * (1.0 - cut); vec2 sh = q - vec2(-0.05, -0.09); c *= 1.0 - 0.45 * smoothstep(1.12, 0.85, length(sh) / R) * (1.0 - e); if (e > 0.0) { vec3 k = mix(vec3(0.10, 0.30, 0.11), vec3(0.32, 0.56, 0.20), 0.35 + 0.65 * n2(vec2(a * 3.0, d * 3.0))) * (0.75 + 0.35 * d); k += vec3(0.20, 0.26, 0.10) * smoothstep(0.10, 0.0, abs(fract(a * 9.0 / TAU * 2.0) - 0.5) * d) * 0.5; k = mix(k, vec3(0.42, 0.22, 0.18), smoothstep(0.90, 1.0, d) * 0.5); vec2 dr = fract(q * 7.0 + f) - 0.5; k += vec3(0.55, 0.65, 0.6) * smoothstep(0.13, 0.05, length(dr - 0.2 * (h22(floor(q * 7.0 + f)) - 0.5))) * step(0.72, h2(floor(q * 7.0 + f) + 5.0)); c = mix(c, k, e); }
+		if (i == 0 || i == 1 || i == 4 || i == 6) { vec2 fl = x - o - vec2(0.10, 0.20); fl.y *= 1.15; float fd = length(fl), fa = atan(fl.y, fl.x); for (int l = 0; l < 3; l++) { float L = float(l), w = (0.36 - 0.095 * L), pe = abs(cos(fa * 4.0 + L * 0.8)), b = w * (0.50 + 0.50 * pow(pe, 0.7)); float m = smoothstep(b, b * 0.93, fd); vec3 k = mix(vec3(0.94, 0.36, 0.62), vec3(1.0, 0.88, 0.95), clamp(fd / w * 0.55 + 0.2 * L + 0.15 * pe, 0.0, 1.0)); k *= 0.72 + 0.28 * smoothstep(0.0, 0.7, pe); c = mix(c, k, m); } c = mix(c, vec3(1.0, 0.80, 0.25) * (0.8 + 0.4 * h2(floor(fl * 90.0))), smoothstep(0.070, 0.055, fd)); } }
+	vec2 u = vec2(p.x * 46.0 + p.y * 3.0, p.y * 2.2 + t * 3.8); float ra = step(0.955, h2(vec2(floor(u.x), floor(u.y + 9.0 * h1(floor(u.x)))))) * smoothstep(0.42, 0.0, abs(fract(u.x) - 0.5)) * smoothstep(0.0, 0.5, fract(u.y + 9.0 * h1(floor(u.x)))); c += vec3(0.6, 0.75, 0.8) * ra * 0.16; return aces(c * 1.25);
+}
+#endif
+
+// ---------------------------------------------------------------- 53 Sternspuren ueber der Kapelle
+#if SCENE == 53
+vec3 scene(vec2 p, float t) {
+	vec2 P = vec2(0.12, 0.10), q = p - P; float r = length(q), a = atan(q.y, q.x); vec3 c = mix(vec3(0.10, 0.20, 0.36), vec3(0.012, 0.030, 0.095), smoothstep(-0.30, 0.45, p.y)); c += vec3(0.75, 0.36, 0.14) * exp(-max(0.0, p.y + 0.30) * 8.0) * 0.30;
+	for (int l = 0; l < 2; l++) { float R = r * (150.0 + 90.0 * float(l)), i = floor(R); for (int k = 0; k < 2; k++) { float id = i * 2.0 + float(k) + float(l) * 991.0, h = h1(id), le = 0.35 + 1.1 * h1(id + 3.0), an = mod(a - t * 0.035 - h * TAU, TAU); float on = step(0.42, h1(id + 7.0)) * step(an, le) * (0.25 + 0.75 * an / le); float br = pow(h1(id + 9.0), 3.0) * 1.5 + 0.16; vec3 e = mix(vec3(0.62, 0.78, 1.0), vec3(1.0, 0.80, 0.55), h1(id + 11.0)); c += e * on * br * smoothstep(0.5, 0.08, abs(fract(R) - 0.5)) * smoothstep(-0.32, 0.0, p.y); } } c += vec3(0.8, 0.9, 1.0) * exp(-r * 200.0);
+	float h = -0.27 + 0.05 * sin(p.x * 2.3 + 0.6) + 0.012 * fbm(p.xx * 9.0); float m = -0.20 + 0.15 * (ridge(p.x * 0.8 + 2.0, 6.0) - 0.62); if (p.y < m) c = mix(vec3(0.035, 0.060, 0.115), vec3(0.070, 0.10, 0.17), fbm(p * 11.0)); if (p.y < h) c = vec3(0.012, 0.020, 0.026) + vec3(0.020, 0.030, 0.022) * n2(vec2(p.x * 180.0, p.y * 60.0)) * smoothstep(h - 0.10, h, p.y);
+	c = mix(c, vec3(0.008, 0.014, 0.024), pines(vec2(p.x - 0.10, p.y - h + 0.02 + 0.16 * smoothstep(0.50, 0.26, p.x)), 13.0, 5.0)); c = mix(c, vec3(0.008, 0.014, 0.024), pines(vec2(p.x, p.y - h + 0.02 + 0.16 * smoothstep(-0.70, -0.46, p.x)), 15.0, 2.0));
+	vec2 b = p - vec2(-0.20, -0.262); vec3 W = vec3(0.13, 0.12, 0.13) + vec3(0.02, 0.015, 0.0) * step(0.5, fract(b.y * 60.0)); float roof = 0.088 - abs(b.x - 0.035) * 0.95; if (b.x > -0.055 && b.x < 0.125 && b.y > -0.03 && b.y < 0.055) c = W * 0.9; if (b.y > 0.050 && b.y < roof + 0.045 && abs(b.x - 0.035) < 0.105) c = vec3(0.055, 0.050, 0.075); if (abs(b.x + 0.062) < 0.027 && b.y > -0.03 && b.y < 0.135) c = W * 1.15; if (b.y >= 0.135 && b.y < 0.215 && abs(b.x + 0.062) < 0.033 * (0.215 - b.y) / 0.08) c = vec3(0.055, 0.050, 0.075); vec2 x = b - vec2(-0.062, 0.228); if ((abs(x.x) < 0.0014 && abs(x.y) < 0.016) || (abs(x.y - 0.004) < 0.0014 && abs(x.x) < 0.008)) c = vec3(0.10);
+	for (int i = 0; i < 4; i++) { float f = float(i); vec2 w = b - (i < 3 ? vec2(-0.005 + f * 0.042, 0.018) : vec2(-0.062, 0.092)); w.y -= 0.0; float d = max(abs(w.x) - 0.0085, abs(w.y) - 0.013); d = w.y > 0.013 ? length(w - vec2(0.0, 0.013)) - 0.0085 : d; if (d < 0.0) c = vec3(1.0, 0.72, 0.32) * (1.25 - 0.4 * step(abs(w.x), 0.0012)); c += vec3(1.0, 0.55, 0.20) * exp(-max(0.0, d) * 42.0) * 0.17; } return aces(c * 1.55);
+}
+#endif
+
+// ---------------------------------------------------------------- 54 Fliegende Drachen aus Papier ueber Huegeln (Scherenschnitt)
+#if SCENE == 54
+vec3 scene(vec2 p, float t) {
+	vec3 c = mix(vec3(1.0, 0.80, 0.62), vec3(0.98, 0.52, 0.50), smoothstep(-0.1, 0.5, p.y)); vec2 S = p - vec2(0.18, 0.13); for (int i = 3; i >= 0; i--) { float R = 0.13 + 0.075 * float(i), d = length(S) - R; c *= 1.0 - 0.10 * exp(-max(0.0, length(S + vec2(0.0, 0.010)) - R) * 60.0) * step(0.0, d); c = mix(c, mix(vec3(1.0, 0.95, 0.78), vec3(1.0, 0.70, 0.52), float(i) / 3.4), smoothstep(0.0015, -0.0015, d)); }
+	for (int l = 0; l < 7; l++) { float f = float(l), z = f / 6.0, x = p.x * (0.8 + 0.25 * f) + t * (0.004 + 0.007 * f) + f * 5.3; float h = l < 4 ? 0.10 - 0.085 * f + 0.20 * (ridge(x * 0.55, f + 2.0) - 0.62) : 0.02 - 0.085 * f + 0.045 * sin(x * 2.1) + 0.025 * sin(x * 4.7 + 1.0); vec3 k = l < 4 ? mix(vec3(0.96, 0.55, 0.52), vec3(0.48, 0.24, 0.46), z * 1.6) : mix(vec3(0.34, 0.18, 0.42), vec3(0.09, 0.07, 0.22), (z - 0.55) * 2.4); float tr = l > 4 ? pines(vec2(x * 0.42, p.y - h + 0.01), 9.0 + 2.0 * float(6 - l), f) : 0.0; float s2 = l > 4 ? pines(vec2(x * 0.42, p.y - h - 0.004), 9.0 + 2.0 * float(6 - l), f) : 0.0; float m = max(tr, smoothstep(0.0012, -0.0012, p.y - h)); c *= 1.0 - 0.32 * exp(-max(0.0, p.y - h) * 38.0) * (1.0 - m); c *= 1.0 - 0.22 * s2 * (1.0 - m); k *= 0.93 + 0.12 * n2(p * 260.0) + 0.10 * smoothstep(h - 0.02, h, p.y); c = mix(c, k, m);
+		if (l == 1 || l == 3) for (int j = 0; j < 3; j++) { float g = float(j) + f * 3.0, X = mod(h1(g) * 2.6 + t * (0.010 + 0.004 * f), 2.6) - 1.3; vec2 q = p - vec2(X, 0.20 + 0.17 * h1(g + 4.0)); float sc = 0.7 + 0.5 * h1(g + 6.0); q /= sc; float d = min(min(length(q) - 0.036, length(q - vec2(0.043, -0.008)) - 0.026), length(q + vec2(0.045, 0.008)) - 0.026); d = max(min(d, max(abs(q.x) - 0.068, abs(q.y + 0.022) - 0.012)), -q.y - 0.034); vec2 qs = q + vec2(0.0, 0.009); float ds = max(min(min(length(qs) - 0.036, length(qs - vec2(0.043, -0.008)) - 0.026), length(qs + vec2(0.045, 0.008)) - 0.026), -qs.y - 0.034); c *= 1.0 - 0.18 * smoothstep(0.012, -0.004, ds); c = mix(c, vec3(1.0, 0.95, 0.92) * (0.96 + 0.05 * n2(p * 260.0)), smoothstep(0.0015, -0.0015, d)); } }
+	for (int i = 0; i < 5; i++) { float f = float(i), X = mod(t * 0.030 + f * 0.13, 2.4) - 1.2; vec2 q = p - vec2(X - 0.05 * abs(f - 2.0), 0.24 + 0.035 * (f - 2.0) * (mod(f, 2.0) * 2.0 - 1.0) + 0.008 * sin(t + f)); float w = 0.30 + 0.30 * sin(t * 3.0 + f), ax = abs(q.x); float y = ax * w - ax * ax * 9.0; float e = smoothstep(0.0040, 0.0025, abs(q.y - y) + ax * 0.06) * step(ax, 0.045); c = mix(c, vec3(0.30, 0.12, 0.28), e); } return c;
+}
+#endif
+
+// ---------------------------------------------------------------- 55 Leuchtpilz-Wald
+#if SCENE == 55
+vec3 scene(vec2 p, float t) {
+	vec3 c = mix(vec3(0.05, 0.16, 0.24), vec3(0.012, 0.025, 0.075), smoothstep(-0.3, 0.5, p.y)); c += vec3(0.10, 0.32, 0.40) * exp(-length((p - vec2(0.05, -0.02)) * vec2(0.9, 1.6)) * 3.0) * 0.9; float n = fbm(p * 2.5 + vec2(t * 0.02, 0.0)); c += vec3(0.05, 0.14, 0.20) * n;
+	for (int l = 0; l < 4; l++) { float f = float(l), N = 7.0 - 1.4 * f, X = p.x * N + f * 4.4 + 0.05 * sin(t * 0.05), i = floor(X); vec2 r = h22(vec2(i, f + 2.0)); float x = fract(X) - 0.5 - (r.x - 0.5) * 0.5 + 0.10 * (n2(vec2(p.y * 3.0 + i, f)) - 0.5), w = 0.10 + 0.09 * r.y + 0.12 * smoothstep(-0.12, -0.42, p.y); vec3 k = mix(vec3(0.055, 0.14, 0.20), vec3(0.008, 0.016, 0.035), (f + 0.4) / 3.4); float e = smoothstep(w, w * 0.94, abs(x)); k *= 0.7 + 0.6 * fbm4(vec2(x * 16.0, p.y * 5.0 + i)); k += vec3(0.05, 0.22, 0.28) * smoothstep(w * 0.55, w, abs(x)) * (1.0 - f * 0.22); c = mix(c, k, e); c = mix(c, vec3(0.06, 0.18, 0.24), 0.16 * (1.0 - f * 0.2) * smoothstep(0.2, -0.4, p.y)); }
+	float g = -0.30 + 0.035 * sin(p.x * 3.1 + 1.0) + 0.02 * n2(p.xx * 9.0); if (p.y < g) c = mix(vec3(0.020, 0.070, 0.065), vec3(0.006, 0.016, 0.022), smoothstep(g, g - 0.20, p.y)) * (0.6 + 0.8 * fbm(p * 26.0));
+	for (int i = 0; i < 15; i++) { float f = float(i), z = f / 14.0; vec2 b = vec2(i == 14 ? -0.42 : i == 13 ? 0.52 : i == 12 ? -0.70 : mod(f * 0.377, 1.7) - 0.85, -0.27 - 0.15 * z - 0.01 * h1(f)); float s = (0.05 + 0.05 * h1(f + 2.0)) * (0.6 + 1.0 * z) * (i > 11 ? 1.9 : 1.0), H = s * (1.5 + 0.9 * h1(f + 4.0)); vec3 e = i % 4 == 0 ? vec3(0.70, 0.30, 1.0) : i % 4 == 1 ? vec3(0.15, 0.85, 1.0) : i % 4 == 2 ? vec3(0.25, 1.0, 0.62) : vec3(1.0, 0.42, 0.75); float pu = 0.80 + 0.20 * sin(t * 1.1 + f * 1.9); vec2 q = p - b; q.x -= 0.10 * s * sin(t * 0.5 + f) * clamp(q.y / H, 0.0, 1.3) + 0.12 * s * sin(q.y / H * 3.0 + f); vec2 k = q - vec2(0.0, H); c += e * exp(-length(k / vec2(1.3, 1.0)) / s * 1.5) * 0.30 * pu; c += e * exp(-length(q * vec2(0.6, 2.6)) / s * 2.0) * 0.22 * pu;
+		float sw = s * (0.13 + 0.07 * smoothstep(H * 0.5, 0.0, q.y)); if (q.y > 0.0 && q.y < H + 0.1 * s && abs(q.x) < sw) c = mix(vec3(0.30, 0.42, 0.46), vec3(0.85, 0.95, 0.95), 0.5 - 0.45 * q.x / sw) * (0.20 + 0.75 * smoothstep(0.0, H, q.y)) * mix(vec3(1.0), e, 0.45); float cy = k.y / (s * 0.78), cx = k.x / s, dome = cx * cx + cy * cy; float un = -0.20 * (1.0 - cx * cx); if (abs(cx) < 1.0 && cy > un && cy < 0.10 && dome < 1.02) c = e * (0.55 + 0.5 * step(0.5, fract(cx * 9.0 / (1.2 - 0.6 * abs(cx))))) * pu * 0.95; if (cy > 0.10 * (1.0 - cx * cx) * 0.0 + 0.02 && dome < 1.0) { vec3 co = e * (0.30 + 0.55 * cy + 0.30 * (1.0 - dome)) * pu + vec3(0.9) * pow(max(0.0, 1.0 - length(vec2(cx + 0.35, cy - 0.60)) * 2.2), 2.0) * 0.6; for (int j = 0; j < 5; j++) { float jf = float(j); vec2 sp = vec2(-0.66 + jf * 0.33, 0.34 + 0.38 * h1(f * 3.0 + jf)); co += (vec3(0.8) + e * 0.4) * smoothstep(0.13, 0.08, length((vec2(cx, cy) - sp) * vec2(1.0, 1.25))) * 0.65; } c = co; } }
+	for (int i = 0; i < 40; i++) { float f = float(i), T = t * (0.02 + 0.03 * h1(f)) + h1(f + 5.0); vec2 q = p - vec2((h1(f + 1.0) * 2.0 - 1.0) + 0.06 * sin(T * 19.0 + f), fract(T) * 1.1 - 0.5); c += mix(vec3(0.3, 1.0, 0.9), vec3(0.8, 0.6, 1.0), h1(f + 9.0)) * glow(length(q), 0.0011 + 0.0016 * h1(f + 7.0)) * sin(fract(T) * PI) * (0.6 + 0.4 * sin(t * 2.0 + f * 3.0)); } return aces(c * 1.35);
+}
+#endif
+
+// ---------------------------------------------------------------- 56 Regenbogen nach dem Regen
+#if SCENE == 56
+vec3 scene(vec2 p, float t) {
+	vec3 c = mix(vec3(0.74, 0.86, 0.94), vec3(0.22, 0.44, 0.76), smoothstep(-0.12, 0.5, p.y)); vec2 u = vec2(p.x * 1.5 + t * 0.012, p.y * 3.4 + 0.4); float n = fbm(u), m = fbm(u + vec2(-0.12, 0.16)), cv = smoothstep(0.40, 0.66, n + 0.18 * smoothstep(0.1, 0.5, p.x + 0.2)); vec3 cl0 = mix(vec3(0.42, 0.48, 0.58), vec3(1.05, 1.02, 0.98), clamp(0.55 + (n - m) * 4.2, 0.0, 1.0)); c = mix(c, cl0, cv * 0.92 * smoothstep(-0.10, 0.10, p.y)); vec2 q = p - vec2(0.12, -0.52); float r = length(q); for (int i = 0; i < 2; i++) { float b = i == 0 ? (r - 0.700) / 0.075 : (0.90 - r) / 0.085; if (b > -0.4 && b < 1.4) { vec3 k = clamp(1.55 - abs(vec3(b) - vec3(0.98, 0.52, 0.10)) * vec3(3.0, 3.4, 3.4), 0.0, 1.0); c += k * smoothstep(-0.25, 0.15, b) * smoothstep(1.3, 0.9, b) * (i == 0 ? 0.42 : 0.12) * smoothstep(-0.14, 0.05, p.y); } } c += vec3(0.10) * smoothstep(0.71, 0.55, r) * smoothstep(-0.1, 0.1, p.y);
+	for (int l = 0; l < 6; l++) { float f = float(l), x = p.x * (1.0 + 0.25 * f) + f * 3.1, h = -0.045 - 0.062 * f + (0.055 - 0.004 * f) * sin(x * (1.7 + 0.2 * f)) + 0.018 * sin(x * 4.3 + f); if (p.y > h + 0.10) continue; float z = f / 5.0; vec2 g = vec2(x * 6.0, (p.y - h) * 30.0); vec3 k = mix(vec3(0.44, 0.63, 0.56), vec3(0.24, 0.52, 0.12), z); float lt = 0.70 + 0.42 * smoothstep(-0.6, 0.6, cos(x * (1.7 + 0.2 * f)) + 0.4 * (fbm4(vec2(x * 2.0 + t * 0.05, f)) - 0.5)); k *= lt * (0.86 + 0.28 * n2(g * vec2(6.0, 2.0) * (1.0 + z))); k = mix(k, vec3(0.93, 0.80, 0.26), smoothstep(0.55, 0.68, n2(vec2(x * 2.2, (p.y - h) * 9.0) + f * 9.0)) * 0.55 * step(1.5, f) * step(f, 3.5)); if (p.y < h) c = k; float T = pines(vec2(x * 0.5, p.y - h + 0.006 + 0.13 * smoothstep(0.66, 0.46, n2(vec2(x * 1.9, f * 7.0)))), 26.0 - 2.5 * f, f + 4.0); if (l < 5) c = mix(c, mix(vec3(0.24, 0.42, 0.38), vec3(0.070, 0.20, 0.080), z * 1.2) * (0.8 + 0.4 * n2(p * 220.0)), T);
+		if (l == 3) { for (int j = 0; j < 9; j++) { float a = float(j), X = -0.62 + 0.028 * a + 0.05 * h1(a) + 0.35 * step(4.5, a), xh = X * 1.75 + 9.3, y = -0.045 - 0.186 + 0.043 * sin(xh * 2.3) + 0.018 * sin(xh * 4.3 + 3.0); vec2 s = p - vec2(X, y - 0.006 - 0.028 * h1(a + 3.0)); float d = length(s / vec2(0.0105, 0.0070)); c = mix(c, vec3(0.98, 0.97, 0.93) * (0.78 + 0.25 * smoothstep(-0.006, 0.006, s.y)), smoothstep(1.05, 0.85, d)); vec2 hd = s - vec2(0.0105, 0.0010); c = mix(c, vec3(0.13, 0.11, 0.11), smoothstep(1.1, 0.8, length(hd / vec2(0.0042, 0.0038)))); if (abs(abs(s.x) - 0.005) < 0.0010 && s.y < -0.005 && s.y > -0.0125) c = vec3(0.13, 0.11, 0.11); } } }
+	if (p.y < -0.30) for (int i = 0; i < 60; i++) { float f = float(i); vec2 b = vec2(h1(f) * 2.0 - 1.0, -0.50 + 0.17 * h1(f + 3.0)); float s = 0.010 + 0.012 * (1.0 - (b.y + 0.5) / 0.17), sw = 0.004 * sin(t * 1.2 + f + b.x * 4.0); vec2 q2 = p - b - vec2(sw, 0.0); if (abs(q2.x + sw * 0.5) < 0.0011 && q2.y < 0.0 && q2.y > -0.07) c = vec3(0.13, 0.34, 0.08); float an = atan(q2.y, q2.x), d = length(q2 * vec2(1.0, 1.25)) / s; vec3 k = i % 3 == 0 ? vec3(1.0, 0.98, 0.95) : i % 3 == 1 ? vec3(0.96, 0.32, 0.34) : vec3(0.72, 0.52, 0.96); if (d < 0.62 + 0.38 * abs(cos(an * 3.0 + f))) c = k * (0.75 + 0.25 * d); if (d < 0.27) c = vec3(1.0, 0.80, 0.20); }
+	return clamp(c, 0.0, 1.0);
+}
+#endif
+
 /** Info = Zeit in Sekunden, Breite, Hoehe. Zeile 0 ist oben. */
 void main() {
 	vec2 u = gl_FragCoord.xy / Info.yz, q = u - 0.5;

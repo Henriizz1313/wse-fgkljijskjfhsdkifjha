@@ -121,6 +121,13 @@ public class Config {
 	public int lootName = 1;
 	public boolean lootPop = true;
 	public float lootSpeed = 1f;
+	/** Formen von Boden-Licht, Strahl und Teilchen (siehe LootRender.RINGS, BEAMS, PARTS). */
+	public int lootRing = 0, lootBeamShape = 0, lootPartShape = 0;
+	/** Teilchen: 0 = aus, 1 = besondere Items, 2 = alle. */
+	public int lootParts = 0;
+	/** Farbe: 0 = nach Seltenheit, 1 = wie das Mod-Design, 2 = Regenbogen, 3 = eigene. */
+	public int lootColorMode = 0, lootColor = 0xFF4FE3FF;
+	public float lootBeamHeight = 1f, lootLight = 1f;
 	public float lootScaleAll = 1.0f;
 	public Map<String, Float> lootScale = new HashMap<>();
 

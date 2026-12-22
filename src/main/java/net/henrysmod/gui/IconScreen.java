@@ -10,7 +10,7 @@ import net.minecraft.util.Util;
 
 /** Das Mod-Icon neben deinem Namen: an/aus, Leuchten und Farbe. */
 public class IconScreen extends BaseScreen {
-	private static final Identifier ICON = Identifier.of("henrysmod", "textures/font/mod_icon.png");
+	private static final Identifier ICON = Identifier.of("henrysmod", "textures/gui/icon_big.png");
 
 	public IconScreen(Screen parent) {
 		super("Icon", parent);

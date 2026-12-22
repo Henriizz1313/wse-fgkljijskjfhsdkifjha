@@ -35,9 +35,11 @@ public final class Backgrounds {
 		"Grünes Tal", "Quallen in der Tiefe", "Koi-Teich", "Glühwürmchen-Wiese", "Lavalampe", "Flüssiges Chrom", "Marmor-Tinte", "Feuerwerk",
 		"Digitaler Regen", "Kristallhöhle", "Vulkanausbruch", "Herbstwald", "Himmelslaternen", "Wasserfall", "Heißluftballons", "Weltraumnebel",
 		"Neon-Tunnel", "Seifenblasen", "Goldene Lichter", "Plasmakugel", "Leuchtturm im Sturm", "DNA", "Sechseck-Wellen", "Goldenes Uhrwerk",
-		"Tropenstrand", "Nachtfahrt", "Riesenrad", "Milchstraße", "Weizenfeld"};
+		"Tropenstrand", "Nachtfahrt", "Riesenrad", "Milchstraße", "Weizenfeld",
+		"Blockwelt am Tag", "Blockwelt bei Nacht", "Kometenregen", "Auf dem Mond", "Bambuswald", "Feuerwand", "Kaleidoskop", "Regen am Seerosenteich",
+		"Sternspuren", "Papierberge", "Leuchtpilz-Wald", "Regenbogen-Wiese"};
 	/** Aufwendige Szenen laufen mit etwas weniger Auflösung. */
-	private static final java.util.Set<Integer> HEAVY = java.util.Set.of(3, 15, 16, 31);
+	private static final java.util.Set<Integer> HEAVY = java.util.Set.of(3, 15, 16, 31, 45, 46);
 	public static final String DEFAULT = SCENES[0];
 
 	private record Tex(Identifier id, int w, int h) {}

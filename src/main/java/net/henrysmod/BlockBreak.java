@@ -17,7 +17,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Block Break Animation: tauscht die Abbau-Bilder von Minecraft gegen die gewählte Bruchart.
- * Beim eigenen Abbauen wird das Bild laufend nach dem genauen Fortschritt erneuert, dadurch wächst es flüssig statt in 10 Stufen.
+ * Beim eigenen Abbauen wird das Bild laufend nach dem genauen Fortschritt erneuert, dadurch wächst es Pixel für Pixel statt in 10 Stufen.
  */
 public final class BlockBreak {
 	private BlockBreak() {
@@ -135,7 +135,7 @@ public final class BlockBreak {
 		return Math.min(255, 2 * (a & 255) * (b & 255) / 255);
 	}
 
-	/** Die echten Minecraft-Risse, vergrößert. */
+	/** Die echten Minecraft-Risse. */
 	private static int[] vanilla(int stage) {
 		int[] out = new int[S * S];
 		try (InputStream in = MinecraftClient.getInstance().getResourceManager().open(Identifier.ofVanilla("textures/block/destroy_stage_" + stage + ".png")); NativeImage ni = NativeImage.read(in)) {

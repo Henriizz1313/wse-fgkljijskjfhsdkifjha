@@ -654,7 +654,7 @@ final class SkyMore {
 				.sun(0.3, 0.6, -0.7, 0xFFF8E0, 0.035, 0.6).clouds(1.2, 0.58, 1.1, 0xFFFFFF, 0xB8C8D8, 0.95).birds(1).seed(139),
 			new S("Meeresbrise").grad(-1, 0x2A5A7A, 0, 0xD8EEF8, 0.25, 0x8AC8F0, 1, 0x3A8AD0)
 				.sun(-0.5, 0.35, -0.8, 0xFFF4D8, 0.04, 0.5).clouds(1.5, 0.62, 2.2, 0xFFFFFF, 0xC0D0E0, 0.85).birds(3).seed(141),
-			new S("Goldene Stunde").grad(-1, 0x3A2A1A, 0, 0xFFC07A, 0.15, 0xF0A0A0, 0.5, 0x8A9AD8, 1, 0x4A6AC0)
+			new S("Goldener Abend").grad(-1, 0x3A2A1A, 0, 0xFFC07A, 0.15, 0xF0A0A0, 0.5, 0x8A9AD8, 1, 0x4A6AC0)
 				.sun(0.6, 0.06, -0.8, 0xFFD890, 0.05, 0.9).clouds(1.1, 0.55, 1.6, 0xFFE0B8, 0xA06A7A, 0.9).birds(1).seed(143),
 			new S("Mondnebel").grad(-1, 0x0A0C14, 0, 0x2A3448, 0.3, 0x141C2C, 1, 0x06080E)
 				.moon(0.2, 0.4, -0.85, 0xF0F0E8, 0.07).stars(0.6).fog(0x3A4458, 0.45).night().birds(2).seed(145),
@@ -664,7 +664,25 @@ final class SkyMore {
 				.sun(-0.6, 0.15, -0.75, 0xFFD8A0, 0.05, 0.4).fog(0xC8B498, 0.5).ground(0x6A5A48).birds(2).seed(149),
 			new S("Zwei Sonnen").grad(-1, 0x3A2A1A, 0, 0xFFD8A0, 0.3, 0xE8A060, 1, 0x8A5A3A)
 				.sun(0.4, 0.1, -0.9, 0xFFE0A0, 0.05, 0.6).moon2(0.15, 0.16, -0.95, 0xFFA060, 0.07).seed(127),
-		};
+				new S("Karibik-Mittag").grad(-1, 0x2E8FA8, -0.02, 0x9EE4EC, 0.12, 0x6CCBEF, 0.45, 0x2A9BE6, 1, 0x0F62C4).clouds(2.6, 0.60, 2.2, 0xFFFFFF, 0xC4DCEC, 0.95).sun(0.5, 0.75, -0.45, 0xFFF6D8, 0.035, 0.45).seed(150).ground(0x1B6E86).birds(1),
+			new S("Regenbogenhimmel").grad(-1, 0x4A5A5A, 0, 0xDDE8EA, 0.2, 0xA9C6DA, 0.6, 0x5F93C2, 1, 0x35689E).clouds(2.2, 0.52, 1.8, 0xFFFFFF, 0x8E9CAE, 0.9).sun(0.35, 0.28, 0.9, 0xFFEFC4, 0.03, 0.4).rainbow().seed(151).birds(1),
+			new S("Wolken im Sonnenuntergang").grad(-1, 0x3A2030, -0.02, 0xFFC27A, 0.08, 0xFF8E5A, 0.22, 0xD8587A, 0.5, 0x6A3F92, 1, 0x241C52).clouds(1.9, 0.50, 2.6, 0xFFB98A, 0x7A3A6C, 0.95).sun(0.2, 0.05, -1, 0xFFD08A, 0.045, 0.75).seed(152).birds(1),
+			new S("Violette Galaxie").grad(-1, 0x05030E, 0, 0x1A0D38, 0.4, 0x100726, 1, 0x070314).stars(1.6).nebula(0x8A2CFF, 0xFF4FC4, 0x3C6CFF, 0.75).milky(0xC49CFF).night().seed(153),
+			new S("Türkise Galaxie").grad(-1, 0x02080C, 0, 0x06283A, 0.4, 0x04162A, 1, 0x020A18).stars(1.6).nebula(0x12C8C0, 0x2A7CFF, 0x9CFFE0, 0.65).milky(0x8CE8FF).night().seed(154),
+			new S("Goldene Galaxie").grad(-1, 0x080402, 0, 0x2C1808, 0.4, 0x170C0A, 1, 0x080512).stars(1.5).nebula(0xFFA63A, 0xFF5A2E, 0xFFE09A, 0.6).milky(0xFFD9A0).night().seed(155),
+			new S("Polarlicht Türkis-Lila").grad(-1, 0x04070C, 0, 0x0E2436, 0.3, 0x081528, 1, 0x040814).stars(1.1).aurora(0x2CFFD0, 0xA04CFF).night().seed(156).birds(2),
+			new S("Polarlicht Feuerrot").grad(-1, 0x0A0406, 0, 0x2A1020, 0.3, 0x140A1C, 1, 0x07060F).stars(1.1).aurora(0xFF5A3C, 0xD41C7C).night().seed(157),
+			new S("Ringplanet").grad(-1, 0x07070E, 0, 0x2A2348, 0.35, 0x151430, 1, 0x080818).stars(1.4).planet(-0.45, 0.45, -0.8, 0xF0CFA0, 0xA8744C, 0.24, true).moon(0.6, 0.55, -0.5, 0xC8D0E4, 0.045).nebula(0x3C3CA0, 0x7A3C8C, -1, 0.3).night().seed(158),
+			new S("Neon-Metropole").grad(-1, 0x04040C, 0, 0x5A1E78, 0.12, 0x2E1458, 0.4, 0x120C34, 1, 0x070618).stars(0.5).skyline(0x0A0A1C, 0x4CF0FF, 0.20, 0.55).beams(0xFF4CD0, 4).night().seed(159),
+			new S("Skyline am Abend").grad(-1, 0x241820, 0, 0xFFB070, 0.12, 0xF07A6A, 0.32, 0x9A4C86, 0.65, 0x3C2C6A, 1, 0x1A1840).clouds(2.4, 0.58, 3.2, 0xFFC09A, 0x74406E, 0.8).sun(-0.3, 0.06, -1, 0xFFD49A, 0.05, 0.6).skyline(0x2A1C36, 0xFFD890, 0.15, 0.4).seed(160).birds(1),
+			new S("Minz-Morgen").grad(-1, 0x4C7A70, 0, 0xEAFFF0, 0.15, 0xB6F2DC, 0.45, 0x72D4C6, 1, 0x3A9CAE).clouds(2.5, 0.56, 2.4, 0xFFFFFF, 0xA8DCD0, 0.85).sun(0.6, 0.2, -0.75, 0xFFFBE0, 0.035, 0.4).seed(161).birds(1),
+			new S("Schneegestöber").grad(-1, 0x9AA6B4, 0, 0xD8E0EA, 0.3, 0xB4C2D2, 1, 0x8496AC).clouds(3.2, 0.36, 1.6, 0xF2F6FC, 0x98A6B8, 0.85).fog(0xE6ECF4, 0.7).seed(162),
+			new S("Vulkan-Himmel").grad(-1, 0x120404, 0, 0xFF5A1C, 0.08, 0xA82810, 0.28, 0x4A1210, 0.6, 0x1E0A0C, 1, 0x0C0608).clouds(2.8, 0.44, 1.6, 0x8C3420, 0x1C0E10, 0.92).horizon(0xFF7A2A, 0.6).night().seed(163),
+			new S("Sandsturm").grad(-1, 0x7A5A34, 0, 0xE2B878, 0.2, 0xCC9A5C, 0.6, 0xA87844, 1, 0x7E5832).clouds(2.4, 0.40, 3.4, 0xE8C48C, 0xA47848, 0.7).sun(0.4, 0.35, -0.85, 0xFFE8B4, 0.045, 0.35).fog(0xDDB478, 0.6).seed(164),
+			new S("Tiefsee").grad(-1, 0x010810, 0, 0x04304C, 0.35, 0x0A5A7C, 0.7, 0x1C94AC, 1, 0x7CE4E0).caustics().fog(0x063A58, 0.45).seed(165),
+			new S("Drei Monde").grad(-1, 0x05070E, 0, 0x24305C, 0.3, 0x141C40, 1, 0x080B20).stars(1.3).moon(-0.5, 0.5, -0.75, 0xDCE4FF, 0.10).moon2(0.35, 0.62, -0.7, 0xFFB48C, 0.05).planet(0.75, 0.3, -0.55, 0x8CE0D0, 0x3C8C98, 0.075, false).clouds(2.4, 0.66, 3, 0x5C6CA0, 0x1C2444, 0.6).night().seed(166).birds(2),
+			new S("Lagunen-Nacht").grad(-1, 0x02100F, 0, 0x1C7C80, 0.12, 0x0F4A60, 0.4, 0x0A2444, 1, 0x050E24).stars(1.4).moon(0.2, 0.3, -0.9, 0xF4F0D8, 0.075).clouds(2.2, 0.62, 3.2, 0x4CA0A8, 0x0E3044, 0.6).night().seed(167).birds(2),
+	};
 		Preset[] out = new Preset[l.length];
 		for (int i = 0; i < l.length; i++) out[i] = l[i].preset();
 		return out;

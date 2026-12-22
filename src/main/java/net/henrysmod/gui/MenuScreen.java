@@ -12,7 +12,7 @@ import net.minecraft.util.Util;
 import java.util.List;
 import java.util.function.Supplier;
 
-/** Hauptmenü: vier große Karten auf einmal, der Rest kommt beim Scrollen. */
+/** Hauptmenü: drei Module nebeneinander, zwei Reihen auf einmal, der Rest kommt beim Scrollen. */
 public class MenuScreen extends BaseScreen {
 	private record Mod(String id, String name, String info, Item icon, int kind, Supplier<Screen> open) {}
 
@@ -38,7 +38,7 @@ public class MenuScreen extends BaseScreen {
 		new Mod("rounded", "Rounded UI", "Runde Knöpfe und Slots in ganz Minecraft", Items.PAINTING, 0, () -> new RoundedScreen(null)),
 		new Mod("font", "Schriftart", "Eigene Schrift im ganzen Spiel", Items.WRITABLE_BOOK, 0, () -> new GameFontScreen(null))
 	);
-	private static final int COLS = 2, VIS = 2, CW = 222, CH = 106, GAP = 12;
+	private static final int COLS = 3, VIS = 2, CW = 176, CH = 108, GAP = 10;
 	/** Bleibt gemerkt, damit du nach „Zurück“ an derselben Stelle bist. */
 	private static int row;
 	private float anim = row;
@@ -47,8 +47,8 @@ public class MenuScreen extends BaseScreen {
 
 	public MenuScreen() {
 		super("Henriizz Mod", null);
-		pw = 502;
-		ph = 338;
+		pw = 590;
+		ph = 340;
 		headH = 56;
 		for (int i = 0; i < on.length; i++) on[i] = Config.on(mods.get(i).id()) ? 1 : 0;
 	}
@@ -107,7 +107,7 @@ public class MenuScreen extends BaseScreen {
 		btn(c, px + pw - 32, py + 12, 20, 20, "×", () -> client.setScreen(null));
 		settingsButton(c, px + 11, py + 9, th, now);
 
-		int x0 = px + (pw - (COLS * CW + GAP)) / 2 - 4, y0 = py + 68, gh = VIS * CH + (VIS - 1) * GAP;
+		int x0 = px + (pw - (COLS * CW + (COLS - 1) * GAP)) / 2 - 4, y0 = py + 68, gh = VIS * CH + (VIS - 1) * GAP;
 		anim = glide(anim, row);
 		// Karten dürfen beim Scrollen nicht über Kopf und Fuß ragen
 		c.enableScissor(px + 2, y0 - 8, px + pw - 2, y0 + gh + 8);
@@ -115,9 +115,9 @@ public class MenuScreen extends BaseScreen {
 			float r = i / COLS - anim;
 			if (r < -1.05f || r > VIS + 0.05f) continue;
 			int x = x0 + i % COLS * (CW + GAP), y = y0 + Math.round(r * (CH + GAP));
-			// beim Öffnen ploppen die vier Karten nacheinander auf
+			// beim Öffnen ploppen die Karten nacheinander auf
 			int slot = i - row * COLS;
-			float p = Math.max(0f, Math.min(1f, (now - born - 60 - Math.max(0, slot) * 55) / 260f));
+			float p = Math.max(0f, Math.min(1f, (now - born - 60 - Math.max(0, slot) * 45) / 260f));
 			if (p <= 0) continue;
 			float q = p - 1, back = 1 + 2.4f * q * q * q + 1.4f * q * q;
 			// Reihen am Rand werden beim Wegscrollen etwas kleiner
@@ -139,7 +139,7 @@ public class MenuScreen extends BaseScreen {
 		addSelf(bx - 5, y0, 15, gh, () -> dragId = "menuscroll");
 
 		// Punkte: auf welcher Seite bist du
-		int pages = total / VIS, cur = Math.round(anim / VIS);
+		int pages = (total + VIS - 1) / VIS, cur = row >= total - VIS ? pages - 1 : Math.round(anim / VIS);
 		for (int i = 0; i < pages; i++) {
 			final int f = i;
 			int dx = px + pw / 2 + Math.round((i - (pages - 1) / 2f) * 14), dy = y0 + gh + 14;
@@ -213,7 +213,7 @@ public class MenuScreen extends BaseScreen {
 		Ui.card(c, x, y, CW, CH, 13, hv);
 		if (on[i] > 0.02f) Ui.rgrad(c, x + 1, y + 1, CW - 2, CH / 2, 12, Ui.alpha(acc, Math.round(0x26 * on[i])), Ui.alpha(acc, 0));
 		// Icon-Feld
-		int ix = x + 12, iy = y + 13, is = 50;
+		int ix = x + 11, iy = y + 11, is = 38;
 		int col = Ui.lerp(0xFF3A3A48, acc, on[i]);
 		Ui.shadow(c, ix + 2, iy + 3, is - 4, is - 4, 9, Ui.alpha(col, Math.round(0x40 + 0x60 * on[i])));
 		Ui.rgrad(c, ix - 1, iy - 1, is + 2, is + 2, 13, Ui.lerp(col, 0xFFFFFFFF, 0.4f), Ui.lerp(col, 0xFF000000, 0.2f));
@@ -224,41 +224,41 @@ public class MenuScreen extends BaseScreen {
 		c.getMatrices().translate(ix + is / 2f, iy + is / 2f + bob);
 		c.getMatrices().rotate(hv * 0.10f);
 		if (m.icon() != null) {
-			c.getMatrices().scale(2.3f, 2.3f);
+			c.getMatrices().scale(1.75f, 1.75f);
 			c.drawItem(new ItemStack(m.icon()), -8, -8);
 		} else {
-			float s = m.kind() == 1 ? 2.2f : 2.6f;
+			float s = m.kind() == 1 ? 1.7f : 2f;
 			c.getMatrices().scale(s, s);
 			if (m.kind() == 1) Ui.gift(c, -8, -8);
 			else Ui.lock(c, -4, -6);
 		}
 		c.getMatrices().popMatrix();
 		// Name und kurze Erklärung
-		int tx = x + 74, tw = CW - 84;
+		int tx = x + 58, tw = CW - 68;
 		float ns = Math.min(1.3f, tw / (float) textRenderer.getWidth(tx(m.name())));
 		c.getMatrices().pushMatrix();
-		c.getMatrices().translate(tx, y + 16);
+		c.getMatrices().translate(tx, y + 15);
 		c.getMatrices().scale(ns, ns);
 		c.drawTextWithShadow(textRenderer, tx(m.name()), 0, 0, Ui.lerp(0xFFA0A0B0, 0xFFFFFFFF, on[i]));
 		c.getMatrices().popMatrix();
+		text(c, en ? "AN" : "AUS", tx, y + 31, Ui.lerp(0xFF7C7C8E, Ui.lerp(acc, 0xFFFFFFFF, 0.45f), on[i]));
 		float is2 = 0.85f;
-		int ly = y + 32;
-		for (net.minecraft.text.OrderedText line : textRenderer.wrapLines(tx(m.info()), Math.round(tw / is2))) {
+		int ly = y + 56;
+		for (net.minecraft.text.OrderedText line : textRenderer.wrapLines(tx(m.info()), Math.round((CW - 22) / is2))) {
 			c.getMatrices().pushMatrix();
-			c.getMatrices().translate(tx, ly);
+			c.getMatrices().translate(x + 11, ly);
 			c.getMatrices().scale(is2, is2);
 			c.drawTextWithShadow(textRenderer, line, 0, 0, 0xFFA6A6B8);
 			c.getMatrices().popMatrix();
 			ly += 9;
 		}
 		// unten: Schalter links, Einstellungen rechts
-		Ui.sw(c, x + 13, y + CH - 27, 30, 15, on[i]);
-		text(c, en ? "AN" : "AUS", x + 49, y + CH - 23, Ui.lerp(0xFF8A8A9C, 0xFFFFFFFF, on[i]));
+		Ui.sw(c, x + 12, y + CH - 26, 30, 15, on[i]);
 		if (active) {
 			addSelf(x, y, CW, CH, () -> toggleMod(m));
-			cardButton(c, x + CW - 114, y + CH - 31, 103, 22, on[i], () -> client.setScreen(withParent(m.open().get())));
+			cardButton(c, x + CW - 119, y + CH - 30, 109, 22, on[i], () -> client.setScreen(withParent(m.open().get())));
 			addR(x, y, CW, CH, () -> client.setScreen(withParent(m.open().get())));
-		} else cardButton(c, x + CW - 114, y + CH - 31, 103, 22, on[i], () -> {
+		} else cardButton(c, x + CW - 119, y + CH - 30, 109, 22, on[i], () -> {
 		});
 		c.getMatrices().popMatrix();
 	}
