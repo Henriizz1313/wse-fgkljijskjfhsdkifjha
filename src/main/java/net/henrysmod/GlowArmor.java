@@ -1,11 +1,19 @@
 package net.henrysmod;
 
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -61,21 +69,103 @@ public final class GlowArmor {
 		return 0xFF000000 | Math.round((c >> 16 & 255) * k) << 16 | Math.round((c >> 8 & 255) * k) << 8 | Math.round((c & 255) * k);
 	}
 
-	/** Lichtschein: etwas größere, durchsichtige Hülle. */
-	public static int shell(int style) {
-		int a = Math.round(120 * Math.max(0, Math.min(1, Config.get().arGlow)));
+	/** Lichtschein: durchsichtige Hüllen, von innen (0) nach außen (2) größer und schwächer. */
+	public static int shell(int style, int layer) {
+		int a = Math.round(255 * new float[]{0.30f, 0.26f, 0.22f}[layer] * glow());
 		return a << 24 | tint(style) & 0xFFFFFF;
 	}
 
+	/** Stärke des Lichtscheins mit Pulsieren. */
+	private static float glow() {
+		Config c = Config.get();
+		float k = c.arPulse ? 0.82f + 0.18f * (float) Math.sin(Util.getMeasuringTimeMs() / 1000.0 * 2.4) : 1f;
+		return Math.max(0, Math.min(1, c.arGlow)) * k;
+	}
+
+	/** Kräftige Farbe des Looks für Aura, Boden und Funken. */
+	public static int color(int style) {
+		return 0xFF000000 | (style == RAINBOW || style == OWN ? tint(style) : style == 9 ? 0x6A3CD8 : STYLES[style].mid);
+	}
+
+	/** Aura hinter dem Spieler, Licht auf dem Boden und aufsteigende Funken; in der Ich-Ansicht nur das Bodenlicht. */
+	public static void render(WorldRenderContext ctx) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		Config cfg = Config.get();
+		int style = cfg.arStyle;
+		float g = glow();
+		if (!Config.on("glowarmor") || mc.world == null || mc.player == null || style <= 0 || style >= STYLES.length || g < 0.02f) return;
+		float td = mc.getRenderTickCounter().getTickProgress(false);
+		Vec3d cp = mc.gameRenderer.getCamera().getCameraPos();
+		float[] cam = HitFx.camAxes();
+		int col = color(style), hot = HitFx.mix(col, 0xFFFFFFFF, 0.55f);
+		double t = Util.getMeasuringTimeMs() / 1000.0;
+		for (AbstractClientPlayerEntity p : mc.world.getPlayers()) {
+			boolean own = p == mc.player;
+			if (!own && (!cfg.arOthers || p.squaredDistanceTo(mc.player) > 64 * 64) || p.isInvisible() || p.isSpectator()) continue;
+			float worn = worn(p);
+			if (worn == 0) continue;
+			Vec3d pos = p.getLerpedPos(td);
+			float x = (float) (pos.x - cp.x), y = (float) (pos.y - cp.y), z = (float) (pos.z - cp.z), h = p.getHeight(), k = g * worn;
+			HitFx.Draw d = new HitFx.Draw(cam, h, col, hot, 1, 1, p.getId() * 31);
+			double floor = floor(p, pos);
+			if (floor >= 0) {
+				float a = (float) (1 - floor / 3) * k;
+				d.flat(HitFx.GLOW, x, y - (float) floor + 0.03f, z, 2.1f, 0, col, Math.min(1, a * 1.1f));
+				d.flat(HitFx.GLOW, x, y - (float) floor + 0.04f, z, 1.1f, 0, hot, a * 0.7f);
+			}
+			if (!own || !mc.options.getPerspective().isFirstPerson()) {
+				// ein Stück hinter dem Körper, von der Kamera weg
+				float b = 0.55f, cx = x + cam[6] * b, cy = y + h * 0.52f + cam[7] * b, cz = z + cam[8] * b;
+				d.sprite(HitFx.GLOW, cx, cy, cz, 1.75f, h * 1.05f, 0, col, Math.min(1, k * 1.25f));
+				d.sprite(HitFx.GLOW, cx, cy, cz, 1.10f, h * 0.78f, 0, hot, k * 0.6f);
+				for (int i = 0; i < 14; i++) {
+					double ph = t * (0.32 + 0.25 * d.r(i, 1)) + d.r(i, 2);
+					int run = (int) Math.floor(ph) % 1000;
+					float f = (float) (ph - Math.floor(ph)), ang = d.r(i + run * 17, 3) * 6.2832f + f * 1.2f, r = 0.45f + 0.35f * d.r(i, 4);
+					d.light(x + (float) Math.cos(ang) * r, y + f * h * 1.15f, z + (float) Math.sin(ang) * r, 0.022f + 0.02f * d.r(i, 5), col, (float) Math.sin(Math.PI * f) * Math.min(1, k * 1.5f));
+				}
+			}
+			d.world(ctx, ctx.matrices(), 0, 0, 0, 1, 0, 1);
+		}
+	}
+
+	/** Anteil getragener Rüstung (0 = keine, 1 = volles Set). Elytra und Köpfe zählen nicht. */
+	private static float worn(AbstractClientPlayerEntity p) {
+		int n = 0;
+		for (EquipmentSlot s : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+			ItemStack st = p.getEquippedStack(s);
+			var eq = st.get(DataComponentTypes.EQUIPPABLE);
+			if (eq != null && eq.assetId().isPresent() && !st.isOf(Items.ELYTRA)) n++;
+		}
+		return n == 0 ? 0 : 0.55f + 0.45f * n / 4f;
+	}
+
+	/** Abstand zum Boden unter dem Spieler, -1 = mehr als 3 Blöcke. */
+	private static double floor(AbstractClientPlayerEntity p, Vec3d pos) {
+		var w = p.getEntityWorld();
+		for (int i = 0; i <= 3; i++) {
+			BlockPos b = BlockPos.ofFloored(pos.x, pos.y - 0.01 - i, pos.z);
+			var shape = w.getBlockState(b).getCollisionShape(w, b);
+			if (shape.isEmpty()) continue;
+			double d = pos.y - b.getY() - shape.getMax(net.minecraft.util.math.Direction.Axis.Y);
+			if (d > -0.6) return d >= 3 ? -1 : Math.max(0, d);
+		}
+		return -1;
+	}
+
 	/** Eingefärbtes Bild der Rüstung; null, wenn es sich nicht lesen lässt. */
-	public static Identifier texture(Identifier tex, int style) {
-		String key = (style == OWN ? RAINBOW : style) + "|" + tex;
+	public static Identifier texture(Identifier tex, int style, boolean solid) {
+		String key = (style == OWN ? RAINBOW : style) + (solid ? "s|" : "|") + tex;
 		if (BAKED.containsKey(key)) return BAKED.get(key);
 		Identifier id = null;
 		MinecraftClient mc = MinecraftClient.getInstance();
 		try (var in = mc.getResourceManager().getResourceOrThrow(tex).getInputStream()) {
 			NativeImage img = NativeImage.read(in);
-			bake(img, STYLES[style]);
+			if (solid) {
+				int col = style == RAINBOW || style == OWN ? 0xFFFFFF : color(style) & 0xFFFFFF;
+				for (int y = 0; y < img.getHeight(); y++) for (int x = 0; x < img.getWidth(); x++)
+					if (img.getColorArgb(x, y) >>> 24 >= 20) img.setColorArgb(x, y, 0xFF000000 | col);
+			} else bake(img, STYLES[style]);
 			id = Identifier.of("henrysmod", "glow_armor/" + counter++);
 			mc.getTextureManager().registerTexture(id, new NativeImageBackedTexture(() -> "henrysmod glow armor", img));
 		} catch (Exception e) {

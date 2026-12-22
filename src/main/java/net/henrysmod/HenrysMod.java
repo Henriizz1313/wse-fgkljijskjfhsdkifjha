@@ -149,6 +149,7 @@ public class HenrysMod implements ClientModInitializer {
 			HitFx.render(ctx);
 			ElytraTrail.render(ctx);
 			ArenaWeather.render(ctx);
+			GlowArmor.render(ctx);
 		});
 		HudElementRegistry.addFirst(Identifier.of("henrysmod", "speedlines"), (ctx, tick) -> ElytraTrail.hud(ctx));
 

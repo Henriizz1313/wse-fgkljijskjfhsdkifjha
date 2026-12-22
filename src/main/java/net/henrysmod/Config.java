@@ -129,7 +129,7 @@ public class Config {
 	public float etLen = 1.4f, etWidth = 1f, etAlpha = 1f, etLineAmount = 0.7f;
 	public boolean etLines = true, etOthers = false;
 	/** Leuchtende Rüstung: 0 = aus (siehe GlowArmor.STYLES), eigene Farbe, Lichtschein, Pulsieren, auch bei anderen. */
-	public int arStyle = 0, arColor = 0xFF5CC0;
+	public int arStyle = 1, arColor = 0xFF5CC0;
 	public float arGlow = 0.6f;
 	public boolean arPulse = true, arOthers = false;
 	/** Hitbox-Farbe: Form (siehe Hitbox.FORMS), Farben, Linienbreite, Füllung. */
@@ -327,6 +327,11 @@ public class Config {
 			iconColor = 0xFF9B5CFF;
 			sounds.replaceAll((ev, k) -> SoundMixer.renamed(k));
 			version = 1;
+		}
+		if (version < 2) {
+			// Leuchtende Rüstung stand auf „Aus“, obwohl das Modul an war
+			if (arStyle == 0) arStyle = 1;
+			version = 2;
 		}
 	}
 

@@ -30,7 +30,7 @@ public class GlowArmorScreen extends StudioScreen {
 		}
 		int sx = x + COLS * (TW + GAP) + 9, sw = pw - 28 - COLS * (TW + GAP) - 9, sh = 150;
 		stage(c, sx, y, sw, sh, "Mondnacht am Meer", 0x60000008);
-		if (cfg.arStyle > 0) Ui.glowDot(c, sx + sw / 2, y + sh / 2, 190, Ui.alpha(cfg.arStyle < GlowArmor.RAINBOW ? GlowArmor.STYLES[cfg.arStyle].mid() : GlowArmor.tint(cfg.arStyle), Math.round(0x30 + 0x70 * cfg.arGlow)));
+		if (cfg.arStyle > 0) Ui.glowDot(c, sx + sw / 2, y + sh / 2, 250, Ui.alpha(GlowArmor.color(cfg.arStyle), Math.round(0x20 + 0xC0 * cfg.arGlow)));
 		c.disableScissor();
 		int y2 = y + sh + 10;
 		slider(c, "arg", sx, y2, sw, "Lichtschein", 0f, 1f, cfg.arGlow, v -> cfg.arGlow = v, BaseScreen::pct);
@@ -39,7 +39,7 @@ public class GlowArmorScreen extends StudioScreen {
 		if (cfg.arStyle == GlowArmor.OWN) colorPick(c, sx, y2 + 76, sw, cfg.arColor, v -> cfg.arColor = v & 0xFFFFFF);
 		else {
 			int ly = y2 + 78;
-			for (var line : textRenderer.wrapLines(tx(net.henrysmod.Lang.t("Leuchtet auch nachts. Nur du siehst das, andere sehen deine normale Rüstung.")), sw - 4)) {
+			for (var line : textRenderer.wrapLines(tx(net.henrysmod.Lang.t("Zieh eine Rüstung an und drücke F5. In der Ich-Ansicht leuchtet der Boden um dich. Nur du siehst das.")), sw - 4)) {
 				c.drawTextWithShadow(textRenderer, line, sx + 2, ly, 0xFF9C9CB0);
 				ly += 10;
 			}

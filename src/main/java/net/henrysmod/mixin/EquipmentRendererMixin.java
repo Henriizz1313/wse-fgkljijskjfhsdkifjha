@@ -39,19 +39,24 @@ public class EquipmentRendererMixin {
 		// nur getragene Rüstung, keine Elytra
 		boolean armor = henrys$tex != null && henrys$tex.getPath().contains("/humanoid");
 		int style = armor ? GlowArmor.styleOf(state) : 0;
-		Identifier tex = style == 0 ? null : GlowArmor.texture(henrys$tex, style);
+		Identifier tex = style == 0 ? null : GlowArmor.texture(henrys$tex, style, false);
 		if (tex == null) {
 			op.call(queue, model, state, m, layer, light, overlay, color, sprite, outline, crumbling);
 			return;
 		}
 		op.call(queue, model, state, m, RenderLayers.armorCutoutNoCull(tex), 0xF000F0, overlay, GlowArmor.tint(style), sprite, outline, crumbling);
-		int shell = GlowArmor.shell(style);
-		if (shell >>> 24 < 8) return;
-		m.push();
-		m.translate(0f, 0.65f, 0f);
-		m.scale(1.09f, 1.05f, 1.09f);
-		m.translate(0f, -0.65f, 0f);
-		op.call(queue, model, state, m, RenderLayers.eyes(tex), 0xF000F0, overlay, shell, null, 0, null);
-		m.pop();
+		Identifier solid = GlowArmor.texture(henrys$tex, style, true);
+		if (solid == null) return;
+		for (int i = 0; i < 3; i++) {
+			int shell = GlowArmor.shell(style, i);
+			if (shell >>> 24 < 6) return;
+			float w = 1.10f + 0.12f * i, h = 1.04f + 0.045f * i;
+			m.push();
+			m.translate(0f, 0.5f, 0f);
+			m.scale(w, h, w);
+			m.translate(0f, -0.5f, 0f);
+			op.call(queue, model, state, m, RenderLayers.eyes(solid), 0xF000F0, overlay, shell, null, 0, null);
+			m.pop();
+		}
 	}
 }
