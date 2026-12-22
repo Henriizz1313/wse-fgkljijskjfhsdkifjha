@@ -120,6 +120,30 @@ public class Config {
 	/** Mauszeiger in Menüs: 0 = normal (siehe Cursors), Größe in Bildpunkten, Farbe 0 = Original. */
 	public int curStyle = 0, curSize = 40, curColor = 0;
 
+	/** Waffen-Tricks: Trick (siehe WeaponTricks.ALL), jedes Mal ein anderer, Tempo. */
+	public int wtStyle = 0;
+	public boolean wtRandom = false;
+	public float wtSpeed = 1f;
+	/** Elytra-Spuren: Art (siehe ElytraTrail.NAMES), Farbe 0 = Original, Länge in Sekunden, Breite, Deckkraft, Tempo-Linien am Rand. */
+	public int etStyle = 0, etColor = 0;
+	public float etLen = 1.4f, etWidth = 1f, etAlpha = 1f, etLineAmount = 0.7f;
+	public boolean etLines = true, etOthers = false;
+	/** Leuchtende Rüstung: 0 = aus (siehe GlowArmor.STYLES), eigene Farbe, Lichtschein, Pulsieren, auch bei anderen. */
+	public int arStyle = 0, arColor = 0xFF5CC0;
+	public float arGlow = 0.6f;
+	public boolean arPulse = true, arOthers = false;
+	/** Hitbox-Farbe: Form (siehe Hitbox.FORMS), Farben, Linienbreite, Füllung. */
+	public int hbForm = 0, hbColor = 0x3DE0FF, hbTargetColor = 0xFF2B3A;
+	public float hbWidth = 3f, hbFill = 0.25f;
+	public boolean hbRainbow = false, hbTarget = true, hbEye = false, hbLook = false, hbPlayers = false, hbShow = false;
+	/** Farbfilter: 0 = aus (siehe ColorFilter.STYLES), Stärke und Feineinstellung. */
+	public int cfStyle = 0;
+	public float cfStrength = 1f, cfSat = 1f, cfCon = 1f, cfBri = 1f, cfWarm = 0f;
+	/** Arena-Wetter: 0 = aus (siehe ArenaWeather.NAMES), Menge, Größe, Tempo, Deckkraft, Farbe 0 = Original, nicht unter Dächern. */
+	public int awStyle = 0, awColor = 0;
+	public float awAmount = 1f, awSize = 1f, awSpeed = 1f, awAlpha = 1f;
+	public boolean awOutside = true;
+
 	/** Creamy Keys: Sound der Tastatur ("k:" = Tastatur aus KeySounds, "p:" = Sound Mixer, "f:" = eigene Datei). */
 	public String ckSound = "k:cream";
 	public float ckVol = 0.7f, ckPitch = 1f, ckVary = 0.5f;

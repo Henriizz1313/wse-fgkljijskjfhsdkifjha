@@ -33,7 +33,7 @@ async function verify(name, key) {
 function clean(cos) {
 	const out = {};
 	if (!cos || typeof cos !== "object") return out;
-	for (const f of COS_FIELDS) if (cos[f] != null) out[f] = String(cos[f]).slice(0, 40);
+	for (const f of COS_FIELDS) if (cos[f] != null) out[f] = String(cos[f]).slice(0, f === "cosAcc" ? 400 : 40);
 	for (const f of COS_FLAGS) if (cos[f] != null) out[f] = !!cos[f];
 	return out;
 }

@@ -573,6 +573,26 @@ public final class Cosmetics {
 		new Item("katana_ocean", "Meeres-Katana", "white", 0xFF4AD8F0),
 	};
 
+	/** Accessoires: mehrere gleichzeitig, mit Komma getrennt (ein einzelnes wie früher ist einfach eine Liste mit einem Eintrag). */
+	public static java.util.List<Item> accessories(String ids) {
+		java.util.List<Item> out = new java.util.ArrayList<>();
+		if (ids == null || ids.isEmpty()) return out;
+		for (String id : ids.split(",")) {
+			Item it = find(ACCESSORIES, id);
+			if (it != null && !out.contains(it)) out.add(it);
+		}
+		return out;
+	}
+
+	/** Accessoire an- oder ablegen; die Reihenfolge ist immer die der Liste. */
+	public static String toggleAccessory(String ids, String id) {
+		java.util.List<Item> on = accessories(ids);
+		StringBuilder s = new StringBuilder();
+		for (Item it : ACCESSORIES)
+			if (on.contains(it) != it.id().equals(id)) s.append(s.isEmpty() ? "" : ",").append(it.id());
+		return s.toString();
+	}
+
 	public static Item find(Item[] list, String id) {
 		for (Item i : list) if (i.id().equals(id)) return i;
 		return null;

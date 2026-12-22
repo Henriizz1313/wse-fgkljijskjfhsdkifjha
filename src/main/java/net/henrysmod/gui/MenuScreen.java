@@ -16,7 +16,7 @@ import java.util.function.Supplier;
 public class MenuScreen extends BaseScreen {
 	private record Mod(String id, String name, String info, Item icon, int kind, Supplier<Screen> open) {}
 
-	private final List<Mod> mods = List.of(
+	private final List<Mod> mods = List.of(new Mod[]{
 		new Mod("textures", "Styles", "Neue Texturen für Crystals, Schwerter, Totems und mehr", Items.AMETHYST_CLUSTER, 0, () -> new StylesScreen(null)),
 		new Mod("cosmetics", "Cosmetics", "Capes, Flügel, Hüte, Pets und Auren", Items.ELYTRA, 0, () -> new CosmeticsScreen(null)),
 		new Mod("auction", "Auktion", "Spieler bieten mit /pay, die höchste Summe gewinnt", Items.GOLD_INGOT, 0, () -> new AuctionScreen(null)),
@@ -35,11 +35,17 @@ public class MenuScreen extends BaseScreen {
 		new Mod("sound", "Sound Mixer", "Neue Sounds für Treffer, Kills und Klicks", Items.JUKEBOX, 0, () -> new SoundMixerScreen(null)),
 		new Mod("keys", "Creamy Keys", "Tastatur-Sounds, für jede Taste einzeln einstellbar", null, 2, () -> new CreamyKeysScreen(null)),
 		new Mod("crosshair", "Crosshair Studio", "Eigenes Crosshair und eigene Mauszeiger", null, 3, () -> new CrosshairScreen(null)),
+		new Mod("tricks", "Waffen-Tricks", "Auf Tastendruck wirbelt die Waffe in deiner Hand", Items.NETHERITE_SWORD, 0, () -> new TricksScreen(null)),
+		new Mod("elytra", "Elytra-Spuren", "Leuchtende Bänder an den Flügeln beim Gleiten", Items.PHANTOM_MEMBRANE, 0, () -> new ElytraScreen(null)),
+		new Mod("glowarmor", "Leuchtende Rüstung", "Deine Rüstung leuchtet in deiner Farbe", Items.DIAMOND_CHESTPLATE, 0, () -> new GlowArmorScreen(null)),
+		new Mod("hitbox", "Hitbox-Farbe", "Farbe und Form der Hitboxen von F3+B", Items.TARGET, 0, () -> new HitboxScreen(null)),
+		new Mod("filter", "Farbfilter", "Farbstimmung fürs ganze Spiel, Stärke einstellbar", Items.PRISMARINE_CRYSTALS, 0, () -> new FilterScreen(null)),
+		new Mod("weather", "Arena-Wetter", "Glut, Blüten oder Schnee schweben um dich herum", Items.CHERRY_LEAVES, 0, () -> new WeatherScreen(null)),
 		new Mod("menubg", "Backgrounds", "Bewegte Hintergründe für das Hauptmenü", Items.ITEM_FRAME, 0, () -> new MenuBgScreen(null)),
 		new Mod("sky", "Custom Skies", "Eigener Himmel im Spiel", Items.SUNFLOWER, 0, () -> new SkyScreen(null)),
 		new Mod("rounded", "Rounded UI", "Runde Knöpfe und Slots in ganz Minecraft", Items.PAINTING, 0, () -> new RoundedScreen(null)),
 		new Mod("font", "Schriftart", "Eigene Schrift im ganzen Spiel", Items.WRITABLE_BOOK, 0, () -> new GameFontScreen(null))
-	);
+	});
 	private static final int COLS = 3, VIS = 2, CW = 176, CH = 108, GAP = 10;
 	/** Bleibt gemerkt, damit du nach „Zurück“ an derselben Stelle bist. */
 	private static int row;

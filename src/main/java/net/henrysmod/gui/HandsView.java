@@ -42,7 +42,11 @@ public final class HandsView extends SpecialGuiElementRenderer<HandsView.State> 
 
 	/** swing = normaler Schwung 0..1, clean = Clean Hit 0..1 (unter 0 = aus), sink = Absinken 0..1. */
 	public record State(int x1, int y1, int x2, int y2, ItemStack main, ItemStack off, SkinTextures skin, boolean slim, boolean lefty,
-						float swing, float clean, float sink, float time, ScreenRect scissorArea) implements SpecialGuiElementRenderState {
+						float swing, float clean, float sink, float time, int trick, float trickP, ScreenRect scissorArea) implements SpecialGuiElementRenderState {
+		public State(int x1, int y1, int x2, int y2, ItemStack main, ItemStack off, SkinTextures skin, boolean slim, boolean lefty, float swing, float clean, float sink, float time, ScreenRect scissorArea) {
+			this(x1, y1, x2, y2, main, off, skin, slim, lefty, swing, clean, sink, time, -1, 0, scissorArea);
+		}
+
 		@Override
 		public float scale() {
 			return 1f;
@@ -120,11 +124,13 @@ public final class HandsView extends SpecialGuiElementRenderer<HandsView.State> 
 			m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(b * -80f));
 			m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * -45f));
 		}
+		if (main && s.trick >= 0) net.henrysmod.WeaponTricks.hand(m, s.trick, s.trickP, right);
 		if (arms) arm(mc, d, m, s, right, st.isEmpty() ? new Vector3f(side * -0.02f, 0.02f, -0.02f) : block ? new Vector3f(side * 0.02f, -0.24f, 0.05f) : new Vector3f(side * 0.07f, -0.05f, 0f));
 		if (arms != main && !st.isEmpty()) {
 			ItemRenderState item = main ? mainItem : offItem;
 			Config cfg = Config.get();
 			float k = Config.on("hand") ? main ? cfg.handMain : cfg.handOff : 1f;
+			if (main && s.trick >= 0) net.henrysmod.WeaponTricks.item(m, s.trick, s.trickP, right, k, 1f);
 			m.scale(k, k, k);
 			mc.getItemModelManager().clearAndUpdate(item, st, right ? ItemDisplayContext.FIRST_PERSON_RIGHT_HAND : ItemDisplayContext.FIRST_PERSON_LEFT_HAND, mc.world, mc.player, 0);
 			item.render(m, d.getQueue(), LIGHT, OverlayTexture.DEFAULT_UV, 0);

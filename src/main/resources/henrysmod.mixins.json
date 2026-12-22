@@ -32,6 +32,10 @@
 		"PickupInstanceMixin",
 		"KeyboardMixin",
 		"MouseMixin",
-		"CursorMixin"
+		"CursorMixin",
+		"EquipmentRendererMixin",
+		"EntityHitboxDebugRendererMixin",
+		"DebugRendererMixin",
+		"GameRendererFilterMixin"
 	]
 }

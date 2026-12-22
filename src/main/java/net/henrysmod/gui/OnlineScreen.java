@@ -46,7 +46,7 @@ public class OnlineScreen extends BaseScreen {
 		add(s, Cosmetics.AURA, p.cosAura);
 		add(s, Cosmetics.PETS, p.cosPet);
 		add(s, Cosmetics.OVERLAYS, p.cosOverlay);
-		add(s, Cosmetics.ACCESSORIES, p.cosAcc);
+		for (Cosmetics.Item it : Cosmetics.accessories(p.cosAcc)) s.add(it.name());
 		return s.isEmpty() ? "keine Cosmetics" : String.join(", ", s);
 	}
 

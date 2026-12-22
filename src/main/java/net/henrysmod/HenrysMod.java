@@ -38,7 +38,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class HenrysMod implements ClientModInitializer {
-	public static KeyBinding openKey;
+	public static KeyBinding openKey, trickKey, filterUp, filterDown;
 	public static String pendingInvSee;
 	public static String pendingKind = "invsee";
 	public static long pendingMs;
@@ -80,14 +80,29 @@ public class HenrysMod implements ClientModInitializer {
 			}
 		});
 
-		openKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-			"key.henrysmod.open", GLFW.GLFW_KEY_RIGHT_SHIFT,
-			KeyBinding.Category.create(Identifier.of("henrysmod", "main"))));
+		KeyBinding.Category cat = KeyBinding.Category.create(Identifier.of("henrysmod", "main"));
+		openKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.open", GLFW.GLFW_KEY_RIGHT_SHIFT, cat));
+		trickKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.trick", GLFW.GLFW_KEY_R, cat));
+		filterUp = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.filter_up", GLFW.GLFW_KEY_PAGE_UP, cat));
+		filterDown = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.filter_down", GLFW.GLFW_KEY_PAGE_DOWN, cat));
+		net.fabricmc.fabric.api.resource.ResourceManagerHelper.get(net.minecraft.resource.ResourceType.CLIENT_RESOURCES).registerReloadListener(new net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener() {
+			@Override
+			public Identifier getFabricId() {
+				return Identifier.of("henrysmod", "glow_armor");
+			}
+
+			@Override
+			public void reload(net.minecraft.resource.ResourceManager manager) {
+				GlowArmor.clear();
+			}
+		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			while (openKey.wasPressed()) {
 				if (mc.currentScreen == null) mc.setScreen(License.ok() ? new MenuScreen() : new net.henrysmod.gui.ActivationScreen(null));
 			}
+			WeaponTricks.tick(mc);
+			ColorFilter.tick(mc);
 			KillTracker.tick(mc);
 			Cursors.tick(mc);
 			Giveaway.tick();
@@ -130,7 +145,12 @@ public class HenrysMod implements ClientModInitializer {
 			return ActionResult.PASS;
 		});
 
-		net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.BEFORE_ENTITIES.register(HitFx::render);
+		net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.BEFORE_ENTITIES.register(ctx -> {
+			HitFx.render(ctx);
+			ElytraTrail.render(ctx);
+			ArenaWeather.render(ctx);
+		});
+		HudElementRegistry.addFirst(Identifier.of("henrysmod", "speedlines"), (ctx, tick) -> ElytraTrail.hud(ctx));
 
 		// HUD: Auren, Totem-Animation, Giveaway-Fenster, INVSEE+, runde Hotbar
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "fx"), (ctx, tick) -> Fx.render(ctx));

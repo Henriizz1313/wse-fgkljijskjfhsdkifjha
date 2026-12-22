@@ -62,21 +62,24 @@ public abstract class HeldItemRendererMixin {
 	public abstract void renderItem(LivingEntity entity, ItemStack stack, ItemDisplayContext ctx, MatrixStack matrices,
 									OrderedRenderCommandQueue queue, int light);
 
-	/** Handgröße: der Aufruf wird umschlossen, damit push/pop immer ausgeglichen sind. */
+	/** Handgröße und Waffen-Tricks: der Aufruf wird umschlossen, damit push/pop immer ausgeglichen sind. */
 	@Inject(method = HENRYS_RENDER_ITEM, at = @At("HEAD"), cancellable = true)
 	private void henrys$head(LivingEntity entity, ItemStack stack, ItemDisplayContext ctx, MatrixStack matrices,
 							 OrderedRenderCommandQueue queue, int light, CallbackInfo ci) {
 		if (henrys$itemReentry) return;
 		Config cfg = Config.get();
-		if (!Config.on("hand") || !ctx.isFirstPerson()) return;
+		if (!ctx.isFirstPerson()) return;
 		boolean left = ctx.isLeftHand();
 		MinecraftClient mc = MinecraftClient.getInstance();
 		boolean mainIsLeft = mc.player != null && mc.player.getMainArm() == Arm.LEFT;
-		float s = (left == mainIsLeft) ? cfg.handMain : cfg.handOff;
-		if (Math.abs(s - 1f) < 0.001f) return;
+		boolean main = left == mainIsLeft;
+		float s = !Config.on("hand") ? 1f : main ? cfg.handMain : cfg.handOff;
+		boolean trick = main && net.henrysmod.WeaponTricks.active(stack);
+		if (Math.abs(s - 1f) < 0.001f && !trick) return;
 		henrys$itemReentry = true;
 		matrices.push();
 		try {
+			if (trick) net.henrysmod.WeaponTricks.apply(matrices, !left, s);
 			matrices.scale(s, s, s);
 			renderItem(entity, stack, ctx, matrices, queue, light);
 		} finally {

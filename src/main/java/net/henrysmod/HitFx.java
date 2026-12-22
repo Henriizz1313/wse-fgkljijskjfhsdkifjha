@@ -42,7 +42,8 @@ public final class HitFx {
 
 	public static final Identifier GLOW = tex("glow"), ORB = tex("orb"), FLARE = tex("flare"), RING = tex("ring"), WAVE = tex("wave"), SLASH = tex("slash"),
 		CLAW = tex("claw"), SMOKE = tex("smoke"), FLAME = tex("flame"), BEAM = tex("beam"), PETAL = tex("petal"), FEATHER = tex("feather"),
-		FLAKE = tex("flake"), HEART = tex("heart"), STAR = tex("star"), BUBBLE = tex("bubble"), CRACK = tex("crack"), RUNE = tex("rune");
+		FLAKE = tex("flake"), HEART = tex("heart"), STAR = tex("star"), BUBBLE = tex("bubble"), CRACK = tex("crack"), RUNE = tex("rune"),
+		LEAF = tex("leaf"), BLOSSOM = tex("blossom");
 
 	public static final Def[] DEFS = {
 		new Def("Katana-Schnitt", "Drei blitzschnelle Klingenbögen", 0xFFFF4D6D, 0xFFFFE3EA, 0.75f, HitFx::katana),
@@ -165,6 +166,11 @@ public final class HitFx {
 			sprite(tex, x, y, z, s, s, rot, col, a);
 		}
 
+		/** Punkt, vom Bild aus gesehen um r nach rechts und u nach oben verschoben. */
+		float[] at(float x, float y, float z, float r, float u) {
+			return new float[]{x + rx * r + ux * u, y + ry * r + uy * u, z + rz * r + uz * u};
+		}
+
 		/** Lichtpunkt: farbiger Schein und heller Kern. */
 		void light(float x, float y, float z, float s, int col, float a) {
 			sprite(GLOW, x, y, z, s * 2.4f, 0, col, a * 0.7f);
@@ -205,6 +211,46 @@ public final class HitFx {
 		void ray(float x0, float y0, float z0, float x1, float y1, float z1, float w, int col, float a0, float a1) {
 			line(x0, y0, z0, x1, y1, z1, w * 2.6f, col, a0 * 0.55f, a1 * 0.55f);
 			line(x0, y0, z0, x1, y1, z1, w, mix(col, 0xFFFFFFFF, 0.7f), a0, a1);
+		}
+
+		/**
+		 * Durchgehendes Band entlang der Punkte (x, y, z, Alter 0..1). Im Spiel liegt die Kamera im Ursprung, im Menü zählt nur
+		 * die Blickrichtung (flat). Die Farbe läuft von c0 (vorn) nach c1 (hinten), das Ende wird schmal und durchsichtig.
+		 */
+		void ribbon(float[][] p, float w, int c0, int c1, float a, boolean flat) {
+			int n = p.length;
+			if (n < 2) return;
+			float[] lx = null, rx2 = null;
+			int lc = 0;
+			for (int i = 0; i < n; i++) {
+				float[] q = p[i], b = p[Math.max(0, i - 1)], e = p[Math.min(n - 1, i + 1)];
+				float dx = e[0] - b[0], dy = e[1] - b[1], dz = e[2] - b[2], vx = flat ? fx : q[0], vy = flat ? fy : q[1], vz = flat ? fz : q[2];
+				float sx = dy * vz - dz * vy, sy = dz * vx - dx * vz, sz = dx * vy - dy * vx, l = (float) Math.sqrt(sx * sx + sy * sy + sz * sz);
+				if (l < 1e-5f) continue;
+				float k = w * (1 - 0.75f * q[3]) / l, fade = (1 - q[3]) * Math.min(1, i / 1.5f + 0.25f);
+				sx *= k;
+				sy *= k;
+				sz *= k;
+				float[] le = {q[0] - sx, q[1] - sy, q[2] - sz}, ri = {q[0] + sx, q[1] + sy, q[2] + sz};
+				int c = al(mix(c0, c1, q[3]), a * fade);
+				if (lx != null) quad(BEAM, lx, le, ri, rx2, lc, c, c, lc, 0, 0.4f, 1, 0.6f);
+				lx = le;
+				rx2 = ri;
+				lc = c;
+			}
+		}
+
+		/** Vorhang: Fläche von den Punkten nach oben, unten kräftig, oben durchsichtig. */
+		void curtain(float[][] p, float h, int c0, int c1, float a) {
+			for (int i = 1; i < p.length; i++) {
+				float[] b = p[i - 1], q = p[i];
+				float h0 = h * (0.6f + 0.4f * sin(b[4] * 1.7f)), h1 = h * (0.6f + 0.4f * sin(q[4] * 1.7f));
+				int k0 = al(c0, a * (1 - b[3])), k1 = al(c0, a * (1 - q[3])), t0 = c1 & 0xFFFFFF | 0x01000000, t1 = t0;
+				int m0 = al(c1, a * 0.55f * (1 - b[3])), m1 = al(c1, a * 0.55f * (1 - q[3]));
+				float[] mb = {b[0], b[1] + h0 * 0.45f, b[2]}, mq = {q[0], q[1] + h1 * 0.45f, q[2]};
+				quad(BEAM, mb, b, q, mq, m0, k0, k1, m1, 0.5f, 0.5f, 0.5f, 0.5f);
+				quad(BEAM, new float[]{b[0], b[1] + h0, b[2]}, mb, mq, new float[]{q[0], q[1] + h1, q[2]}, t0, m0, m1, t1, 0.5f, 0.5f, 0.5f, 0.5f);
+			}
 		}
 
 		/** Senkrechte Wand rund um das Ziel, unten und oben eigene Deckkraft. */
@@ -280,7 +326,7 @@ public final class HitFx {
 		}
 
 		/** In der Welt zeichnen; ox/oy/oz = Ursprung relativ zur Kamera, turn = Drehung um die Hochachse, k = Größe. */
-		private void world(WorldRenderContext ctx, MatrixStack m, float ox, float oy, float oz, float co, float si, float k) {
+		void world(WorldRenderContext ctx, MatrixStack m, float ox, float oy, float oz, float co, float si, float k) {
 			for (var en : bufs.entrySet()) {
 				Buf b = en.getValue();
 				ctx.commandQueue().getBatchingQueue(1).submitCustom(m, RenderLayers.eyes(en.getKey()), (e, vc) -> {
@@ -307,7 +353,7 @@ public final class HitFx {
 		}
 
 		/** Im Menü zeichnen (Parallelprojektion): half 0 = alles, 1 = hinter der Figur, 2 = davor. */
-		private void menu(DrawContext c, float cx, float cy, float k, int half) {
+		public void menu(DrawContext c, float cx, float cy, float k, int half) {
 			for (var en : bufs.entrySet()) {
 				Buf b = en.getValue();
 				Quads out = new Quads(c, en.getKey());
@@ -875,6 +921,18 @@ public final class HitFx {
 			c2 = mix(c1, 0xFFFFFFFF, 0.65f);
 		}
 		return new Draw(cam, h, c1, c2, Math.max(0.05f, Math.min(1f, c.fxAlpha)), Math.max(0.2f, Math.min(1f, c.fxDensity)), seed);
+	}
+
+	/** Blickrichtungen der Kamera (rechts, oben, nach vorn) für Zeichnungen mit der Kamera im Ursprung. */
+	static float[] camAxes() {
+		var q = MinecraftClient.getInstance().gameRenderer.getCamera().getRotation();
+		org.joml.Vector3f r = new org.joml.Vector3f(1, 0, 0).rotate(q), u = new org.joml.Vector3f(0, 1, 0).rotate(q), f = new org.joml.Vector3f(0, 0, -1).rotate(q);
+		return new float[]{r.x, r.y, r.z, u.x, u.y, u.z, f.x, f.y, f.z};
+	}
+
+	/** Zeichenfläche fürs Menü: gerade von vorn. */
+	public static Draw flat(int c1, int c2, float alpha, float density, int seed) {
+		return new Draw(new float[]{1, 0, 0, 0, 1, 0, 0, 0, -1}, 1.8f, c1, c2, alpha, density, seed);
 	}
 
 	/** Jeden Frame aus dem Welt-Rendering aufgerufen. */

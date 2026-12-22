@@ -1,4 +1,7 @@
 {
 	"key.henrysmod.open": "Open Henriizz Mod menu",
+	"key.henrysmod.trick": "Weapon trick",
+	"key.henrysmod.filter_up": "Color filter stronger",
+	"key.henrysmod.filter_down": "Color filter weaker",
 	"key.category.henrysmod.main": "Henriizz Mod"
 }

@@ -123,6 +123,11 @@ public class CosmeticsScreen extends BaseScreen {
 		Config.save();
 	}
 
+	/** Liegt das Teil gerade an? Bei Accessoires können es mehrere sein. */
+	private boolean worn(int t, String id) {
+		return t == 6 ? Cosmetics.accessories(cfg.cosAcc).stream().anyMatch(i -> i.id().equals(id)) : id.equals(currentOf(t));
+	}
+
 	private void small(DrawContext c, String s, int cx, int y, int maxW, int color) {
 		net.minecraft.text.Text t = fit(s, maxW);
 		c.drawCenteredTextWithShadow(textRenderer, t, cx, y, color);
@@ -198,11 +203,10 @@ public class CosmeticsScreen extends BaseScreen {
 		int bdx = gx + (int) (textRenderer.getWidth(tx(TABS[tab])) * 1.3f) + 8;
 		Ui.rrad(c, bdx, py + 37, textRenderer.getWidth(badge) + 10, 13, 6, Ui.alpha(acc, 0x88));
 		c.drawTextWithShadow(textRenderer, badge, bdx + 5, py + 40, 0xFFFFFFFF);
-		String hint = tab == 7 ? "Klick = anlegen  ·  × = löschen" : "Klick = anlegen  ·  nochmal = ablegen";
+		String hint = tab == 7 ? "Klick = anlegen  ·  × = löschen" : tab == 6 ? "Du kannst mehrere gleichzeitig tragen" : "Klick = anlegen  ·  nochmal = ablegen";
 		if (bdx + textRenderer.getWidth(badge) + 20 + textRenderer.getWidth(tx(hint)) < gx + gw) c.drawTextWithShadow(textRenderer, tx(hint), gx + gw - textRenderer.getWidth(tx(hint)), py + 40, 0xFF9999AA);
 		if (tab == 7) avatars(c, gx, gy, gw, gh);
 		else {
-			String cur = currentOf(tab);
 			java.util.List<net.henrysmod.CosGroups.Section> secs = net.henrysmod.CosGroups.sections(tab, items);
 			int cols = cols(), cw = Math.min(CW + 34, (gw - (cols - 1) * GAP) / cols);
 			// jedes Thema: Überschrift, darunter seine Karten
@@ -223,7 +227,7 @@ public class CosmeticsScreen extends BaseScreen {
 				Cosmetics.Item it = secs.get(g).items().get(i);
 				int x = gx + (i % cols) * (cw + GAP), y = gy + top[g] + HEAD_H + (i / cols) * (CH + GAP) - off;
 				if (y + CH < gy || y > gy + gh) continue;
-				boolean sel = it.id().equals(cur);
+				boolean sel = worn(tab, it.id());
 				boolean hv = hit(x, y, cw, CH) && my >= gy && my < gy + gh;
 				int col = it.color() | 0xFF000000;
 				Ui.card(c, x, y, cw, CH, 9, sel ? 0f : hover(x, y, cw, CH));
@@ -245,7 +249,7 @@ public class CosmeticsScreen extends BaseScreen {
 					c.drawCenteredTextWithShadow(textRenderer, "✔", x + cw - 9, y + 5, 0xFF103020);
 				}
 				int ay = Math.max(y, gy), ah = Math.min(y + CH, gy + gh) - ay;
-				if (ah > 0) add(x, ay, cw, ah, () -> setOf(tab, sel ? "" : it.id()));
+				if (ah > 0) add(x, ay, cw, ah, () -> setOf(tab, tab == 6 ? Cosmetics.toggleAccessory(cfg.cosAcc, it.id()) : sel ? "" : it.id()));
 			}
 			c.disableScissor();
 		}
@@ -439,18 +443,34 @@ public class CosmeticsScreen extends BaseScreen {
 		text(c, "Angelegt", x, y, Ui.alpha(acc, 0xEE));
 		y += 12;
 		boolean any = false;
-		for (int t = 0; t < 7; t++) {
-			Cosmetics.Item it = Cosmetics.find(listOf(t), currentOf(t));
-			if (it == null) continue;
-			if (y + 13 > bottom) break;
+		record Worn(int cat, Cosmetics.Item it) {}
+		java.util.List<Worn> worn = new java.util.ArrayList<>();
+		// in der offenen Kategorie zuerst, Accessoires einzeln
+		for (int i = -1; i < 7; i++) {
+			int t = i < 0 ? tab : i;
+			if (t > 6 || i == tab) continue;
+			if (t == 6) for (Cosmetics.Item a : Cosmetics.accessories(cfg.cosAcc)) worn.add(new Worn(t, a));
+			else {
+				Cosmetics.Item it = Cosmetics.find(listOf(t), currentOf(t));
+				if (it != null) worn.add(new Worn(t, it));
+			}
+		}
+		for (int k = 0; k < worn.size(); k++) {
+			int t = worn.get(k).cat();
+			Cosmetics.Item it = worn.get(k).it();
+			if (y + 13 > bottom || k < worn.size() - 1 && y + 28 > bottom) {
+				if (y + 10 <= bottom) text(c, "+ " + (worn.size() - k) + " weitere", x + 3, y + 2, 0xFF9999AA);
+				any = true;
+				break;
+			}
 			any = true;
 			final int ft = t;
 			Ui.rrad(c, x, y, w, 13, 5, 0x40000000);
 			Ui.rrad(c, x + 3, y + 4, 5, 5, 2, it.color() | 0xFF000000);
-			c.drawTextWithShadow(textRenderer, fit(TABS[t] + ": " + net.henrysmod.Lang.t(it.name()), w - 26), x + 11, y + 3, 0xFFDDDDEE);
+			c.drawTextWithShadow(textRenderer, fit((t == 6 ? "" : TABS[t] + ": ") + net.henrysmod.Lang.t(it.name()), w - 26), x + 11, y + 3, 0xFFDDDDEE);
 			boolean dh = hit(x + w - 13, y, 13, 13);
 			c.drawTextWithShadow(textRenderer, "×", x + w - 9, y + 3, dh ? 0xFFFF6A6A : 0xFF9999AA);
-			add(x + w - 13, y, 13, 13, () -> setOf(ft, ""));
+			add(x + w - 13, y, 13, 13, () -> setOf(ft, ft == 6 ? Cosmetics.toggleAccessory(cfg.cosAcc, it.id()) : ""));
 			y += 15;
 		}
 		if (!any) text(c, "noch nichts", x, y, 0xFF777788);
@@ -496,9 +516,9 @@ public class CosmeticsScreen extends BaseScreen {
 				if (y >= gy && y + ah - 30 <= gy + gh) avatarSlots.add(new int[]{x + 3, y + 3, aw - 6, ah - 34, idx});
 			} else GlintPreview.drawSkin(c, x + aw / 2 - 22, y + 14, 44, 88);
 			small(c, a.name, x + aw / 2, y + ah - 25, aw - 10, 0xFFFFFFFF);
-			int cnt = 0;
-			Cosmetics.Item[][] lists = {Cosmetics.CAPES, Cosmetics.WINGS, Cosmetics.HEAD, Cosmetics.AURA, Cosmetics.PETS, Cosmetics.OVERLAYS, Cosmetics.ACCESSORIES};
-			String[] ids = {a.cosCape, a.cosWings, a.cosHead, a.cosAura, a.cosPet, a.cosOverlay, a.cosAcc};
+			int cnt = Cosmetics.accessories(a.cosAcc).size();
+			Cosmetics.Item[][] lists = {Cosmetics.CAPES, Cosmetics.WINGS, Cosmetics.HEAD, Cosmetics.AURA, Cosmetics.PETS, Cosmetics.OVERLAYS};
+			String[] ids = {a.cosCape, a.cosWings, a.cosHead, a.cosAura, a.cosPet, a.cosOverlay};
 			for (int k = 0; k < lists.length; k++) if (Cosmetics.find(lists[k], ids[k]) != null) cnt++;
 			small(c, on ? "Angelegt" : cnt + " Teile · Klick = anlegen", x + aw / 2, y + ah - 13, aw - 10, on ? 0xFF5EE6B4 : 0xFF9999AA);
 			if (vh > 0) add(x, vy, aw, vh, () -> {

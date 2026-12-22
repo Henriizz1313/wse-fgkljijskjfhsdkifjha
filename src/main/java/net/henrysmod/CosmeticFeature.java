@@ -185,8 +185,9 @@ public class CosmeticFeature extends FeatureRenderer {
 		Cosmetics.Item ov = Cosmetics.find(Cosmetics.OVERLAYS, cfg.cosOverlay);
 		if (ov != null) overlay(queue, m, model, ov, t, slim(mc), mc, cfg.cosOvSpeed, cfg.cosOvStrength);
 
-		Cosmetics.Item acc = Cosmetics.find(Cosmetics.ACCESSORIES, cfg.cosAcc);
-		if (acc != null) {
+		// mehrere Accessoires: was am selben Platz sitzt, rückt etwas nach außen und dreht sich leicht weg
+		int[] used = new int[3];
+		for (Cosmetics.Item acc : Cosmetics.accessories(cfg.cosAcc)) {
 			Models.Acc ac = Models.acc(acc.id());
 			if (ac != null) {
 				m.push();
@@ -194,12 +195,13 @@ public class CosmeticFeature extends FeatureRenderer {
 				m.scale(1 / 16f, 1 / 16f, 1 / 16f);
 				float armor = chest ? 1f : 0f;
 				switch (ac.anchor()) {
-					case "back" -> m.translate(0f, 0f, armor + (cape != null ? 1f : 0f));
+					case "back" -> m.translate(0f, 0f, armor + (cape != null ? 1f : 0f) + used[0]++ * 1.5f);
 					case "diag" -> {
-						m.translate(0f, 5.5f, armor + (cape != null ? 1f : 0f));
-						m.multiply(new Quaternionf().rotationZ((float) Math.toRadians(35)));
+						int k = used[1]++;
+						m.translate(0f, 5.5f, armor + (cape != null ? 1f : 0f) + (used[0] > 0 ? 2f : 0f) + k * 0.9f);
+						m.multiply(new Quaternionf().rotationZ((float) Math.toRadians(diagonal(k))));
 					}
-					case "chest" -> m.translate(0f, 0f, -armor);
+					case "chest" -> m.translate(0f, 0f, -armor - used[2]++ * 0.35f);
 					case "belt" -> m.translate(0f, 0f, 0f);
 					default -> {
 					}
@@ -221,8 +223,9 @@ public class CosmeticFeature extends FeatureRenderer {
 						m.scale(1 / 16f, 1 / 16f, 1 / 16f);
 						m.translate(0f, -5.5f, 0f);
 					} else {
-						m.translate(0f, 0.38f, (chest ? 0.2f : 0.16f) + (cape != null ? 0.06f : 0f));
-						m.multiply(new Quaternionf().rotationZ((float) Math.toRadians(38)));
+						int k = used[1]++;
+						m.translate(0f, 0.38f, (chest ? 0.2f : 0.16f) + (cape != null ? 0.06f : 0f) + (used[0] > 0 ? 0.12f : 0f) + k * 0.055f);
+						m.multiply(new Quaternionf().rotationZ((float) Math.toRadians(diagonal(k) + 3)));
 						m.scale(1 / 16f, 1 / 16f, 1 / 16f);
 						m.translate(0f, -15f, 0.6f);
 					}
@@ -243,6 +246,11 @@ public class CosmeticFeature extends FeatureRenderer {
 			pet(queue, m, PetModels.get(pet.id()), t, light, cfg.cosPetColor, Math.max(0.5f, Math.min(2f, cfg.cosPetSize)));
 			m.pop();
 		}
+	}
+
+	/** Winkel für das k-te schräge Teil auf dem Rücken: erst über Kreuz, dann aufgefächert. */
+	private static float diagonal(int k) {
+		return k == 0 ? 35 : k == 1 ? -35 : (k % 2 == 0 ? 1 : -1) * (k < 4 ? 62 : 14);
 	}
 
 	// ------------------------------------------------------------ Grundformen
