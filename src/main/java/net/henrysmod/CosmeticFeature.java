@@ -686,6 +686,26 @@ public class CosmeticFeature extends FeatureRenderer {
 		return ((h ^ (h >>> 16)) & 0xFFFF) / 65535.0;
 	}
 
+	/** Kleine Figuren, die um dich kreisen: n Stück, Radius r, Tempo, Höhenstreuung. Alle schauen in Flugrichtung. */
+	private static void minis(OrderedRenderCommandQueue q, MatrixStack m, double t, int n, float r, float speed, float spread, java.util.function.IntFunction<String> kind) {
+		for (int i = 0; i < n; i++) {
+			double a = t * speed + i * Math.PI * 2 / n;
+			String k = kind.apply(i);
+			m.push();
+			m.translate((float) Math.cos(a) * r, -1.05f + spread * ((float) h01(i, 7) - 0.5f) + 0.07f * (float) Math.sin(t * 1.8 + i * 1.7), (float) Math.sin(a) * r);
+			boolean fish = k.startsWith("fish"), bat = k.equals("bat");
+			m.multiply(new Quaternionf().rotationY((float) (-a + (fish ? Math.PI / 2 : bat ? Math.PI : Math.PI / 2))));
+			if (bat) m.multiply(new Quaternionf().rotationX((float) (0.25 * Math.sin(t * 9 + i))));
+			else if (fish) m.multiply(new Quaternionf().rotationY((float) (0.2 * Math.sin(t * 6 + i))));
+			else if (k.equals("flake")) m.multiply(new Quaternionf().rotationZ((float) (t * 0.8 + i)));
+			else if (!k.equals("star")) m.multiply(new Quaternionf().rotationZ((float) (0.22 * Math.sin(t * 1.6 + i * 2))));
+			float sc = 1 / 22f;
+			m.scale(sc, bat ? sc * (0.8f + 0.35f * (float) Math.sin(t * 12 + i)) : sc, sc);
+			renderBoxes(q, m, ModelsNew.mini(k), t, FULL_LIGHT);
+			m.pop();
+		}
+	}
+
 	/** Echte 3D-Auren um den Spieler; Farbe und Größe kommen aus den Einstellungen. Koordinaten: y = 0 Füße, nach oben negativ. */
 	private static void aura3d(OrderedRenderCommandQueue q, MatrixStack m, String id, int col, float size, double t) {
 		m.push();
@@ -999,6 +1019,38 @@ public class CosmeticFeature extends FeatureRenderer {
 					}
 				});
 			}
+			case "xmas_lights" -> { // bunte Lichterkette, die sich um dich wickelt
+				int[] cs = {0xFFFF3A4A, 0xFFFFD04A, 0xFF4AE07A, 0xFF4AB4FF, 0xFFFF6AD8};
+				glow(q, m, (e, vc) -> {
+					int n = 34;
+					float px = 0, py = 0, pz = 0;
+					for (int i = 0; i <= n; i++) {
+						double f = i / (double) n, a = f * Math.PI * 6 + t * 0.35;
+						float r = 0.86f - 0.36f * (float) f, x = (float) Math.cos(a) * r, z = (float) Math.sin(a) * r, y = -0.12f - 2.05f * (float) f + 0.05f * (float) Math.sin(i * 1.9);
+						if (i > 0) beam(vc, e, px, py, pz, x, y, z, 0.007f, 0xFF1E5A34);
+						px = x;
+						py = y;
+						pz = z;
+						float k = 0.35f + 0.65f * (float) Math.max(0, Math.sin(t * 3.2 + i * 1.257));
+						cube(vc, e, x, y + 0.045f, z, 0.034f, tint(cs[i % 5], k));
+						cube(vc, e, x, y + 0.045f, z, 0.056f, tint(cs[i % 5], k * 0.35f));
+					}
+				});
+				m.push();
+				m.translate(0f, -2.35f, 0f);
+				m.multiply(new Quaternionf().rotationY((float) (t * 1.2)));
+				m.scale(1 / 24f, 1 / 24f, 1 / 24f);
+				renderBoxes(q, m, ModelsNew.mini("star"), t, FULL_LIGHT);
+				m.pop();
+			}
+			case "snowflake_ring" -> minis(q, m, t, 9, 0.9f, 0.7f, 1.1f, i -> "flake");
+			case "gift_ring" -> minis(q, m, t, 6, 0.9f, 0.9f, 0.5f, i -> "gift" + i % 3);
+			case "pumpkin_ring" -> minis(q, m, t, 6, 0.9f, 0.8f, 0.5f, i -> "pumpkin");
+			case "bat_ring" -> minis(q, m, t, 8, 0.95f, 1.5f, 1.4f, i -> "bat");
+			case "candy_ring" -> minis(q, m, t, 8, 0.9f, 0.9f, 1.0f, i -> "candy" + i % 3);
+			case "fish_ring" -> minis(q, m, t, 9, 0.95f, 1.1f, 1.5f, i -> "fish" + i % 2);
+			case "shroom_ring" -> minis(q, m, t, 7, 0.9f, 0.5f, 0.3f, i -> "shroom");
+			case "star_ring" -> minis(q, m, t, 8, 0.9f, 0.9f, 1.2f, i -> "star");
 			default -> glow(q, m, (e, vc) -> { // Blütenwirbel
 				for (int i = 0; i < 26; i++) {
 					double ph = (t * 0.18 + h01(i, 1)) % 1.0, a = ph * Math.PI * 4 + h01(i, 2) * Math.PI * 2;

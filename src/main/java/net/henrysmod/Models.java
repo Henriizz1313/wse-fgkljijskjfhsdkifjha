@@ -34,7 +34,7 @@ public final class Models {
 	}
 
 	// ------------------------------------------------------------ Baukasten
-	private static final class B {
+	static final class B {
 		final List<Box> l = new ArrayList<>();
 		final Map<String, float[]> piv = new HashMap<>();
 		String g = "main";
@@ -96,7 +96,7 @@ public final class Models {
 	}
 
 	/** Glattes Herz aus vielen schmalen Lagen; s = ein Siebtel der Breite. */
-	private static void heart(B b, float cx, float cy, float s, int col) {
+	static void heart(B b, float cx, float cy, float s, int col) {
 		int rows = 22;
 		float h = s * 6f / rows;
 		for (int r = 0; r < rows; r++) {
@@ -837,7 +837,7 @@ public final class Models {
 				}
 			}
 			default -> {
-				return null;
+				return ModelsNew.head(id);
 			}
 		}
 		return b.done();
@@ -1123,7 +1123,7 @@ public final class Models {
 				}
 			}
 			default -> {
-				return null;
+				return ModelsNew.acc(id);
 			}
 		}
 		return new Acc(b.done(), anchor);
@@ -1197,6 +1197,10 @@ public final class Models {
 			case "katana_malachit" -> katana(0xFF1A1E1A, 0xFF4AAA5A, 0xFF1E2A1E, 0xFF1E6A2A, 0xFF7FE07A, 0xFFB8FFB0, 0xFF5CFF7A, false, true);
 			case "katana_rhodonit" -> katana(0xFF1E1A1E, 0xFFB04A8A, 0xFF2A1E2A, 0xFF6A1E4A, 0xFFE07AB8, 0xFFFFC0E6, 0xFFFF5CC0, false, true);
 			case "katana_tansanit" -> katana(0xFF1A1A22, 0xFF6A5AD0, 0xFF1E1E2A, 0xFF3A2E8A, 0xFF9A8CFF, 0xFFD8D0FF, 0xFF8C7CFF, false, true);
+			case "katana_candy" -> katana(0xFFD8202E, 0xFFF8F6F2, 0xFF1F8A3E, 0xFFE0303E, 0xFFFFF4F4, 0xFFFFFFFF, 0xFFFF8A9A, true, false);
+			case "katana_pumpkin" -> katana(0xFF1E1628, 0xFFFF8A1E, 0xFF4A7A22, 0xFF5A2A08, 0xFFFF9A2A, 0xFFFFE08A, 0xFFFF9A2A, true, false);
+			case "katana_gold" -> katana(0xFF2A1E12, 0xFFFFD25A, 0xFFE0A030, 0xFFB87A1A, 0xFFFFE89A, 0xFFFFFFFF, 0xFFFFD84A, false, false);
+			case "katana_ocean" -> katana(0xFF10283A, 0xFF2AC0C8, 0xFFF0E0C0, 0xFF0A4A7A, 0xFF5AE8E0, 0xFFE0FFFF, 0xFF4AD8F0, true, false);
 			default -> null;
 		};
 	}

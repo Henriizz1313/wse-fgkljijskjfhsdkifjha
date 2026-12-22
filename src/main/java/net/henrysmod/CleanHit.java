@@ -80,8 +80,13 @@ public final class CleanHit {
 	public static void apply(MatrixStack m, ItemStack st, boolean right) {
 		float p = progress(Util.getMeasuringTimeMs());
 		if (p >= 1f) return;
+		pose(m, st, right, p, from);
+	}
+
+	/** Haltung der Hand zum Zeitpunkt p (0 bis 1); auch für die Vorschau im Menü. */
+	public static void pose(MatrixStack m, ItemStack st, boolean right, float p, float begin) {
 		Config c = Config.get();
-		float r = reach(p, from), d = dip(p), side = right ? 1 : -1;
+		float r = reach(p, begin), d = dip(p), side = right ? 1 : -1;
 		boolean block = st.getItem() instanceof BlockItem;
 		float turn = r * c.chSwing * (block ? 0.35f : 1f);
 		m.translate(-side * 0.10f * r * c.chPush, -0.085f * d * c.chDip + 0.05f * turn, -0.30f * r * c.chPush);

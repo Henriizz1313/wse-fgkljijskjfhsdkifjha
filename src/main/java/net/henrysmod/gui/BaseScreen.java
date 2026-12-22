@@ -398,10 +398,13 @@ public abstract class BaseScreen extends Screen {
 	}
 
 	/** Reiter nebeneinander, der gewählte ist gefüllt. */
+	/** Luft links und rechts im Reiter zusammen. */
+	protected int tabPad = 20;
+
 	protected void tabs(DrawContext c, int x, int y, int h, String[] names, int sel, java.util.function.IntConsumer pick) {
 		int total = 0;
 		int[] ws = new int[names.length];
-		for (int i = 0; i < names.length; i++) total += ws[i] = textRenderer.getWidth(tx(names[i])) + 20;
+		for (int i = 0; i < names.length; i++) total += ws[i] = textRenderer.getWidth(tx(names[i])) + tabPad;
 		Ui.rgrad(c, x - 2, y - 2, total + 4, h + 4, h / 2f + 2, 0x60000000, 0x38000000);
 		for (int i = 0; i < names.length; i++) {
 			final int t = i;

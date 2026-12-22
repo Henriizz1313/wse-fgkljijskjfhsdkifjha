@@ -71,6 +71,8 @@ public class HenrysMod implements ClientModInitializer {
 		Config.get();
 		Fonts.migrate();
 
+		net.fabricmc.fabric.api.client.rendering.v1.SpecialGuiElementRegistry.register(ctx -> new net.henrysmod.gui.HandsView(ctx.vertexConsumers()));
+
 		// Cosmetics am Spieler-Modell
 		LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, ctx) -> {
 			if (renderer instanceof net.minecraft.client.render.entity.PlayerEntityRenderer) {

@@ -17,10 +17,7 @@ import net.minecraft.util.Identifier;
  */
 public class CosmeticsScreen extends BaseScreen {
 	private static final String[] TABS = {"Capes", "Flügel", "Kopf", "Auren", "Pets", "Overlays", "Accessoires", "Avatare"};
-	private static final ItemStack[] TAB_ICONS = {new ItemStack(Items.RED_BANNER), new ItemStack(Items.ELYTRA), new ItemStack(Items.GOLDEN_HELMET),
-		new ItemStack(Items.NETHER_STAR), new ItemStack(Items.BONE), new ItemStack(Items.AMETHYST_SHARD), new ItemStack(Items.DIAMOND_SWORD),
-		new ItemStack(Items.ARMOR_STAND)};
-	private static final int SIDE = 138, RW = 178, CW = 82, CH = 118, GAP = 8, ROW = 22;
+	private static final int SIDE = 148, RW = 178, CW = 82, CH = 118, GAP = 8;
 	private static final int[] PALETTE = {0, 0xFF3B3B, 0xFF8A1A, 0xFFD21A, 0x7CFF4A, 0x1ED27A, 0x1AD6C8, 0x3DB7FF, 0x2F5BFF, 0x9B4DFF, 0xFF3DD2, 0xFF8AB8, 0xFFFFFF, 0x2A2A30};
 	private static int tab;
 	private static String query = "";
@@ -34,13 +31,16 @@ public class CosmeticsScreen extends BaseScreen {
 	private final java.util.List<int[]> avatarSlots = new java.util.ArrayList<>();
 
 	/** Karte mit deinem Skin in 3D: Fläche der Karte, Cosmetic und Art (0 = ganze Figur, 1 = Kopf nah, 2 = Rücken). */
-	private record Live(int x, int y, int w, int h, Cosmetics.Item it, int kind) {}
+	private record Live(int x, int y, int w, int h, Cosmetics.Item it, int kind, int cat) {}
 
-	private final java.util.List<Live> live = new java.util.ArrayList<>();
+	private final java.util.List<Live> live = new java.util.ArrayList<>(), tabLive = new java.util.ArrayList<>();
 	/** Cape-Bilder, die schon geladen sind. Pro Bild wird höchstens eins neu geladen, damit nichts ruckelt. */
 	private static final java.util.Set<String> LOADED = new java.util.HashSet<>();
 	private int loadBudget;
 	private float partScale = 1f;
+	/** Höhe der Themen-Überschrift und der Themen-Leiste. */
+	private static final int HEAD_H = 24, CHIP_H = 25;
+	private int jumped = -1;
 
 	public CosmeticsScreen(Screen parent) {
 		super("Cosmetics", parent);
@@ -87,8 +87,12 @@ public class CosmeticsScreen extends BaseScreen {
 		java.util.List<Cosmetics.Item> out = new java.util.ArrayList<>();
 		String q = query.trim().toLowerCase();
 		for (Cosmetics.Item it : listOf(tab))
-			if (q.isEmpty() || net.henrysmod.Lang.t(it.name()).toLowerCase().contains(q) || it.name().toLowerCase().contains(q)) out.add(it);
+			if (q.isEmpty() || net.henrysmod.Lang.t(it.name()).toLowerCase().contains(q) || it.name().toLowerCase().contains(q) || groupName(net.henrysmod.CosGroups.of(tab, it.id())).toLowerCase().contains(q)) out.add(it);
 		return out;
+	}
+
+	private static String groupName(int g) {
+		return net.henrysmod.Lang.t(net.henrysmod.CosGroups.ALL[g].name());
 	}
 
 	private String currentOf(int t) {
@@ -141,6 +145,7 @@ public class CosmeticsScreen extends BaseScreen {
 		int acc = cfg.accent();
 		avatarSlots.clear();
 		live.clear();
+		tabLive.clear();
 		loadBudget = 1;
 		// ---- Kopfzeile ----
 		btn(c, px + 10, py + 8, 54, 18, "‹ Zurück", this::close);
@@ -157,19 +162,22 @@ public class CosmeticsScreen extends BaseScreen {
 		int sx = px + 8, sy = py + 38, sh = ph - 38 - 40;
 		Ui.card(c, sx, sy, SIDE, sh, 9, 0f);
 		c.drawCenteredTextWithShadow(textRenderer, tx("KATEGORIEN"), sx + SIDE / 2, sy + 6, Ui.alpha(acc, 0xEE));
+		// Knöpfe so hoch wie möglich, damit die Vorschauen gut zu sehen sind
+		int row = Math.max(20, Math.min(38, (sh - 38) / TABS.length - 3));
 		for (int i = 0; i < TABS.length; i++) {
 			final int ti = i;
-			int y = sy + 20 + i * (ROW + 3);
-			boolean sel = tab == i, hv = hit(sx + 4, y, SIDE - 8, ROW);
-			if (sel) Ui.rgrad(c, sx + 4, y, SIDE - 8, ROW, 7, Ui.alpha(acc, 0xE0), Ui.alpha(acc, 0x88));
-			else if (hv) Ui.rrad(c, sx + 4, y, SIDE - 8, ROW, 7, 0x26FFFFFF);
-			c.drawItem(TAB_ICONS[i], sx + 10, y + 3);
-			c.drawTextWithShadow(textRenderer, tx(TABS[i]), sx + 30, y + 7, 0xFFFFFFFF);
-			int n = i == 7 ? cfg.avatars.size() : listOf(i).length;
-			String cnt = String.valueOf(n);
-			c.drawTextWithShadow(textRenderer, cnt, sx + SIDE - 12 - textRenderer.getWidth(cnt), y + 7, 0xFF9999AA);
-			if (i < 7 && !currentOf(i).isEmpty()) Ui.rrad(c, sx + SIDE - 30 - textRenderer.getWidth(cnt), y + 9, 5, 5, 2, 0xFF5EE6B4);
-			add(sx + 4, y, SIDE - 8, ROW, () -> {
+			int y = sy + 20 + i * (row + 3), iw = Math.max(26, row + 4);
+			boolean sel = tab == i, hv = hit(sx + 4, y, SIDE - 8, row);
+			if (sel) Ui.rgrad(c, sx + 4, y, SIDE - 8, row, 7, Ui.alpha(acc, 0xE0), Ui.alpha(acc, 0x88));
+			else Ui.rrad(c, sx + 4, y, SIDE - 8, row, 7, hv ? 0x26FFFFFF : 0x10FFFFFF);
+			Ui.glowDot(c, sx + 7 + iw / 2, y + row / 2, row + 14, sel ? 0x50FFFFFF : Ui.alpha(acc, hv ? 0x60 : 0x38));
+			tabIcon(c, i, sx + 7, y, iw, row);
+			String cnt = String.valueOf(i == 7 ? cfg.avatars.size() : listOf(i).length);
+			int cw = textRenderer.getWidth(cnt), lx = sx + 12 + iw, ly = y + row / 2 - 4;
+			c.drawTextWithShadow(textRenderer, fit(TABS[i], sx + SIDE - 24 - cw - lx), lx, ly, 0xFFFFFFFF);
+			c.drawTextWithShadow(textRenderer, cnt, sx + SIDE - 10 - cw, ly, sel ? 0xFFE8E8F2 : 0xFF9999AA);
+			if (i < 7 && !currentOf(i).isEmpty()) Ui.rrad(c, sx + SIDE - 18 - cw, ly + 2, 5, 5, 2, 0xFF5EE6B4);
+			add(sx + 4, y, SIDE - 8, row, () -> {
 				tab = ti;
 				scroll = 0;
 			});
@@ -195,17 +203,25 @@ public class CosmeticsScreen extends BaseScreen {
 		if (tab == 7) avatars(c, gx, gy, gw, gh);
 		else {
 			String cur = currentOf(tab);
+			java.util.List<net.henrysmod.CosGroups.Section> secs = net.henrysmod.CosGroups.sections(tab, items);
 			int cols = cols(), cw = Math.min(CW + 34, (gw - (cols - 1) * GAP) / cols);
-			int rows = (items.size() + cols - 1) / cols;
-			maxScroll = Math.max(0, rows * (CH + GAP) - GAP - gh);
+			// jedes Thema: Überschrift, darunter seine Karten
+			int[] top = new int[secs.size() + 1];
+			for (int i = 0; i < secs.size(); i++) top[i + 1] = top[i] + HEAD_H + (secs.get(i).items().size() + cols - 1) / cols * (CH + GAP) + 4;
+			// Leiste mit allen Themen: Klick springt dorthin
+			chips(c, secs, top, gx, gy, gw);
+			gy += CHIP_H;
+			gh -= CHIP_H;
+			maxScroll = Math.max(0, top[secs.size()] - GAP - 4 - gh);
 			scroll = Math.max(0, Math.min(maxScroll, scroll));
 			scrollAnim = glide(scrollAnim, scroll);
 			int off = Math.round(scrollAnim);
 			if (items.isEmpty()) text(c, "Nichts gefunden für \"" + query + "\".", gx, gy + 6, 0xFFAAAABB);
 			c.enableScissor(gx - 2, gy - 2, gx + gw + 2, gy + gh);
-			for (int i = 0; i < items.size(); i++) {
-				Cosmetics.Item it = items.get(i);
-				int x = gx + (i % cols) * (cw + GAP), y = gy + (i / cols) * (CH + GAP) - off;
+			for (int g = 0; g < secs.size(); g++) heading(c, secs.get(g), gx, gy + top[g] - off, gw, gy, gh);
+			for (int g = 0; g < secs.size(); g++) for (int i = 0; i < secs.get(g).items().size(); i++) {
+				Cosmetics.Item it = secs.get(g).items().get(i);
+				int x = gx + (i % cols) * (cw + GAP), y = gy + top[g] + HEAD_H + (i / cols) * (CH + GAP) - off;
 				if (y + CH < gy || y > gy + gh) continue;
 				boolean sel = it.id().equals(cur);
 				boolean hv = hit(x, y, cw, CH) && my >= gy && my < gy + gh;
@@ -278,6 +294,67 @@ public class CosmeticsScreen extends BaseScreen {
 		if (hit(bx, by, bw, stageH) && HenrysMod.leftDown(client)) rot = (rot + (mx - lastMx) * 1.5f) % 360f;
 		lastMx = mx;
 		settings(c, bx + 8, by + stageH + 6, bw - 16, by + bh - 6);
+	}
+
+	/** Was auf den Kategorie-Knöpfen zu sehen ist: ein echtes Teil aus der Kategorie. */
+	private static final String[] SHOW = {"galaxy", "phoenix", "bandana_classic", "glow_rings", "fox", "hearts", "katana_violet", ""};
+
+	private void tabIcon(DrawContext c, int cat, int x, int y, int w, int h) {
+		double t = net.minecraft.util.Util.getMeasuringTimeMs() / 1000.0;
+		Cosmetics.Item it = cat == 7 ? null : Cosmetics.find(listOf(cat), SHOW[cat]);
+		int size = h - 2;
+		if (cat == 0 || cat == 1) {
+			float k = cat == 0 ? (h - 5) / 80f : w / 114f;
+			c.getMatrices().pushMatrix();
+			c.getMatrices().translate(x + w / 2f, y + h / 2f + (cat == 1 ? 1 : 0));
+			c.getMatrices().scale(k, k);
+			if (cat == 0) capeIcon(c, it, 0, 0, t);
+			else wingIcon(c, it, 0, 0, 118, t);
+			c.getMatrices().popMatrix();
+		} else if (cat == 4) {
+			java.util.List<net.henrysmod.Models.Box> bx = new java.util.ArrayList<>();
+			for (net.henrysmod.PetModels.Box b : net.henrysmod.PetModels.get(it.id()).boxes())
+				bx.add(new net.henrysmod.Models.Box(b.group(), b.x0(), b.y0(), b.z0(), b.x1(), b.y1(), b.z1(), b.color(), 0));
+			IsoIcon.draw(c, "p:" + it.id() + ":0", bx, x + (w - size) / 2, y + 1, size);
+		} else if (cat == 6) IsoIcon.draw(c, "s:" + it.id(), net.henrysmod.Models.sword(it.id()).model().boxes(), x + (w - size) / 2, y + 1, size, false, -140);
+		else if (client.player != null) tabLive.add(new Live(x, y, w, h, it, cat == 2 ? 1 : 0, cat));
+		else GlintPreview.drawSkin(c, x + w / 2 - h / 4, y + 1, h / 2, h - 2);
+	}
+
+	/** Leiste über den Karten: ein Symbol pro Thema, Klick springt dorthin. */
+	private void chips(DrawContext c, java.util.List<net.henrysmod.CosGroups.Section> secs, int[] top, int x, int y, int w) {
+		if (secs.isEmpty()) return;
+		int now = 0;
+		for (int i = 0; i < secs.size(); i++) if (scrollAnim >= top[i] - 40) now = i;
+		if (scroll >= maxScroll && maxScroll > 0) for (int i = 0; i < secs.size(); i++) if (jumped == secs.get(i).group() && top[i] >= scroll) now = i;
+		float step = Math.min(24f, w / (float) secs.size());
+		int size = Math.min(20, (int) step - 1);
+		for (int i = 0; i < secs.size(); i++) {
+			net.henrysmod.CosGroups.Group g = net.henrysmod.CosGroups.ALL[secs.get(i).group()];
+			int bx = x + Math.round(i * step), to = top[i], id = secs.get(i).group();
+			boolean hv = hit(bx, y, size, 20);
+			Ui.rrad(c, bx, y, size, 20, 6, i == now ? Ui.alpha(g.color(), 0xC0) : hv ? 0x40FFFFFF : 0x24FFFFFF);
+			float k = Math.min(1f, (size - 2) / 16f);
+			c.getMatrices().pushMatrix();
+			c.getMatrices().translate(bx + size / 2f - 8 * k, y + 10 - 8 * k);
+			c.getMatrices().scale(k, k);
+			c.drawItem(new ItemStack(g.icon()), 0, 0);
+			c.getMatrices().popMatrix();
+			add(bx, y, size, 20, () -> {
+				scroll = Math.min(maxScroll, to);
+				jumped = id;
+			});
+		}
+	}
+
+	private void heading(DrawContext c, net.henrysmod.CosGroups.Section sec, int x, int y, int w, int gy, int gh) {
+		if (y + HEAD_H < gy || y > gy + gh) return;
+		net.henrysmod.CosGroups.Group g = net.henrysmod.CosGroups.ALL[sec.group()];
+		Ui.rgrad(c, x, y, w, HEAD_H - 5, 7, Ui.alpha(g.color(), 0x70), Ui.alpha(g.color(), 0x18));
+		c.drawItem(new ItemStack(g.icon()), x + 5, y + 1);
+		String n = groupName(sec.group()), cnt = String.valueOf(sec.items().size());
+		c.drawTextWithShadow(textRenderer, fit(n, w - 50), x + 26, y + 6, 0xFFFFFFFF);
+		c.drawTextWithShadow(textRenderer, cnt, x + w - 8 - textRenderer.getWidth(cnt), y + 6, 0xFFD8D8E4);
 	}
 
 	private int stageH() {
@@ -518,7 +595,7 @@ public class CosmeticsScreen extends BaseScreen {
 	}
 
 	private void figure(DrawContext c, Cosmetics.Item it, int kx, int ky, int kw, int kind) {
-		if (client.player != null) live.add(new Live(kx + 2, ky + 2, kw - 4, CH - 24, it, kind));
+		if (client.player != null) live.add(new Live(kx + 2, ky + 2, kw - 4, CH - 24, it, kind, tab));
 		else if (tab == 5) GlintPreview.drawOverlay(c, ctex(it.tex() + "_gui"), kx + kw / 2 - 24, ky, 48, CH - 20);
 		else GlintPreview.drawSkin(c, kx + kw / 2 - 24, ky, 48, CH - 20);
 	}
@@ -576,37 +653,42 @@ public class CosmeticsScreen extends BaseScreen {
 
 	/** Karten mit deinem Skin: Overlays, Auren, Bandanas, Halos und Mini-Me. */
 	private void drawLive(DrawContext c, double t) {
-		int gy = py + 58, gh = ph - 58 - 40;
+		int gy = py + 58 + CHIP_H, gh = ph - 58 - 40 - CHIP_H;
 		c.enableScissor(real(gridX()), real(gy), real(gridX() + gridW()), real(gy + gh));
 		float keep = rot;
-		for (Live l : live) {
-			Cosmetics.Profile p = new Cosmetics.Profile();
-			p.cosAuraColor = cfg.cosAuraColor;
-			p.cosAuraSize = 0.95f;
-			p.cosHeadSpin = cfg.cosHeadSpin;
-			p.cosOvSpeed = cfg.cosOvSpeed;
-			p.cosOvStrength = cfg.cosOvStrength;
-			String id = l.it().id();
-			switch (tab) {
-				case 2 -> p.cosHead = id;
-				case 3 -> p.cosAura = id;
-				case 5 -> p.cosOverlay = id;
-				default -> p.cosAcc = id;
-			}
-			int x1 = real(l.x()), y1 = real(l.y()), x2 = real(l.x() + l.w()), y2 = real(l.y() + l.h());
-			int size = Math.round(l.h() * (l.kind() == 1 ? 0.88f : 0.40f) * s);
-			float yaw = (float) ((tab == 6 ? 150 : 0) + Math.sin(t * 0.8 + id.hashCode() % 13) * 32);
-			boolean parts = tab == 3 && !"3d".equals(l.it().tex());
-			float cx = (x1 + x2) / 2f, feet = (y1 + y2) / 2f + size * 0.9f;
-			rot = yaw;
-			partScale = 0.62f * s;
-			if (parts) auraPreview(c, l.it(), cx, feet, size * 1.9f, size * 0.62f, false);
-			drawSpinning(c, x1, y1, x2, y2, size, yaw, client.player, p, l.kind() == 1 ? 1.72f : 0f);
-			if (parts) auraPreview(c, l.it(), cx, feet, size * 1.9f, size * 0.62f, true);
-		}
+		for (Live l : live) drawOne(c, l, t);
+		c.disableScissor();
+		for (Live l : tabLive) drawOne(c, l, t);
 		rot = keep;
 		partScale = s;
-		c.disableScissor();
+	}
+
+	private void drawOne(DrawContext c, Live l, double t) {
+		Cosmetics.Profile p = new Cosmetics.Profile();
+		boolean button = l.cat() == 7 || l.h() < 60;
+		if (!button) p.cosAuraColor = cfg.cosAuraColor;
+		p.cosAuraSize = 0.95f;
+		p.cosHeadSpin = cfg.cosHeadSpin;
+		p.cosOvSpeed = cfg.cosOvSpeed;
+		p.cosOvStrength = cfg.cosOvStrength;
+		String id = l.it() == null ? "" : l.it().id();
+		switch (l.cat()) {
+			case 2 -> p.cosHead = id;
+			case 3 -> p.cosAura = id;
+			case 5 -> p.cosOverlay = id;
+			case 6 -> p.cosAcc = id;
+			default -> p = Cosmetics.Profile.of(cfg);
+		}
+		int x1 = real(l.x()), y1 = real(l.y()), x2 = real(l.x() + l.w()), y2 = real(l.y() + l.h());
+		int size = Math.round(l.h() * (l.kind() == 1 ? 0.88f : 0.40f) * s);
+		float yaw = (float) ((l.cat() == 6 ? 150 : 0) + Math.sin(t * 0.8 + id.hashCode() % 13) * 32);
+		boolean parts = l.cat() == 3 && !"3d".equals(l.it().tex());
+		float cx = (x1 + x2) / 2f, feet = (y1 + y2) / 2f + size * 0.9f;
+		rot = yaw;
+		partScale = 0.62f * s * Math.min(1f, l.h() / 90f);
+		if (parts) auraPreview(c, l.it(), cx, feet, size * 1.9f, size * 0.62f, false);
+		drawSpinning(c, x1, y1, x2, y2, size, yaw, client.player, p, l.kind() == 1 ? 1.72f : 0f);
+		if (parts) auraPreview(c, l.it(), cx, feet, size * 1.9f, size * 0.62f, true);
 	}
 
 	/** Beim Schließen die großen Cape-Bilder und Vorschauen wieder freigeben (das getragene Cape bleibt). */

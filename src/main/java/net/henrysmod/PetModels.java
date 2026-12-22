@@ -16,7 +16,7 @@ public final class PetModels {
 
 	private static final int BLACK = 0xFF141418, WHITE = 0xFFF4EEE6;
 
-	private static List<Box> legs(float x, float zf, float zb, float h, int col) {
+	static List<Box> legs(float x, float zf, float zb, float h, int col) {
 		List<Box> l = new ArrayList<>();
 		for (float sx : new float[]{-x, x - 1.2f}) {
 			l.add(new Box("body", sx, -h, zf, sx + 1.2f, 0f, zf + 1.2f, col));
@@ -26,7 +26,7 @@ public final class PetModels {
 	}
 
 	/** Augen im Stil von Models.eyes, umgewandelt in Pet-Boxen (Gruppe "head"). */
-	private static List<Box> eyes(String style, float gap, float top, float z, float size, int accent) {
+	static List<Box> eyes(String style, float gap, float top, float z, float size, int accent) {
 		List<net.henrysmod.Models.Box> tmp = new ArrayList<>();
 		net.henrysmod.Models.eyes(tmp, "head", style, gap, top, z, size, accent);
 		List<Box> out = new ArrayList<>();
@@ -40,6 +40,8 @@ public final class PetModels {
 	}
 
 	public static Pet get(String id) {
+		Pet fresh = PetsNew.get(id);
+		if (fresh != null) return fresh;
 		List<Box> b = new ArrayList<>();
 		switch (id) {
 			case "fox" -> {

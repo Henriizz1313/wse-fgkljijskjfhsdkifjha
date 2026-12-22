@@ -12,14 +12,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Item-Auswahl mit Suchleiste. CLEAN = Clean Hit, PIXEL = Textur selbst malen. */
+/** Item-Auswahl mit Suchleiste. CLEAN = Clean Hit, PIXEL = Textur selbst malen, CHOOSE = ein Item wählen und zurück. */
 public class ItemPickerScreen extends BaseScreen {
-	public enum Mode { CLEAN, PIXEL }
+	public enum Mode { CLEAN, PIXEL, CHOOSE }
 
 	private static final int COLS = 19, ROWS = 8, CELL = 22;
 	private static List<Item> ALL;
 
 	private final Mode mode;
+	private java.util.function.Consumer<Item> choose;
 	private TextFieldWidget search;
 	private List<Item> shown = new ArrayList<>();
 	private int scroll;
@@ -34,8 +35,14 @@ public class ItemPickerScreen extends BaseScreen {
 		ph = 304;
 	}
 
+	/** Ein Item wählen: ruft choose auf und geht zurück. */
+	public ItemPickerScreen(Screen parent, java.util.function.Consumer<Item> choose) {
+		this(parent, Mode.CHOOSE);
+		this.choose = choose;
+	}
+
 	private static String titleOf(Mode m) {
-		return m == Mode.CLEAN ? "Clean Hit" : "Selber pixeln";
+		return m == Mode.CLEAN ? "Clean Hit" : m == Mode.CHOOSE ? "Item wählen" : "Selber pixeln";
 	}
 
 	static String idOf(Item it) {
@@ -123,6 +130,8 @@ public class ItemPickerScreen extends BaseScreen {
 			centered(c, hover.getName().getString(), px + pw / 2, iy, 0xFFFFFFFF);
 		} else if (mode == Mode.PIXEL) {
 			centered(c, note.isEmpty() ? "Wähle ein Item, dessen Textur du selbst pixeln willst" : note, px + pw / 2, iy, 0xFF9999AA);
+		} else if (mode == Mode.CHOOSE) {
+			centered(c, "Klick auf das Item, mit dem geschlagen werden soll", px + pw / 2, iy, 0xFF9999AA);
 		} else if (mode == Mode.CLEAN) {
 			centered(c, "Gewählte Items schlagen ohne Schwing-Animation nach vorne (wie Bedrock) · Aktiv: " + cfg.cleanHit.size(), px + pw / 2, iy, 0xFF9999AA);
 		}
@@ -145,6 +154,11 @@ public class ItemPickerScreen extends BaseScreen {
 	}
 
 	private void pick(Item it) {
+		if (mode == Mode.CHOOSE) {
+			choose.accept(it);
+			close();
+			return;
+		}
 		if (mode == Mode.CLEAN) {
 			String id = idOf(it);
 			if (!cfg.cleanHit.remove(id)) cfg.cleanHit.add(id);

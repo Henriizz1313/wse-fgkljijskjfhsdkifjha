@@ -27,6 +27,7 @@ public class SoundMixerScreen extends BaseScreen {
 		super("Sound Mixer", parent);
 		pw = 14 + LW + 12 + 396 + 14;
 		ph = 368;
+		tabPad = 13;
 	}
 
 	private String ev() {
@@ -55,6 +56,7 @@ public class SoundMixerScreen extends BaseScreen {
 
 	private List<String> keys() {
 		List<String> o = new ArrayList<>();
+		o.add(""); // Standard = normaler Minecraft-Sound
 		if (cat < SoundMixer.CATS.length) {
 			for (SoundMixer.Preset p : SoundMixer.PRESETS) if (p.cat() == cat) o.add("p:" + p.name());
 		} else for (String f : files) o.add("f:" + f);
@@ -102,9 +104,6 @@ public class SoundMixerScreen extends BaseScreen {
 			scroll = 0;
 			files = SoundMixer.files();
 		});
-		int bw = 76;
-		if (cur.isEmpty()) primary(c, rx + rw - bw, y + 1, bw, 20, "Standard", () -> play(""));
-		else btn(c, rx + rw - bw, y + 1, bw, 20, "Standard", () -> choose(""));
 
 		// Sounds als Kacheln
 		int ty = y + 30, th = 198, tw = (rw - 12) / 3;

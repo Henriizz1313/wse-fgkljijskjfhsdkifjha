@@ -172,6 +172,8 @@ public final class Fonts {
 	/** Marke für Wörter, die in der Minecraft-Schrift bleiben. */
 	private static final net.minecraft.text.StyleSpriteSource KEEP = new net.minecraft.text.StyleSpriteSource.Font(net.minecraft.util.Identifier.of("henriizz", "keep"));
 
+	private static final net.minecraft.text.StyleSpriteSource UNIFORM = new net.minecraft.text.StyleSpriteSource.Font(net.minecraft.util.Identifier.of("uniform"));
+
 	/** Text, der immer in der Minecraft-Schrift erscheint (für Vorschauen). */
 	public static net.minecraft.text.MutableText keep(String s, int rgb) {
 		return net.minecraft.text.Text.literal(s).setStyle(net.minecraft.text.Style.EMPTY.withFont(KEEP).withColor(rgb & 0xFFFFFF));
@@ -180,20 +182,14 @@ public final class Fonts {
 	/** Vom TextRenderer aufgerufen: Standard-Schrift auf die eigene umleiten, markierte Wörter zurück auf die Minecraft-Schrift. */
 	public static net.minecraft.text.StyleSpriteSource redirect(net.minecraft.text.StyleSpriteSource src) {
 		if (KEEP.equals(src)) return net.minecraft.text.StyleSpriteSource.DEFAULT;
+		if (UNIFORM.equals(src) && ready()) return CUSTOM;
 		return net.minecraft.text.StyleSpriteSource.DEFAULT.equals(src) && ready() ? CUSTOM : src;
 	}
 
-	/** Eigene Hex-Farbe, eigener Schatten oder verschleiert: gehört zu einem gestalteten Namen oder Rang. */
-	private static boolean special(net.minecraft.text.Style st) {
-		if (st.isObfuscated() || st.getShadowColor() != null) return true;
-		net.minecraft.text.TextColor col = st.getColor();
-		return col != null && col.getName().startsWith("#");
-	}
-
 	/**
-	 * Entscheidet Wort für Wort: normale Wörter nehmen die eigene Schrift. Spielernamen, gestaltete Wörter (Farbverlauf, Leuchten)
-	 * und Wörter mit Zeichen, die es in der Schrift nicht gibt, bleiben KOMPLETT in der Minecraft-Schrift. Nie wird innerhalb
-	 * eines Wortes gemischt.
+	 * Die gewählte Schrift übernimmt alles: Zahlen, bunte Texte, Farbverläufe und Wörter neben Symbolen. In der Minecraft-Schrift
+	 * bleiben nur Spielernamen (wenn eingestellt, dann aber der ganze Name) und Buchstabengruppen mit einem Buchstaben, den es in
+	 * der Schrift gar nicht gibt. Einzelne Symbole und Icons holt sich die Schrift selbst aus der Minecraft-Schrift.
 	 */
 	public static net.minecraft.text.OrderedText words(net.minecraft.text.OrderedText text) {
 		return visitor -> {
@@ -202,36 +198,64 @@ public final class Fonts {
 			text.accept((i, st, cp) -> {
 				idx.add(i);
 				styles.add(st);
-				cps.add(cp);
+				cps.add(net.minecraft.text.StyleSpriteSource.DEFAULT.equals(st.getFont()) ? plain(cp) : cp);
 				return true;
 			});
 			int n = cps.size();
+			boolean[] keep = new boolean[n];
 			for (int a = 0; a < n; ) {
 				int b = a;
-				while (b < n && cps.getInt(b) != ' ') b++;
-				boolean keep = keep(styles, cps, a, b);
-				for (int k = a; k < Math.min(n, b + 1); k++) {
-					net.minecraft.text.Style st = styles.get(k);
-					if (keep && k < b && net.minecraft.text.StyleSpriteSource.DEFAULT.equals(st.getFont())) st = st.withFont(KEEP);
-					if (!visitor.accept(idx.getInt(k), st, cps.getInt(k))) return false;
+				while (b < n && cps.getInt(b) != ' ' && !splits(cps.getInt(b))) b++;
+				if (b < n && cps.getInt(b) != ' ') b++; // der Doppelpunkt gehört noch zum Wort davor
+				if (b > a && named(cps, a, b)) java.util.Arrays.fill(keep, a, b, true);
+				else for (int k = a; k < b; ) {
+					int e = k;
+					boolean missing = false;
+					while (e < b && Character.isLetter(cps.getInt(e))) missing |= !shows(cps.getInt(e++));
+					if (missing) java.util.Arrays.fill(keep, k, e, true);
+					k = Math.max(e, k + 1);
 				}
-				a = b + 1;
+				a = Math.max(b, a + 1);
+			}
+			for (int k = 0; k < n; k++) {
+				net.minecraft.text.Style st = styles.get(k);
+				if ((keep[k] || st.isObfuscated()) && net.minecraft.text.StyleSpriteSource.DEFAULT.equals(st.getFont())) st = st.withFont(KEEP);
+				if (!visitor.accept(idx.getInt(k), st, cps.getInt(k))) return false;
 			}
 			return true;
 		};
 	}
 
-	private static boolean keep(List<net.minecraft.text.Style> styles, it.unimi.dsi.fastutil.ints.IntArrayList cps, int a, int b) {
-		if (a >= b) return false;
+	/** Trennt einen Namen von dem, was dahinter steht: "Name:500". */
+	private static boolean splits(int cp) {
+		return cp == ':' || cp == '=' || cp == '|' || cp == '»' || cp == '›' || cp == '→';
+	}
+
+	private static final String SMALL = "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ";
+
+	/** Zierbuchstaben und Zierziffern (ᴘᴜɴᴋᴛᴇ, 𝟏𝟐𝟑, １２３), die der eigenen Schrift fehlen, als normale Zeichen in der eigenen Schrift. */
+	private static int plain(int cp) {
+		if (cp < 0x100 || shows(cp)) return cp;
+		int i = SMALL.indexOf(cp);
+		if (i >= 0) return 'A' + i;
+		if (cp == 'ғ') return 'F';
+		if (cp >= 0xFF01 && cp <= 0xFF5E) return cp - 0xFF01 + '!';
+		if (cp >= 0x1D400 && cp <= 0x1D7FF || cp >= 0x2080 && cp <= 0x2089) {
+			String s = java.text.Normalizer.normalize(new String(Character.toChars(cp)), java.text.Normalizer.Form.NFKC);
+			if (s.length() == 1 && s.charAt(0) < 0x7F) return s.charAt(0);
+		}
+		return cp;
+	}
+
+	/** Steckt in diesem Wort ein Spielername? Oft in Klammern: <Name>, [Rang]Name: */
+	private static boolean named(it.unimi.dsi.fastutil.ints.IntArrayList cps, int a, int b) {
+		if (!Config.get().fontNames) return false;
 		StringBuilder part = new StringBuilder();
-		boolean names = Config.get().fontNames;
 		for (int k = a; k <= b; k++) {
 			int cp = k < b ? cps.getInt(k) : ' ';
-			if (k < b && (special(styles.get(k)) || KEEP.equals(styles.get(k).getFont()) || !shows(cp))) return true;
-			// Namen stecken oft in Klammern oder vor einem Doppelpunkt: <Name>, [Rang]Name:
 			if (cp < 128 && (Character.isLetterOrDigit(cp) || cp == '_')) part.append((char) Character.toLowerCase(cp));
 			else {
-				if (names && part.length() > 2 && names().contains(part.toString())) return true;
+				if (part.length() > 2 && names().contains(part.toString())) return true;
 				part.setLength(0);
 			}
 		}
@@ -250,7 +274,11 @@ public final class Fonts {
 			MinecraftClient mc = MinecraftClient.getInstance();
 			if (mc.getSession() != null) out.add(mc.getSession().getUsername().toLowerCase(Locale.ROOT));
 			if (mc.getNetworkHandler() != null)
-				for (var e : mc.getNetworkHandler().getPlayerList()) out.add(e.getProfile().name().toLowerCase(Locale.ROOT));
+				for (var e : mc.getNetworkHandler().getPlayerList()) {
+					// Server füllen die Tab-Liste gern mit Platzhaltern, deren "Name" nur eine Zahl ist
+					String nm = e.getProfile().name().toLowerCase(Locale.ROOT);
+					if (nm.chars().anyMatch(c -> c < '0' || c > '9')) out.add(nm);
+				}
 			names = out;
 		}
 		return names;
