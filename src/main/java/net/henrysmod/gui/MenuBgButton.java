@@ -57,7 +57,7 @@ public class MenuBgButton extends ClickableWidget {
 
 		// Text
 		String name = cfg.menuBg == null || cfg.menuBg.isEmpty() ? "Minecraft-Panorama"
-			: cfg.menuBg.startsWith(Backgrounds.CUSTOM) ? Backgrounds.label(cfg.menuBg) : cfg.menuBg;
+			: cfg.menuBg.contains(":") ? Backgrounds.label(cfg.menuBg) : cfg.menuBg;
 		int tx = ix + iw + 7;
 		c.drawTextWithShadow(tr, Text.literal("HINTERGRUND"), tx, y + 5, Ui.lerp(0xFFFFFFFF, accent, 0.35f + 0.4f * hoverAnim));
 		String sub = name;

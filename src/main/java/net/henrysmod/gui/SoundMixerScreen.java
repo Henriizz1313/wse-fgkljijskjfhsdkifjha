@@ -45,7 +45,7 @@ public class SoundMixerScreen extends BaseScreen {
 			btn(c, px + 130, y, 22, 20, "◀", () -> cycle(ev, -1));
 			Ui.rr(c, px + 156, y, 150, 20, 0xCC15151F);
 			String label = SoundMixer.label(SoundMixer.selection(ev));
-			if (label.length() > 22) label = label.substring(0, 22);
+			if (textRenderer.getWidth(label) > 142) label = textRenderer.trimToWidth(label, 136) + "…";
 			centered(c, label, px + 156 + 75, y + 6, cfg.accent());
 			btn(c, px + 310, y, 22, 20, "▶", () -> cycle(ev, 1));
 			btn(c, px + 338, y, 100, 20, "Testen", () -> {
@@ -59,7 +59,7 @@ public class SoundMixerScreen extends BaseScreen {
 		int dh = 52;
 		boolean hv = hit(px + 16, dy, pw - 32, dh);
 		Ui.rr(c, px + 16, dy, pw - 32, dh, hv ? 0xAA1E1E2C : 0x88131320);
-		Ui.outline(c, px + 16, dy, pw - 32, dh, Ui.alpha(cfg.accent(), 0x88));
+		Ui.softOutline(c, px + 16, dy, pw - 32, dh, Ui.alpha(cfg.accent(), 0x88));
 		centered(c, "MP3- oder WAV-Dateien hier hineinziehen", px + pw / 2, dy + 12, 0xFFFFFFFF);
 		centered(c, "Eigene Dateien: " + SoundMixer.files().size() + " · gespeichert in config/henrysmod/sounds", px + pw / 2, dy + 26, 0xFF8888A0);
 		if (!status.isEmpty()) centered(c, status, px + pw / 2, dy + 38, 0xFF9CFFB0);

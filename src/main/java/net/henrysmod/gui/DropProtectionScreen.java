@@ -47,6 +47,24 @@ public class DropProtectionScreen extends BaseScreen {
 		Ui.lockScaled(c, rx + 101, py + 96, cfg.lockScale);
 		toggle(c, rx, py + 154, 200, 20, "Schloss in der Hotbar anzeigen", cfg.lockHotbar, () -> cfg.lockHotbar = !cfg.lockHotbar);
 		btn(c, rx, py + 182, 200, 22, "Items hinzufügen", () -> client.setScreen(new ItemPickerScreen(this, ItemPickerScreen.Mode.LOCK)));
-		text(c, "Gesperrt: " + cfg.lockedItems.size() + " Item(s)", rx, py + 214, 0xFF9999AA);
+		// alle gesperrten Items, auch die nicht im Inventar liegen
+		int ly = gy + 4 * cell + 22, cols = 9, rows = 5;
+		text(c, "Gesperrt: " + cfg.lockedItems.size() + (cfg.lockedItems.isEmpty() ? "" : "  ·  Klick = entsperren"), gx, ly, 0xFFAAAAB8);
+		int i = 0;
+		for (String id : new java.util.ArrayList<>(cfg.lockedItems)) {
+			if (i >= cols * rows) break;
+			var ident = net.minecraft.util.Identifier.tryParse(id);
+			if (ident == null || !Registries.ITEM.containsId(ident)) continue;
+			ItemStack st = new ItemStack(Registries.ITEM.get(ident));
+			int x = gx + i % cols * cell, y = ly + 13 + i / cols * (cell - 2);
+			Ui.rr(c, x, y, cell - 2, cell - 4, 0x66000000);
+			c.drawItem(st, x + 2, y + 1);
+			if (hit(x, y, cell - 2, cell - 4)) tooltipStack = st;
+			add(x, y, cell - 2, cell - 4, () -> {
+				cfg.lockedItems.remove(id);
+				Config.save();
+			});
+			i++;
+		}
 	}
 }

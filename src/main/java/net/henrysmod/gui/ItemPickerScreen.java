@@ -23,6 +23,7 @@ public class ItemPickerScreen extends BaseScreen {
 	private TextFieldWidget search;
 	private List<Item> shown = new ArrayList<>();
 	private int scroll;
+	private float anim;
 	private Item selected;
 	private boolean popup;
 	private String note = "";
@@ -92,13 +93,17 @@ public class ItemPickerScreen extends BaseScreen {
 		int gx = px + (pw - COLS * CELL) / 2;
 		int gy = py + 62;
 		Item hover = null;
-		for (int r = 0; r < ROWS; r++) {
+		anim = glide(anim, scroll);
+		boolean still = anim == scroll;
+		int first = (int) anim;
+		c.enableScissor(gx - 2, gy - 2, gx + COLS * CELL + 2, gy + ROWS * CELL + 1);
+		for (int r = 0; r <= ROWS; r++) {
 			for (int col = 0; col < COLS; col++) {
-				int idx = (scroll + r) * COLS + col;
+				int idx = (first + r) * COLS + col;
 				if (idx >= shown.size()) break;
 				Item it = shown.get(idx);
-				int cx = gx + col * CELL, cy = gy + r * CELL;
-				boolean hv = hit(cx, cy, CELL - 1, CELL - 1);
+				int cx = gx + col * CELL, cy = gy + Math.round((first + r - anim) * CELL);
+				boolean hv = still && r < ROWS && hit(cx, cy, CELL - 1, CELL - 1);
 				String id = idOf(it);
 				boolean locked = (mode == Mode.LOCK && cfg.lockedItems.contains(id)) || (mode == Mode.CLEAN && cfg.cleanHit.contains(id)) || (mode == Mode.INVSEE && cfg.ipItems.contains(id));
 				boolean sel = it == selected;
@@ -110,10 +115,18 @@ public class ItemPickerScreen extends BaseScreen {
 				if (mode == Mode.SCALE && cfg.lootScale.containsKey(id)) c.fill(cx + 1, cy + 1, cx + 4, cy + 4, cfg.accent());
 				if (hv) hover = it;
 				final Item f = it;
-				if (!popup) add(cx, cy, CELL - 1, CELL - 1, () -> pick(f));
+				if (!popup && still && r < ROWS) add(cx, cy, CELL - 1, CELL - 1, () -> pick(f));
 			}
 		}
 
+		c.disableScissor();
+		int rowsAll = (shown.size() + COLS - 1) / COLS;
+		if (rowsAll > ROWS) {
+			int gh = ROWS * CELL - 2, bh = Math.max(14, gh * ROWS / rowsAll);
+			Ui.rrad(c, px + pw - 9, gy, 4, gh, 2, 0x33FFFFFF);
+			Ui.rrad(c, px + pw - 9, gy + Math.round((gh - bh) * anim / (rowsAll - ROWS)), 4, bh, 2, cfg.accent());
+		}
+		if (shown.isEmpty()) centered(c, "Kein Item gefunden", px + pw / 2, gy + 60, 0xFF9999AA);
 		int iy = gy + ROWS * CELL + 6;
 		if (mode == Mode.PIXEL && !note.isEmpty()) {
 			centered(c, note, px + pw / 2, iy, 0xFFFF7070);

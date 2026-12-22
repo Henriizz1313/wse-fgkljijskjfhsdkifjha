@@ -497,6 +497,8 @@ public final class Textures {
 			rpm.enable(MIX_ID);
 			mc.options.refreshResourcePacks(rpm);
 			mc.reloadResources();
+			Config.get().mixApplied = new HashMap<>(Config.get().mix);
+			Config.save();
 			return "Pack \"" + MIX_NAME + "\" angewendet";
 		} catch (Exception e) {
 			return "Fehler: " + e.getMessage();

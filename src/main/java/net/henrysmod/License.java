@@ -12,7 +12,7 @@ import java.util.Base64;
 /**
  * Aktivierung: Ein Key gilt nur für den Minecraft-Namen, für den er erzeugt wurde (tools/KeyGen.java).
  * Hier steckt nur der öffentliche Schlüssel: damit lassen sich Keys prüfen, aber keine neuen erzeugen.
- * Ein gültiger Key wird in der Config gespeichert und muss nicht erneut eingegeben werden.
+ * Ein gültiger Key wird pro Account gespeichert und muss nicht erneut eingegeben werden.
  */
 public final class License {
 	private static final String PUBLIC_KEY = "MCowBQYDK2VwAyEAgggJfR2GnSPcBH8ZpWHdkzJ0ShqIXU/cnpNu01eT85g=";
@@ -29,14 +29,59 @@ public final class License {
 
 	/** Ist die Mod für den aktuellen Account aktiviert? */
 	public static boolean ok() {
-		String key = Config.get().licenseKey;
 		String name = accountName();
+		String key = keyFor(name);
 		String k = name + "|" + key;
 		if (!k.equals(cacheFor)) {
 			cacheFor = k;
 			cacheOk = verify(name, key);
+			if (cacheOk) remember(name, key);
 		}
 		return cacheOk;
+	}
+
+	// ---- Key-Speicher: eine eigene Datei, ein Key pro Account ----
+	private static final com.google.gson.Gson GSON = new com.google.gson.GsonBuilder().setPrettyPrinting().create();
+	private static java.util.Map<String, String> keys;
+
+	private static java.nio.file.Path file() {
+		return net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("henrysmod-keys.json");
+	}
+
+	private static String id(String name) {
+		return name.trim().toLowerCase(java.util.Locale.ROOT);
+	}
+
+	private static java.util.Map<String, String> read() {
+		java.util.Map<String, String> out = new java.util.TreeMap<>();
+		try {
+			if (java.nio.file.Files.exists(file())) {
+				java.util.Map<?, ?> m = GSON.fromJson(java.nio.file.Files.readString(file()), java.util.Map.class);
+				if (m != null) m.forEach((k, v) -> out.put(String.valueOf(k), String.valueOf(v)));
+			}
+		} catch (Exception ignored) {
+		}
+		return out;
+	}
+
+	/** Gespeicherter Key für einen Account (jeder Account behält seinen eigenen Key). */
+	public static String keyFor(String name) {
+		if (keys == null) keys = read();
+		String k = keys.get(id(name));
+		return k != null ? k : Config.get().licenseKey;
+	}
+
+	/** Key merken. Die Datei wird vorher neu gelesen, damit zwei gleichzeitig laufende Spiele sich nichts überschreiben. */
+	private static void remember(String name, String key) {
+		if (keys != null && key.equals(keys.get(id(name)))) return;
+		java.util.Map<String, String> all = read();
+		all.put(id(name), key);
+		keys = all;
+		try {
+			java.nio.file.Files.createDirectories(file().getParent());
+			java.nio.file.Files.writeString(file(), GSON.toJson(all));
+		} catch (Exception ignored) {
+		}
 	}
 
 	public static boolean verify(String name, String key) {
@@ -63,8 +108,7 @@ public final class License {
 	/** Key prüfen und bei Erfolg dauerhaft speichern. */
 	public static boolean activate(String key) {
 		if (!verify(accountName(), key)) return false;
-		Config.get().licenseKey = key.trim();
-		Config.save();
+		remember(accountName(), key.trim());
 		cacheFor = null;
 		return true;
 	}

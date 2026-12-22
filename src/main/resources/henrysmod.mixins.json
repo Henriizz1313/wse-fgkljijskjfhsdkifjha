@@ -12,6 +12,7 @@
 		"PressableWidgetMixin",
 		"HeldItemRendererMixin",
 		"ItemEntityRendererMixin",
+		"EndCrystalRendererMixin",
 		"ItemStackEntityRenderStateMixin",
 		"ChatHudMixin",
 		"PlayerListHudMixin",

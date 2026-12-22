@@ -78,8 +78,24 @@ public final class Ui {
 
 	/** Hervorgehobener Rand beim Überfahren mit der Maus (zweilagiger Glow). */
 	public static void glow(DrawContext c, int x, int y, int w, int h, int accent) {
-		outline(c, x - 2, y - 2, w + 4, h + 4, alpha(accent, 0x44));
-		outline(c, x - 1, y - 1, w + 2, h + 2, alpha(accent, 0xFF));
+		softOutline(c, x - 2, y - 2, w + 4, h + 4, alpha(accent, 0x44));
+		softOutline(c, x - 1, y - 1, w + 2, h + 2, alpha(accent, 0xFF));
+	}
+
+	/** Rand mit abgerundeten Ecken. */
+	public static void softOutline(DrawContext c, int x, int y, int w, int h, int col) {
+		int k = Math.min(3, Math.min(w, h) / 3);
+		c.fill(x + k, y, x + w - k, y + 1, col);
+		c.fill(x + k, y + h - 1, x + w - k, y + h, col);
+		c.fill(x, y + k, x + 1, y + h - k, col);
+		c.fill(x + w - 1, y + k, x + w, y + h - k, col);
+		for (int i = 1; i < k; i++) {
+			int j = k - i;
+			c.fill(x + i, y + j, x + i + 1, y + j + 1, col);
+			c.fill(x + w - 1 - i, y + j, x + w - i, y + j + 1, col);
+			c.fill(x + i, y + h - 1 - j, x + i + 1, y + h - j, col);
+			c.fill(x + w - 1 - i, y + h - 1 - j, x + w - i, y + h - j, col);
+		}
 	}
 
 	/** Schloss mit einstellbarer Größe (Mitte oben rechts verankert). */

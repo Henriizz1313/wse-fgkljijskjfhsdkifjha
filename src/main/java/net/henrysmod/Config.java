@@ -37,6 +37,7 @@ public class Config {
 	public boolean themeFx = true;
 	public int cosAuraColor = 0, cosPetColor = 0;
 	public float cosAuraSize = 1f, cosPetSize = 1f, cosOvSpeed = 1f, cosOvStrength = 1f;
+	/** Alter Einzel-Key (wird nur noch übernommen); Keys stehen pro Account in henrysmod-keys.json (siehe License). */
 	public String licenseKey = "";
 	public boolean onlineCos = true;
 	/** Modul Schriftart: Datei der gewählten Schrift ("" = Minecraft) und Größe. */
@@ -50,6 +51,10 @@ public class Config {
 	public int iconDesign = 0;
 	public int iconColor = 0xFFFFC21A;
 	public Map<String, String> mix = new HashMap<>();
+	/** Stand beim letzten „Anwenden“ (für „Angewendet“ im Styles-Menü). */
+	public Map<String, String> mixApplied = new HashMap<>();
+	/** Leuchten der End Crystals in Prozent. */
+	public int crystalGlow = 60;
 	public Set<String> customs = new LinkedHashSet<>();
 	public float lockScale = 1.0f;
 	public boolean lockHotbar = true;
@@ -76,9 +81,11 @@ public class Config {
 	public boolean skyDayNight = true;
 	public boolean skySpin = false;
 	public boolean skyBirds = true;
-	// Item Pickup Animation: 0 = Standard
-	public int pickupAnim = 0;
-	public int pickupTicks = 8;
+	// Item Pickup Animation: 0 = Minecraft (siehe PickupAnim.ALL)
+	public int pickupStyle = 3;
+	/** Grund-Flugdauer in Sekunden (jede Animation hat dazu ihren eigenen Faktor). */
+	public float pickupTime = 0.55f;
+	public boolean pickupTrail = true;
 	/** Block Break Animation: 0 = Minecraft, sonst Bruchart aus BreakArt. */
 	public int bbStyle = 1;
 	/** Eigene Hintergrundbilder ganz zeigen (mit unscharfem Rand) statt zuschneiden. */
@@ -93,7 +100,15 @@ public class Config {
 	public Set<String> lockedItems = new LinkedHashSet<>();
 	public Set<String> cleanHit = new LinkedHashSet<>();
 
-	public int lootMode = 0;
+	/** Lage auf dem Boden (siehe LootRender.STYLES). */
+	public int lootStyle = 1;
+	/** Leuchten / Lichtstrahl: 0 = aus, 1 = besondere Items, 2 = alle. */
+	public int lootGlow = 1;
+	public int lootBeam = 1;
+	/** Name: 0 = aus, 1 = beim Hinsehen, 2 = immer in der Nähe. */
+	public int lootName = 1;
+	public boolean lootPop = true;
+	public float lootSpeed = 1f;
 	public float lootScaleAll = 1.0f;
 	public Map<String, Float> lootScale = new HashMap<>();
 
@@ -132,6 +147,24 @@ public class Config {
 	public boolean gaHud = true;
 	public String gaRegex = "Du hast \\$?(?<amount>[\\d.,]+\\s*[kKmMbB]?) von (?<name>\\w{3,16}) erhalten";
 
+	// Auktion
+	public String auItem = "";
+	public String auJson = "";
+	public int auCount = 1;
+	public int auDuration = 60;
+	public String auMin = "";
+	public boolean auSum = true;
+	public boolean auGroup = false;
+	public boolean auExtend = true;
+	public int auSnipe = 15;
+	public int auExtendSec = 15;
+	public boolean auHud = true;
+	public boolean auSound = true;
+	/** Position des kleinen Fensters; -1 = oben rechts. */
+	public int auX = -1;
+	public int auY = 6;
+	public List<Auction.Sale> auHistory = new ArrayList<>();
+
 	// Rounded UI
 	public float roundRadius = 4f;
 	public boolean roundMenu = true;
@@ -162,6 +195,7 @@ public class Config {
 		if (instance == null) instance = new Config();
 		if (instance.lockedItems == null) instance.lockedItems = new LinkedHashSet<>();
 		if (instance.cleanHit == null) instance.cleanHit = new LinkedHashSet<>();
+		if (instance.mixApplied == null) instance.mixApplied = new HashMap<>(instance.mix == null ? Map.of() : instance.mix);
 		if (instance.lootScale == null) instance.lootScale = new HashMap<>();
 		if (instance.snaps == null) instance.snaps = new ArrayList<>();
 		if (instance.sounds == null) instance.sounds = new HashMap<>();
@@ -179,6 +213,11 @@ public class Config {
 		instance.avatars.removeIf(java.util.Objects::isNull);
 		if (instance.cosEyes == null) instance.cosEyes = "";
 		if (instance.licenseKey == null) instance.licenseKey = "";
+		if (instance.auItem == null) instance.auItem = "";
+		if (instance.auJson == null) instance.auJson = "";
+		if (instance.auMin == null) instance.auMin = "";
+		if (instance.auHistory == null) instance.auHistory = new ArrayList<>();
+		instance.auHistory.removeIf(s -> s == null || s.pays == null || s.winner == null || s.item == null);
 		if (instance.ipItems == null) instance.ipItems = new LinkedHashSet<>();
 	}
 
@@ -236,6 +275,11 @@ public class Config {
 				s = s.substring(0, s.length() - 1).replace(",", ".");
 				return Double.parseDouble(s) * mult;
 			}
+			// "1.234,50" oder "1,234.50": letzter Trenner mit 1-2 Stellen dahinter sind Cent
+			int cut = Math.max(s.lastIndexOf('.'), s.lastIndexOf(','));
+			int after = s.length() - cut - 1;
+			if (cut >= 0 && after >= 1 && after <= 2)
+				return Double.parseDouble(s.substring(0, cut).replace(".", "").replace(",", "") + "." + s.substring(cut + 1));
 			return Double.parseDouble(s.replace(".", "").replace(",", ""));
 		} catch (Exception e) {
 			return 0;

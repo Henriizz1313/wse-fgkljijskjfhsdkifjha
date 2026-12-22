@@ -8,7 +8,7 @@ import net.minecraft.client.gui.screen.Screen;
 public class ThemeScreen extends BaseScreen {
 	public ThemeScreen(Screen parent) {
 		super("Design", parent);
-		ph = 340;
+		ph = 358;
 	}
 
 	@Override

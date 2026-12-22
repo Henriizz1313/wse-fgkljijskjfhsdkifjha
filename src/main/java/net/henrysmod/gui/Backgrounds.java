@@ -685,8 +685,56 @@ public final class Backgrounds {
 		FAILED.keySet().removeIf(k -> k.startsWith(name + "#"));
 	}
 
+	// ---------- Bewegte Hintergründe aus der Mod ----------
+	/** Mitgelieferte, nahtlos laufende Videos: "live:datei" → Name. */
+	public static final String LIVE = "live:";
+	private static final String[][] LIVES = {
+		{"fenster", "Regen am Fenster"}, {"strasse", "Regen auf der Straße"}, {"wald", "Regen im Nebelwald"}, {"meer", "Meer im Sonnenuntergang"},
+		{"wolken", "Flug über den Wolken"}, {"polar", "Polarlicht am See"}, {"schnee", "Schnee an der Hütte"}};
+	/** Bei neuen Videos erhöhen, damit alte Kopien ersetzt werden. */
+	private static final String LIVE_VERSION = "1";
+
+	public static List<String> lives() {
+		List<String> out = new ArrayList<>();
+		for (String[] l : LIVES) out.add(LIVE + l[0]);
+		return out;
+	}
+
+	/** Datei des Videos; beim ersten Mal wird sie im Hintergrund aus der Mod kopiert (solange null). */
+	private static Path liveFile(String name) {
+		String id = name.substring(LIVE.length());
+		Path dir = customDir().resolveSibling("live"), f = dir.resolve(id + "-" + LIVE_VERSION + ".hvid");
+		String key = name + "#ready";
+		if (TRUE.containsKey(key)) return f;
+		if (FAILED.containsKey(key) || PENDING.putIfAbsent(key, true) != null) return null;
+		WORKER.submit(() -> {
+			try {
+				if (!Files.exists(f)) {
+					Files.createDirectories(dir);
+					Path tmp = dir.resolve(id + ".tmp");
+					try (var in = Backgrounds.class.getResourceAsStream("/assets/henrysmod/live/" + id + ".hvid")) {
+						if (in == null) throw new IOException("fehlt: " + id);
+						Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
+					}
+					Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
+				}
+				TRUE.put(key, true);
+			} catch (Throwable e) {
+				FAILED.put(key, true);
+			} finally {
+				PENDING.remove(key);
+			}
+		});
+		return null;
+	}
+
+	private static final Map<String, Boolean> TRUE = new ConcurrentHashMap<>();
+
 	/** Anzeigename eines Hintergrunds. */
 	public static String label(String name) {
+		if (name != null && name.startsWith(LIVE)) {
+			for (String[] l : LIVES) if (name.equals(LIVE + l[0])) return l[1];
+		}
 		if (name != null && name.startsWith(CUSTOM)) {
 			String f = name.substring(CUSTOM.length());
 			int dot = f.lastIndexOf('.');
@@ -697,7 +745,10 @@ public final class Backgrounds {
 
 	/** Hintergrund nach Namen zeichnen (Szene oder eigene Datei). */
 	public static void drawBg(DrawContext c, String name, int x, int y, int w, int h, double t) {
-		if (name != null && name.startsWith(CUSTOM)) drawCustom(c, name, x, y, w, h, t);
+		if (name != null && name.startsWith(LIVE)) {
+			Path f = liveFile(name);
+			if (f == null || !VideoBg.draw(c, f, x, y, w, h, t, w < 220, false)) c.fillGradient(x, y, x + w, y + h, 0xFF1A2233, 0xFF07080C);
+		} else if (name != null && name.startsWith(CUSTOM)) drawCustom(c, name, x, y, w, h, t);
 		else draw(c, index(name), x, y, w, h, t);
 	}
 

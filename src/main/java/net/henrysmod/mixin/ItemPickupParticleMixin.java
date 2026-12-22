@@ -28,8 +28,11 @@ public abstract class ItemPickupParticleMixin {
 		if (!PickupAnim.active()) return;
 		ci.cancel();
 		ticksExisted++;
-		if (ticksExisted >= PickupAnim.life()) ((Particle) (Object) this).markDead();
+		if (ticksExisted >= PickupAnim.life(PickupAnim.selected())) ((Particle) (Object) this).markDead();
 		updateLastTargetPos();
 		updateTargetPos();
+		PickupAnim.Pose o = new PickupAnim.Pose();
+		PickupAnim.pose((ItemPickupParticleAccessor) this, 0f, o);
+		PickupAnim.trail(PickupAnim.selected(), o);
 	}
 }

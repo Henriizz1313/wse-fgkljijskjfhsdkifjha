@@ -157,8 +157,8 @@ public final class VideoBg {
 		}
 		int want = small ? 0 : (int) ((long) (t * p.fps) % p.frames);
 		if (small && p.cur >= 0) {
-			// Vorschau: langsam weiterlaufen (jedes 10. Bild)
-			want = (int) ((long) (t * 2) * 10 % p.frames);
+			// Vorschau: 5 Bilder pro Sekunde reichen
+			want = (int) ((long) (t * 5) * Math.max(1, p.fps / 5) % p.frames);
 		}
 		if (want != p.cur) p.request(want);
 		if (p.tex == null) return false;

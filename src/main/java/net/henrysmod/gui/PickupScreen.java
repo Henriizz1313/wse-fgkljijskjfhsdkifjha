@@ -10,79 +10,101 @@ import net.minecraft.util.Util;
 
 /** Item Pickup Animation: Auswahl mit Live-Vorschau. */
 public class PickupScreen extends BaseScreen {
-	private static final ItemStack ITEM = new ItemStack(Items.DIAMOND);
+	private static final ItemStack[] ITEMS = {new ItemStack(Items.DIAMOND), new ItemStack(Items.GOLDEN_APPLE), new ItemStack(Items.ENDER_PEARL), new ItemStack(Items.NETHERITE_SWORD)};
 	private static final ItemStack PLAYER = new ItemStack(Items.PLAYER_HEAD);
-	private final double[] out = new double[3];
+	private final PickupAnim.Pose o = new PickupAnim.Pose();
+	private int shown = -1;
+	private long since;
 
 	public PickupScreen(Screen parent) {
 		super("Item Pickup Animation", parent);
-		pw = 480;
-		ph = 300;
-	}
-
-	private int lifeOf(int anim) {
-		if (anim == 0) return 3;
-		if (anim == 9) return 2;
-		return Math.max(2, Math.min(30, cfg.pickupTicks));
+		pw = 490;
+		ph = 290;
 	}
 
 	@Override
 	protected void draw(DrawContext c, float delta) {
 		header(c, "Item Pickup Animation");
-		text(c, "Wie aufgehobene Items zu dir fliegen:", px + 16, py + 38, 0xFFAAAAB8);
-		int bw = 104, bh = 18;
-		for (int i = 0; i < PickupAnim.NAMES.length; i++) {
-			int x = px + 16 + (i % 2) * (bw + 6), y = py + 52 + (i / 2) * (bh + 5);
+		int sel = PickupAnim.selected(), hover = -1;
+		int bw = 100, bh = 24;
+		for (int i = 0; i < PickupAnim.ALL.length; i++) {
+			int x = px + 14 + (i % 2) * (bw + 6), y = py + 42 + (i / 2) * (bh + 5);
 			final int idx = i;
-			boolean sel = cfg.pickupAnim == i;
-			if (sel) Ui.rrad(c, x - 2, y - 2, bw + 4, bh + 4, 8, 0xFF5EE6B4);
-			btn(c, x, y, bw, bh, PickupAnim.NAMES[i], () -> {
-				cfg.pickupAnim = idx;
+			if (hit(x, y, bw, bh)) hover = i;
+			if (sel == i) Ui.rrad(c, x - 2, y - 2, bw + 4, bh + 4, 8, cfg.accent());
+			btn(c, x, y, bw, bh, PickupAnim.ALL[i].name(), () -> {
+				cfg.pickupStyle = idx;
+				since = Util.getMeasuringTimeMs();
 				Config.save();
 			});
 		}
-		int sy = py + 52 + 6 * (bh + 5) + 4;
-		if (cfg.pickupAnim != 0 && cfg.pickupAnim != 9) {
-			slider(c, "ticks", px + 16, sy, 2 * bw + 6, "Flugdauer", 3, 20, cfg.pickupTicks,
-				v -> cfg.pickupTicks = Math.round(v), v -> String.format("%.2f s", Math.round(v) / 20f));
-		} else {
-			text(c, cfg.pickupAnim == 0 ? "Flugdauer: wie Minecraft (0,15 s)" : "Flugdauer: 0,10 s", px + 16, sy + 4, 0xFF8888A0);
-		}
+		int sy = py + 42 + 6 * (bh + 5) + 6, w = 2 * bw + 6;
+		slider(c, "time", px + 14, sy, w, "Flugdauer", 0.25f, 1.2f, cfg.pickupTime, v -> cfg.pickupTime = v,
+			v -> sel == 0 ? "0,15 s" : String.format("%.2f s", v * PickupAnim.ALL[sel].time()));
+		toggle(c, px + 14, sy + 28, w, 18, "Leucht-Schweif", cfg.pickupTrail, () -> cfg.pickupTrail = !cfg.pickupTrail);
 
-		// Vorschau
-		int bx = px + 248, by = py + 52, bw2 = pw - 264, bh2 = 168;
-		Ui.rrad(c, bx, by, bw2, bh2, 8, 0xFF10101A);
-		Ui.outline(c, bx, by, bw2, bh2, Ui.alpha(cfg.accent(), 0x66));
-		text(c, "Vorschau (Zeitlupe)", bx + 8, by + 6, 0xFF8888A0);
-		int gy = by + bh2 - 26;
-		c.fill(bx + 8, gy + 8, bx + bw2 - 8, gy + 9, 0x40FFFFFF);
-		int anim = cfg.pickupAnim;
-		int life = lifeOf(anim);
-		double fly = life / 20.0 * 3.0, pause = 0.7;
-		double t = (Util.getMeasuringTimeMs() / 1000.0) % (fly + pause);
-		double k = bw2 - 84;
-		int sx0 = bx + 22, sy0 = gy;
-		for (int j = 14; j >= 0; j--) {
-			double p = (t - j * 0.025) / fly;
-			if (p < 0 || p > 1) continue;
-			double[] q = at(anim, p);
-			int qx = (int) (sx0 + (q[0] + q[2] * 0.35) * k), qy = (int) (sy0 - (q[1] + q[2] * 0.35) * k * 0.75);
-			if (j == 0) c.drawItem(ITEM, qx - 8, qy - 8);
-			else Ui.dot(c, qx, qy, Math.max(2, 6 - j / 3), Ui.alpha(cfg.accent(), Math.max(0x10, 0xA0 - j * 10)));
+		// Vorschau: Animation unter der Maus, sonst die gewählte
+		int anim = hover >= 0 ? hover : sel;
+		if (anim != shown) {
+			shown = anim;
+			since = Util.getMeasuringTimeMs();
 		}
-		if (t > fly) c.drawItem(ITEM, sx0 - 8, sy0 - 8);
-		c.getMatrices().pushMatrix();
-		c.getMatrices().translate((float) (sx0 + k) - 12, (float) (sy0 - 0.35 * k * 0.75) - 12);
-		c.getMatrices().scale(1.5f, 1.5f);
-		c.drawItem(PLAYER, 0, 0);
-		c.getMatrices().popMatrix();
-		centered(c, PickupAnim.INFO[Math.max(0, Math.min(PickupAnim.INFO.length - 1, anim))], bx + bw2 / 2, by + bh2 + 8, 0xFFFFFFFF);
-		centered(c, "Gilt für alle Items, die du (oder andere) aufheben.", px + pw / 2, py + ph - 18, 0xFF77778C);
+		int bx = px + 232, by = py + 42, vw = pw - 246, vh = 188, hz = by + 96;
+		Ui.rrad(c, bx - 2, by - 2, vw + 4, vh + 4, 6, Ui.alpha(cfg.accent(), 0x88));
+		WorldScene.draw(c, bx, by, vw, vh, hz);
+		double fly = PickupAnim.life(anim) / 20.0 * 1.8, wait = 0.55;
+		double t = (Util.getMeasuringTimeMs() - since) / 1000.0, cyc = fly + 2 * wait;
+		int round = (int) (t / cyc);
+		t = t % cyc - wait;
+		double p = t / fly;
+		int x0 = bx + 40, y0 = by + vh - 44, k = 112;
+		float ex = x0 + k, ey = y0 - 8;
+		c.enableScissor(bx, by, bx + vw, by + vh);
+		WorldScene.shadow(c, ex, ey + 14, 44, 0.8f);
+		boolean trail = cfg.pickupTrail && PickupAnim.ALL[anim].trail() != null;
+		// Kopf des Spielers; Items, die ihn umkreisen, verschwinden kurz dahinter
+		boolean behind = false;
+		if (p >= 0 && p <= 1) {
+			PickupAnim.at(anim, p, 0, 0, 0, 1, 0.45, 0, o);
+			behind = o.z > 0.05;
+		}
+		if (!behind) head(c, ex, ey);
+		if (p > 0 && p <= 1) {
+			for (int j = 16; j >= 1; j--) {
+				double q = p - j * 0.014;
+				if (q <= 0) continue;
+				PickupAnim.at(anim, q, 0, 0, 0, 1, 0.45, 0, o);
+				Ui.glowDot(c, sx(x0, k), sy(y0, k), (trail ? 15 : 9) - j / 2, Ui.alpha(trail ? 0xFFFFE9A0 : 0xFFFFFFFF, (trail ? 200 : 70) - j * (trail ? 11 : 4)));
+			}
+		}
+		if (p < 1) {
+			PickupAnim.at(anim, Math.max(0, p), 0, 0, 0, 1, 0.45, 0, o);
+			WorldScene.shadow(c, (float) (x0 + o.x * k), (float) (y0 + 9 - o.z * k * 0.45), 22 * o.scale, 0.8f);
+			float s = 1.6f * o.scale * (float) (1 - o.z * 0.18), in = p < 0 ? (float) Math.min(1, (t + wait) / 0.2) : 1f;
+			// Drehung um die Hochachse sieht von vorne wie Zusammendrücken aus
+			float turn = Math.max(0.18f, Math.abs((float) Math.cos(o.spin)));
+			WorldScene.item(c, ITEMS[Math.floorMod(round, ITEMS.length)], sx(x0, k), sy(y0, k), s * turn * in / (float) Math.sqrt(o.squash), s * o.squash * in, 1f, 0f);
+		}
+		if (behind) head(c, ex, ey);
+		c.disableScissor();
+		if (p > 1) {
+			String plus = "+1";
+			int up = (int) Math.min(12, (p - 1) * fly * 40);
+			text(c, plus, (int) ex + 14, (int) ey - 28 - up, 0xFF9CFF9C);
+		}
+		centeredFit(c, PickupAnim.ALL[anim].info(), bx + vw / 2, by + vh + 10, vw, 0xFFFFFFFF);
+		centeredFit(c, "Zeitlupe · Maus über einen Namen = ansehen", bx + vw / 2, by + vh + 24, vw, 0xFF77778C);
 	}
 
-	private double[] at(int anim, double p) {
-		if (anim == 0) p = p * p;
-		PickupAnim.pos(anim, p, 0, 0, 0, 1, 0.35, 0, out);
-		return out;
+	private int sx(int x0, int k) {
+		return (int) Math.round(x0 + o.x * k + o.z * 10);
+	}
+
+	private int sy(int y0, int k) {
+		return (int) Math.round(y0 - o.y * k * 0.8 - o.z * k * 0.45);
+	}
+
+	private void head(DrawContext c, float x, float y) {
+		WorldScene.item(c, PLAYER, x, y - 10, 2.6f, 2.6f, 1f, 0f);
 	}
 }

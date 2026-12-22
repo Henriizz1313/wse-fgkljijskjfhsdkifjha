@@ -91,6 +91,7 @@ public class HenrysMod implements ClientModInitializer {
 			}
 			killCheck();
 			Giveaway.tick();
+			Auction.tick();
 			Fx.tick();
 			BlockBreak.tick(mc);
 			net.henrysmod.gui.TotemScreen.tick(mc);
@@ -130,6 +131,11 @@ public class HenrysMod implements ClientModInitializer {
 			if (MinecraftClient.getInstance().currentScreen instanceof PositionScreen) return;
 			GiveawayHud.render(ctx, false);
 		});
+		HudElementRegistry.addLast(Identifier.of("henrysmod", "auction"), (ctx, tick) -> {
+			Screen s = MinecraftClient.getInstance().currentScreen;
+			if (s instanceof PositionScreen || s instanceof net.henrysmod.gui.AuctionScreen) return;
+			net.henrysmod.gui.AuctionHud.render(ctx, false);
+		});
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "invseeplus"), (ctx, tick) -> InvSeePlus.render(ctx));
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "locks"), (ctx, tick) -> {
 			MinecraftClient mc = MinecraftClient.getInstance();
@@ -165,12 +171,12 @@ public class HenrysMod implements ClientModInitializer {
 
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
 			String t = message.getString();
-			Giveaway.onMessage(t);
+			Pay.onMessage(t);
 			Tracker.onMessage(t);
 		});
 		ClientReceiveMessageEvents.CHAT.register((message, signed, sender, params, ts) -> {
 			String t = message.getString();
-			Giveaway.onMessage(t);
+			Pay.onMessage(t);
 			Tracker.onMessage(t);
 		});
 
@@ -205,6 +211,11 @@ public class HenrysMod implements ClientModInitializer {
 						ipDrag = true;
 						ipGrabX = (int) mx - InvSeePlus.wx;
 						ipGrabY = (int) my - InvSeePlus.wy;
+						return false;
+					}
+					if (net.henrysmod.gui.AuctionHud.inside(mx, my)) {
+						Ui.click();
+						client.setScreen(new net.henrysmod.gui.AuctionScreen(null));
 						return false;
 					}
 					if (Giveaway.active && Config.get().gaHud && Config.on("giveaway") && GiveawayHud.inside(mx, my)) {

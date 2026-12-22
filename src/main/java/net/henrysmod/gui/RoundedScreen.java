@@ -21,7 +21,7 @@ public class RoundedScreen extends BaseScreen {
 		toggle(c, px + 20, py + 100, 210, 20, "ESC-Menü Buttons", cfg.roundMenu, () -> cfg.roundMenu = !cfg.roundMenu);
 		toggle(c, px + 20, py + 126, 210, 20, "Alle Menü-Buttons", cfg.roundAllButtons, () -> cfg.roundAllButtons = !cfg.roundAllButtons);
 		toggle(c, px + 20, py + 152, 210, 20, "Hotbar-Slots", cfg.roundHotbar, () -> cfg.roundHotbar = !cfg.roundHotbar);
-		text(c, "Die Vorschau rechts ändert sich mit dem Regler.", px + 20, py + 190, 0xFF777788);
+		text(c, "Rechts siehst du es sofort.", px + 20, py + 190, 0xFF777788);
 
 		// Vorschau
 		int bx = px + 246, by = py + 60, bw = 198, bh = 190;

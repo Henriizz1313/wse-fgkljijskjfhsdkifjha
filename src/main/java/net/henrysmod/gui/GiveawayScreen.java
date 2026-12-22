@@ -65,6 +65,8 @@ public class GiveawayScreen extends BaseScreen {
 		if (Giveaway.active) {
 			btn(c, px + 240, py + 160, 200, 22, "Zum laufenden Giveaway", () -> client.setScreen(new GiveawayRunScreen()));
 			btn(c, px + 240, py + 186, 200, 20, "Giveaway stoppen", Giveaway::stop);
+		} else if (net.henrysmod.Auction.live()) {
+			text(c, "Erst die laufende Auktion beenden.", px + 240, py + 168, 0xFFFFB060);
 		} else {
 			btn(c, px + 240, py + 160, 200, 26, "Giveaway starten", () -> {
 				Config.save();

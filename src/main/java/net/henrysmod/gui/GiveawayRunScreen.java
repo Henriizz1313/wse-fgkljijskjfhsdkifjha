@@ -13,6 +13,13 @@ public class GiveawayRunScreen extends BaseScreen {
 		ph = 300;
 	}
 
+	private int scroll;
+
+	@Override
+	protected void onScroll(double v) {
+		scroll = Math.max(0, Math.min(Math.max(0, Giveaway.entrants.size() - 12), scroll - (int) Math.signum(v)));
+	}
+
 	@Override
 	protected void draw(DrawContext c, float delta) {
 		header(c, Giveaway.active ? "Giveaway läuft" : "Giveaway");
@@ -44,15 +51,17 @@ public class GiveawayRunScreen extends BaseScreen {
 
 		text(c, "Teilnehmer (Klick = Name kopieren)", px + 290, py + 44, 0xFFAAAAB8);
 		List<String> names = Giveaway.entrants;
-		int shown = Math.min(names.size(), 12);
+		scroll = Math.max(0, Math.min(scroll, names.size() - 12));
+		int shown = Math.min(names.size() - scroll, 12);
 		for (int i = 0; i < shown; i++) {
-			String n = names.get(names.size() - 1 - i);
+			String n = names.get(names.size() - 1 - i - scroll);
 			int y = py + 60 + i * 14;
 			boolean h2 = hit(px + 288, y - 1, 150, 13);
 			if (h2) Ui.rr(c, px + 288, y - 1, 150, 13, 0x55FFFFFF);
 			text(c, "• " + n, px + 292, y, 0xFF9CFFB0);
 			add(px + 288, y - 1, 150, 13, () -> client.keyboard.setClipboard(n));
 		}
+		if (names.size() > 12) text(c, "Mausrad = mehr (" + names.size() + ")", px + 292, py + 60 + 12 * 14, 0xFF777788);
 		if (names.isEmpty()) text(c, "noch niemand", px + 292, py + 60, 0xFF777788);
 
 		btn(c, px + 20, py + ph - 38, 130, 22, "Fenster verschieben ✎", () -> client.setScreen(new PositionScreen(this)));

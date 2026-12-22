@@ -52,7 +52,7 @@ public final class Online {
 		nextMs = now + INTERVAL;
 		JsonObject body = new JsonObject();
 		body.addProperty("name", License.accountName());
-		body.addProperty("key", cfg.licenseKey);
+		body.addProperty("key", License.keyFor(License.accountName()));
 		body.add("cos", JsonParser.parseString(cos));
 		HttpRequest req = HttpRequest.newBuilder(URI.create(URL)).timeout(Duration.ofSeconds(10))
 			.header("content-type", "application/json")

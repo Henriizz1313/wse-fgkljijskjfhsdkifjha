@@ -8,17 +8,26 @@ import net.minecraft.item.ItemStack;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Zeigt alle Items aus deinem Inventar; Klick wählt den Giveaway-Preis. */
+/** Zeigt alle Items aus deinem Inventar; Klick wählt eins aus (Giveaway-Preis, Auktions-Item). */
 public class InvItemPickerScreen extends BaseScreen {
+	private final String head;
+	private final java.util.function.Consumer<ItemStack> pick;
+
 	public InvItemPickerScreen(Screen parent) {
-		super("Preis wählen", parent);
+		this(parent, "Preis wählen", net.henrysmod.Giveaway::setPrize);
+	}
+
+	public InvItemPickerScreen(Screen parent, String head, java.util.function.Consumer<ItemStack> pick) {
+		super(head, parent);
+		this.head = head;
+		this.pick = pick;
 		ph = 250;
 	}
 
 	@Override
 	protected void draw(DrawContext c, float delta) {
-		header(c, "Preis wählen");
-		text(c, "Wähle ein Item aus deinem Inventar als Preis:", px + 20, py + 38, 0xFFAAAAB8);
+		header(c, head);
+		text(c, "Wähle ein Item aus deinem Inventar:", px + 20, py + 38, 0xFFAAAAB8);
 		List<ItemStack> stacks = new ArrayList<>();
 		if (client.player != null) {
 			PlayerInventory inv = client.player.getInventory();
@@ -37,7 +46,7 @@ public class InvItemPickerScreen extends BaseScreen {
 			c.drawStackOverlay(textRenderer, st, x + 4, y + 4);
 			if (hv) hover = st;
 			add(x, y, cell - 2, cell - 2, () -> {
-				net.henrysmod.Giveaway.setPrize(st);
+				pick.accept(st);
 				close();
 			});
 		}

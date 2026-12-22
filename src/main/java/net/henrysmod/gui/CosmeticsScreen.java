@@ -28,6 +28,7 @@ public class CosmeticsScreen extends BaseScreen {
 	private int lastMx;
 	private int bx, by, bw, bh;
 	private int scroll, maxScroll;
+	private float scrollAnim;
 	private TextFieldWidget search;
 	/** Avatar-Karten, die nach dem Zeichnen eine 3D-Figur bekommen: {x, y, w, h, index}. */
 	private final java.util.List<int[]> avatarSlots = new java.util.ArrayList<>();
@@ -139,7 +140,6 @@ public class CosmeticsScreen extends BaseScreen {
 		c.drawTextWithShadow(textRenderer, "HENRIIZZ", 0, 0, acc);
 		c.drawTextWithShadow(textRenderer, " Cosmetics", textRenderer.getWidth("HENRIIZZ"), 0, 0xFFFFFFFF);
 		c.getMatrices().popMatrix();
-		Ui.rrad(c, px + pw - 194, py + 7, 158, 20, 6, 0x900C0C12);
 		search.render(c, mx, my, delta);
 		btn(c, px + pw - 28, py + 8, 18, 18, "×", () -> client.setScreen(null));
 		c.fill(px + 10, py + 31, px + pw - 10, py + 32, Ui.alpha(acc, 0x50));
@@ -182,44 +182,46 @@ public class CosmeticsScreen extends BaseScreen {
 		Ui.rrad(c, bdx, py + 37, textRenderer.getWidth(badge) + 10, 13, 6, Ui.alpha(acc, 0x66));
 		c.drawTextWithShadow(textRenderer, badge, bdx + 5, py + 40, 0xFFFFFFFF);
 		String hint = tab == 7 ? "Klick = anlegen  ·  × = löschen" : "Klick = anlegen  ·  nochmal = ablegen";
-		c.drawTextWithShadow(textRenderer, tx(hint), gx + gw - textRenderer.getWidth(tx(hint)), py + 40, 0xFF9999AA);
+		if (bdx + textRenderer.getWidth(badge) + 20 + textRenderer.getWidth(tx(hint)) < gx + gw) c.drawTextWithShadow(textRenderer, tx(hint), gx + gw - textRenderer.getWidth(tx(hint)), py + 40, 0xFF9999AA);
 		if (tab == 7) avatars(c, gx, gy, gw, gh);
 		else {
 			String cur = currentOf(tab);
-			int cols = cols();
+			int cols = cols(), cw = Math.min(CW + 34, (gw - (cols - 1) * GAP) / cols);
 			int rows = (items.size() + cols - 1) / cols;
 			maxScroll = Math.max(0, rows * (CH + GAP) - GAP - gh);
 			scroll = Math.max(0, Math.min(maxScroll, scroll));
+			scrollAnim = glide(scrollAnim, scroll);
+			int off = Math.round(scrollAnim);
 			if (items.isEmpty()) text(c, "Nichts gefunden für \"" + query + "\".", gx, gy + 6, 0xFFAAAABB);
 			c.enableScissor(gx - 2, gy - 2, gx + gw + 2, gy + gh);
 			for (int i = 0; i < items.size(); i++) {
 				Cosmetics.Item it = items.get(i);
-				int x = gx + (i % cols) * (CW + GAP), y = gy + (i / cols) * (CH + GAP) - scroll;
+				int x = gx + (i % cols) * (cw + GAP), y = gy + (i / cols) * (CH + GAP) - off;
 				if (y + CH < gy || y > gy + gh) continue;
 				boolean sel = it.id().equals(cur);
-				boolean hv = hit(x, y, CW, CH) && my >= gy && my < gy + gh;
+				boolean hv = hit(x, y, cw, CH) && my >= gy && my < gy + gh;
 				int col = it.color() | 0xFF000000;
-				Ui.rrad(c, x - 1, y - 1, CW + 2, CH + 2, 8, sel ? 0xFF5EE6B4 : hv ? Ui.alpha(acc, 0xEE) : 0x30FFFFFF);
-				Ui.rrad(c, x, y, CW, CH, 7, hv ? 0xC0222230 : 0x90101016);
-				c.fillGradient(x + 3, y + 3, x + CW - 3, y + CH - 22, Ui.alpha(col, hv ? 0x30 : 0x1C), 0x04FFFFFF);
-				icon(c, it, x + CW / 2, y + 40);
-				c.fill(x + 6, y + CH - 21, x + CW - 6, y + CH - 20, 0x20FFFFFF);
-				small(c, it.name(), x + CW / 2, y + CH - 16, CW - 8, sel ? 0xFF5EE6B4 : 0xFFFFFFFF);
+				Ui.rrad(c, x - 1, y - 1, cw + 2, CH + 2, 8, sel ? 0xFF5EE6B4 : hv ? Ui.alpha(acc, 0xEE) : 0x30FFFFFF);
+				Ui.rrad(c, x, y, cw, CH, 7, hv ? 0xC0222230 : 0x90101016);
+				c.fillGradient(x + 3, y + 3, x + cw - 3, y + CH - 22, Ui.alpha(col, hv ? 0x30 : 0x1C), 0x04FFFFFF);
+				icon(c, it, x + cw / 2, y + 40);
+				c.fill(x + 6, y + CH - 21, x + cw - 6, y + CH - 20, 0x20FFFFFF);
+				small(c, it.name(), x + cw / 2, y + CH - 16, cw - 8, sel ? 0xFF5EE6B4 : 0xFFFFFFFF);
 				if (tab == 3 && "3d".equals(it.tex())) {
 					Ui.rrad(c, x + 4, y + 4, 18, 10, 4, Ui.alpha(acc, 0xAA));
 					c.drawTextWithShadow(textRenderer, "3D", x + 7, y + 5, 0xFFFFFFFF);
 				}
 				if (sel) {
-					Ui.rrad(c, x + CW - 14, y + 4, 10, 10, 5, 0xFF5EE6B4);
-					c.drawCenteredTextWithShadow(textRenderer, "✔", x + CW - 9, y + 5, 0xFF103020);
+					Ui.rrad(c, x + cw - 14, y + 4, 10, 10, 5, 0xFF5EE6B4);
+					c.drawCenteredTextWithShadow(textRenderer, "✔", x + cw - 9, y + 5, 0xFF103020);
 				}
 				int ay = Math.max(y, gy), ah = Math.min(y + CH, gy + gh) - ay;
-				if (ah > 0) add(x, ay, CW, ah, () -> setOf(tab, sel ? "" : it.id()));
+				if (ah > 0) add(x, ay, cw, ah, () -> setOf(tab, sel ? "" : it.id()));
 			}
 			c.disableScissor();
 		}
 		if (maxScroll > 0) {
-			int tx0 = gx + gw + 4, kh = Math.max(20, gh * gh / (gh + maxScroll)), ky = gy + (gh - kh) * scroll / maxScroll;
+			int tx0 = gx + gw + 4, kh = Math.max(20, gh * gh / (gh + maxScroll)), ky = gy + Math.round((gh - kh) * Math.min(1f, scrollAnim / maxScroll));
 			c.fill(tx0, gy, tx0 + 3, gy + gh, 0x30FFFFFF);
 			c.fill(tx0, ky, tx0 + 3, ky + kh, Ui.alpha(acc, 0xDD));
 		}
@@ -297,7 +299,6 @@ public class CosmeticsScreen extends BaseScreen {
 				slider(c, aura ? "auraSize" : "petSize", x, y, w, "Größe", 0.5f, aura ? 2f : 1.8f, aura ? cfg.cosAuraSize : cfg.cosPetSize, v -> {
 					if (aura) cfg.cosAuraSize = v;
 					else cfg.cosPetSize = v;
-					Config.save();
 				}, BaseScreen::pct);
 				y += 26;
 				if (aura) {
@@ -316,12 +317,10 @@ public class CosmeticsScreen extends BaseScreen {
 			case 5 -> {
 				slider(c, "ovSpeed", x, y, w, "Schimmer-Tempo", 0.1f, 3f, cfg.cosOvSpeed, v -> {
 					cfg.cosOvSpeed = v;
-					Config.save();
 				}, BaseScreen::pct);
 				y += 26;
 				slider(c, "ovStrength", x, y, w, "Schimmer-Stärke", 0.1f, 2f, cfg.cosOvStrength, v -> {
 					cfg.cosOvStrength = v;
-					Config.save();
 				}, BaseScreen::pct);
 				y += 26;
 			}
@@ -437,9 +436,11 @@ public class CosmeticsScreen extends BaseScreen {
 		int rows = (n + cols - 1) / cols;
 		maxScroll = Math.max(0, rows * (ah + GAP) - GAP - gh);
 		scroll = Math.max(0, Math.min(maxScroll, scroll));
+		scrollAnim = glide(scrollAnim, scroll);
+		int off = Math.round(scrollAnim);
 		c.enableScissor(gx - 2, gy - 2, gx + gw + 2, gy + gh);
 		for (int i = 0; i < n; i++) {
-			int x = gx + (i % cols) * (aw + GAP), y = gy + (i / cols) * (ah + GAP) - scroll;
+			int x = gx + (i % cols) * (aw + GAP), y = gy + (i / cols) * (ah + GAP) - off;
 			if (y + ah < gy || y > gy + gh) continue;
 			int vy = Math.max(y, gy), vh = Math.min(y + ah, gy + gh) - vy;
 			boolean hv = hit(x, y, aw, ah) && my >= gy && my < gy + gh;

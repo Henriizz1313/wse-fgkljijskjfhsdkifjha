@@ -28,7 +28,7 @@ public class MenuBgScreen extends PickerScreen {
 	}
 
 	private static String label(String k) {
-		return k.isEmpty() ? "Minecraft (Standard)" : k.startsWith(Backgrounds.CUSTOM) ? Backgrounds.label(k) : k;
+		return k.isEmpty() ? "Minecraft (Standard)" : k.contains(":") ? Backgrounds.label(k) : k;
 	}
 
 	@Override
@@ -50,6 +50,7 @@ public class MenuBgScreen extends PickerScreen {
 		});
 		List<String> keys = new ArrayList<>();
 		keys.add("");
+		keys.addAll(Backgrounds.lives());
 		for (SceneList.Scene sc : Backgrounds.ALL) keys.add(sc.name());
 		keys.addAll(Backgrounds.customs());
 		double t = Util.getMeasuringTimeMs() / 1000.0;

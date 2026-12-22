@@ -11,16 +11,12 @@ import net.minecraft.util.Util;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 public final class Giveaway {
 	public static boolean active;
 	public static long endMs;
 	public static double fee;
 	public static final List<String> entrants = new ArrayList<>();
-	private static String patSrc = "";
-	private static Pattern pat;
 	private static ItemStack live;
 
 	public static void setPrize(ItemStack st) {
@@ -47,7 +43,7 @@ public final class Giveaway {
 	}
 
 	public static void start() {
-		if (!Config.on("giveaway")) return;
+		if (!Config.on("giveaway") || Auction.live()) return;
 		Config c = Config.get();
 		active = true;
 		entrants.clear();
@@ -63,31 +59,8 @@ public final class Giveaway {
 		return Math.max(0, endMs - Util.getMeasuringTimeMs());
 	}
 
-	public static void onMessage(String text) {
-		if (!active || text == null) return;
-		try {
-			String src = Config.get().gaRegex;
-			if (pat == null || !src.equals(patSrc)) {
-				pat = Pattern.compile(src);
-				patSrc = src;
-			}
-			Matcher m = pat.matcher(text);
-			if (m.find()) {
-				String name, amount;
-				try {
-					name = m.group("name");
-					amount = m.group("amount");
-				} catch (IllegalArgumentException e) {
-					name = m.group(1);
-					amount = m.group(2);
-				}
-				double amt = Config.parseAmount(amount);
-				MinecraftClient mc = MinecraftClient.getInstance();
-				if (mc.player != null && name.equalsIgnoreCase(mc.player.getName().getString())) return;
-				if (amt >= fee && !entrants.contains(name)) entrants.add(name);
-			}
-		} catch (Exception ignored) {
-		}
+	public static void onPayment(String name, double amount) {
+		if (active && amount >= fee && !entrants.contains(name)) entrants.add(name);
 	}
 
 	public static void tick() {

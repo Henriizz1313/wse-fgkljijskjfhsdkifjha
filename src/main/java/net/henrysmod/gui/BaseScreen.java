@@ -86,6 +86,9 @@ public abstract class BaseScreen extends Screen {
 	public void render(DrawContext c, int mouseX, int mouseY, float delta) {
 		mx = Math.round(mouseX / s);
 		my = Math.round(mouseY / s);
+		long ms = net.minecraft.util.Util.getMeasuringTimeMs();
+		frameDt = frameMs == 0 ? 0f : Math.min(0.1f, (ms - frameMs) / 1000f);
+		frameMs = ms;
 		rects.clear();
 		runs.clear();
 		rects2.clear();
@@ -199,7 +202,44 @@ public abstract class BaseScreen extends Screen {
 	}
 
 	protected void toggle(DrawContext c, int x, int y, int w, int h, String label, boolean val, Runnable r) {
-		btn(c, x, y, w, h, Lang.t(label) + ": " + Lang.t(val ? "AN" : "AUS"), r);
+		boolean hv = hit(x, y, w, h);
+		int rad = Math.min(7, h / 2), sh = Math.min(12, h - 6), sw = sh * 2 - 2;
+		Ui.rrad(c, x - 1, y - 1, w + 2, h + 2, rad + 1, hv ? Ui.alpha(cfg.accent(), 0xDD) : 0x30FFFFFF);
+		Ui.rrad(c, x, y, w, h, rad, hv ? 0xF02A2A3C : 0xE818181F);
+		c.fillGradient(x + 3, y + 1, x + w - 3, y + h / 2, 0x16FFFFFF, 0x00FFFFFF);
+		// Text links, Schalter rechts (Knopf gleitet)
+		String t = Lang.t(label);
+		// lange Texte etwas kleiner statt abgeschnitten
+		float ts = Math.min(1f, (w - sw - 17) / (float) Math.max(1, textRenderer.getWidth(styled(t, cfg.font))));
+		c.getMatrices().pushMatrix();
+		c.getMatrices().translate(x + 7, y + h / 2f - 4 * ts);
+		c.getMatrices().scale(ts, ts);
+		c.drawTextWithShadow(textRenderer, styled(t, cfg.font), 0, 0, val ? 0xFFFFFFFF : 0xFFB4B4C2);
+		c.getMatrices().popMatrix();
+		float k = switchAnim.getOrDefault(label, val ? 1f : 0f);
+		k += ((val ? 1f : 0f) - k) * (1f - (float) Math.exp(-frameDt * 16));
+		switchAnim.put(label, k);
+		int sx = x + w - sw - 6, sy = y + (h - sh) / 2;
+		Ui.rrad(c, sx, sy, sw, sh, sh / 2f, Ui.lerp(0xFF34343F, cfg.accent(), k));
+		Ui.dot(c, sx + sh / 2 + Math.round(k * (sw - sh)), sy + sh / 2, sh - 2, 0xFFFFFFFF);
+		addSelf(x, y, w, h, r);
+	}
+
+	private final java.util.Map<String, Float> switchAnim = new java.util.HashMap<>();
+	private long frameMs;
+	/** Sekunden seit dem letzten Bild (für weiche Bewegungen). */
+	protected float frameDt;
+
+	/** Wert weich ans Ziel gleiten lassen (Scrollen). */
+	protected float glide(float cur, float target) {
+		cur += (target - cur) * (1f - (float) Math.exp(-frameDt * 16));
+		return Math.abs(target - cur) < 0.002f ? target : cur;
+	}
+
+	/** Klickfläche, die ihre Hervorhebung selbst zeichnet. */
+	protected void addSelf(int x, int y, int w, int h, Runnable r) {
+		rects.add(new int[]{x, y, w, h, 1});
+		runs.add(r);
 	}
 
 	@Override
@@ -228,7 +268,29 @@ public abstract class BaseScreen extends Screen {
 		fy = y;
 		fw = w;
 		fh = h;
-		TextFieldWidget f = new TextFieldWidget(textRenderer, x, y, w, h, Text.empty());
+		TextFieldWidget f = new TextFieldWidget(textRenderer, x, y, w, h, Text.empty()) {
+			@Override
+			public void renderWidget(DrawContext c, int mouseX, int mouseY, float delta) {
+				// rundes Feld statt des eckigen Minecraft-Kastens
+				int a = cfg.accent();
+				boolean on = isFocused();
+				Ui.rrad(c, getX() - 1, getY() - 1, getWidth() + 2, getHeight() + 2, 7, on ? Ui.alpha(a, 0xDD) : 0x40FFFFFF);
+				Ui.rrad(c, getX(), getY(), getWidth(), getHeight(), 6, 0xF0101018);
+				plain = true;
+				super.renderWidget(c, mouseX, mouseY, delta);
+				plain = false;
+				// Hinweis auch dann zeigen, wenn das Feld schon ausgewählt ist
+				if (on && getText().isEmpty()) c.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(hint, getWidth() - 16), getX() + 10, getY() + (getHeight() - 8) / 2, 0xFF777788);
+			}
+
+			private boolean plain;
+
+			/** Nur beim Zeichnen ohne Kasten, damit Text und Cursor am richtigen Platz bleiben. */
+			@Override
+			public boolean drawsBackground() {
+				return !plain && super.drawsBackground();
+			}
+		};
 		f.setPlaceholder(Text.literal(hint));
 		f.setMaxLength(48);
 		addSelectableChild(f);
@@ -262,6 +324,21 @@ public abstract class BaseScreen extends Screen {
 		c.drawCenteredTextWithShadow(textRenderer, tx(t), cx, y, color);
 	}
 
+	/** Text, der bei Platzmangel kleiner wird statt überzulaufen. */
+	protected void textFit(DrawContext c, String t, int x, int y, int maxW, int color) {
+		float k = Math.min(1f, maxW / (float) Math.max(1, textRenderer.getWidth(tx(t))));
+		c.getMatrices().pushMatrix();
+		c.getMatrices().translate(x, y + 4 - 4 * k);
+		c.getMatrices().scale(k, k);
+		c.drawTextWithShadow(textRenderer, tx(t), 0, 0, color);
+		c.getMatrices().popMatrix();
+	}
+
+	protected void centeredFit(DrawContext c, String t, int cx, int y, int maxW, int color) {
+		int w = Math.min(maxW, textRenderer.getWidth(tx(t)));
+		textFit(c, t, cx - w / 2, y, maxW, color);
+	}
+
 	protected void bigCentered(DrawContext c, String t, int cx, int y, float scale, int color) {
 		c.getMatrices().pushMatrix();
 		c.getMatrices().translate(cx, y);
@@ -277,7 +354,7 @@ public abstract class BaseScreen extends Screen {
 		Ui.rrad(c, x, y, w, h, rad, hv ? 0xF02A2A3C : 0xE818181F);
 		c.fillGradient(x + 2, y + 1, x + w - 2, y + h / 2, 0x16FFFFFF, 0x00FFFFFF);
 		c.drawCenteredTextWithShadow(textRenderer, tx(label), x + w / 2, y + (h - 8) / 2, 0xFFFFFFFF);
-		add(x, y, w, h, r);
+		addSelf(x, y, w, h, r);
 	}
 
 	/** Große Kachel mit Item-Icon und zwei Textzeilen. */
@@ -311,20 +388,20 @@ public abstract class BaseScreen extends Screen {
 		if (tileEnabled) c.fill(x + w / 2 - 12, y + h - 3, x + w / 2 + 12, y + h - 2, Ui.alpha(cfg.accent(), hv ? 0xFF : 0x99));
 		if (icon != null) {
 			c.getMatrices().pushMatrix();
-			c.getMatrices().translate(x + w / 2f - 16f, y + 6f);
-			c.getMatrices().scale(2f, 2f);
+			c.getMatrices().translate(x + w / 2f - 12.8f, y + 5f);
+			c.getMatrices().scale(1.6f, 1.6f);
 			c.drawItem(icon, 0, 0);
 			c.getMatrices().popMatrix();
 		} else {
 			c.getMatrices().pushMatrix();
-			float sc = iconKind == 1 ? 1.75f : 2.4f;
+			float sc = iconKind == 1 ? 1.55f : 2f;
 			c.getMatrices().translate(x + w / 2f - (iconKind == 1 ? 16f : 9f) * sc / 2f, y + 6f);
 			c.getMatrices().scale(sc, sc);
 			if (iconKind == 1) Ui.gift(c, 0, 0);
 			else Ui.lock(c, 0, 0);
 			c.getMatrices().popMatrix();
 		}
-		c.drawCenteredTextWithShadow(textRenderer, tx(l1), x + w / 2, y + h - 24, 0xFFFFFFFF);
+		c.drawCenteredTextWithShadow(textRenderer, tx(l1), x + w / 2, y + h - (l2 == null ? 19 : 24), 0xFFFFFFFF);
 		if (l2 != null) c.drawCenteredTextWithShadow(textRenderer, tx(l2), x + w / 2, y + h - 13, 0xFFFFFFFF);
 		if (!tileEnabled) {
 			Ui.rrad(c, x, y, w, h, 8, 0xC81A1A20);
@@ -348,11 +425,15 @@ public abstract class BaseScreen extends Screen {
 		String v = fmt.apply(val);
 		text(c, v, x + w - textRenderer.getWidth(v), y, cfg.accent());
 		int by = y + 12;
-		Ui.rr(c, x, by, w, 6, 0xFF1B1B28);
-		Ui.rr(c, x, by, Math.max(4, (int) (w * t)), 6, cfg.accent());
-		int kx = x + (int) ((w - 6) * t);
-		Ui.rr(c, kx - 1, by - 2, 8, 10, 0xFFFFFFFF);
-		add(x, by - 5, w, 16, () -> dragId = id);
+		boolean on = id.equals(dragId) || dragId == null && hit(x, by - 5, w, 16);
+		int kx = x + 5 + Math.round((w - 10) * t);
+		Ui.rrad(c, x - 1, by - 1, w + 2, 8, 4, 0x26FFFFFF);
+		Ui.rrad(c, x, by, w, 6, 3, 0xFF1B1B28);
+		Ui.rrad(c, x, by, kx - x, 6, 3, Ui.lerp(cfg.accent(), 0xFF000000, 0.15f));
+		if (on) Ui.glowDot(c, kx, by + 3, 26, Ui.alpha(cfg.accent(), 0xB0));
+		Ui.dot(c, kx, by + 3, on ? 13 : 11, 0xFFFFFFFF);
+		Ui.dot(c, kx, by + 3, 5, cfg.accent());
+		addSelf(x, by - 5, w, 16, () -> dragId = id);
 	}
 
 	/** Titelzeile für Untermenüs: Zurück, Titel, Schließen. */

@@ -14,6 +14,7 @@ import java.util.function.Predicate;
 /** Gemeinsame Bild-Auswahl: Raster mit Vorschauen, × zum Löschen eigener Bilder und Feld zum Reinziehen. */
 public abstract class PickerScreen extends BaseScreen {
 	protected int scroll;
+	private float anim;
 	protected String status = "";
 
 	protected PickerScreen(String title, Screen parent) {
@@ -51,11 +52,14 @@ public abstract class PickerScreen extends BaseScreen {
 		int total = (count + cols - 1) / cols;
 		scroll = Math.max(0, Math.min(Math.max(0, total - rows), scroll));
 		int x0 = ox + (ow - (cols * (tw + gap) - gap)) / 2;
+		anim = glide(anim, scroll);
+		boolean still = anim == scroll;
+		int bottom = oy + rows * (th + 14 + gap) - gap + 2;
+		c.enableScissor(ox - 4, oy - 3, ox + ow + 3, bottom);
 		for (int i = 0; i < count; i++) {
-			int row = i / cols - scroll;
-			if (row < 0 || row >= rows) continue;
-			int x = x0 + (i % cols) * (tw + gap), y = oy + row * (th + 14 + gap);
-			boolean hv = hit(x, y, tw, th + 12);
+			int x = x0 + (i % cols) * (tw + gap), y = oy + Math.round((i / cols - anim) * (th + 14 + gap));
+			if (y + th + 14 <= oy - 3 || y >= bottom) continue;
+			boolean hv = still && hit(x, y, tw, th + 12);
 			if (i == keys.size()) {
 				int col = hv ? cfg.accent() : 0x80FFFFFF;
 				Ui.rr(c, x, y, tw, th, 0x40101018);
@@ -71,7 +75,7 @@ public abstract class PickerScreen extends BaseScreen {
 				small(c, dropText, x + tw / 2, y + 26, tw, 0xFFFFFFFF);
 				small(c, "hier reinziehen", x + tw / 2, y + 36, tw, 0xFFAAAABB);
 				small(c, "Ordner öffnen", x + tw / 2, y + th + 3, tw, hv ? cfg.accent() : 0xFF9999AA);
-				add(x, y, tw, th + 12, () -> {
+				if (still) add(x, y, tw, th + 12, () -> {
 					try {
 						Files.createDirectories(folder);
 						Util.getOperatingSystem().open(folder.toUri());
@@ -82,16 +86,18 @@ public abstract class PickerScreen extends BaseScreen {
 			}
 			String key = keys.get(i);
 			boolean sel = key.equals(selected);
+			if (sel) Ui.rrad(c, x - 3, y - 3, tw + 6, th + 6, 4, 0x505EE6B4);
 			c.fill(x - 1, y - 1, x + tw + 1, y + th + 1, sel ? 0xFF5EE6B4 : hv ? cfg.accent() : 0x40FFFFFF);
 			thumb.draw(c, key, x, y, tw, th);
 			small(c, label.apply(key), x + tw / 2, y + th + 3, tw, sel ? 0xFF5EE6B4 : 0xFFFFFFFF);
-			add(x, y, tw, th + 12, () -> pick.accept(key));
+			if (still) add(x, y, tw, th + 12, () -> pick.accept(key));
 			if (hv && deletable.test(key)) btn(c, x + tw - 13, y + 2, 11, 11, "×", () -> delete.accept(key));
 		}
+		c.disableScissor();
 		if (total > rows) {
 			int gh = rows * (th + 14 + gap) - gap;
 			int bh = Math.max(12, gh * rows / total);
-			int by = oy + (gh - bh) * scroll / Math.max(1, total - rows);
+			int by = oy + Math.round((gh - bh) * anim / Math.max(1, total - rows));
 			Ui.rr(c, ox + ow + 4, oy, 3, gh, 0x44FFFFFF);
 			Ui.rr(c, ox + ow + 4, by, 3, bh, cfg.accent());
 		}

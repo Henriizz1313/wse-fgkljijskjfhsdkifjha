@@ -59,7 +59,7 @@ public class OnlineScreen extends BaseScreen {
 	protected void draw(DrawContext c, float delta) {
 		header(c, "Mod-Nutzer");
 		Config cfg = Config.get();
-		btn(c, px + 20, py + 38, 190, 20, "Cosmetics teilen: " + (cfg.onlineCos ? "An" : "Aus"), () -> {
+		toggle(c, px + 20, py + 38, 190, 20, "Cosmetics teilen", cfg.onlineCos, () -> {
 			cfg.onlineCos = !cfg.onlineCos;
 			Config.save();
 		});

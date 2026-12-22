@@ -4,8 +4,6 @@ import net.henrysmod.Config;
 import net.henrysmod.SoundMixer;
 import net.henrysmod.Themes;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.PlayerSkinDrawer;
-import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.util.Util;
 
 import java.util.ArrayList;
@@ -62,13 +60,13 @@ public class WinnerScreen extends BaseScreen {
 
 		int first = Math.max(0, (int) (offset / STEP) - 1);
 		int last = Math.min(N - 1, (int) ((offset + sw) / STEP) + 1);
+		c.enableScissor(sx, sy - 4, sx + sw, sy + sh + 4);
 		for (int i = first; i <= last; i++) {
 			int cx = Math.round(sx + i * STEP - offset);
-			if (cx < sx || cx + CW > sx + sw) continue;
 			boolean win = finished && i == winIdx;
 			if (win) Ui.rr(c, cx - 2, sy - 2, CW + 4, sh + 4, th.accent());
 			Ui.rr(c, cx, sy, CW, sh, 0xEE16161F);
-			head(c, cards.get(i), cx + 19, sy + 8);
+			net.henrysmod.Skins.head(c, cards.get(i), cx + 19, sy + 8, 32);
 			String nm = cards.get(i);
 			int tw = textRenderer.getWidth(nm);
 			float ts = tw > CW - 6 ? (CW - 6) / (float) tw : 1f;
@@ -78,6 +76,7 @@ public class WinnerScreen extends BaseScreen {
 			c.drawCenteredTextWithShadow(textRenderer, nm, 0, 0, 0xFFFFFFFF);
 			c.getMatrices().popMatrix();
 		}
+		c.disableScissor();
 		// Markierung in der Mitte
 		int mid = sx + sw / 2;
 		c.fill(mid - 1, sy - 8, mid + 1, sy + sh + 8, th.accent());
@@ -89,14 +88,6 @@ public class WinnerScreen extends BaseScreen {
 			btn(c, px + pw / 2 - 130, py + 206, 120, 22, "Name kopieren", () -> client.keyboard.setClipboard(winner));
 			btn(c, px + pw / 2 + 10, py + 206, 120, 22, "Schließen", this::close);
 		}
-	}
-
-	/** Skin-Kopf: echter Skin, wenn der Spieler online ist, sonst der Standard-Skin passend zum Namen. */
-	private void head(DrawContext c, String name, int x, int y) {
-		PlayerListEntry e = client.getNetworkHandler() != null ? client.getNetworkHandler().getPlayerListEntry(name) : null;
-		net.minecraft.entity.player.SkinTextures tex = e != null ? e.getSkinTextures()
-			: net.minecraft.client.util.DefaultSkinHelper.getSkinTextures(net.minecraft.util.Uuids.getOfflinePlayerUuid(name));
-		PlayerSkinDrawer.draw(c, tex, x, y, 32);
 	}
 
 	@Override

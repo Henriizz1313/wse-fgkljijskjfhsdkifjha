@@ -41,7 +41,7 @@ public class ActivationScreen extends BaseScreen {
 		header(c, "Henriizz Mod aktivieren");
 		text(c, "Gib deinen Aktivierungs-Key ein, um die Mod zu benutzen.", px + 20, py + 44, 0xFFDDDDE6);
 		text(c, "Der Key gilt nur für den Account: " + License.accountName(), px + 20, py + 60, 0xFFAAAAB8);
-		text(c, "Einmal aktiviert, musst du ihn nie wieder eingeben.", px + 20, py + 74, 0xFF777788);
+		text(c, "Pro Account nur einmal nötig – auch nach einem Account-Wechsel.", px + 20, py + 74, 0xFF777788);
 		btn(c, px + 20, py + 122, 120, 22, "Einfügen", () -> input.setText(client.keyboard.getClipboard().trim()));
 		btn(c, px + pw - 160, py + 122, 140, 22, "Aktivieren", this::tryActivate);
 		if (!msg.isEmpty()) text(c, msg, px + 20, py + 156, msgCol);

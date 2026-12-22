@@ -25,10 +25,11 @@ public class MenuScreen extends BaseScreen {
 		new Mod("invsave", "Inventory", "Save", Items.CHEST, 0, () -> new InventorySaveScreen(null)),
 		new Mod("clean", "Clean", "Hit", Items.IRON_SWORD, 0, () -> new ItemPickerScreen(null, ItemPickerScreen.Mode.CLEAN)),
 		new Mod("giveaway", "Giveaways", null, null, 1, () -> new GiveawayScreen(null)),
+		new Mod("auction", "Auktion", null, Items.GOLD_INGOT, 0, () -> new AuctionScreen(null)),
 		new Mod("rounded", "Rounded", "UI", Items.PAINTING, 0, () -> new RoundedScreen(null)),
 		new Mod("sound", "Sound", "Mixer", Items.JUKEBOX, 0, () -> new SoundMixerScreen(null)),
 		new Mod("invseeplus", "INVSEE+", "Info-Fenster", Items.SPYGLASS, 0, () -> new ItemPickerScreen(null, ItemPickerScreen.Mode.INVSEE)),
-		new Mod("textures", "Styles", null, Items.AMETHYST_CLUSTER, 0, () -> new TexturesScreen(null)),
+		new Mod("textures", "Styles", null, Items.AMETHYST_CLUSTER, 0, () -> new StylesScreen(null)),
 		new Mod("cosmetics", "Cosmetics", null, Items.ELYTRA, 0, () -> new CosmeticsScreen(null)),
 		new Mod("font", "Schriftart", null, Items.WRITABLE_BOOK, 0, () -> new GameFontScreen(null)),
 		new Mod("menubg", "Custom", "Backgrounds", Items.ITEM_FRAME, 0, () -> new MenuBgScreen(null)),
@@ -37,12 +38,13 @@ public class MenuScreen extends BaseScreen {
 		new Mod("blockbreak", "Block Break", "Animation", Items.IRON_PICKAXE, 0, () -> new BlockBreakScreen(null))
 	);
 	private int rowOffset;
-	private static final int COLS = 4, VIS_ROWS = 2;
+	private static final int COLS = 5, VIS_ROWS = 4;
+	private float rowAnim;
 
 	public MenuScreen() {
 		super("Henriizz Mod", null);
-		pw = 460;
-		ph = 250;
+		pw = 596;
+		ph = 358;
 	}
 
 	@Override
@@ -86,11 +88,12 @@ public class MenuScreen extends BaseScreen {
 		int tw = 104, th2 = 58, gap = 8;
 		int x0 = px + (pw - (COLS * tw + (COLS - 1) * gap)) / 2;
 		int y0 = py + 62;
+		rowAnim = glide(rowAnim, rowOffset);
 		for (int i = 0; i < mods.size(); i++) {
-			int row = i / COLS - rowOffset;
-			if (row < 0 || row >= VIS_ROWS) continue;
+			float row = i / COLS - rowAnim;
+			if (row < -0.01f || row > VIS_ROWS - 0.99f) continue;
 			Mod m = mods.get(i);
-			int x = x0 + (i % COLS) * (tw + gap), y = y0 + row * (th2 + 6);
+			int x = x0 + (i % COLS) * (tw + gap), y = y0 + Math.round(row * (th2 + 6));
 			tileEnabled = Config.on(m.id());
 			iconKind = m.kind();
 			tile(c, x, y, tw, th2, m.icon() == null ? null : new ItemStack(m.icon()), m.l1(), m.l2(), () -> {
@@ -113,9 +116,9 @@ public class MenuScreen extends BaseScreen {
 			Ui.rr(c, px + pw - 8, y0, 3, gh, 0x44FFFFFF);
 			Ui.rr(c, px + pw - 8, by0, 3, bh, cfg.accent());
 		}
-		centered(c, "Linksklick = an/aus · Rechtsklick = Einstellungen · Mausrad = mehr Module", px + pw / 2, y0 + VIS_ROWS * (th2 + 6) + 2, 0xFF8888A0);
+		centered(c, "Linksklick = an/aus · Rechtsklick = Einstellungen", px + pw / 2, y0 + VIS_ROWS * (th2 + 6) + 2, 0xFF8888A0);
 
-		centered(c, "Henriizz Mod · v1.3.0", px + pw / 2, py + ph - 16, 0xFF8888A0);
+		centered(c, "Henriizz Mod · v1.4.0", px + pw / 2, py + ph - 16, 0xFF8888A0);
 	}
 
 	/** Untermenüs sollen mit „Zurück“ wieder hier landen. */
