@@ -8,6 +8,7 @@
 	"license": "MIT",
 	"icon": "assets/henrysmod/icon.png",
 	"environment": "client",
+	"accessWidener": "henrysmod.accesswidener",
 	"entrypoints": {
 		"client": ["net.henrysmod.HenrysMod"]
 	},

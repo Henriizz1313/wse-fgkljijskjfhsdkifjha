@@ -9,10 +9,7 @@ import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 
-import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -22,6 +19,7 @@ public final class GlintPreview {
 
 	private static final Map<String, Glint> CACHE = new HashMap<>();
 	private static final Glint NONE = new Glint(null, 0, 0);
+	private static final Map<String, NativeImage> READY = new java.util.concurrent.ConcurrentHashMap<>();
 	private static int counter;
 
 	private GlintPreview() {
@@ -32,7 +30,21 @@ public final class GlintPreview {
 		String key = pack + "|" + path;
 		Glint g = CACHE.get(key);
 		if (g != null) return g;
-		g = NONE;
+		NativeImage ready = READY.remove(key);
+		if (ready != null) {
+			Identifier id = Identifier.of("henrysmod", "glint/g" + (counter++));
+			MinecraftClient.getInstance().getTextureManager().registerTexture(id, new NativeImageBackedTexture(() -> "henrysmod_glint", ready));
+			CACHE.put(key, g = new Glint(id, ready.getWidth() / 2, ready.getHeight() / 2));
+			return g;
+		}
+		Previews.later("glint|" + key, () -> {
+			NativeImage ni = make(pack, path);
+			if (ni != null) READY.put(key, ni);
+		});
+		return NONE;
+	}
+
+	private static NativeImage make(String pack, String path) {
 		try {
 			BufferedImage src = Textures.image(pack, path);
 			if (src == null) src = Textures.effectiveCached(path);
@@ -53,17 +65,11 @@ public final class GlintPreview {
 						out.setRGB(x + w, y + h, q);
 					}
 				}
-				ByteArrayOutputStream bos = new ByteArrayOutputStream();
-				ImageIO.write(out, "png", bos);
-				NativeImage ni = NativeImage.read(new ByteArrayInputStream(bos.toByteArray()));
-				Identifier id = Identifier.of("henrysmod", "glint/g" + (counter++));
-				MinecraftClient.getInstance().getTextureManager().registerTexture(id, new NativeImageBackedTexture(() -> "henrysmod_glint", ni));
-				g = new Glint(id, w, h);
+				return Previews.toNative(out);
 			}
 		} catch (Throwable ignored) {
 		}
-		CACHE.put(key, g);
-		return g;
+		return null;
 	}
 
 	public static void clear() {

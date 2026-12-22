@@ -16,28 +16,45 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-/** Ersetzt/ergänzt Spielsounds. Presets bestehen nur aus Minecraft-eigenen Sounds, eigene Dateien (mp3/wav) kommen vom Spieler. */
+/** Ersetzt/ergänzt Spielsounds: berechnete Sounds aus {@link Synth} oder eigene Dateien (mp3/wav) des Spielers. */
 public final class SoundMixer {
 	public static final String[] EVENTS = {"mace", "hit", "totem", "kill", "click", "crystal", "place"};
 	public static final String[] EVENT_NAMES = {"Mace-Hit", "Normaler Schlag", "Totem Pop", "Kill", "Menü-Klick", "Explosion (Crystal)", "Block platzieren"};
 
-	public record Layer(String id, float pitch, float vol) {}
+	/** synth = Kennung in {@link Synth} (null = Mischung aus Minecraft-Sounds), cat = Index in CATS. */
+	public record Preset(String name, String synth, int cat) {}
 
-	public record Preset(String name, Layer... layers) {}
-
+	public static final String[] CATS = {"Wucht", "Klingen", "Magie", "Gaming", "Klicks"};
+	private static final String ORIGINAL = "Original Klick";
 	public static final Preset[] PRESETS = {
-		new Preset("Original Klick", new Layer("ui.button.click", 1.6f, 0.7f), new Layer("block.amethyst_block.chime", 1.9f, 0.45f)),
-		new Preset("Clean Hit", new Layer("block.amethyst_block.chime", 2.0f, 0.7f), new Layer("entity.player.attack.weak", 1.5f, 0.5f)),
-		new Preset("Cremiger Klick", new Layer("block.amethyst_block.chime", 1.35f, 0.45f), new Layer("block.note_block.bell", 1.2f, 0.25f), new Layer("ui.button.click", 0.85f, 0.35f)),
-		new Preset("Metallrohr", new Layer("block.anvil.land", 1.8f, 0.6f), new Layer("block.iron_trapdoor.close", 0.6f, 0.8f)),
-		new Preset("Bonk", new Layer("entity.zombie.attack_iron_door", 1.3f, 0.7f)),
-		new Preset("Glas", new Layer("block.glass.break", 1.6f, 0.7f)),
-		new Preset("Pling", new Layer("block.note_block.pling", 1.9f, 0.8f)),
-		new Preset("Ding", new Layer("entity.experience_orb.pickup", 1.2f, 0.8f)),
-		new Preset("Donner", new Layer("entity.lightning_bolt.thunder", 1.7f, 0.5f)),
-		new Preset("Explosion", new Layer("entity.generic.explode", 1.9f, 0.5f)),
-		new Preset("Knall", new Layer("entity.firework_rocket.blast", 1.4f, 0.8f)),
+		new Preset("Bass Drop", "bassdrop", 0), new Preset("Faustschlag", "punch", 0), new Preset("Erdbeben", "quake", 0),
+		new Preset("Kanone", "cannon", 0), new Preset("Donnerschlag", "thunder", 0), new Preset("K.O.", "ko", 0),
+		new Preset("Katana", "katana", 1), new Preset("Schwertklirren", "clash", 1), new Preset("Amboss", "anvil", 1), new Preset("Dolch", "dagger", 1),
+		new Preset("Kristall", "crystal", 2), new Preset("Glocke", "bell", 2), new Preset("Zauber", "magic", 2),
+		new Preset("Portal", "portal", 2), new Preset("Eisbruch", "ice", 2), new Preset("Engel", "angel", 2),
+		new Preset("Headshot", "headshot", 3), new Preset("Münze", "coin", 3), new Preset("Power-Up", "powerup", 3),
+		new Preset("Laser", "laser", 3), new Preset("8-Bit-Treffer", "bithit", 3), new Preset("Combo", "combo", 3),
+		new Preset(ORIGINAL, null, 4), new Preset("Soft-Klick", "softclick", 4), new Preset("Tastatur", "key", 4),
+		new Preset("Blubb", "bubble", 4), new Preset("Holz", "wood", 4), new Preset("Glas-Tick", "glasstick", 4),
 	};
+
+	/** Auswahl aus älteren Versionen auf die neuen Sounds umstellen. */
+	public static String renamed(String key) {
+		if (key == null || !key.startsWith("p:")) return key;
+		return "p:" + switch (key.substring(2)) {
+			case "Clean Hit" -> "Headshot";
+			case "Cremiger Klick" -> "Soft-Klick";
+			case "Metallrohr" -> "Amboss";
+			case "Bonk" -> "Faustschlag";
+			case "Glas" -> "Kristall";
+			case "Pling" -> "Glas-Tick";
+			case "Ding" -> "Münze";
+			case "Donner" -> "Donnerschlag";
+			case "Explosion" -> "Kanone";
+			case "Knall" -> "Bass Drop";
+			default -> key.substring(2);
+		};
+	}
 
 	/** Vanilla-Sounds, die stumm geschaltet werden, wenn für das Ereignis ein eigener Sound gewählt ist. */
 	private static final Set<String> MACE_IDS = Set.of("item.mace.smash_air", "item.mace.smash_ground", "item.mace.heavy_smash_ground");
@@ -46,7 +63,6 @@ public final class SoundMixer {
 	private static final Set<String> TOTEM_IDS = Set.of("item.totem.use");
 
 	public static boolean busy;
-	public static long muteBoltUntil;
 	private static final java.util.Set<Object> SEEN =
 		java.util.Collections.newSetFromMap(java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>()));
 
@@ -67,7 +83,7 @@ public final class SoundMixer {
 
 	public static Preset find(String name) {
 		for (Preset p : PRESETS) if (p.name().equals(name)) return p;
-		return PRESETS[0];
+		return null;
 	}
 
 	public static Path dir() {
@@ -88,15 +104,6 @@ public final class SoundMixer {
 		}
 		out.sort(String::compareToIgnoreCase);
 		return out;
-	}
-
-	/** Alle wählbaren Einträge: "" (Standard), Presets, eigene Dateien. */
-	public static List<String> options() {
-		List<String> o = new ArrayList<>();
-		o.add("");
-		for (Preset p : PRESETS) o.add("p:" + p.name());
-		for (String f : files()) o.add("f:" + f);
-		return o;
 	}
 
 	public static String label(String key) {
@@ -134,30 +141,43 @@ public final class SoundMixer {
 		if (!Config.on("sound")) return false;
 		String k = selection(event);
 		if (k.isEmpty()) return false;
-		playKey(k);
+		playKey(k, volume(event), pitch(event));
 		return true;
 	}
 
-	public static void playKey(String key) {
-		if (key == null || key.isEmpty()) return;
-		if (key.startsWith("p:")) {
-			String n = key.substring(2);
-			for (Preset p : PRESETS) if (p.name().equals(n)) playPreset(p);
-		} else if (key.startsWith("f:")) {
-			playFile(key.substring(2));
-		}
+	public static float volume(String event) {
+		return Math.max(0f, Math.min(1f, Config.get().soundVol.getOrDefault(event, 0.8f)));
 	}
 
-	public static void playPreset(Preset p) {
-		for (Layer l : p.layers()) playVanilla(l.id(), l.pitch(), l.vol());
+	public static float pitch(String event) {
+		return Math.max(0.5f, Math.min(2f, Config.get().soundPitch.getOrDefault(event, 1f)));
+	}
+
+	public static void playKey(String key, float vol, float pitch) {
+		if (key == null || key.isEmpty()) return;
+		if (key.startsWith("p:")) {
+			Preset p = find(key.substring(2));
+			if (p != null) playPreset(p, vol, pitch);
+		} else if (key.startsWith("f:")) playFile(key.substring(2), vol);
+	}
+
+	public static void playPreset(Preset p, float vol, float pitch) {
+		if (p.synth() != null) play(new SynthSound(p.synth(), vol, pitch));
+		else {
+			playVanilla("ui.button.click", Math.min(2f, 1.6f * pitch), 0.7f * vol / 0.8f);
+			playVanilla("block.amethyst_block.chime", Math.min(2f, 1.9f * pitch), 0.45f * vol / 0.8f);
+		}
 	}
 
 	public static void playVanilla(String id, float pitch, float vol) {
 		SoundEvent e = Registries.SOUND_EVENT.get(Identifier.ofVanilla(id));
 		if (e == null) return;
+		play(PositionedSoundInstance.ui(e, pitch, vol));
+	}
+
+	private static void play(net.minecraft.client.sound.SoundInstance inst) {
 		busy = true;
 		try {
-			PositionedSoundInstance inst = PositionedSoundInstance.ui(e, pitch, vol);
 			MINE.add(inst);
 			MinecraftClient.getInstance().getSoundManager().play(inst);
 		} finally {
@@ -165,16 +185,7 @@ public final class SoundMixer {
 		}
 	}
 
-	public static boolean mp3Available() {
-		try {
-			Class.forName("javazoom.jl.player.Player");
-			return true;
-		} catch (Throwable t) {
-			return false;
-		}
-	}
-
-	public static void playFile(String name) {
+	public static void playFile(String name, float vol) {
 		Path p = dir().resolve(name);
 		Thread t = new Thread(() -> {
 			try (InputStream raw = Files.newInputStream(p); InputStream in = new BufferedInputStream(raw)) {
@@ -182,6 +193,10 @@ public final class SoundMixer {
 					javax.sound.sampled.AudioInputStream ais = javax.sound.sampled.AudioSystem.getAudioInputStream(in);
 					javax.sound.sampled.Clip clip = javax.sound.sampled.AudioSystem.getClip();
 					clip.open(ais);
+					if (clip.isControlSupported(javax.sound.sampled.FloatControl.Type.MASTER_GAIN)) {
+						var gain = (javax.sound.sampled.FloatControl) clip.getControl(javax.sound.sampled.FloatControl.Type.MASTER_GAIN);
+						gain.setValue(Math.max(gain.getMinimum(), (float) (20 * Math.log10(Math.max(0.001, vol)))));
+					}
 					clip.start();
 					Thread.sleep(clip.getMicrosecondLength() / 1000 + 200);
 					clip.close();
@@ -198,14 +213,13 @@ public final class SoundMixer {
 	/** Standard-Menüklick: weich und cremig. */
 	public static void menuClick() {
 		if (playEvent("click")) return;
-		playPreset(find("Original Klick"));
+		playPreset(find(ORIGINAL), 0.8f, 1f);
 	}
 
 	/** Wird vom Mixin gefragt: soll dieser Vanilla-Sound stumm sein? */
 	public static boolean muted(Identifier id) {
 		if (id == null || busy) return false;
 		String p = id.getPath();
-		if (p.startsWith("entity.lightning_bolt.") && net.minecraft.util.Util.getMeasuringTimeMs() < muteBoltUntil) return true;
 		if (!Config.on("sound")) return false;
 		if (p.equals("entity.generic.explode")) return custom("crystal");
 		if (p.startsWith("block.") && p.endsWith(".place")) return custom("place");

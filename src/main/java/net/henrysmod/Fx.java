@@ -11,16 +11,8 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
 
-/** Eigene Effekt-Engine: unabhängig von den Vanilla-Partikeln, auch sichtbar wenn Partikel aus sind. */
+/** Teilchen der Auren: unabhängig von den Vanilla-Partikeln, auch sichtbar wenn Partikel aus sind. Treffer-Effekte: {@link HitFx}. */
 public final class Fx {
-	public enum Shape { BURST, RING, COLUMN, SPIRAL, SHOCK }
-
-	public interface Effect {
-		void play(Ctx c);
-	}
-
-	public record Def(String name, Effect fn, Shape shape, int c1, int c2) {}
-
 	/** kind: 0 = Kugel mit Glow, 1 = Funke, 2 = Herz, 3 = Schneeflocke, 4 = Musiknote, 5 = Glitzerstern, 6 = Blase, 7 = Blatt */
 	public record Style(int color, float size, int life, float gravity, int kind) {}
 
@@ -57,44 +49,11 @@ public final class Fx {
 		WISP = st(0xFF8AF0FF, 0.16f, 60, -0.0004f, 0), STAR2 = st(0xFFE0D0FF, 0.10f, 40, 0f, 5),
 		DFLAME = st(0xFF6A3ACF, 0.22f, 26, -0.004f, 0), DFLAME2 = st(0xFF1A0A2A, 0.26f, 30, -0.003f, 0);
 
-	private static Style tint(int argb) {
-		return st(argb, 0.13f, 24, 0f, 0);
-	}
-
-	public static final Def[] DEFS = {
-		new Def("Strahlenstern", Fx::rays, Shape.BURST, 0xFF8FD0FF, 0xFFFFFFFF),
-		new Def("Flammen-Tornado", Fx::tornado, Shape.SPIRAL, 0xFFFF8A1F, 0xFFFFD23F),
-		new Def("Herz-Hologramm", Fx::heart, Shape.COLUMN, 0xFFFF5A8A, 0xFFFF9EBB),
-		new Def("Seelen-Aufstieg", Fx::souls, Shape.COLUMN, 0xFF7FA8FF, 0xFF3FD8FF),
-		new Def("Feuerwerk", Fx::firework, Shape.BURST, 0xFFFF4D6D, 0xFFFFD166),
-		new Def("Eis-Nova", Fx::iceNova, Shape.SHOCK, 0xFFE8F6FF, 0xFFA9D6FF),
-		new Def("Meteor-Regen", Fx::meteors, Shape.BURST, 0xFFFF7A1A, 0xFF999999),
-		new Def("Totem-Fontäne", Fx::fountain, Shape.COLUMN, 0xFF7BE35A, 0xFFE9D85A),
-		new Def("Hexen-Vortex", Fx::vortex, Shape.SPIRAL, 0xFFB45CFF, 0xFFE0A8FF),
-		new Def("Kristall-Stern", Fx::star, Shape.BURST, 0xFFFFFFFF, 0xFFD9C8FF),
-		new Def("Zorn-Puls", Fx::anger, Shape.RING, 0xFFFF4040, 0xFF999999),
-		new Def("Nova-Explosion", Fx::nova, Shape.SHOCK, 0xFFFFB347, 0xFFFF5A1F),
-		new Def("Galaxie-Wirbel", Fx::galaxy, Shape.SPIRAL, 0xFFB06CFF, 0xFF4FA8FF),
-		new Def("Kreuz-Slash", Fx::slash, Shape.BURST, 0xFFFFE066, 0xFFFFFFFF),
-		new Def("Shockwave", Fx::shockEffect, Shape.SHOCK, 0xFFA855F7, 0xFFE8E8E8),
-		new Def("Blitzschlag", Fx::boltEffect, Shape.COLUMN, 0xFFFFFFFF, 0xFF9FC8FF),
-	};
-
 	private static final Random R = new Random();
-
-	public static String nameOf(int idx) {
-		return idx <= 0 || idx > DEFS.length ? "Aus" : DEFS[idx - 1].name();
-	}
 
 	// ---------------- Zeitplan ----------------
 	private static long tickNow;
 	private static long lastTickMs;
-	private static final List<Object[]> TASKS = new ArrayList<>();
-
-	static void schedule(int ticks, Runnable r) {
-		TASKS.add(new Object[]{tickNow + Math.max(1, ticks), r});
-	}
-
 	// ---------------- Partikel ----------------
 	static final class P {
 		double x, y, z, vx, vy, vz;
@@ -104,32 +63,10 @@ public final class Fx {
 
 	private static final List<P> PARTS = new ArrayList<>();
 
-	/** Saubere Schallwelle am Boden: wird als glatte Linie gezeichnet, nicht als Partikel. */
-	static final class Ring {
-		double x, y, z, maxR;
-		int age, life, color;
-		float thick;
-	}
-
-	private static final List<Ring> RINGS = new ArrayList<>();
-
 	/** Einmal pro Client-Tick aufrufen. */
 	public static void tick() {
 		tickNow++;
 		lastTickMs = Util.getMeasuringTimeMs();
-		if (!TASKS.isEmpty()) {
-			List<Runnable> due = new ArrayList<>();
-			Iterator<Object[]> it = TASKS.iterator();
-			while (it.hasNext()) {
-				Object[] o = it.next();
-				if ((long) o[0] <= tickNow) {
-					due.add((Runnable) o[1]);
-					it.remove();
-				}
-			}
-			for (Runnable r : due) r.run();
-		}
-		RINGS.removeIf(r -> ++r.age >= r.life);
 		Iterator<P> it = PARTS.iterator();
 		while (it.hasNext()) {
 			P p = it.next();
@@ -362,7 +299,7 @@ public final class Fx {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.player == null) return;
 		boolean fpAura = auraFP(mc) != null;
-		if (PARTS.isEmpty() && RINGS.isEmpty() && !fpAura) return;
+		if (PARTS.isEmpty() && !fpAura) return;
 		float partial = Math.min(1f, (Util.getMeasuringTimeMs() - lastTickMs) / 50f);
 		Vec3d cam = mc.player.getCameraPosVec(partial);
 		double yaw = Math.toRadians(mc.player.getYaw(partial));
@@ -375,39 +312,6 @@ public final class Fx {
 		float fxa = Math.max(0.05f, Math.min(1f, Config.get().fxAlpha));
 		budget = BUDGET;
 		if (fpAura) drawAuraFP(c, mc, w, h, partial);
-
-		for (Ring r : RINGS) {
-			float t = Math.min(1f, (r.age + partial) / r.life);
-			double rad = r.maxR * (1 - Math.pow(1 - t, 2.2));
-			float a = (float) Math.min(1, t * 6) * (float) Math.pow(1 - t, 1.2) * fxa;
-			double[] ctr = project(r.x, r.y, r.z, w, h);
-			float thPx = ctr == null ? 2f : (float) Math.max(0.9, Math.min(6, r.thick * 0.07 / (ctr[2] * CAM[11]) * h));
-			// Umfang auf dem Bildschirm schätzen: jedes Stück soll deutlich länger als dick sein,
-			// sonst zerfällt der Kreis in kleine Vierecke
-			double circ = 0;
-			double[] p0 = null, pf = null;
-			for (int i = 0; i <= 16; i++) {
-				double ang = Math.PI * 2 * i / 16;
-				double[] q = project(r.x + Math.cos(ang) * rad, r.y, r.z + Math.sin(ang) * rad, w, h);
-				if (q != null && p0 != null) circ += Math.hypot(q[0] - p0[0], q[1] - p0[1]);
-				p0 = q;
-			}
-			int seg = (int) Math.max(10, Math.min(160, circ / Math.max(4.0, thPx * 3.5)));
-			if (circ < thPx * 4) continue;
-			double[] prev = null;
-			for (int i = 0; i <= seg; i++) {
-				double ang = Math.PI * 2 * i / seg;
-				double[] q = project(r.x + Math.cos(ang) * rad, r.y, r.z + Math.sin(ang) * rad, w, h);
-				if (q != null && prev != null && budget > 0) {
-					budget -= 1;
-					float px = (float) (r.thick * 0.07 / (q[2] * CAM[11]) * h);
-					px = Math.max(0.9f, Math.min(6f, px));
-					px = (float) Math.min(px, Math.max(0.9, circ / 25));
-					smooth(c, prev[0], prev[1], q[0], q[1], px, argb(r.color, a));
-				}
-				prev = q;
-			}
-		}
 
 		for (P p : PARTS) {
 			if (budget <= 0) break;
@@ -481,13 +385,6 @@ public final class Fx {
 		}
 	}
 
-	private static void heart(DrawContext c, int cx, int cy, int px, int col) {
-		String[] rows = {"0110110", "1111111", "1111111", "0111110", "0011100", "0001000"};
-		for (int r = 0; r < rows.length; r++)
-			for (int k = 0; k < 7; k++)
-				if (rows[r].charAt(k) == '1') c.fill(cx + (k - 3) * px, cy + (r - 3) * px, cx + (k - 2) * px, cy + (r - 2) * px, col);
-	}
-
 	// ---------------- Kontext ----------------
 	public static final class Ctx {
 		final double x, y, z, h, rx, rz;
@@ -501,10 +398,6 @@ public final class Fx {
 			this.rx = rx;
 			this.rz = rz;
 			this.mult = mult;
-		}
-
-		int n(int base) {
-			return Math.max(1, Math.round(base * mult));
 		}
 
 		void p(Style s, double px, double py, double pz, double vx, double vy, double vz) {
@@ -522,299 +415,6 @@ public final class Fx {
 			PARTS.add(p);
 		}
 
-		void plane(Style e, double u, double v, double vu, double vv) {
-			p(e, x + rx * u, y + v, z + rz * u, rx * vu, vv, rz * vu);
-		}
-
-		void ring(Style e, double r, int n, double yo, double out, double up) {
-			for (int i = 0; i < n; i++) {
-				double a = Math.PI * 2 * i / n;
-				p(e, x + Math.cos(a) * r, y + yo, z + Math.sin(a) * r, Math.cos(a) * out, up, Math.sin(a) * out);
-			}
-		}
-
-		void burst(Style e, int n, double speed) {
-			for (int i = 0; i < n; i++) {
-				double a = R.nextDouble() * Math.PI * 2;
-				double b = R.nextDouble() * Math.PI - Math.PI / 2;
-				double sp = speed * (0.6 + R.nextDouble() * 0.4);
-				p(e, x, y + h * 0.55, z, Math.cos(a) * Math.cos(b) * sp, Math.sin(b) * sp, Math.sin(a) * Math.cos(b) * sp);
-			}
-		}
-
-		void column(Style e, int n, double rad, double up) {
-			for (int i = 0; i < n; i++) {
-				p(e, x + (R.nextDouble() - 0.5) * rad, y + R.nextDouble() * h * 0.4, z + (R.nextDouble() - 0.5) * rad,
-					0, up * (0.7 + R.nextDouble() * 0.6), 0);
-			}
-		}
-
-		void later(int ticks, Runnable r) {
-			schedule(ticks, r);
-		}
-	}
-
-	// ---------------- Die Effekte ----------------
-	private static void rays(Ctx c) {
-		for (int a = 0; a < 8; a++) {
-			double ang = a * Math.PI / 4;
-			for (int k = 1; k <= 9; k++) {
-				double r = k * 0.2;
-				c.plane(SPARK, Math.cos(ang) * r, c.h * 0.55 + Math.sin(ang) * r, Math.cos(ang) * 0.1, Math.sin(ang) * 0.1);
-			}
-		}
-		c.ring(CRIT, 1.0, c.n(24), 0.1, 0.25, 0.05);
-	}
-
-	private static void tornado(Ctx c) {
-		for (int t = 0; t < 16; t++) {
-			final int tt = t;
-			c.later(t, () -> {
-				for (int i = 0; i < 4; i++) {
-					double ang = tt * 0.7 + i * Math.PI / 2;
-					double r = 0.4 + tt * 0.1;
-					c.p(FIRE, c.x + Math.cos(ang) * r, c.y + tt * 0.14, c.z + Math.sin(ang) * r, -Math.sin(ang) * 0.06, 0.05, Math.cos(ang) * 0.06);
-				}
-				if (tt % 3 == 0) c.p(SMOKE, c.x, c.y + tt * 0.14, c.z, 0, 0.05, 0);
-			});
-		}
-	}
-
-	private static void heart(Ctx c) {
-		int n = c.n(46);
-		for (int i = 0; i < n; i++) {
-			double t = Math.PI * 2 * i / n;
-			double u = 0.07 * 16 * Math.pow(Math.sin(t), 3);
-			double v = 0.07 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
-			c.plane(tint(0xFFFF4D7A), u, c.h * 0.9 + 0.5 + v, 0, 0);
-		}
-		c.burst(HEARTS, c.n(6), 0.12);
-		c.column(HEARTS, c.n(5), 0.8, 0.12);
-	}
-
-	private static void souls(Ctx c) {
-		c.column(SOUL, c.n(14), 0.9, 0.1);
-		for (int t = 0; t < 14; t++) {
-			final int tt = t;
-			c.later(t, () -> {
-				for (int i = 0; i < 3; i++) {
-					double ang = tt * 0.55 + i * Math.PI * 2 / 3;
-					c.p(SFIRE, c.x + Math.cos(ang) * 1.0, c.y + tt * 0.16, c.z + Math.sin(ang) * 1.0, 0, 0.03, 0);
-				}
-			});
-		}
-	}
-
-	private static void firework(Ctx c) {
-		c.burst(FW1, c.n(40), 0.5);
-		c.burst(FW2, c.n(40), 0.4);
-		c.burst(PUFF, c.n(12), 0.2);
-		c.later(4, () -> {
-			for (int i = 0; i < c.n(50); i++) {
-				double a = R.nextDouble() * Math.PI * 2, b = R.nextDouble() * Math.PI - Math.PI / 2, sp = 0.3;
-				c.p(i % 2 == 0 ? FW1 : FW2, c.x, c.y + c.h + 1.0, c.z, Math.cos(a) * Math.cos(b) * sp, Math.sin(b) * sp, Math.sin(a) * Math.cos(b) * sp);
-			}
-		});
-	}
-
-	private static void iceNova(Ctx c) {
-		for (int t = 0; t < 7; t++) {
-			final int tt = t;
-			c.later(t, () -> {
-				double r = 0.6 + tt * 0.45;
-				c.ring(SNOW, r, 18 + tt * 3, 0.15, 0.06, 0.02);
-				c.ring(CLOUD, r, 8 + tt, 0.1, 0.02, 0.0);
-				c.ring(tint(0xCC9FDCFF), r, 14 + tt * 2, 0.1, 0.0, 0.0);
-			});
-		}
-		c.burst(SNOW, c.n(40), 0.25);
-	}
-
-	private static void meteors(Ctx c) {
-		for (int i = 0; i < 12; i++) {
-			final double ox = (R.nextDouble() - 0.5) * 5, oz = (R.nextDouble() - 0.5) * 5;
-			final int delay = R.nextInt(8);
-			c.later(delay, () -> {
-				c.p(FIRE, c.x + ox, c.y + 7, c.z + oz, 0, -0.9, 0);
-				c.p(FIRE, c.x + ox, c.y + 7.4, c.z + oz, 0, -0.9, 0);
-				c.p(SMOKE, c.x + ox, c.y + 7.8, c.z + oz, 0, -0.9, 0);
-			});
-			c.later(delay + 7, () -> {
-				c.p(BOOM, c.x + ox, c.y + 0.3, c.z + oz, 0, 0, 0);
-				for (int k = 0; k < 6; k++) c.p(FIRE, c.x + ox, c.y + 0.2, c.z + oz, (R.nextDouble() - 0.5) * 0.2, 0.15, (R.nextDouble() - 0.5) * 0.2);
-			});
-		}
-	}
-
-	private static void fountain(Ctx c) {
-		for (int t = 0; t < 10; t++) {
-			c.later(t, () -> {
-				for (int i = 0; i < 8; i++) {
-					double a = R.nextDouble() * Math.PI * 2;
-					c.p(i % 2 == 0 ? TOT1 : TOT2, c.x, c.y + 0.5, c.z, Math.cos(a) * 0.22, 0.5 + R.nextDouble() * 0.2, Math.sin(a) * 0.22);
-				}
-			});
-		}
-		c.ring(tint(0xFFFFD84A), 1.2, c.n(24), 0.1, 0.0, 0.0);
-	}
-
-	private static void vortex(Ctx c) {
-		for (int t = 0; t < 12; t++) {
-			final int tt = t;
-			c.later(t, () -> {
-				double r = 2.8 - tt * 0.22;
-				for (int i = 0; i < 12; i++) {
-					double ang = tt * 0.6 + i * Math.PI / 6;
-					c.p(WITCH, c.x + Math.cos(ang) * r, c.y + 0.3 + tt * 0.08, c.z + Math.sin(ang) * r, 0, 0, 0);
-				}
-			});
-		}
-		c.later(12, () -> c.burst(WITCH, c.n(40), 0.3));
-	}
-
-	private static void star(Ctx c) {
-		double[] ux = new double[10], vy = new double[10];
-		for (int i = 0; i < 10; i++) {
-			double ang = Math.PI / 2 + i * Math.PI / 5;
-			double r = (i % 2 == 0) ? 1.1 : 0.45;
-			ux[i] = Math.cos(ang) * r;
-			vy[i] = Math.sin(ang) * r;
-		}
-		for (int i = 0; i < 10; i++) {
-			int j = (i + 1) % 10;
-			for (int k = 0; k < 7; k++) {
-				double f = k / 7.0;
-				c.plane(ROD, ux[i] + (ux[j] - ux[i]) * f, c.h * 0.9 + 0.6 + vy[i] + (vy[j] - vy[i]) * f, 0, 0);
-			}
-		}
-		for (int i = 0; i < 18; i++) c.p(ROD, c.x, c.y + i * 0.15, c.z, 0, 0.2, 0);
-	}
-
-	private static void anger(Ctx c) {
-		for (int pulse = 0; pulse < 3; pulse++) {
-			final int pp = pulse;
-			c.later(pulse * 4, () -> {
-				double r = 0.8 + pp * 0.7;
-				c.ring(ANG, r, 8, c.h * 0.6, 0.0, 0.0);
-				c.ring(tint(0xDDFF3030), r, 26, 0.15, 0.0, 0.0);
-				if (pp == 0) c.burst(SMOKE, c.n(12), 0.15);
-			});
-		}
-	}
-
-	private static void nova(Ctx c) {
-		c.burst(BOOM, 3, 0.25);
-		c.burst(FIRE, c.n(60), 0.55);
-		for (int t = 0; t < 5; t++) {
-			final int tt = t;
-			c.later(t, () -> c.ring(CLOUD, 0.8 + tt * 0.6, 20 + tt * 4, 0.1, 0.15, 0.0));
-		}
-	}
-
-	private static void galaxy(Ctx c) {
-		for (int t = 0; t < 22; t++) {
-			final int tt = t;
-			c.later(t, () -> {
-				for (int arm = 0; arm < 3; arm++) {
-					double ang = tt * 0.5 + arm * Math.PI * 2 / 3;
-					double r = 0.5 + tt * 0.1;
-					double y = c.h * 0.5 + Math.sin(tt * 0.3) * 0.4;
-					c.p(ROD, c.x + Math.cos(ang) * r, c.y + y, c.z + Math.sin(ang) * r, 0, 0, 0);
-					c.p(ENCH, c.x + Math.cos(ang) * r, c.y + y + 0.2, c.z + Math.sin(ang) * r, 0, 0.02, 0);
-				}
-			});
-		}
-		c.ring(tint(0xAA7B5CFF), 1.6, c.n(28), 0.1, 0.0, 0.0);
-	}
-
-	private static void slash(Ctx c) {
-		for (int line = 0; line < 2; line++) {
-			double dir = line == 0 ? 1 : -1;
-			for (int k = -9; k <= 9; k++) {
-				double u = k * 0.14;
-				c.plane(CRIT, u, c.h * 0.6 + 0.2 + dir * u, 0.15 * Math.signum(u), 0.15 * Math.signum(u) * dir);
-			}
-		}
-		c.plane(SWEEP, 0, c.h * 0.6 + 0.2, 0, 0);
-		c.burst(CRIT, c.n(20), 0.35);
-	}
-
-	private static void ring(double x, double y, double z, double maxR, int life, int color, float thick) {
-		Ring r = new Ring();
-		r.x = x;
-		r.y = y;
-		r.z = z;
-		r.maxR = maxR;
-		r.life = life;
-		r.color = color;
-		r.thick = thick;
-		RINGS.add(r);
-	}
-
-	/** Schallwelle: zwei glatte, weiße Ringe, die über den Boden laufen. */
-	private static void shockEffect(Ctx c) {
-		// wie Schallwellen auf dem Boden: ein großer und ein kleiner Ring gleichzeitig, dann noch einer nach
-		Config cf = Config.get();
-		int col = 0xFF000000 | cf.shockColor;
-		float th = Math.max(0.3f, Math.min(4f, cf.shockThick));
-		ring(c.x, c.y + 0.05, c.z, 6.0, 26, col, 1.5f * th);
-		ring(c.x, c.y + 0.05, c.z, 3.0, 24, col, 1.3f * th);
-		c.later(5, () -> ring(c.x, c.y + 0.05, c.z, 4.5, 24, col, 1.2f * th));
-	}
-
-	/** Echter Minecraft-Blitz (nur Optik, kein Schaden, Ton stumm). */
-	private static void boltEffect(Ctx c) {
-		MinecraftClient mc = MinecraftClient.getInstance();
-		net.minecraft.client.world.ClientWorld w = mc.world;
-		if (w == null) return;
-		SoundMixer.muteBoltUntil = Util.getMeasuringTimeMs() + 3000;
-		net.minecraft.entity.LightningEntity bolt = new net.minecraft.entity.LightningEntity(net.minecraft.entity.EntityType.LIGHTNING_BOLT, w);
-		bolt.refreshPositionAfterTeleport(c.x, c.y, c.z);
-		bolt.setCosmetic(true);
-		w.addEntity(bolt);
-		ring(c.x, c.y + 0.05, c.z, 2.5, 10, 0xFFCFE0FF, 1.5f);
-	}
-
-	private static void bolt(Ctx c, double x0, double y0, double z0, double x1, double y1, double z1, Style core, Style mid, Style glow, double jitter, int end) {
-		int segs = Math.max(4, (int) (Math.abs(y0 - y1) / 1.2));
-		double px = x0, py = y0, pz = z0;
-		for (int i = 1; i <= segs; i++) {
-			double f = i / (double) segs;
-			double nx = x0 + (x1 - x0) * f + (i == segs && end == 1 ? 0 : (R.nextDouble() - 0.5) * jitter * 2);
-			double ny = y0 + (y1 - y0) * f;
-			double nz = z0 + (z1 - z0) * f + (i == segs && end == 1 ? 0 : (R.nextDouble() - 0.5) * jitter * 2);
-			int steps = 7;
-			for (int k = 0; k < steps; k++) {
-				double g = k / (double) steps;
-				double bx = px + (nx - px) * g, by = py + (ny - py) * g, bz = pz + (nz - pz) * g;
-				c.p(glow, bx, by, bz, 0, 0, 0);
-				c.p(mid, bx, by, bz, 0, 0, 0);
-				c.p(core, bx, by, bz, 0, 0, 0);
-			}
-			px = nx;
-			py = ny;
-			pz = nz;
-		}
-	}
-
-	// ---------------- Abspielen ----------------
-	public static void spawnWorld(Def d, Entity e, float mult) {
-		MinecraftClient mc = MinecraftClient.getInstance();
-		if (mc.world == null || e == null || d == null) return;
-		double dx = 0, dz = 1;
-		if (mc.player != null) {
-			dx = e.getX() - mc.player.getX();
-			dz = e.getZ() - mc.player.getZ();
-		}
-		double len = Math.sqrt(dx * dx + dz * dz);
-		if (len < 0.01) {
-			dx = 0;
-			dz = 1;
-			len = 1;
-		}
-		dx /= len;
-		dz /= len;
-		d.fn().play(new Ctx(e.getX(), e.getY(), e.getZ(), Math.max(1.0, e.getHeight()), dz, -dx, mult));
 	}
 
 	/** Aura-Cosmetic: ein paar Funken rund um den Spieler. */
@@ -886,118 +486,6 @@ public final class Fx {
 			case "dark_flame" -> { c.p(DFLAME, ex + ca * rad, y, ez + sa * rad, 0, 0.03, 0); c.p(DFLAME2, ex + Math.cos(a2) * rad, y, ez + Math.sin(a2) * rad, 0, 0.025, 0); }
 			default -> { for (int i = 0; i < 2; i++) { double b = R.nextDouble() * Math.PI * 2;
 				c.p(ROD, ex + Math.cos(b) * rad, ey + R.nextDouble() * top, ez + Math.sin(b) * rad, -Math.sin(b) * 0.03, 0.03, Math.cos(b) * 0.03); } }
-		}
-	}
-
-	public static Def byName(String n) {
-		for (Def d : DEFS) if (d.name().equals(n)) return d;
-		return DEFS[0];
-	}
-
-	// ---- 2D-Vorschau im Menü ----
-	public static final class PP {
-		float x, y, vx, vy, size;
-		int life, max, color;
-	}
-
-	public static final List<PP> PREVIEW = new ArrayList<>();
-	private static long lastStep;
-
-	/** Vorschau-Ringe der Shockwave: {x, y, maxR, start(ms), dauer(ms), dicke}. */
-	private static final List<float[]> PRINGS = new ArrayList<>();
-
-	public static void spawnPreview(Def d, float cx, float feetY, float h, float mult) {
-		if (d.name().equals("Shockwave")) {
-			float th = Math.max(0.3f, Math.min(4f, Config.get().shockThick));
-			long now = Util.getMeasuringTimeMs();
-			PRINGS.add(new float[]{cx, feetY, 82, now, 1100, 1.6f * th});
-			PRINGS.add(new float[]{cx, feetY, 45, now, 1100, 1.4f * th});
-			PRINGS.add(new float[]{cx, feetY, 68, now + 250, 1000, 1.3f * th});
-			return;
-		}
-		pLayer(d.shape(), Math.max(12, Math.round(40 * mult)), cx, feetY, h, d.c1());
-		pLayer(d.shape(), Math.max(8, Math.round(24 * mult)), cx, feetY, h, d.c2());
-	}
-
-	private static void pLayer(Shape shape, int n, float cx, float feetY, float h, int color) {
-		for (int i = 0; i < n; i++) {
-			PP p = new PP();
-			double a = R.nextDouble() * Math.PI * 2;
-			double t = (double) i / n;
-			p.x = cx;
-			p.y = feetY - h * 0.55f;
-			switch (shape) {
-				case BURST -> {
-					double sp = 3.0 + R.nextDouble() * 2.0;
-					p.vx = (float) (Math.cos(a) * sp);
-					p.vy = (float) (Math.sin(a) * sp);
-				}
-				case RING -> {
-					p.x = cx + (float) Math.cos(a) * 36f;
-					p.y = feetY - h * 0.5f + (float) Math.sin(a) * 8f;
-					p.vx = (float) Math.cos(a) * 0.7f;
-					p.vy = -0.3f;
-				}
-				case COLUMN -> {
-					p.x = cx + (float) (R.nextDouble() - 0.5) * 30f;
-					p.y = feetY - (float) R.nextDouble() * h * 0.3f;
-					p.vy = -(1.8f + (float) R.nextDouble() * 1.6f);
-				}
-				case SPIRAL -> {
-					double ang = t * Math.PI * 8;
-					p.x = cx + (float) Math.cos(ang) * 30f;
-					p.y = feetY - (float) t * h * 1.2f;
-					p.vx = (float) -Math.sin(ang) * 0.6f;
-					p.vy = -0.6f;
-				}
-				case SHOCK -> {
-					p.y = feetY - 4f;
-					p.vx = (float) Math.cos(a) * 3.6f;
-					p.vy = (float) Math.sin(a) * 0.6f;
-				}
-			}
-			p.max = 24 + R.nextInt(20);
-			p.color = color;
-			p.size = 2 + R.nextInt(3);
-			PREVIEW.add(p);
-		}
-	}
-
-	public static void drawPreview(DrawContext c) {
-		long now = Util.getMeasuringTimeMs();
-		if (now - lastStep >= 50) {
-			lastStep = now;
-			Iterator<PP> it = PREVIEW.iterator();
-			while (it.hasNext()) {
-				PP p = it.next();
-				p.x += p.vx;
-				p.y += p.vy;
-				p.vx *= 0.95f;
-				p.vy *= 0.95f;
-				if (++p.life >= p.max) it.remove();
-			}
-		}
-		int scol = Config.get().shockColor & 0xFFFFFF;
-		PRINGS.removeIf(r -> now > (long) r[3] + (long) r[4]);
-		for (float[] r : PRINGS) {
-			if (now < (long) r[3]) continue;
-			float t = Math.min(1f, (now - r[3]) / r[4]);
-			double rad = r[2] * (1 - Math.pow(1 - t, 2.2));
-			float a = (float) Math.min(1, t * 6) * (float) Math.pow(1 - t, 1.2);
-			double[] prev = null;
-			int ps = (int) Math.max(10, Math.min(96, rad * 4.2 / Math.max(3.0, r[5] * 3.5)));
-			for (int i = 0; i <= ps; i++) {
-				double ang = Math.PI * 2 * i / ps;
-				double[] q = {r[0] + Math.cos(ang) * rad, r[1] + Math.sin(ang) * rad * 0.3};
-				if (prev != null) smooth(c, prev[0], prev[1], q[0], q[1], r[5], argb(0xFF000000 | scol, a));
-				prev = q;
-			}
-		}
-		for (PP p : PREVIEW) {
-			int a = (int) (255 * (1f - (float) p.life / p.max));
-			int col = (Math.max(0, Math.min(255, a)) << 24) | (p.color & 0xFFFFFF);
-			int s = (int) p.size;
-			c.fill((int) p.x, (int) p.y, (int) p.x + s, (int) p.y + s, col);
 		}
 	}
 }

@@ -12,6 +12,6 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 public class LabelQueueMixin {
 	@ModifyVariable(method = "submitLabel", at = @At("HEAD"), argsOnly = true)
 	private Text henrys$icon(Text label) {
-		return NameIcon.tag(label);
+		return net.henrysmod.Fonts.name(NameIcon.tag(label));
 	}
 }

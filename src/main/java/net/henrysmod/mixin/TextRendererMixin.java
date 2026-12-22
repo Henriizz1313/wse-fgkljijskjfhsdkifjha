@@ -2,36 +2,43 @@ package net.henrysmod.mixin;
 
 import net.henrysmod.Fonts;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.text.OrderedText;
 import net.minecraft.text.Style;
 import net.minecraft.text.StyleSpriteSource;
+import net.minecraft.text.TextVisitFactory;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Schriftart-Modul: normale Texte nutzen die gewählte Schrift, besondere Namen (Farben, Effekte, eigene Schriften) bleiben original. */
+/** Schriftart-Modul: jedes Wort bekommt ganz die eigene oder ganz die Minecraft-Schrift; Spielernamen bleiben original. */
 @Mixin(TextRenderer.class)
 public abstract class TextRendererMixin {
-	@Unique
-	private static Style henrys$style;
+	@Shadow
+	public abstract TextRenderer.GlyphDrawable prepare(OrderedText text, float x, float y, int color, boolean shadow, boolean trackEmpty, int backgroundColor);
 
-	@Inject(method = "getGlyph", at = @At("HEAD"))
-	private void henrys$glyph(int codePoint, Style style, CallbackInfoReturnable<?> cir) {
-		henrys$style = style;
+	@Shadow
+	public abstract boolean isRightToLeft();
+
+	@Shadow
+	public abstract String mirror(String text);
+
+	@ModifyVariable(method = "prepare(Lnet/minecraft/text/OrderedText;FFIZZI)Lnet/minecraft/client/font/TextRenderer$GlyphDrawable;", at = @At("HEAD"), argsOnly = true)
+	private OrderedText henrys$words(OrderedText text) {
+		return Fonts.active() ? Fonts.words(text) : text;
 	}
 
-	/** Breitenmessung (Lambda im Konstruktor): gleiche Schrift-Wahl wie beim Zeichnen. */
-	@Inject(method = "method_27516", at = @At("HEAD"), require = 0)
-	private void henrys$width(int codePoint, Style style, CallbackInfoReturnable<Float> cir) {
-		henrys$style = style;
+	@Inject(method = "prepare(Ljava/lang/String;FFIZI)Lnet/minecraft/client/font/TextRenderer$GlyphDrawable;", at = @At("HEAD"), cancellable = true)
+	private void henrys$string(String text, float x, float y, int color, boolean shadow, int backgroundColor, CallbackInfoReturnable<TextRenderer.GlyphDrawable> cir) {
+		if (!Fonts.active()) return;
+		String t = isRightToLeft() ? mirror(text) : text;
+		cir.setReturnValue(prepare(v -> TextVisitFactory.visitFormatted(t, Style.EMPTY, v), x, y, color, shadow, false, backgroundColor));
 	}
 
 	@ModifyVariable(method = "getGlyphs", at = @At("HEAD"), argsOnly = true)
 	private StyleSpriteSource henrys$source(StyleSpriteSource source) {
-		Style st = henrys$style;
-		henrys$style = null;
-		return Fonts.redirect(source, st);
+		return Fonts.redirect(source);
 	}
 }

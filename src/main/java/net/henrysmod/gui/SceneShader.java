@@ -38,7 +38,7 @@ final class SceneShader {
 		final Identifier id;
 		final GpuBuffer info = RenderSystem.getDevice().createBuffer(() -> "henrysmod scene info", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 16L);
 		int w, h;
-		long used;
+		long used, drawn;
 
 		Target(Identifier id) {
 			this.id = id;
@@ -52,6 +52,10 @@ final class SceneShader {
 			h = nh;
 			glTexture = RenderSystem.getDevice().createTexture(() -> "henrysmod scene", GPU, TextureFormat.RGBA8, w, h, 1, 1);
 			glTextureView = RenderSystem.getDevice().createTextureView(glTexture);
+		}
+
+		boolean glTextureReady() {
+			return drawn != 0 && glTexture != null;
 		}
 
 		@Override
@@ -97,7 +101,7 @@ final class SceneShader {
 			clean(now);
 			if (!small) {
 				watch(now);
-				float k = quality * Math.min(1f, (heavy ? 1120f : 1920f) / rw);
+				float k = quality * Math.min(1f, (heavy ? 1120f : StylesScreen.hidesWorld() ? 1280f : 1920f) / rw);
 				rw = Math.round(rw * k);
 				rh = Math.round(rh * k);
 			}
@@ -117,8 +121,15 @@ final class SceneShader {
 				MinecraftClient.getInstance().getTextureManager().registerTexture(t.id, t);
 				TARGETS.put(key, t);
 			}
+			// höchstens rund 60 neue Bilder pro Sekunde, dazwischen das letzte wiederverwenden
+			if (t.glTextureReady() && now - t.drawn < 15) {
+				t.used = now;
+				c.drawTexture(RenderPipelines.GUI_TEXTURED, t.id, x, y, 0, 0, w, h, w, h, w, h, 0xFFFFFFFF);
+				return true;
+			}
 			t.size(rw, rh);
 			t.used = now;
+			t.drawn = now;
 			float time = (float) (START + ((now - zero) % 7_200_000L) / 1000.0);
 			var enc = dev.createCommandEncoder();
 			try (MemoryStack st = MemoryStack.stackPush()) {

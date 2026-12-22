@@ -8,6 +8,7 @@
 		"ClientPlayerEntityMixin",
 		"ClientPlayerInteractionManagerMixin",
 		"GameRendererMixin",
+		"GameRendererWorldMixin",
 		"HandledScreenAccessor",
 		"PressableWidgetMixin",
 		"HeldItemRendererMixin",
@@ -23,6 +24,8 @@
 		"TextRendererMixin",
 		"ScreenBackgroundMixin",
 		"SkyRenderingMixin",
+		"SoundLoaderMixin",
+		"TextHandlerMixin",
 		"ItemPickupParticleAccessor",
 		"ItemPickupParticleMixin",
 		"PickupInstanceMixin"

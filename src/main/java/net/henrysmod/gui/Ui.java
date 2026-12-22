@@ -60,14 +60,7 @@ public final class Ui {
 			c.fill(x, y, x + w, y + h, col);
 			return;
 		}
-		c.fill(x + r, y, x + w - r, y + h, col);
-		c.fill(x, y + r, x + r, y + h - r, col);
-		c.fill(x + w - r, y + r, x + w, y + h - r, col);
-		var p = net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED;
-		c.drawTexture(p, CIRCLE, x, y, 0f, 0f, r, r, 64, 64, 128, 128, col);
-		c.drawTexture(p, CIRCLE, x + w - r, y, 64f, 0f, r, r, 64, 64, 128, 128, col);
-		c.drawTexture(p, CIRCLE, x, y + h - r, 0f, 64f, r, r, 64, 64, 128, 128, col);
-		c.drawTexture(p, CIRCLE, x + w - r, y + h - r, 64f, 64f, r, r, 64, 64, 128, 128, col);
+		round(c, x, y, w, h, r, col, col);
 	}
 
 	/** Farbe mischen, auch die Deckkraft. */
@@ -84,41 +77,41 @@ public final class Ui {
 			c.fillGradient(x, y, x + w, y + h, top, bottom);
 			return;
 		}
-		int a = lerpA(top, bottom, r / (float) h), b = lerpA(top, bottom, (h - r) / (float) h);
-		c.fillGradient(x + r, y, x + w - r, y + r, top, a);
-		if (h - 2 * r > 0) c.fillGradient(x, y + r, x + w, y + h - r, a, b);
-		c.fillGradient(x + r, y + h - r, x + w - r, y + h, b, bottom);
-		var p = net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED;
-		for (int i = 0; i < r; i++) {
-			int v0 = Math.round(i * 64f / r), v1 = Math.round((i + 1) * 64f / r), vh = Math.max(1, v1 - v0);
-			int ct = lerpA(top, bottom, (i + 0.5f) / h), cb = lerpA(top, bottom, (h - r + i + 0.5f) / h);
-			c.drawTexture(p, CIRCLE, x, y + i, 0f, v0, r, 1, 64, vh, 128, 128, ct);
-			c.drawTexture(p, CIRCLE, x + w - r, y + i, 64f, v0, r, 1, 64, vh, 128, 128, ct);
-			c.drawTexture(p, CIRCLE, x, y + h - r + i, 0f, 64f + v0, r, 1, 64, vh, 128, 128, cb);
-			c.drawTexture(p, CIRCLE, x + w - r, y + h - r + i, 64f, 64f + v0, r, 1, 64, vh, 128, 128, cb);
-		}
+		round(c, x, y, w, h, r, top, bottom);
+	}
+
+	/** Rundes Rechteck als ein einziges Element: vier Ecken aus dem Kreis, dazwischen volle Flächen. */
+	private static void round(DrawContext c, int x, int y, int w, int h, int r, int top, int bottom) {
+		int a = top == bottom ? top : lerpA(top, bottom, r / (float) h), b = top == bottom ? top : lerpA(top, bottom, (h - r) / (float) h);
+		float m = 0.5f;
+		new Quads(c, CIRCLE)
+			.rect(x, y, r, r, 0, 0, m, m, top, a).rect(x + w - r, y, r, r, m, 0, 1, m, top, a)
+			.rect(x, y + h - r, r, r, 0, m, m, 1, b, bottom).rect(x + w - r, y + h - r, r, r, m, m, 1, 1, b, bottom)
+			.rect(x + r, y, w - 2 * r, r, m, m, m, m, top, a).rect(x, y + r, w, h - 2 * r, m, m, m, m, a, b)
+			.rect(x + r, y + h - r, w - 2 * r, r, m, m, m, m, b, bottom).draw();
 	}
 
 	/** Weicher Schatten oder farbiger Schein rund um ein Rechteck; size = Breite des Auslaufs. */
 	public static void shadow(DrawContext c, int x, int y, int w, int h, int size, int col) {
-		var p = net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED;
 		int m = Math.min(size, Math.min(w, h) / 2);
-		int[] xs = {x - size, x + m, x + w - m, x + w + size}, ys = {y - size, y + m, y + h - m, y + h + size}, t = {0, 60, 68, 128};
+		int[] xs = {x - size, x + m, x + w - m, x + w + size}, ys = {y - size, y + m, y + h - m, y + h + size};
+		float[] t = {0, 60 / 128f, 68 / 128f, 1};
+		Quads q = new Quads(c, SHADOW);
 		for (int i = 0; i < 3; i++)
-			for (int j = 0; j < 3; j++) {
-				int cw = xs[i + 1] - xs[i], ch = ys[j + 1] - ys[j];
-				if (cw > 0 && ch > 0) c.drawTexture(p, SHADOW, xs[i], ys[j], t[i], t[j], cw, ch, t[i + 1] - t[i], t[j + 1] - t[j], 128, 128, col);
-			}
+			for (int j = 0; j < 3; j++) q.rect(xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j], t[i], t[j], t[i + 1], t[j + 1], col, col);
+		q.draw();
 	}
 
 	/** Dünne Linie, die an beiden Enden ausläuft und von Farbe a nach b wechselt. */
 	public static void hline(DrawContext c, int x, int y, int w, int a, int b, int alpha) {
-		int n = Math.max(8, Math.min(48, w / 5));
+		int n = 12;
+		Quads q = new Quads(c, CIRCLE);
 		for (int i = 0; i < n; i++) {
-			int x0 = x + w * i / n, x1 = x + w * (i + 1) / n;
-			float t = (i + 0.5f) / n, k = (float) Math.sin(t * Math.PI);
-			c.fill(x0, y, x1, y + 1, alpha(lerp(a, b, t), Math.round(alpha * k)));
+			float t0 = i / (float) n, t1 = (i + 1f) / n;
+			int c0 = alpha(lerp(a, b, t0), Math.round(alpha * (float) Math.sin(t0 * Math.PI))), c1 = alpha(lerp(a, b, t1), Math.round(alpha * (float) Math.sin(t1 * Math.PI)));
+			q.rect(x + w * t0, y, w / (float) n, 1, 0.5f, 0.5f, 0.5f, 0.5f, c0, c1, c1, c0);
 		}
+		q.draw();
 	}
 
 	/** Karte: Verlauf, feiner heller Rand, weicher Schatten. Grundbaustein aller Menüs. */

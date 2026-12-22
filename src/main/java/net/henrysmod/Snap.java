@@ -18,6 +18,8 @@ public class Snap {
 	public String name = "Inventar";
 	public String layout = "player";
 	public int cols = 9;
+	/** Zeitpunkt des Speicherns (0 = unbekannt). */
+	public long time;
 	public List<String> ids = new ArrayList<>();
 	public List<Integer> counts = new ArrayList<>();
 	/** Kompletter Stack als JSON (damit Totems, Verzauberungen und eigene Modelle richtig angezeigt werden). */
@@ -29,6 +31,7 @@ public class Snap {
 	public static Snap fromPlayer(PlayerInventory inv, String name) {
 		Snap s = new Snap();
 		s.name = name;
+		s.time = System.currentTimeMillis();
 		s.live = new ArrayList<>();
 		for (int i = 0; i < 41 && i < inv.size(); i++) s.add(inv.getStack(i));
 		return s;

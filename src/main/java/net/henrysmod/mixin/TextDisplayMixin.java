@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 public class TextDisplayMixin {
 	@ModifyVariable(method = "getLines", at = @At("HEAD"), argsOnly = true)
 	private Text henrys$icon(Text text) {
-		return NameIcon.tag(text);
+		Text t = NameIcon.tag(text);
+		return t != null && net.henrysmod.Fonts.active() && net.henrysmod.Fonts.hasName(t.getString()) ? net.henrysmod.Fonts.name(t) : t;
 	}
 }

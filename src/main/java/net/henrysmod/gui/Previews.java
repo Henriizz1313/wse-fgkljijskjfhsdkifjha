@@ -8,12 +8,14 @@ import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.util.Identifier;
 import org.joml.Matrix3x2f;
 
-import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.LinkedBlockingDeque;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Scharfe Vorschauen: die Texturen werden als echte GPU-Texturen gezeichnet (wie im Spiel, Pixel bleiben knackig).
@@ -39,20 +41,59 @@ public final class Previews {
 		}
 	}
 
+	/** Rechnet im Hintergrund; das zuletzt Angefragte zuerst (= das, was gerade zu sehen ist). */
+	private static final ThreadPoolExecutor WORKER = new ThreadPoolExecutor(2, 2, 1, TimeUnit.MINUTES, new LinkedBlockingDeque<>() {
+		@Override
+		public boolean offer(Runnable r) {
+			return offerFirst(r);
+		}
+	}, r -> {
+		Thread t = new Thread(r, "HENRIIZZ-Styles");
+		t.setDaemon(true);
+		t.setPriority(Thread.MIN_PRIORITY);
+		return t;
+	});
+	private static final Map<Object, Boolean> PENDING = new ConcurrentHashMap<>();
+	private static final Map<BufferedImage, NativeImage> READY = Collections.synchronizedMap(new IdentityHashMap<>());
+	private static final Map<BufferedImage, Boolean> ASKED = Collections.synchronizedMap(new IdentityHashMap<>());
+	/** So viele neue Texturen dürfen in diesem Bild noch zur Grafikkarte. */
+	public static int uploads;
+
+	/** Etwas im Hintergrund erledigen, pro Schlüssel nur einmal gleichzeitig. */
+	public static void later(Object key, Runnable r) {
+		if (PENDING.putIfAbsent(key, true) != null) return;
+		WORKER.execute(() -> {
+			try {
+				r.run();
+			} catch (Throwable t) {
+				org.slf4j.LoggerFactory.getLogger("henrysmod").warn("Vorschau {} geht nicht", key, t);
+			} finally {
+				PENDING.remove(key);
+			}
+		});
+	}
+
+	static NativeImage toNative(BufferedImage img) {
+		int w = img.getWidth(), h = img.getHeight();
+		int[] px = img.getRGB(0, 0, w, h, null, 0, w);
+		NativeImage ni = new NativeImage(w, h, false);
+		for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) ni.setColorArgb(x, y, px[y * w + x]);
+		return ni;
+	}
+
 	private static Tex tex(BufferedImage img) {
 		if (img == null) return NONE;
 		Tex t = TEX.get(img);
 		if (t != null) return t;
-		t = NONE;
-		try {
-			ByteArrayOutputStream bos = new ByteArrayOutputStream();
-			ImageIO.write(img, "png", bos);
-			NativeImage ni = NativeImage.read(new ByteArrayInputStream(bos.toByteArray()));
-			Identifier id = Identifier.of("henrysmod", "preview/t" + (counter++));
-			MinecraftClient.getInstance().getTextureManager().registerTexture(id, img.getWidth() >= 64 ? new Smooth(ni) : new NativeImageBackedTexture(() -> "henrysmod_preview", ni));
-			t = new Tex(id, img.getWidth(), img.getHeight());
-		} catch (Throwable ignored) {
+		NativeImage ni = uploads > 0 ? READY.remove(img) : null;
+		if (ni == null) {
+			if (ASKED.putIfAbsent(img, true) == null) WORKER.execute(() -> READY.put(img, toNative(img)));
+			return NONE;
 		}
+		uploads--;
+		Identifier id = Identifier.of("henrysmod", "preview/t" + (counter++));
+		MinecraftClient.getInstance().getTextureManager().registerTexture(id, img.getWidth() >= 64 ? new Smooth(ni) : new NativeImageBackedTexture(() -> "henrysmod_preview", ni));
+		t = new Tex(id, img.getWidth(), img.getHeight());
 		TEX.put(img, t);
 		return t;
 	}
@@ -63,6 +104,11 @@ public final class Previews {
 			if (t.id() != null) MinecraftClient.getInstance().getTextureManager().destroyTexture(t.id());
 		}
 		TEX.clear();
+		ASKED.clear();
+		synchronized (READY) {
+			for (NativeImage n : READY.values()) n.close();
+			READY.clear();
+		}
 	}
 
 	/** Zeichnet einen Texturausschnitt auf ein Parallelogramm (p0 = oben links, p1 = oben rechts, p3 = unten links). */

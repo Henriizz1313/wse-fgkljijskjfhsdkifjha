@@ -108,11 +108,11 @@ public final class Textures {
 		new Cat("Effects", "misc/enchanted_glint_item", "misc/enchanted_glint_armor"),
 	};
 
-	private static final Map<String, BufferedImage> CACHE = new HashMap<>();
+	private static final Map<String, BufferedImage> CACHE = new java.util.concurrent.ConcurrentHashMap<>();
 
 	/** Texturen, die es in Minecraft nicht gibt: der Ench. Golden Apple nutzt dort die Textur vom normalen Golden Apple. */
 	private static final Map<String, String> ALIAS = Map.of("item/enchanted_golden_apple", "item/golden_apple");
-	private static final Map<String, java.util.Set<String>> ZIP_INDEX = new HashMap<>();
+	private static final Map<String, java.util.Set<String>> ZIP_INDEX = new java.util.concurrent.ConcurrentHashMap<>();
 
 	/** Alle Packs im resourcepacks-Ordner (aktiviert oder nicht), als "file/Name". */
 	public static List<String> folderPacks() {
@@ -238,6 +238,11 @@ public final class Textures {
 	/** Ist das Bild schon berechnet? (die Vorschauen rechnen pro Bild nur ein paar neue aus, damit nichts ruckelt) */
 	public static boolean ready(String packId, String path) {
 		return CACHE.containsKey(packId + "|" + path);
+	}
+
+	/** Ist das Bild aus dem aktiven Pack schon geladen? */
+	public static boolean readyEffective(String path) {
+		return CACHE.containsKey("eff|" + path);
 	}
 
 	public static BufferedImage image(String packId, String path) {

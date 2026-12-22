@@ -56,8 +56,9 @@ public class Config {
 	public boolean iconOn = false;
 	public boolean iconGlow = true;
 	public boolean iconF5 = true;
-	public int iconDesign = 0;
-	public int iconColor = 0xFFFFC21A;
+	/** Schriftart-Modul: Spielernamen in der Minecraft-Schrift lassen. */
+	public boolean fontNames = true;
+	public int iconColor = 0xFF9B5CFF;
 	public Map<String, String> mix = new HashMap<>();
 	/** Stand beim letzten „Anwenden“ (für „Angewendet“ im Styles-Menü). */
 	public Map<String, String> mixApplied = new HashMap<>();
@@ -66,6 +67,8 @@ public class Config {
 	public Set<String> customs = new LinkedHashSet<>();
 	public float lockScale = 1.0f;
 	public boolean lockHotbar = true;
+	/** Kurzer Hinweis über der Hotbar, wenn ein Wegwerfen verhindert wurde. */
+	public boolean lockHint = true;
 	public boolean ipAuto = false;
 	public int ipInterval = 30;
 	public boolean ipLive = true;
@@ -100,9 +103,6 @@ public class Config {
 	public boolean bgFit = true;
 	/** Eigene Aura sichtbar in F5 / in der Ich-Ansicht. */
 	public boolean cosAuraF5 = true, cosAuraFP = true;
-	/** Shockwave: Farbe (RGB) und Dicke. */
-	public int shockColor = 0xFFFFFF;
-	public float shockThick = 1f;
 	public int theme = 0;
 
 	public Set<String> lockedItems = new LinkedHashSet<>();
@@ -123,20 +123,28 @@ public class Config {
 	public float handMain = 1.0f;
 	public float handOff = 1.0f;
 	public float totemSize = 1.0f;
+	/** Totem-Animation (siehe TotemAnim.STYLES), Dauer in Sekunden, Leuchten; totemSilent = eigener Pop ohne Ton. */
+	public int totemStyle = 1;
+	public float totemTime = 1.8f, totemGlow = 0.8f;
+	public boolean totemSilent = true;
 
-	public int fxMace = 1;
-	public int fxHit = 2;
-	public int fxKill = 3;
-	public boolean shockwave = true;
-	public float shockAlpha = 0.7f;
+	/** Treffer-Effekte (siehe HitFx.DEFS, 0 = aus), Farbe 0 = Originalfarben. */
+	public int fxMace = 3;
+	public int fxHit = 1;
+	public int fxKill = 18;
+	public int fxColor = 0;
+	public float fxSize = 1f, fxSpeed = 1f;
+	/** Stand der Einstellungen, damit Umstellungen nur einmal passieren. */
+	public int version = 0;
 	public float fxAlpha = 1.0f;
-	public float fxDensity = 0.6f;
-	public boolean killLightning = true;
+	public float fxDensity = 1f;
 
 	public String lastInvSee = "";
 	public List<Snap> snaps = new ArrayList<>();
 	public int activeSnap = -1;
 	public boolean showPreview = true;
+	/** In der Vorschau zeigen, was schon richtig liegt und was dir fehlt. */
+	public boolean pvCompare = true;
 	public float previewScale = 1.0f;
 	public boolean pvCustom = false;
 	public int pvX = 0;
@@ -184,6 +192,8 @@ public class Config {
 
 	// Sound Mixer: Ereignis -> Auswahl ("" = Standard, "p:Name" = Preset, "f:datei.mp3" = eigene Datei)
 	public Map<String, String> sounds = new HashMap<>();
+	/** Lautstärke und Tonhöhe je Ereignis (fehlt = 1). */
+	public Map<String, Float> soundVol = new HashMap<>(), soundPitch = new HashMap<>();
 
 	private static Config instance;
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -209,6 +219,8 @@ public class Config {
 		if (instance.mixApplied == null) instance.mixApplied = new HashMap<>(instance.mix == null ? Map.of() : instance.mix);
 		if (instance.lootScale == null) instance.lootScale = new HashMap<>();
 		if (instance.snaps == null) instance.snaps = new ArrayList<>();
+		if (instance.soundVol == null) instance.soundVol = new HashMap<>();
+		if (instance.soundPitch == null) instance.soundPitch = new HashMap<>();
 		if (instance.sounds == null) instance.sounds = new HashMap<>();
 		if (instance.gaRegex == null || instance.gaRegex.isEmpty() || instance.gaRegex.contains("hat dir|sent you")) instance.gaRegex = new Config().gaRegex;
 		if (instance.modules == null) instance.modules = new HashMap<>();
@@ -230,8 +242,23 @@ public class Config {
 		if (instance.auHistory == null) instance.auHistory = new ArrayList<>();
 		instance.auHistory.removeIf(s -> s == null || s.pays == null || s.winner == null || s.item == null);
 		if (instance.ipItems == null) instance.ipItems = new LinkedHashSet<>();
+		instance.upgrade();
 		instance.stylesBg = net.henrysmod.gui.Backgrounds.known(instance.stylesBg);
 		instance.menuBg = instance.menuBg == null ? "" : net.henrysmod.gui.Backgrounds.known(instance.menuBg);
+	}
+
+	/** Einstellungen aus älteren Versionen einmalig umstellen. */
+	private void upgrade() {
+		if (version < 1) {
+			// die alten Effekte gibt es nicht mehr: neue Auswahl, ausgeschaltete bleiben aus
+			if (fxMace != 0) fxMace = 3;
+			if (fxHit != 0) fxHit = 1;
+			if (fxKill != 0) fxKill = 18;
+			fxDensity = 1f;
+			iconColor = 0xFF9B5CFF;
+			sounds.replaceAll((ev, k) -> SoundMixer.renamed(k));
+			version = 1;
+		}
 	}
 
 	public static void save() {
@@ -260,8 +287,14 @@ public class Config {
 
 	public static boolean isLocked(ItemStack stack) {
 		Config c = get();
-		if (!on("lock") || c.lockedItems.isEmpty() || stack == null || stack.isEmpty()) return false;
-		return c.lockedItems.contains(idOf(stack));
+		return on("lock") && locks(stack);
+	}
+
+	/** Steht das Item auf der Sperrliste (egal ob das Modul an ist)? Als Seeherz getarnte Server-Totems zählen als Totem. */
+	public static boolean locks(ItemStack stack) {
+		Config c = get();
+		if (c.lockedItems.isEmpty() || stack == null || stack.isEmpty()) return false;
+		return c.lockedItems.contains(idOf(stack)) || stack.isOf(net.minecraft.item.Items.HEART_OF_THE_SEA) && c.lockedItems.contains("minecraft:totem_of_undying");
 	}
 
 	public static boolean isCleanHit(ItemStack stack) {

@@ -63,7 +63,7 @@ public class DroppedLootScreen extends BaseScreen {
 		btn(c, bx + hw + 6, y, hw, 18, "Strahl: " + WHICH[cfg.lootBeam], () -> cfg.lootBeam = (cfg.lootBeam + 1) % 3);
 		btn(c, bx, y + 23, vw, 18, "Name und Anzahl: " + NAME[cfg.lootName], () -> cfg.lootName = (cfg.lootName + 1) % 3);
 		toggle(c, bx, y + 46, vw, 18, "Aufploppen beim Fallenlassen", cfg.lootPop, () -> cfg.lootPop = !cfg.lootPop);
-		btn(c, bx, y + 69, vw, 18, "Größe der Items ändern", () -> client.setScreen(new ItemPickerScreen(this, ItemPickerScreen.Mode.SCALE)));
+		btn(c, bx, y + 69, vw, 18, "Größe der Items ändern", () -> client.setScreen(new ItemScaleScreen(this)));
 	}
 
 	private void preview(DrawContext c, int i, int style, int x, int y, double t) {

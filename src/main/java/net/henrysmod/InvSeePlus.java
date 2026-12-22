@@ -4,51 +4,90 @@ import net.henrysmod.gui.Ui;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.PlayerSkinDrawer;
+import net.minecraft.client.util.DefaultSkinHelper;
+import net.minecraft.entity.player.SkinTextures;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** INVSEE+: kleines Info-Fenster mit den wichtigsten Items und der Rüstung eines Spielers. */
+/** INVSEE+: Info-Fenster mit Kopf, den wichtigsten Items und der Rüstung eines Spielers. */
 public final class InvSeePlus {
-	private record Row(ItemStack icon, String name, int count) {}
+	public record Row(ItemStack icon, int count) {}
 
-	private static final List<Row> ROWS = new ArrayList<>();
-	private static final ItemStack[] ARMOR = new ItemStack[4];
-	private static String who = "";
-	private static boolean has;
+	/** Alles, was im Fenster steht. */
+	public record View(String who, List<Row> rows, ItemStack[] armor) {}
+
+	private static View view;
+	private static Snap last;
 	public static int wx, wy, ww, wh;
 
-	public static void update(Snap s, String name) {
-		if (!Config.on("invseeplus")) return;
-		who = name;
-		ROWS.clear();
+	public static final int W0 = 192;
+	private static final int HEAD = 31, COLS = 3, TW = 56, TH = 22, GAP = 4, X = 8, AW = 41, AH = 38, BTN = 15;
+
+	private InvSeePlus() {
+	}
+
+	private static List<Row> rows(Snap s) {
+		List<Row> out = new ArrayList<>();
 		for (String id : Config.get().ipItems) {
-			Item it = Registries.ITEM.get(Identifier.of(id));
+			Identifier ident = Identifier.tryParse(id);
+			if (ident == null || !Registries.ITEM.containsId(ident)) continue;
+			Item it = Registries.ITEM.get(ident);
 			int n = 0;
 			for (int i = 0; i < s.ids.size(); i++) {
 				String sid = s.ids.get(i);
 				if ("minecraft:heart_of_the_sea".equals(sid)) sid = "minecraft:totem_of_undying";
 				if (id.equals(sid)) n += Math.max(0, s.counts.get(i));
 			}
-			ROWS.add(new Row(new ItemStack(it), it.getName().getString(), n));
+			out.add(new Row(new ItemStack(it), n));
 		}
-		for (int i = 0; i < 4; i++) ARMOR[i] = ItemStack.EMPTY;
+		return out;
+	}
+
+	public static void update(Snap s, String name) {
+		if (!Config.on("invseeplus")) return;
+		ItemStack[] armor = {ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY};
 		String[] suffix = {"_helmet", "_chestplate", "_leggings", "_boots"};
 		for (int i = 0; i < s.ids.size(); i++) {
 			String id = s.ids.get(i);
 			if (id == null || id.isEmpty()) continue;
-			for (int k = 0; k < 4; k++) if (id.endsWith(suffix[k]) && ARMOR[k].isEmpty()) ARMOR[k] = s.stack(i);
+			for (int k = 0; k < 4; k++) if (id.endsWith(suffix[k]) && armor[k].isEmpty()) armor[k] = s.stack(i);
 		}
-		has = true;
+		last = s;
+		view = new View(name, rows(s), armor);
 		Config.get().ipOpen = true;
 	}
 
+	/** Nach dem Ändern der Item-Auswahl neu zählen. */
+	public static void itemsChanged() {
+		if (last != null && view != null) view = new View(view.who(), rows(last), view.armor());
+	}
+
+	/** Beispiel für die Vorschau im Menü (oder die echten Daten, wenn schon jemand geöffnet war). */
+	public static View sample() {
+		if (view != null) return view;
+		List<Row> rows = new ArrayList<>();
+		int[] n = {7, 128, 12, 64, 16, 0, 43, 192, 3, 64, 1};
+		int i = 0;
+		for (Row r : rows(new Snap())) rows.add(new Row(r.icon(), n[i++ % n.length]));
+		ItemStack[] a = {new ItemStack(Items.NETHERITE_HELMET), new ItemStack(Items.NETHERITE_CHESTPLATE), new ItemStack(Items.NETHERITE_LEGGINGS), new ItemStack(Items.NETHERITE_BOOTS)};
+		float[] left = {0.92f, 0.55f, 0.74f, 0.21f};
+		for (int k = 0; k < 4; k++) a[k].setDamage(Math.round(a[k].getMaxDamage() * (1 - left[k])));
+		return new View(MinecraftClient.getInstance().getSession().getUsername(), rows, a);
+	}
+
 	public static boolean visible() {
-		return has && Config.get().ipOpen && Config.on("invseeplus");
+		return view != null && Config.get().ipOpen && Config.on("invseeplus");
+	}
+
+	public static boolean hasData() {
+		return view != null;
 	}
 
 	public static void close() {
@@ -64,124 +103,168 @@ public final class InvSeePlus {
 		return Math.max(1f, Math.round(s * gs)) / gs;
 	}
 
-	private static final int W0 = 180, ROW = 20, HEAD = 18;
+	private static int armorY(View v) {
+		int r = (v.rows().size() + COLS - 1) / COLS;
+		return HEAD + 6 + r * (TH + GAP) + (r > 0 ? 3 : 0);
+	}
+
+	public static int height(View v) {
+		return armorY(v) + AH + 8;
+	}
 
 	public static void render(DrawContext c) {
 		if (!visible()) return;
-		MinecraftClient mc = MinecraftClient.getInstance();
-		TextRenderer tr = mc.textRenderer;
 		Config cfg = Config.get();
-		int accent = cfg.accent();
 		float s = sc();
-		int h0 = HEAD + 4 + ROWS.size() * ROW + 44;
 		ww = Math.round(W0 * s);
-		wh = Math.round(h0 * s);
+		wh = Math.round(height(view) * s);
 		wx = Math.max(0, Math.min(cfg.ipX, c.getScaledWindowWidth() - ww));
 		wy = Math.max(0, Math.min(cfg.ipY, c.getScaledWindowHeight() - wh));
 		c.getMatrices().pushMatrix();
 		c.getMatrices().translate(wx, wy);
 		c.getMatrices().scale(s, s);
-		// Rahmen, Hintergrund, Kopfzeile mit Akzent-Verlauf
-		Ui.rrad(c, -2, -2, W0 + 4, h0 + 4, 8, 0x40000000);
-		Ui.rrad(c, -1, -1, W0 + 2, h0 + 2, 7, Ui.alpha(accent, 0xB0));
-		Ui.rrad(c, 0, 0, W0, h0, 6, 0xF20C0C14);
-		c.fillGradient(3, 2, W0 - 3, HEAD, Ui.alpha(accent, 0x70), Ui.alpha(accent, 0x18));
-		c.fill(4, HEAD, W0 - 4, HEAD + 1, Ui.alpha(accent, 0x90));
-		String title = who.isEmpty() ? "INVSEE+" : who;
-		if (tr.getWidth(title) > W0 - 64) title = tr.trimToWidth(title, W0 - 70) + "…";
-		c.drawTextWithShadow(tr, title, 7, 5, 0xFFFFFFFF);
-		c.drawTextWithShadow(tr, "↻", W0 - 48, 5, 0xFF9CFFB0);
-		c.drawTextWithShadow(tr, "−", W0 - 34, 5, 0xFFDDDDEE);
-		c.drawTextWithShadow(tr, "+", W0 - 22, 5, 0xFFDDDDEE);
-		c.drawTextWithShadow(tr, "×", W0 - 10, 5, 0xFFFF6B6B);
-		int y = HEAD + 4;
-		int idx = 0;
-		for (Row r : ROWS) {
-			boolean has = r.count() > 0;
-			if (idx++ % 2 == 0) c.fill(4, y, W0 - 4, y + ROW, 0x14FFFFFF);
-			c.drawItem(r.icon(), 6, y + 2);
-			String n = r.name();
-			if (tr.getWidth(n) > W0 - 72) n = tr.trimToWidth(n, W0 - 78) + "…";
-			c.drawTextWithShadow(tr, n, 26, y + 6, has ? 0xFFF0F0F6 : 0xFF6A6A78);
-			// Anzahl als Plakette rechts
-			String cnt = String.valueOf(r.count());
-			int bw = tr.getWidth(cnt) + 8, bx = W0 - 6 - bw;
-			Ui.rrad(c, bx, y + 4, bw, 12, 4, has ? Ui.alpha(accent, 0x55) : 0x30FFFFFF);
-			c.drawTextWithShadow(tr, cnt, bx + 4, y + 6, has ? 0xFFFFE27A : 0xFF6A6A78);
-			y += ROW;
+		MinecraftClient mc = MinecraftClient.getInstance();
+		double mx = -1, my = -1;
+		if (mc.currentScreen != null) {
+			mx = (mc.mouse.getScaledX(mc.getWindow()) - wx) / s;
+			my = (mc.mouse.getScaledY(mc.getWindow()) - wy) / s;
 		}
-		// Rüstung mit Haltbarkeitsbalken
-		c.fill(4, y + 1, W0 - 4, y + 2, 0x30FFFFFF);
-		for (int k = 0; k < 4; k++) {
-			int ax = 14 + k * 42;
-			ItemStack st = ARMOR[k];
-			Ui.rrad(c, ax - 3, y + 5, 22, 22, 4, 0x30FFFFFF);
+		paint(c, view, mx, my);
+		c.getMatrices().popMatrix();
+	}
+
+	private static SkinTextures skin(String who) {
+		SkinTextures t = who.isEmpty() ? null : Skins.get(who);
+		return t != null ? t : DefaultSkinHelper.getSteve();
+	}
+
+	/** Zeichnet das Fenster ab (0, 0); mx/my = Maus im Fenster (für das Hervorheben). */
+	public static void paint(DrawContext c, View v, double mx, double my) {
+		TextRenderer tr = MinecraftClient.getInstance().textRenderer;
+		int accent = Config.get().accent(), h = height(v);
+		Ui.shadow(c, 0, 3, W0, h, 12, 0xA0000000);
+		Ui.rgrad(c, -1, -1, W0 + 2, h + 2, 11, Ui.alpha(accent, 0xE8), Ui.alpha(accent, 0x48));
+		Ui.rgrad(c, 0, 0, W0, h, 10, 0xFF1D1D2B, 0xFF0B0B13);
+		Ui.rgrad(c, 2, 2, W0 - 4, HEAD - 4, 9, Ui.alpha(accent, 0x70), Ui.alpha(accent, 0x18));
+		Ui.hline(c, 8, HEAD - 1, W0 - 16, accent, 0xFFFFFFFF, 0xB0);
+		// Kopf und Name
+		Ui.rrad(c, X - 1, 5, 20, 20, 4, Ui.alpha(accent, 0xE0));
+		PlayerSkinDrawer.draw(c, skin(v.who()), X, 6, 18);
+		String title = v.who().isEmpty() ? "INVSEE+" : v.who();
+		int max = W0 - 34 - 4 * (BTN + 2) - 6;
+		float k = Math.min(1f, max / (float) Math.max(1, tr.getWidth(title)));
+		label(c, tr, title, 32, 7, k, 0xFFFFFFFF);
+		label(c, tr, "INVSEE+", 32, 18, 0.7f, Ui.lerp(accent, 0xFFFFFFFF, 0.35f));
+		String[] sym = {"×", "+", "−", "↻"};
+		int[] cols = {0xFFFF7A86, 0xFFE4E4F0, 0xFFE4E4F0, 0xFF8CF0AC};
+		for (int i = 0; i < 4; i++) {
+			int bx = btnX(i);
+			boolean hv = mx >= bx && mx < bx + BTN && my >= 8 && my < 8 + BTN;
+			Ui.rgrad(c, bx, 8, BTN, BTN, 5, hv ? Ui.alpha(cols[i], 0x90) : 0x48FFFFFF, hv ? Ui.alpha(cols[i], 0x50) : 0x18FFFFFF);
+			// das Kreis-Zeichen ist in der Minecraft-Schrift winzig
+			float z = i == 3 ? 1.7f : 1f;
+			label(c, tr, sym[i], bx + (BTN + 1 - tr.getWidth(sym[i]) * z) / 2f, i == 3 ? 7.5f : 12, z, hv ? 0xFFFFFFFF : cols[i]);
+		}
+		// Item-Kacheln
+		int i = 0;
+		for (Row r : v.rows()) {
+			int x = tileX(i), y = tileY(i++);
+			boolean has = r.count() > 0;
+			Ui.rgrad(c, x, y, TW, TH, 6, has ? Ui.lerp(0xFF2C2C3E, 0xFF000000 | accent, 0.20f) : 0xFF1B1B26, has ? 0xFF1B1B28 : 0xFF14141C);
+			c.drawItem(r.icon(), x + 4, y + 3);
+			if (!has) Ui.rrad(c, x, y, TW, TH, 6, 0x9014141C);
+			String n = r.count() > 9999 ? r.count() / 1000 + "k" : String.valueOf(r.count());
+			c.drawTextWithShadow(tr, n, x + TW - 6 - tr.getWidth(n), y + 7, has ? 0xFFFFFFFF : 0xFF5E5E70);
+		}
+		// Rüstung mit Haltbarkeit
+		int y = armorY(v);
+		for (int a = 0; a < 4; a++) {
+			int x = X + a * (AW + GAP);
+			ItemStack st = v.armor()[a];
+			Ui.rgrad(c, x, y, AW, AH, 7, 0xFF2C2C3E, 0xFF181823);
 			if (st.isEmpty()) {
-				c.drawTextWithShadow(tr, "–", ax + 5, y + 12, 0xFF55555F);
+				c.drawTextWithShadow(tr, "–", x + AW / 2 - 2, y + 14, 0xFF5E5E70);
 				continue;
 			}
-			c.drawItem(st, ax, y + 8);
-			if (st.isDamageable()) {
-				int max = st.getMaxDamage(), left = max - st.getDamage();
-				float pct = max > 0 ? left / (float) max : 1f;
-				int col = pct > 0.6f ? 0xFF5CE68A : pct > 0.3f ? 0xFFFFC84A : 0xFFFF5A5A;
-				c.fill(ax - 2, y + 29, ax + 18, y + 31, 0x80000000);
-				c.fill(ax - 2, y + 29, ax - 2 + Math.round(20 * pct), y + 31, col);
-				String d = String.valueOf(left);
-				c.drawTextWithShadow(tr, d, ax + 8 - tr.getWidth(d) / 2, y + 32 - 0, col);
-			}
+			c.drawItem(st, x + AW / 2 - 8, y + 3);
+			if (!st.isDamageable()) continue;
+			int m = st.getMaxDamage(), left = m - st.getDamage();
+			float p = m > 0 ? left / (float) m : 1f;
+			int col = p > 0.6f ? 0xFF4ADE80 : p > 0.3f ? 0xFFFFC84A : 0xFFFF5A5A;
+			Ui.rrad(c, x + 5, y + 21, AW - 10, 4, 2, 0xFF0A0A10);
+			Ui.rgrad(c, x + 5, y + 21, Math.max(3, Math.round((AW - 10) * p)), 4, 2, Ui.lerp(col, 0xFFFFFFFF, 0.3f), col);
+			String d = String.valueOf(left);
+			label(c, tr, d, x + AW / 2f - tr.getWidth(d) * 0.4f, y + 28, 0.8f, col);
 		}
+	}
+
+	private static void label(DrawContext c, TextRenderer tr, String t, float x, float y, float k, int col) {
+		c.getMatrices().pushMatrix();
+		c.getMatrices().translate(x, y);
+		c.getMatrices().scale(k, k);
+		c.drawTextWithShadow(tr, t, 0, 0, col);
 		c.getMatrices().popMatrix();
+	}
+
+	private static int btnX(int i) {
+		return W0 - 7 - BTN - i * (BTN + 2);
+	}
+
+	private static int tileX(int i) {
+		return X + i % COLS * (TW + GAP);
+	}
+
+	private static int tileY(int i) {
+		return HEAD + 6 + i / COLS * (TH + GAP);
 	}
 
 	public static boolean inside(double mx, double my) {
 		return visible() && mx >= wx && mx < wx + ww && my >= wy && my < wy + wh;
 	}
 
-	private static boolean titleZone(double mx, double my, int fromRight, int width) {
+	private static boolean button(double mx, double my, int i) {
 		if (!visible()) return false;
-		float s = sc();
-		double lx = (mx - wx) / s, ly = (my - wy) / s;
-		double right = ww / s;
-		return ly >= 0 && ly < HEAD && lx >= right - fromRight && lx < right - fromRight + width;
+		double lx = (mx - wx) / sc(), ly = (my - wy) / sc();
+		return ly >= 6 && ly < 10 + BTN && lx >= btnX(i) - 1 && lx < btnX(i) + BTN + 1;
 	}
 
 	public static boolean overClose(double mx, double my) {
-		return titleZone(mx, my, 14, 14);
+		return button(mx, my, 0);
 	}
 
 	public static boolean overPlus(double mx, double my) {
-		return titleZone(mx, my, 26, 12);
+		return button(mx, my, 1);
 	}
 
 	public static boolean overMinus(double mx, double my) {
-		return titleZone(mx, my, 38, 12);
-	}
-
-	public static boolean overTitle(double mx, double my) {
-		if (!visible()) return false;
-		float s = sc();
-		double lx = (mx - wx) / s, ly = (my - wy) / s;
-		return ly >= 0 && ly < HEAD && lx >= 0 && lx < ww / s - 52;
+		return button(mx, my, 2);
 	}
 
 	public static boolean overRefresh(double mx, double my) {
-		return titleZone(mx, my, 52, 14);
+		return button(mx, my, 3);
+	}
+
+	/** Kopfzeile ohne die Knöpfe: dort lässt sich das Fenster ziehen. */
+	public static boolean overTitle(double mx, double my) {
+		if (!visible()) return false;
+		double lx = (mx - wx) / sc(), ly = (my - wy) / sc();
+		return ly >= 0 && ly < HEAD && lx >= 0 && lx < btnX(3) - 2;
 	}
 
 	public static String who() {
-		return who;
+		return view == null ? "" : view.who();
 	}
 
-	/** Rüstungsteil unter der Maus (für den Verzauberungs-Tooltip). */
+	/** Item unter der Maus (für den Tooltip): Kacheln und Rüstung. */
 	public static ItemStack hoverStack(double mx, double my) {
 		if (!visible()) return ItemStack.EMPTY;
-		float s = sc();
-		double lx = (mx - wx) / s, ly = (my - wy) / s;
-		int y = HEAD + 4 + ROWS.size() * ROW;
+		double lx = (mx - wx) / sc(), ly = (my - wy) / sc();
+		for (int i = 0; i < view.rows().size(); i++)
+			if (lx >= tileX(i) && lx < tileX(i) + TW && ly >= tileY(i) && ly < tileY(i) + TH) return view.rows().get(i).icon();
+		int y = armorY(view);
 		for (int k = 0; k < 4; k++) {
-			int ax = 14 + k * 42;
-			if (lx >= ax && lx < ax + 16 && ly >= y + 8 && ly < y + 24) return ARMOR[k];
+			int x = X + k * (AW + GAP);
+			if (lx >= x && lx < x + AW && ly >= y && ly < y + AH) return view.armor()[k];
 		}
 		return ItemStack.EMPTY;
 	}

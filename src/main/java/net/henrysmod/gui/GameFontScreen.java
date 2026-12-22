@@ -95,14 +95,25 @@ public class GameFontScreen extends BaseScreen {
 		Ui.rrad(c, rx - 2, ry + 11, PW + 4, PH + 4, 6, Ui.alpha(cfg.accent(), 0x80));
 		Identifier t = preview(pv, cfg.gameFontSize);
 		if (t != null) c.drawTexture(RenderPipelines.GUI_TEXTURED, t, rx, ry + 13, 0f, 0f, PW, PH, PW * K, PH * K, PW * K, PH * K);
-		slider(c, "gfs", rx, ry + PH + 22, 170, "Größe", 6f, 14f, cfg.gameFontSize,
+		c.drawTextWithShadow(textRenderer, nameLine(), rx + 7, ry + 13 + 168, 0xFFFFFFFF);
+		slider(c, "gfs", rx, ry + PH + 18, 170, "Größe", 6f, 14f, cfg.gameFontSize,
 			v -> cfg.gameFontSize = Math.round(v * 2f) / 2f, v -> String.format(Locale.ROOT, "%.1f", v));
-		btn(c, rx + 180, ry + PH + 22, 120, 22, "Anwenden", () -> {
+		btn(c, rx + 180, ry + PH + 18, 120, 22, "Anwenden", () -> {
 			Config.save();
 			status = Fonts.apply(Fonts.find(cfg.gameFont), cfg.gameFontSize);
 		});
-		if (!status.isEmpty()) text(c, status, rx, ry + PH + 52, 0xFF9CFFB0);
-		else text(c, (Fonts.list().size()) + " Schriften gefunden. Klick = auswählen, dann Anwenden.", rx, ry + PH + 52, 0xFF777788);
+		toggle(c, rx, ry + PH + 46, 300, 20, "Spielernamen in der Minecraft-Schrift lassen", cfg.fontNames, () -> cfg.fontNames = !cfg.fontNames);
+		if (!status.isEmpty()) text(c, status, rx, ry + PH + 72, 0xFF9CFFB0);
+		else text(c, (Fonts.list().size()) + " Schriften gefunden. Klick = auswählen, dann Anwenden.", rx, ry + PH + 72, 0xFF777788);
+	}
+
+	/** Name in der Minecraft-Schrift, so wie er im Chat bleibt. */
+	private net.minecraft.text.Text nameLine() {
+		return Fonts.name(net.minecraft.text.Text.literal("<" + client.getSession().getUsername() + "> "));
+	}
+
+	private int nameW() {
+		return textRenderer.getWidth(nameLine());
 	}
 
 	/** Zeichnet das Spielmenü mit der Schrift als Bild (Minecraft-Knöpfe, Titel, Chatzeile). */
@@ -133,7 +144,8 @@ public class GameFontScreen extends BaseScreen {
 			button(g, "Speichern und zurück", x0, 136, bw);
 			g.setColor(new Color(0, 0, 0, 120));
 			g.fillRect(4 * K, 166 * K, 180 * K, 22 * K);
-			shadowText(g, "<Henriizz> GG! Golden Apples: 53", 7 * K, 175 * K, Color.WHITE);
+			// der Name wird darüber mit der echten Minecraft-Schrift gezeichnet
+			shadowText(g, "GG! Golden Apples: 53", (7 + nameW()) * K, 175 * K, Color.WHITE);
 			shadowText(g, "Herzlich willkommen auf dem Server", 7 * K, 185 * K, new Color(0xFFD84A));
 			g.dispose();
 			ByteArrayOutputStream bos = new ByteArrayOutputStream();

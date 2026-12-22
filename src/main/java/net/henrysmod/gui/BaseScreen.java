@@ -497,6 +497,68 @@ public abstract class BaseScreen extends Screen {
 		addSelf(x, by - 5, w, 16, () -> dragId = id);
 	}
 
+	/** Schmaler Scrollbalken; max = größter Scroll-Wert (0 = kein Balken). */
+	protected void scrollbar(DrawContext c, int x, int y, int h, float pos, float max) {
+		if (max <= 0) return;
+		int bh = Math.max(18, Math.round(h * h / (h + max * (max < 200 ? 12 : 1))));
+		Ui.rrad(c, x, y, 4, h, 2, 0x28FFFFFF);
+		Ui.rrad(c, x, y + Math.round((h - bh) * Math.min(1f, pos / max)), 4, bh, 2, cfg.accent());
+	}
+
+	private float pickHue;
+	private static final int[] PICKS = {0xFF3B4E, 0xFF8A1A, 0xFFC83D, 0x5CE65A, 0x2EE6C8, 0x3DB7FF, 0x5A6BFF, 0x9B5CFF, 0xFF5CC0, 0xFFFFFF};
+
+	/** Farbwahl: fertige Farben, Farbton- und Helligkeits-Leiste (braucht 46 Höhe). */
+	protected void colorPick(DrawContext c, int x, int y, int w, int cur, java.util.function.IntConsumer set) {
+		cur &= 0xFFFFFF;
+		int n = PICKS.length, step = w / n, d = Math.min(15, step - 2);
+		for (int i = 0; i < n; i++) {
+			final int col = PICKS[i];
+			int cx = x + step * i + step / 2, cy = y + 8;
+			float k = hover(cx - d / 2, y, d, 16);
+			if (cur == col) Ui.dot(c, cx, cy, d + 4, 0xFFFFFFFF);
+			else if (k > 0) Ui.dot(c, cx, cy, d + 3, Ui.alpha(0xFFFFFF, Math.round(0x90 * k)));
+			Ui.dot(c, cx, cy, d + (cur == col ? 1 : 0), 0xFF000000 | col);
+			addSelf(cx - step / 2, y, step, 16, () -> set.accept(col));
+		}
+		float[] hsb = java.awt.Color.RGBtoHSB(cur >> 16 & 255, cur >> 8 & 255, cur & 255, null);
+		if (hsb[1] > 0.03f && !"hue".equals(dragId)) pickHue = hsb[0];
+		float shade = hsb[2] < 0.995f && hsb[1] > 0.97f ? 0.5f + (1 - hsb[2]) / 0.8f * 0.5f : hsb[1] * 0.5f;
+		int by = y + 21, by2 = y + 35;
+		boolean ch = false;
+		if ("hue".equals(dragId)) {
+			pickHue = Math.max(0, Math.min(0.999f, (mx - x) / (float) w));
+			if (shade < 0.1f) shade = 0.5f;
+			ch = true;
+		} else if ("shade".equals(dragId)) {
+			shade = Math.max(0, Math.min(1f, (mx - x) / (float) w));
+			ch = true;
+		}
+		int pure = java.awt.Color.HSBtoRGB(pickHue, 1f, 1f);
+		if (ch) set.accept(java.awt.Color.HSBtoRGB(pickHue, Math.min(1f, shade * 2), 1 - Math.max(0, shade - 0.5f) * 1.6f) & 0xFFFFFF);
+		Quads q = new Quads(c, Ui.CIRCLE);
+		for (int i = 0; i < 24; i++) {
+			int a = java.awt.Color.HSBtoRGB(i / 24f, 1, 1), b = java.awt.Color.HSBtoRGB((i + 1) / 24f, 1, 1);
+			q.rect(x + 3 + (w - 6) * i / 24f, by, (w - 6) / 24f, 7, .5f, .5f, .5f, .5f, a, b, b, a);
+		}
+		q.rect(x, by, 3.5f, 7, 0, 0, .5f, 1, 0xFFFF0000, 0xFFFF0000).rect(x + w - 3.5f, by, 3.5f, 7, .5f, 0, 1, 1, 0xFFFF0000, 0xFFFF0000);
+		int dark = 0xFF000000 | Ui.lerp(pure, 0xFF000000, 0.8f);
+		q.rect(x + 3, by2, w / 2f - 3, 7, .5f, .5f, .5f, .5f, 0xFFFFFFFF, pure, pure, 0xFFFFFFFF).rect(x + w / 2f, by2, w / 2f - 3, 7, .5f, .5f, .5f, .5f, pure, dark, dark, pure);
+		q.rect(x, by2, 3.5f, 7, 0, 0, .5f, 1, 0xFFFFFFFF, 0xFFFFFFFF).rect(x + w - 3.5f, by2, 3.5f, 7, .5f, 0, 1, 1, dark, dark);
+		q.draw();
+		knob(c, x + Math.round(w * pickHue), by + 3, pure);
+		knob(c, x + Math.round(w * shade), by2 + 3, 0xFF000000 | cur);
+		addSelf(x - 3, by - 3, w + 6, 13, () -> dragId = "hue");
+		addSelf(x - 3, by2 - 3, w + 6, 13, () -> dragId = "shade");
+	}
+
+	private void knob(DrawContext c, int cx, int cy, int col) {
+		cx = Math.max(cx, 0);
+		Ui.dot(c, cx, cy, 13, 0x70000000);
+		Ui.dot(c, cx, cy, 11, 0xFFFFFFFF);
+		Ui.dot(c, cx, cy, 8, col);
+	}
+
 	/** Titelzeile für Untermenüs: Zurück, Titel, Schließen. */
 	protected void header(DrawContext c, String title) {
 		bigCentered(c, title, px + pw / 2, py + 11, 1.4f, 0xFFFFFFFF);

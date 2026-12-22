@@ -17,7 +17,6 @@ import net.henrysmod.gui.GiveawayRunScreen;
 import net.henrysmod.gui.MenuScreen;
 import net.henrysmod.gui.PositionScreen;
 import net.henrysmod.gui.RoundedUi;
-import net.henrysmod.gui.TotemScreen;
 import net.henrysmod.gui.TrackerScreen;
 import net.henrysmod.gui.Ui;
 import net.henrysmod.mixin.HandledScreenAccessor;
@@ -94,7 +93,6 @@ public class HenrysMod implements ClientModInitializer {
 			Auction.tick();
 			Fx.tick();
 			BlockBreak.tick(mc);
-			net.henrysmod.gui.TotemScreen.tick(mc);
 			hitFallback(mc);
 			Config cfg = Config.get();
 			if (Config.on("cosmetics") && !cfg.cosAura.isEmpty() && mc.player != null && mc.player.age % 2 == 0) {
@@ -119,11 +117,12 @@ public class HenrysMod implements ClientModInitializer {
 			return ActionResult.PASS;
 		});
 
-		// HUD: eigene Effekte, Totem-Animation, Giveaway-Fenster, INVSEE+, runde Hotbar
+		net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.BEFORE_ENTITIES.register(HitFx::render);
+
+		// HUD: Auren, Totem-Animation, Giveaway-Fenster, INVSEE+, runde Hotbar
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "fx"), (ctx, tick) -> Fx.render(ctx));
 		HudElementRegistry.addFirst(Identifier.of("henrysmod", "skybirds"), (ctx, tick) -> SkyBirds.render(ctx, tick.getTickProgress(false)));
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "totem"), (ctx, tick) -> {
-			if (MinecraftClient.getInstance().currentScreen instanceof TotemScreen) return;
 			TotemAnim.render(ctx, ctx.getScaledWindowWidth(), ctx.getScaledWindowHeight());
 		});
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "giveaway"), (ctx, tick) -> {
@@ -406,8 +405,14 @@ public class HenrysMod implements ClientModInitializer {
 		}
 		x = Math.max(0, Math.min(x, ctx.getScaledWindowWidth() - size[0]));
 		y = Math.max(0, Math.min(y, ctx.getScaledWindowHeight() - size[1]));
-		InvPreview.draw(ctx, mc.textRenderer, s, x, y, cfg.previewScale);
-		ctx.drawTextWithShadow(mc.textRenderer, "Ziehen = verschieben · Mausrad = Größe · Rechtsklick = zurück", x, y + size[1] + 3, 0xFF8888A0);
+		InvPreview.draw(ctx, mc.textRenderer, s, x, y, cfg.previewScale, cfg.pvCompare && mc.player != null ? mc.player.getInventory() : null);
+		boolean over = mouseX >= x && mouseX < x + size[0] && mouseY >= y && mouseY < y + size[1];
+		if (over && !pvDrag) {
+			// Hilfe nur, wenn die Maus darauf steht
+			ctx.drawTextWithShadow(mc.textRenderer, "Ziehen · Mausrad = Größe · Rechtsklick = zurück", x, y + size[1] + 4, 0xFFA0A0B4);
+			net.minecraft.item.ItemStack st = InvPreview.at(s, (mouseX - x) / cfg.previewScale, (mouseY - y) / cfg.previewScale);
+			if (!st.isEmpty()) ctx.drawItemTooltip(mc.textRenderer, st, mouseX, mouseY);
+		}
 		pvX = x;
 		pvY = y;
 		pvW = size[0];
@@ -447,7 +452,7 @@ public class HenrysMod implements ClientModInitializer {
 		if (le == lastTarget && now - lastHitMs < 250) return;
 		boolean mace = mc.player.getMainHandStack().isOf(Items.MACE);
 		int idx = mace ? cfg.fxMace : cfg.fxHit;
-		if (Config.on("effects") && idx > 0 && idx <= Fx.DEFS.length) Fx.spawnWorld(Fx.DEFS[idx - 1], le, 1f);
+		if (Config.on("effects")) HitFx.spawn(idx, le, 1f);
 		SoundMixer.playEvent(mace ? "mace" : "hit");
 		lastTarget = le;
 		lastHitMs = now;
@@ -480,7 +485,7 @@ public class HenrysMod implements ClientModInitializer {
 			}
 			Config cfg = Config.get();
 			int idx = cfg.fxKill;
-			if (Config.on("effects") && idx > 0 && idx <= Fx.DEFS.length) Fx.spawnWorld(Fx.DEFS[idx - 1], lastTarget, 1.6f);
+			if (Config.on("effects")) HitFx.spawn(idx, lastTarget, 1.35f);
 			SoundMixer.playEvent("kill");
 			lastTarget = null;
 		}

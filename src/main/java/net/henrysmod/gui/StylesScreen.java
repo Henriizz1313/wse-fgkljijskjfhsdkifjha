@@ -27,7 +27,6 @@ public class StylesScreen extends BaseScreen {
 	private static final int MIN_ROW = 3, MIN_CARD = 42;
 	/** Größe einer Karte, ergibt sich aus dem Regler. */
 	private int cw = 84, ch = 92;
-	private long budget;
 	private static int tab, catIdx;
 	private int catScroll, varScroll, bgScroll;
 	private float varAnim, catAnim, tabAnim = -1;
@@ -37,7 +36,7 @@ public class StylesScreen extends BaseScreen {
 	private String status = "", query = "";
 	private long statusAt;
 	private TextFieldWidget search;
-	private final Map<String, List<Textures.Variant>> cache = new HashMap<>();
+	private final Map<String, List<Textures.Variant>> cache = new java.util.concurrent.ConcurrentHashMap<>();
 
 	public StylesScreen(Screen parent) {
 		super("Styles", parent);
@@ -68,6 +67,22 @@ public class StylesScreen extends BaseScreen {
 
 	private List<Textures.Variant> vars(Textures.Cat c) {
 		return cache.computeIfAbsent(c.name(), k -> Textures.variants(c));
+	}
+
+	/** Verdeckt gerade der Hintergrund des Styles-Menüs die ganze Welt? */
+	public static boolean hidesWorld() {
+		return net.minecraft.client.MinecraftClient.getInstance().currentScreen instanceof StylesScreen s && s.covered;
+	}
+
+	private boolean covered;
+
+	/** Bilder, die für die Vorschau einer Kategorie gebraucht werden. */
+	private static String[] needed(Textures.Cat cat) {
+		return switch (cat.name()) {
+			case "TNT" -> new String[]{"block/tnt_side", "block/tnt_top", "block/tnt_bottom"};
+			case "Respawn Anchor" -> new String[]{"block/respawn_anchor_side4", "block/respawn_anchor_top", "block/respawn_anchor_bottom"};
+			default -> new String[]{cat.paths()[0]};
+		};
 	}
 
 	private List<Textures.Variant> filtered(Textures.Cat c) {
@@ -130,6 +145,7 @@ public class StylesScreen extends BaseScreen {
 	@Override
 	public void render(DrawContext c, int mouseX, int mouseY, float delta) {
 		Backgrounds.drawBg(c, cfg.stylesBg, 0, 0, width, height, Util.getMeasuringTimeMs() / 1000.0);
+		covered = true;
 		super.render(c, mouseX, mouseY, delta);
 	}
 
@@ -155,6 +171,10 @@ public class StylesScreen extends BaseScreen {
 
 	/** Kategorie-Bild als echte Textur (scharf). */
 	private static void icon(DrawContext c, String path, int x, int y, int size) {
+		if (!Textures.readyEffective(path)) {
+			Previews.later("eff|" + path, () -> Textures.effectiveCached(path));
+			return;
+		}
 		BufferedImage im = Textures.effectiveCached(path);
 		if (im == null) return;
 		int tw = im.getWidth(), th = im.getHeight();
@@ -193,17 +213,17 @@ public class StylesScreen extends BaseScreen {
 
 	/** Stille, scharfe Vorschau einer Variante. */
 	private void preview(DrawContext c, Textures.Cat cat, String pack, int x, int y, int w, int h) {
-		boolean made = net.henrysmod.Art.is(pack) || net.henrysmod.TexGen.is(pack);
-		if (made && !Textures.ready(pack, cat.paths()[0])) {
-			// pro Bild nur ein paar neue Texturen berechnen → Scrollen bleibt flüssig, der Rest kommt gleich nach
-			if (budget <= 0) {
-				double a = Util.getMeasuringTimeMs() / 160.0;
-				for (int i = 0; i < 3; i++) Ui.dot(c, x + w / 2 - 8 + i * 8, y + h / 2, 5, Ui.alpha(cfg.accent(), (int) (90 + 80 * Math.sin(a - i))));
-				return;
-			}
-			long t0 = System.nanoTime();
-			img(pack, cat.paths()[0]);
-			budget -= System.nanoTime() - t0;
+		String[] need = needed(cat);
+		boolean ok = true;
+		for (String p : need) ok &= Textures.ready(pack, p);
+		if (!ok) {
+			// neue Texturen rechnet der Hintergrund aus, solange laufen drei Punkte
+			Previews.later(pack + "|" + need[0], () -> {
+				for (String p : need) img(pack, p);
+			});
+			double a = Util.getMeasuringTimeMs() / 160.0;
+			for (int i = 0; i < 3; i++) Ui.dot(c, x + w / 2 - 8 + i * 8, y + h / 2, 5, Ui.alpha(cfg.accent(), (int) (90 + 80 * Math.sin(a - i))));
+			return;
 		}
 		if (cat.name().equals("Effects")) {
 			GlintPreview.draw(c, pack, cat.paths()[0], x, y, w, h);
@@ -257,7 +277,7 @@ public class StylesScreen extends BaseScreen {
 	@Override
 	protected void draw(DrawContext c, float delta) {
 		cardSize();
-		budget = 9_000_000L;
+		Previews.uploads = 6;
 		if (cfg.mix == null) cfg.mix = new HashMap<>();
 		int acc = cfg.accent();
 		long now = Util.getMeasuringTimeMs();
@@ -279,6 +299,15 @@ public class StylesScreen extends BaseScreen {
 		grid(c, cat, acc, now, ease, delta);
 		footer(c, cat, acc, now);
 		if (bgOpen) backgroundPicker(c);
+	}
+
+	/** Anzahl der Styles einer Kategorie; wird beim ersten Mal im Hintergrund gezählt. */
+	private String counted(Textures.Cat ct) {
+		if (!cache.containsKey(ct.name())) {
+			Previews.later("vars|" + ct.name(), () -> vars(ct));
+			return "…";
+		}
+		return String.valueOf(query.isBlank() ? vars(ct).size() : filtered(ct).size());
 	}
 
 	// ------------------------------------------------------------ Kategorien links
@@ -327,7 +356,7 @@ public class StylesScreen extends BaseScreen {
 			if (sel) Ui.rrad(c, x + 5, ry + 3, 3, ROW - 8, 1, 0xFFFFFFFF);
 			icon(c, iconOf(ct), x + 12, ry + 1, 16);
 			c.drawTextWithShadow(textRenderer, tx(ct.name()), x + 33, ry + 5, sel || hv ? 0xFFFFFFFF : 0xFFD0D0DC);
-			String cnt = String.valueOf(query.isBlank() ? vars(ct).size() : filtered(ct).size());
+			String cnt = counted(ct);
 			int cw = textRenderer.getWidth(cnt) + 8;
 			boolean chosen = cfg.mix.get(ct.name()) != null && !cfg.mix.get(ct.name()).isEmpty();
 			Ui.rrad(c, x + SIDE - 10 - cw, ry + 3, cw, 12, 5, chosen ? Ui.alpha(GREEN, 0x50) : 0x50000000);

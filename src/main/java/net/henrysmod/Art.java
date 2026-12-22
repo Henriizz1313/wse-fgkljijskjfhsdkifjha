@@ -516,15 +516,24 @@ public final class Art {
 
 	// ================= Daten =================
 
-	static final Map<String, Design[]> BY_CAT = new HashMap<>();
+	private static volatile Map<String, Design[]> byCat;
 
 	static Design d(String name, String tags, int color, Painter p) {
 		return new Design(name, tags, color, p);
 	}
 
 	public static Design[] of(String cat) {
-		if (BY_CAT.isEmpty()) ArtDesigns.register(BY_CAT);
-		Design[] d = BY_CAT.get(cat);
+		Map<String, Design[]> m = byCat;
+		if (m == null) synchronized (Art.class) {
+			// erst ganz füllen, dann freigeben: Styles werden auch aus dem Hintergrund abgefragt
+			if (byCat == null) {
+				Map<String, Design[]> all = new HashMap<>();
+				ArtDesigns.register(all);
+				byCat = all;
+			}
+			m = byCat;
+		}
+		Design[] d = m.get(cat);
 		return d == null ? new Design[0] : d;
 	}
 

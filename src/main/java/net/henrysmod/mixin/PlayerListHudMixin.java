@@ -15,7 +15,7 @@ public class PlayerListHudMixin {
 	@Inject(method = "getPlayerName", at = @At("RETURN"), cancellable = true)
 	private void henrys$nameIcon(PlayerListEntry entry, CallbackInfoReturnable<Text> cir) {
 		Text t = cir.getReturnValue();
-		Text d = NameIcon.decorate(t);
+		Text d = net.henrysmod.Fonts.name(NameIcon.decorate(t));
 		if (d != t) cir.setReturnValue(d);
 	}
 }

@@ -157,18 +157,143 @@ public final class Fonts {
 		return ready;
 	}
 
-	/** Besonderer Text (eigene Hex-Farbe, eigener Schatten, verschleiert): bleibt in der Original-Schrift, damit Effekte sichtbar bleiben. */
+	/** Ist die eigene Schrift gerade aktiv? */
+	public static boolean active() {
+		return ready();
+	}
+
+	/** Marke für Wörter, die in der Minecraft-Schrift bleiben. */
+	private static final net.minecraft.text.StyleSpriteSource KEEP = new net.minecraft.text.StyleSpriteSource.Font(net.minecraft.util.Identifier.of("henriizz", "keep"));
+
+	/** Vom TextRenderer aufgerufen: Standard-Schrift auf die eigene umleiten, markierte Wörter zurück auf die Minecraft-Schrift. */
+	public static net.minecraft.text.StyleSpriteSource redirect(net.minecraft.text.StyleSpriteSource src) {
+		if (KEEP.equals(src)) return net.minecraft.text.StyleSpriteSource.DEFAULT;
+		return net.minecraft.text.StyleSpriteSource.DEFAULT.equals(src) && ready() ? CUSTOM : src;
+	}
+
+	/** Eigene Hex-Farbe, eigener Schatten oder verschleiert: gehört zu einem gestalteten Namen oder Rang. */
 	private static boolean special(net.minecraft.text.Style st) {
-		if (st == null) return false;
 		if (st.isObfuscated() || st.getShadowColor() != null) return true;
 		net.minecraft.text.TextColor col = st.getColor();
 		return col != null && col.getName().startsWith("#");
 	}
 
-	/** Vom TextRenderer aufgerufen: Standard-Schrift auf die eigene umleiten, außer bei besonderem Text. */
-	public static net.minecraft.text.StyleSpriteSource redirect(net.minecraft.text.StyleSpriteSource src, net.minecraft.text.Style st) {
-		if (!net.minecraft.text.StyleSpriteSource.DEFAULT.equals(src) || special(st) || !ready()) return src;
-		return CUSTOM;
+	/**
+	 * Entscheidet Wort für Wort: normale Wörter nehmen die eigene Schrift. Spielernamen, gestaltete Wörter (Farbverlauf, Leuchten)
+	 * und Wörter mit Zeichen, die es in der Schrift nicht gibt, bleiben KOMPLETT in der Minecraft-Schrift. Nie wird innerhalb
+	 * eines Wortes gemischt.
+	 */
+	public static net.minecraft.text.OrderedText words(net.minecraft.text.OrderedText text) {
+		return visitor -> {
+			List<net.minecraft.text.Style> styles = new ArrayList<>();
+			it.unimi.dsi.fastutil.ints.IntArrayList cps = new it.unimi.dsi.fastutil.ints.IntArrayList(), idx = new it.unimi.dsi.fastutil.ints.IntArrayList();
+			text.accept((i, st, cp) -> {
+				idx.add(i);
+				styles.add(st);
+				cps.add(cp);
+				return true;
+			});
+			int n = cps.size();
+			for (int a = 0; a < n; ) {
+				int b = a;
+				while (b < n && cps.getInt(b) != ' ') b++;
+				boolean keep = keep(styles, cps, a, b);
+				for (int k = a; k < Math.min(n, b + 1); k++) {
+					net.minecraft.text.Style st = styles.get(k);
+					if (keep && k < b && net.minecraft.text.StyleSpriteSource.DEFAULT.equals(st.getFont())) st = st.withFont(KEEP);
+					if (!visitor.accept(idx.getInt(k), st, cps.getInt(k))) return false;
+				}
+				a = b + 1;
+			}
+			return true;
+		};
+	}
+
+	private static boolean keep(List<net.minecraft.text.Style> styles, it.unimi.dsi.fastutil.ints.IntArrayList cps, int a, int b) {
+		if (a >= b) return false;
+		StringBuilder part = new StringBuilder();
+		boolean names = Config.get().fontNames;
+		for (int k = a; k <= b; k++) {
+			int cp = k < b ? cps.getInt(k) : ' ';
+			if (k < b && (special(styles.get(k)) || KEEP.equals(styles.get(k).getFont()) || !shows(cp))) return true;
+			// Namen stecken oft in Klammern oder vor einem Doppelpunkt: <Name>, [Rang]Name:
+			if (cp < 128 && (Character.isLetterOrDigit(cp) || cp == '_')) part.append((char) Character.toLowerCase(cp));
+			else {
+				if (names && part.length() > 2 && names().contains(part.toString())) return true;
+				part.setLength(0);
+			}
+		}
+		return false;
+	}
+
+	private static Set<String> names = Set.of();
+	private static long namesAt;
+
+	/** Namen aller Spieler auf dem Server (klein geschrieben), jede Sekunde aufgefrischt. */
+	private static Set<String> names() {
+		long now = System.currentTimeMillis();
+		if (now - namesAt > 1000) {
+			namesAt = now;
+			Set<String> out = new HashSet<>();
+			MinecraftClient mc = MinecraftClient.getInstance();
+			if (mc.getSession() != null) out.add(mc.getSession().getUsername().toLowerCase(Locale.ROOT));
+			if (mc.getNetworkHandler() != null)
+				for (var e : mc.getNetworkHandler().getPlayerList()) out.add(e.getProfile().name().toLowerCase(Locale.ROOT));
+			names = out;
+		}
+		return names;
+	}
+
+	private static volatile Font face;
+	private static volatile String faceOf = "";
+	private static final Map<Integer, Boolean> SHOWS = new java.util.concurrent.ConcurrentHashMap<>();
+
+	/** Kennt die eigene Schrift dieses Zeichen? */
+	private static boolean shows(int cp) {
+		if (cp >= 0xE000 && cp <= 0xF8FF) return false;
+		if (cp < 0x7F) return true;
+		String want = Config.get().gameFont;
+		if (!want.equals(faceOf)) {
+			faceOf = want;
+			face = null;
+			SHOWS.clear();
+			Thread t = new Thread(() -> {
+				try {
+					Font f = Font.createFont(Font.TRUETYPE_FONT, Path.of(want).toFile());
+					if (want.equals(faceOf)) face = f;
+				} catch (Throwable ignored) {
+				}
+			}, "henrysmod-fontface");
+			t.setDaemon(true);
+			t.start();
+		}
+		Font f = face;
+		return f == null || SHOWS.computeIfAbsent(cp, f::canDisplay);
+	}
+
+	/** Namensschild oder Tab-Eintrag: bleibt mit Rang und allem Drum und Dran in der Minecraft-Schrift. */
+	public static net.minecraft.text.Text name(net.minecraft.text.Text t) {
+		if (t == null || !Config.get().fontNames || !active()) return t;
+		net.minecraft.text.MutableText out = net.minecraft.text.Text.empty();
+		t.visit((st, s) -> {
+			out.append(net.minecraft.text.Text.literal(s).setStyle(net.minecraft.text.StyleSpriteSource.DEFAULT.equals(st.getFont()) ? st.withFont(KEEP) : st));
+			return java.util.Optional.empty();
+		}, net.minecraft.text.Style.EMPTY);
+		return out;
+	}
+
+	/** Enthält der Text den Namen eines Spielers auf dem Server? */
+	public static boolean hasName(String s) {
+		StringBuilder part = new StringBuilder();
+		for (int k = 0; k <= s.length(); k++) {
+			char ch = k < s.length() ? s.charAt(k) : ' ';
+			if (ch < 128 && (Character.isLetterOrDigit(ch) || ch == '_')) part.append(Character.toLowerCase(ch));
+			else {
+				if (part.length() > 2 && names().contains(part.toString())) return true;
+				part.setLength(0);
+			}
+		}
+		return false;
 	}
 
 	/** Schreibt das Pack und lädt neu. f == null: zurück zur Minecraft-Schrift. */
