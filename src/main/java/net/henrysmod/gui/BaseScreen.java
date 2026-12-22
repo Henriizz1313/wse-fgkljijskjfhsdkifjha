@@ -35,6 +35,10 @@ public abstract class BaseScreen extends Screen {
 	protected boolean tileEnabled = true;
 	/** Halbdurchsichtiges Panel (Hintergrund scheint durch). */
 	protected boolean glass;
+	/** Höhe der Kopfzeile. */
+	protected int headH = 32;
+	private long openMs;
+	private boolean opening;
 
 	protected BaseScreen(String title, Screen parent) {
 		super(Text.literal(title));
@@ -96,33 +100,38 @@ public abstract class BaseScreen extends Screen {
 		Themes.Theme th = Themes.get(cfg.theme);
 		c.getMatrices().pushMatrix();
 		c.getMatrices().scale(s, s);
-		// Glas-Look: halb durchsichtig, Milchglas-Verlauf, heller Rand und Glanz oben
-		int top = Ui.alpha(Ui.lerp(th.bg(), th.accent(), 0.10f), glass ? 0x14 : 0xC8);
-		int bottom = Ui.alpha(Ui.lerp(th.bg(), 0xFF000000, 0.30f), glass ? 0x30 : 0xDC);
-		// Design-Effekt über den ganzen Bildschirm (hinter dem Menü, scheint durchs Glas)
+		// Design-Effekt über den ganzen Bildschirm (hinter dem Menü)
 		if (cfg.themeFx) ThemeFx.draw(c, 0, 0, vw, vh, th, 1f, false, glass ? 0.8f : 1f);
-		// weicher Schatten
-		if (!glass) {
-			Ui.rrad(c, px - 8, py - 4, pw + 16, ph + 16, 18, 0x14000000);
-			Ui.rrad(c, px - 4, py - 2, pw + 8, ph + 9, 14, 0x22000000);
+		// Menü ploppt beim Öffnen weich auf
+		if (openMs == 0) openMs = ms;
+		float op = Math.min(1f, (ms - openMs) / 190f);
+		opening = op < 1f;
+		if (opening) {
+			float e = 1f - (float) Math.pow(1 - op, 3), sc = 0.93f + 0.07f * e;
+			c.getMatrices().translate(px + pw / 2f, py + ph / 2f + (1 - e) * 8);
+			c.getMatrices().scale(sc, sc);
+			c.getMatrices().translate(-(px + pw / 2f), -(py + ph / 2f));
 		}
-		// Rand: Akzent außen, feiner heller Glasrand innen
-		Ui.rrad(c, px - 1, py - 1, pw + 2, ph + 2, 12, Ui.alpha(th.accent(), glass ? 0x50 : 0x70));
-		Ui.rrad(c, px, py, pw, ph, 11, Ui.alpha(0xFFFFFFFF, glass ? 0x10 : 0x26));
-		Ui.rrad(c, px + 1, py + 1, pw - 2, ph - 2, 10, top);
-		c.fillGradient(px + 4, py + 4, px + pw - 4, py + ph - 4, top, bottom);
+		int body0 = Ui.alpha(Ui.lerp(Ui.lerp(th.bg(), 0xFF20202E, 0.45f), th.accent(), 0.07f), glass ? 0x20 : 0xE4);
+		int body1 = Ui.alpha(Ui.lerp(th.bg(), 0xFF08080E, 0.5f), glass ? 0x38 : 0xF0);
 		if (!glass) {
-			// Milchglas-Glanz: heller Schimmer oben, sanft auslaufend
-			c.fillGradient(px + 6, py + 2, px + pw - 6, py + Math.min(70, ph / 3), 0x1CFFFFFF, 0x00FFFFFF);
-			// schräger Lichtstreifen
-			for (int k = 0; k < 18; k++) {
-				int x0 = px + pw / 5 + k * 3;
-				c.fillGradient(x0, py + 3, x0 + 2, py + ph / 2, Ui.alpha(0xFFFFFF, 0x07), 0);
-			}
+			Ui.shadow(c, px, py + 5, pw, ph, 26, 0xB0000000);
+			Ui.shadow(c, px, py, pw, ph, 12, Ui.alpha(th.accent(), 0x40));
 		}
-		// Glanzlinie oben und Trennlinie unter dem Titel
-		c.fill(px + 12, py + 1, px + pw - 12, py + 2, 0x40FFFFFF);
-		c.fill(px + 16, py + 31, px + pw - 16, py + 32, Ui.alpha(th.accent(), 0x40));
+		// feiner Rand mit Verlauf zwischen den beiden Designfarben
+		Ui.rgrad(c, px - 1, py - 1, pw + 2, ph + 2, 15, Ui.alpha(th.accent(), glass ? 0x60 : 0xB0), Ui.alpha(th.accent2(), glass ? 0x30 : 0x48));
+		Ui.rgrad(c, px, py, pw, ph, 14, body0, body1);
+		if (!glass) {
+			// zwei große, langsam wandernde Lichter im Panel
+			c.enableScissor(px + 3, py + 3, px + pw - 3, py + ph - 3);
+			double lt = ms / 5200.0;
+			Ui.glowDot(c, px + (int) (pw * (0.18 + 0.10 * Math.sin(lt))), py + (int) (ph * 0.10), pw * 9 / 10, Ui.alpha(th.accent(), 0x2C));
+			Ui.glowDot(c, px + (int) (pw * (0.86 + 0.08 * Math.cos(lt * 0.8))), py + (int) (ph * 0.92), pw * 8 / 10, Ui.alpha(th.accent2(), 0x20));
+			c.disableScissor();
+		}
+		// Kopfzeile: etwas dunkler, darunter eine auslaufende Farblinie
+		Ui.rgrad(c, px + 3, py + 3, pw - 6, headH - 5, 11, glass ? 0x18FFFFFF : 0x20FFFFFF, 0x05FFFFFF);
+		Ui.hline(c, px + 10, py + headH, pw - 20, th.accent(), th.accent2(), 0xD0);
 		if (!glass) Ui.decorate(c, px, py, pw, ph, th, false);
 		draw(c, delta);
 		// vordere Ebene: ein paar größere Teilchen fliegen über alles drüber
@@ -136,7 +145,7 @@ public abstract class BaseScreen extends Screen {
 			}
 		}
 		c.getMatrices().popMatrix();
-		afterDraw(c, mouseX, mouseY, delta);
+		if (!opening) afterDraw(c, mouseX, mouseY, delta);
 		if (tooltipStack != null) {
 			c.drawItemTooltip(textRenderer, tooltipStack, mouseX, mouseY);
 			tooltipStack = null;
@@ -202,11 +211,9 @@ public abstract class BaseScreen extends Screen {
 	}
 
 	protected void toggle(DrawContext c, int x, int y, int w, int h, String label, boolean val, Runnable r) {
-		boolean hv = hit(x, y, w, h);
-		int rad = Math.min(7, h / 2), sh = Math.min(12, h - 6), sw = sh * 2 - 2;
-		Ui.rrad(c, x - 1, y - 1, w + 2, h + 2, rad + 1, hv ? Ui.alpha(cfg.accent(), 0xDD) : 0x30FFFFFF);
-		Ui.rrad(c, x, y, w, h, rad, hv ? 0xF02A2A3C : 0xE818181F);
-		c.fillGradient(x + 3, y + 1, x + w - 3, y + h / 2, 0x16FFFFFF, 0x00FFFFFF);
+		float hk = hover(x, y, w, h);
+		int sh = Math.min(12, h - 6), sw = sh * 2 - 1;
+		Ui.card(c, x, y, w, h, Math.min(8, h / 2f), hk);
 		// Text links, Schalter rechts (Knopf gleitet)
 		String t = Lang.t(label);
 		// lange Texte etwas kleiner statt abgeschnitten
@@ -220,8 +227,7 @@ public abstract class BaseScreen extends Screen {
 		k += ((val ? 1f : 0f) - k) * (1f - (float) Math.exp(-frameDt * 16));
 		switchAnim.put(label, k);
 		int sx = x + w - sw - 6, sy = y + (h - sh) / 2;
-		Ui.rrad(c, sx, sy, sw, sh, sh / 2f, Ui.lerp(0xFF34343F, cfg.accent(), k));
-		Ui.dot(c, sx + sh / 2 + Math.round(k * (sw - sh)), sy + sh / 2, sh - 2, 0xFFFFFFFF);
+		Ui.sw(c, sx, sy, sw, sh, k);
 		addSelf(x, y, w, h, r);
 	}
 
@@ -347,14 +353,67 @@ public abstract class BaseScreen extends Screen {
 		c.getMatrices().popMatrix();
 	}
 
-	protected void btn(DrawContext c, int x, int y, int w, int h, String label, Runnable r) {
+	private final java.util.Map<Long, Float> hoverAnim = new java.util.HashMap<>();
+
+	/** Weiche Hervorhebung (0 bis 1) für ein Rechteck unter der Maus. */
+	protected float hover(int x, int y, int w, int h) {
+		long key = ((long) x << 40) ^ ((long) y << 20) ^ ((long) w << 8) ^ h;
+		float k = hoverAnim.getOrDefault(key, 0f);
 		boolean hv = hit(x, y, w, h);
-		int rad = Math.min(7, h / 2);
-		Ui.rrad(c, x - 1, y - 1, w + 2, h + 2, rad + 1, hv ? Ui.alpha(cfg.accent(), 0xDD) : 0x30FFFFFF);
-		Ui.rrad(c, x, y, w, h, rad, hv ? 0xF02A2A3C : 0xE818181F);
-		c.fillGradient(x + 2, y + 1, x + w - 2, y + h / 2, 0x16FFFFFF, 0x00FFFFFF);
-		c.drawCenteredTextWithShadow(textRenderer, tx(label), x + w / 2, y + (h - 8) / 2, 0xFFFFFFFF);
+		if (!hv && k == 0f) return 0f;
+		k += ((hv ? 1f : 0f) - k) * (1f - (float) Math.exp(-frameDt * 18));
+		if (!hv && k < 0.01f) k = 0f;
+		hoverAnim.put(key, k);
+		return k;
+	}
+
+	protected void btn(DrawContext c, int x, int y, int w, int h, String label, Runnable r) {
+		float k = hover(x, y, w, h);
+		Ui.card(c, x, y, w, h, Math.min(8, h / 2f), k);
+		centeredFit(c, label, x + w / 2, y + (h - 8) / 2, w - 6, 0xFFFFFFFF);
 		addSelf(x, y, w, h, r);
+	}
+
+	/** Auffälliger Knopf, gefüllt mit einer Farbe (Hauptaktion). */
+	protected void primary(DrawContext c, int x, int y, int w, int h, String label, int col, Runnable r) {
+		float k = hover(x, y, w, h), rad = Math.min(9, h / 2f);
+		Ui.shadow(c, x, y + 1, w, h, 9, Ui.alpha(col, Math.round(0x60 + 0x70 * k)));
+		Ui.rgrad(c, x - 1, y - 1, w + 2, h + 2, rad + 1, Ui.alpha(Ui.lerp(col, 0xFFFFFFFF, 0.55f), 0xE0), Ui.alpha(col, 0xA0));
+		Ui.rgrad(c, x, y, w, h, rad, Ui.lerp(col, 0xFFFFFFFF, 0.14f + 0.16f * k), Ui.lerp(col, 0xFF000000, 0.38f - 0.2f * k));
+		Ui.rgrad(c, x + 2, y + 1, w - 4, h / 2, rad - 1, 0x2CFFFFFF, 0x04FFFFFF);
+		centeredFit(c, label, x + w / 2, y + (h - 8) / 2, w - 8, 0xFFFFFFFF);
+		addSelf(x, y, w, h, r);
+	}
+
+	protected void primary(DrawContext c, int x, int y, int w, int h, String label, Runnable r) {
+		primary(c, x, y, w, h, label, Ui.lerp(cfg.accent(), 0xFF000000, 0.12f), r);
+	}
+
+	/** Flache Info-Karte ohne Hervorhebung, optional mit kleiner Überschrift. */
+	protected void panel(DrawContext c, int x, int y, int w, int h, String title) {
+		Ui.card(c, x, y, w, h, 10, 0f);
+		if (title == null) return;
+		Ui.rgrad(c, x + 9, y + 9, 3, 9, 1, cfg.accent(), Ui.lerp(cfg.accent(), 0xFFFFFFFF, 0.4f));
+		textFit(c, title, x + 17, y + 10, w - 24, 0xFFFFFFFF);
+	}
+
+	/** Reiter nebeneinander, der gewählte ist gefüllt. */
+	protected void tabs(DrawContext c, int x, int y, int h, String[] names, int sel, java.util.function.IntConsumer pick) {
+		int total = 0;
+		int[] ws = new int[names.length];
+		for (int i = 0; i < names.length; i++) total += ws[i] = textRenderer.getWidth(tx(names[i])) + 20;
+		Ui.rgrad(c, x - 2, y - 2, total + 4, h + 4, h / 2f + 2, 0x60000000, 0x38000000);
+		for (int i = 0; i < names.length; i++) {
+			final int t = i;
+			float k = hover(x, y, ws[i], h);
+			if (i == sel) {
+				Ui.shadow(c, x + 2, y + 1, ws[i] - 4, h - 1, 6, Ui.alpha(cfg.accent(), 0x80));
+				Ui.rgrad(c, x, y, ws[i], h, h / 2f, Ui.lerp(cfg.accent(), 0xFFFFFFFF, 0.12f), Ui.lerp(cfg.accent(), 0xFF000000, 0.3f));
+			} else if (k > 0) Ui.rrad(c, x, y, ws[i], h, h / 2f, Ui.alpha(0xFFFFFF, Math.round(0x26 * k)));
+			centered(c, names[i], x + ws[i] / 2, y + (h - 8) / 2, i == sel ? 0xFFFFFFFF : Ui.lerp(0xFF9A9AAE, 0xFFFFFFFF, k));
+			addSelf(x, y, ws[i], h, () -> pick.accept(t));
+			x += ws[i];
+		}
 	}
 
 	/** Große Kachel mit Item-Icon und zwei Textzeilen. */
@@ -382,9 +441,8 @@ public abstract class BaseScreen extends Screen {
 		c.getMatrices().rotate(ang);
 		c.getMatrices().scale(tiltSc, tiltSc);
 		c.getMatrices().translate(-(x + w / 2f), -(y + h / 2f));
-		Ui.rrad(c, x - 1, y - 1, w + 2, h + 2, 9, hv ? Ui.alpha(cfg.accent(), 0xDD) : 0x26FFFFFF);
-		Ui.rrad(c, x, y, w, h, 8, hv ? 0xF0262636 : 0xE616161E);
-		c.fillGradient(x + 3, y + 2, x + w - 3, y + h / 2, hv ? 0x22FFFFFF : 0x12FFFFFF, 0x00FFFFFF);
+		Ui.card(c, x, y, w, h, 10, k);
+		Ui.glowDot(c, x + w / 2, y + 18, 52, Ui.alpha(cfg.accent(), Math.round(0x30 + 0x50 * k)));
 		if (tileEnabled) c.fill(x + w / 2 - 12, y + h - 3, x + w / 2 + 12, y + h - 2, Ui.alpha(cfg.accent(), hv ? 0xFF : 0x99));
 		if (icon != null) {
 			c.getMatrices().pushMatrix();
@@ -427,20 +485,28 @@ public abstract class BaseScreen extends Screen {
 		int by = y + 12;
 		boolean on = id.equals(dragId) || dragId == null && hit(x, by - 5, w, 16);
 		int kx = x + 5 + Math.round((w - 10) * t);
-		Ui.rrad(c, x - 1, by - 1, w + 2, 8, 4, 0x26FFFFFF);
-		Ui.rrad(c, x, by, w, 6, 3, 0xFF1B1B28);
-		Ui.rrad(c, x, by, kx - x, 6, 3, Ui.lerp(cfg.accent(), 0xFF000000, 0.15f));
-		if (on) Ui.glowDot(c, kx, by + 3, 26, Ui.alpha(cfg.accent(), 0xB0));
-		Ui.dot(c, kx, by + 3, on ? 13 : 11, 0xFFFFFFFF);
-		Ui.dot(c, kx, by + 3, 5, cfg.accent());
+		Ui.rgrad(c, x - 1, by - 1, w + 2, 8, 4, 0x18FFFFFF, 0x38FFFFFF);
+		Ui.rgrad(c, x, by, w, 6, 3, 0xFF0E0E16, 0xFF1C1C28);
+		if (kx - x > 6) {
+			Ui.shadow(c, x + 1, by + 1, kx - x - 2, 4, 4, Ui.alpha(cfg.accent(), 0x60));
+			Ui.rgrad(c, x, by, kx - x, 6, 3, Ui.lerp(cfg.accent(), 0xFFFFFFFF, 0.25f), Ui.lerp(cfg.accent(), 0xFF000000, 0.2f));
+		}
+		Ui.glowDot(c, kx, by + 3, on ? 30 : 20, Ui.alpha(cfg.accent(), on ? 0xC0 : 0x60));
+		Ui.dot(c, kx, by + 3, on ? 14 : 12, 0xFFFFFFFF);
+		Ui.dot(c, kx, by + 3, on ? 7 : 6, cfg.accent());
 		addSelf(x, by - 5, w, 16, () -> dragId = id);
 	}
 
 	/** Titelzeile für Untermenüs: Zurück, Titel, Schließen. */
 	protected void header(DrawContext c, String title) {
-		bigCentered(c, title, px + pw / 2, py + 12, 1.4f, 0xFFFFFFFF);
-		btn(c, px + 10, py + 8, 62, 18, "‹ Zurück", this::close);
-		btn(c, px + pw - 28, py + 8, 18, 18, "×", () -> client.setScreen(null));
+		bigCentered(c, title, px + pw / 2, py + 11, 1.4f, 0xFFFFFFFF);
+		navButtons(c);
+	}
+
+	/** Zurück links, Schließen rechts. */
+	protected void navButtons(DrawContext c) {
+		btn(c, px + 10, py + 8, 62, 17, "‹ Zurück", this::close);
+		btn(c, px + pw - 28, py + 8, 18, 17, "×", () -> client.setScreen(null));
 	}
 
 	protected static String pct(float v) {

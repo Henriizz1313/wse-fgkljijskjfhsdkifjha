@@ -1,30 +1,37 @@
 package net.henrysmod.gui;
 
-import net.henrysmod.Config;
+import net.henrysmod.Giveaway;
+import net.henrysmod.Skins;
 import net.henrysmod.SoundMixer;
 import net.henrysmod.Themes;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.Util;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-/** Roulette-Fenster, in dem der Gewinner ausgelost wird. */
+/** Auslosung: Die Köpfe rollen durch, danach steht der Gewinner als 3D-Figur im Scheinwerferlicht. */
 public class WinnerScreen extends BaseScreen {
-	private static final int N = 70, CW = 70, STEP = 74, DURATION = 7000;
+	private static final int N = 70, CW = 76, STEP = 82, DURATION = 7000, WAIT = 650, GOLD = 0xFFFFD24A;
 	private final List<String> cards = new ArrayList<>();
 	private final String winner;
-	private final int winIdx = N - 8;
-	private long start;
+	private final int winIdx = N - 8, total;
+	private final float stop;
+	private long start, copied;
 	private int lastIdx = -1;
 	private boolean finished;
 
-	public WinnerScreen(List<String> names, net.minecraft.client.gui.screen.Screen parent) {
+	public WinnerScreen(List<String> names, Screen parent) {
 		super("Giveaway", parent);
-		ph = 250;
+		pw = 520;
+		ph = 306;
 		Random r = new Random();
 		winner = names.get(r.nextInt(names.size()));
+		total = names.size();
+		stop = (r.nextFloat() - 0.5f) * CW * 0.6f;
 		for (int i = 0; i < N; i++) cards.add(names.get(r.nextInt(names.size())));
 		cards.set(winIdx, winner);
 	}
@@ -34,18 +41,24 @@ public class WinnerScreen extends BaseScreen {
 		if (start == 0) start = Util.getMeasuringTimeMs();
 	}
 
+	/** Sekunden, seit die Gewinner-Bühne zu sehen ist (negativ = es rollt noch). */
+	private float age() {
+		return (Util.getMeasuringTimeMs() - start - DURATION - WAIT) / 1000f;
+	}
+
 	@Override
 	protected void draw(DrawContext c, float delta) {
 		Themes.Theme th = Themes.get(cfg.theme);
-		bigCentered(c, "Giveaway – Gewinner wird ausgelost", px + pw / 2, py + 14, 1.4f, 0xFFFFFFFF);
-		int sx = px + 20, sw = pw - 40, sy = py + 56, sh = 92;
-		Ui.rr(c, sx - 2, sy - 8, sw + 4, sh + 16, Ui.alpha(th.accent(), 0x33));
+		header(c, age() > 0 ? "Gewinner" : "Wer gewinnt?");
+		if (age() > 0) won(c, th, age());
+		else roll(c, th);
+	}
 
+	private void roll(DrawContext c, Themes.Theme th) {
+		int sx = px + 14, sw = pw - 28, sy = py + 86, sh = 116, mid = sx + sw / 2;
 		float t = Math.min(1f, (Util.getMeasuringTimeMs() - start) / (float) DURATION);
 		float ease = 1f - (float) Math.pow(1f - t, 4);
-		float target = winIdx * STEP + CW / 2f - sw / 2f;
-		float offset = target * ease;
-
+		float offset = (winIdx * STEP + CW / 2f + stop - sw / 2f) * ease;
 		int curIdx = (int) ((offset + sw / 2f) / STEP);
 		if (curIdx != lastIdx) {
 			lastIdx = curIdx;
@@ -53,45 +66,98 @@ public class WinnerScreen extends BaseScreen {
 		}
 		if (t >= 1f && !finished) {
 			finished = true;
-			// kleiner, leiser "Blub" beim Aufploppen des Gewinners
 			SoundMixer.playVanilla("entity.chicken.egg", 1.35f, 0.75f);
-			SoundMixer.playVanilla("entity.item.pickup", 0.85f, 0.45f);
+			SoundMixer.playVanilla("ui.toast.challenge_complete", 1.15f, 0.45f);
 		}
-
-		int first = Math.max(0, (int) (offset / STEP) - 1);
-		int last = Math.min(N - 1, (int) ((offset + sw) / STEP) + 1);
-		c.enableScissor(sx, sy - 4, sx + sw, sy + sh + 4);
+		ItemStack prize = Giveaway.prize();
+		String line = total + (total == 1 ? " Teilnehmer" : " Teilnehmer") + (prize.isEmpty() ? "" : "  ·  Preis: " + prize.getName().getString());
+		centeredFit(c, line, px + pw / 2, py + 52, pw - 40, 0xFFBFC0D0);
+		Ui.glowDot(c, mid, sy + sh / 2, 280, Ui.alpha(th.accent(), 0x60));
+		Ui.card(c, sx, sy - 10, sw, sh + 20, 12, 0f);
+		int first = Math.max(0, (int) (offset / STEP) - 1), last = Math.min(N - 1, (int) ((offset + sw) / STEP) + 1);
+		c.enableScissor(sx + 2, sy - 8, sx + sw - 2, sy + sh + 8);
 		for (int i = first; i <= last; i++) {
-			int cx = Math.round(sx + i * STEP - offset);
+			float x = sx + i * STEP - offset, d = Math.abs(x + CW / 2f - mid) / (sw / 2f);
 			boolean win = finished && i == winIdx;
-			if (win) Ui.rr(c, cx - 2, sy - 2, CW + 4, sh + 4, th.accent());
-			Ui.rr(c, cx, sy, CW, sh, 0xEE16161F);
-			net.henrysmod.Skins.head(c, cards.get(i), cx + 19, sy + 8, 32);
-			String nm = cards.get(i);
-			int tw = textRenderer.getWidth(nm);
-			float ts = tw > CW - 6 ? (CW - 6) / (float) tw : 1f;
+			// zur Mitte hin größer und heller
+			float k = Math.max(0.72f, 1.06f - 0.34f * d) * (win ? 1.05f + 0.03f * (float) Math.sin(Util.getMeasuringTimeMs() / 90.0) : 1f);
 			c.getMatrices().pushMatrix();
-			c.getMatrices().translate(cx + CW / 2f, sy + 62);
+			c.getMatrices().translate(x + CW / 2f, sy + sh / 2f);
+			c.getMatrices().scale(k, k);
+			if (win) Ui.shadow(c, -CW / 2, -48, CW, 96, 14, Ui.alpha(GOLD, 0xC0));
+			Ui.card(c, -CW / 2, -48, CW, 96, 11, Math.max(0f, 1 - d * 5));
+			Skins.head(c, cards.get(i), -23, -37, 46);
+			String nm = cards.get(i);
+			float ts = Math.min(1f, (CW - 10f) / textRenderer.getWidth(nm));
+			c.getMatrices().translate(0, 24);
 			c.getMatrices().scale(ts, ts);
-			c.drawCenteredTextWithShadow(textRenderer, nm, 0, 0, 0xFFFFFFFF);
+			c.drawCenteredTextWithShadow(textRenderer, nm, 0, 0, win ? GOLD : 0xFFFFFFFF);
 			c.getMatrices().popMatrix();
+			if (d > 0.45f) {
+				int a = Math.round(0xC0 * Math.min(1f, (d - 0.45f) / 0.55f));
+				c.fill(Math.round(x) - 3, sy - 8, Math.round(x) + STEP - 3, sy + sh + 8, Ui.alpha(0xFF101018, a));
+			}
 		}
 		c.disableScissor();
-		// Markierung in der Mitte
-		int mid = sx + sw / 2;
-		c.fill(mid - 1, sy - 8, mid + 1, sy + sh + 8, th.accent());
-		c.fill(mid - 4, sy - 8, mid + 4, sy - 5, th.accent());
-		c.fill(mid - 4, sy + sh + 5, mid + 4, sy + sh + 8, th.accent());
-
-		if (finished) {
-			bigCentered(c, "Gewinner: " + winner, px + pw / 2, py + 170, 1.6f, th.accent());
-			btn(c, px + pw / 2 - 130, py + 206, 120, 22, "Name kopieren", () -> client.keyboard.setClipboard(winner));
-			btn(c, px + pw / 2 + 10, py + 206, 120, 22, "Schließen", this::close);
+		// Zeiger in der Mitte
+		Ui.shadow(c, mid - 1, sy - 8, 2, sh + 16, 6, Ui.alpha(th.accent(), 0xA0));
+		Ui.rgrad(c, mid - 1, sy - 12, 2, sh + 24, 1, th.accent(), th.accent2());
+		for (int k = 0; k < 6; k++) {
+			c.fill(mid - 6 + k, sy - 14 + k, mid + 6 - k, sy - 13 + k, th.accent());
+			c.fill(mid - 6 + k, sy + sh + 13 - k, mid + 6 - k, sy + sh + 14 - k, th.accent2());
 		}
+		if (curIdx >= 0 && curIdx < N) bigCentered(c, cards.get(curIdx), px + pw / 2, py + 232, 1.8f, finished ? GOLD : 0xFFFFFFFF);
+		if (t < 0.9f) btn(c, px + pw / 2 - 60, py + ph - 32, 120, 20, "Überspringen", () -> start = Util.getMeasuringTimeMs() - (long) (DURATION * 0.97f));
+	}
+
+	private int feet() {
+		return py + ph - 46;
+	}
+
+	private void won(DrawContext c, Themes.Theme th, float age) {
+		int sx = px + 14, sy = py + 44, sw = 220, sh = ph - 58;
+		Ui.card(c, sx, sy, sw, sh, 12, 0f);
+		WinScene.back(c, sx + 2, sy + 2, sw - 4, sh - 4, feet(), th.accent(), th.accent2());
+		int x = px + 250, w = pw - 264, cx = x + w / 2;
+		float q = Math.min(1f, age / 0.45f) - 1, k = 1 + 2.7f * q * q * q + 1.7f * q * q;
+		Ui.glowDot(c, cx, py + 66, 200, Ui.alpha(GOLD, 0x40));
+		bigCentered(c, "GEWINNER", cx, py + 52, 2.5f * Math.max(0.01f, k), Ui.lerp(GOLD, 0xFFFFFFFF, 0.35f + 0.35f * (float) Math.sin(age * 3)));
+		Ui.hline(c, x, py + 78, w, GOLD, th.accent(), 0xE0);
+		bigCentered(c, winner, cx, py + 90, Math.min(1.9f, (w - 10f) / textRenderer.getWidth(winner)), 0xFFFFFFFF);
+		ItemStack prize = Giveaway.prize();
+		panel(c, x, py + 118, w, 62, null);
+		if (prize.isEmpty()) centered(c, "Probe-Auslosung", cx, py + 145, 0xFFA6A6B8);
+		else {
+			Ui.glowDot(c, x + 34, py + 149, 64, Ui.alpha(th.accent(), 0x80));
+			c.getMatrices().pushMatrix();
+			c.getMatrices().translate(x + 34, py + 149 + (float) Math.sin(age * 2.4) * 2);
+			c.getMatrices().scale(2.5f, 2.5f);
+			c.drawItem(prize, -8, -8);
+			c.drawStackOverlay(textRenderer, prize, -8, -8);
+			c.getMatrices().popMatrix();
+			if (hit(x + 14, py + 129, 40, 40)) tooltipStack = prize;
+			text(c, "gewinnt", x + 66, py + 133, 0xFFA6A6B8);
+			textFit(c, (prize.getCount() > 1 ? prize.getCount() + "x " : "") + prize.getName().getString(), x + 66, py + 146, w - 76, 0xFFFFFFFF);
+			textFit(c, "Chance: 1 zu " + total, x + 66, py + 159, w - 76, 0xFF8C8CA0);
+		}
+		boolean ok = Util.getMeasuringTimeMs() - copied < 1800;
+		primary(c, x, py + 194, w, 26, ok ? "Kopiert: /tpa " + winner : "Spielername kopieren", ok ? 0xFF2FA85A : Ui.lerp(cfg.accent(), 0xFF000000, 0.12f), () -> {
+			client.keyboard.setClipboard("/tpa " + winner);
+			copied = Util.getMeasuringTimeMs();
+		});
+		btn(c, x, py + 230, w, 22, "Schließen", this::close);
+		centeredFit(c, "Kopiert \"/tpa " + winner + "\" – im Chat mit Strg+V einfügen.", cx, py + 264, w, 0xFF8C8CA0);
 	}
 
 	@Override
-	public void close() {
-		client.setScreen(parent);
+	protected void afterDraw(DrawContext c, int mouseX, int mouseY, float delta) {
+		float age = age();
+		if (age <= 0) return;
+		int sx = px + 16, sw = 216, size = Math.round(84 * s), half = Math.round(size * 1.45f), mid = real(feet()) - Math.round(size * 0.93f);
+		WinScene.figure(c, winner, real(sx), mid - half, real(sx + sw), mid + half, size, age * 48f + 20, -9);
+		c.getMatrices().pushMatrix();
+		c.getMatrices().scale(s, s);
+		WinScene.front(c, sx, py + 46, sw, ph - 62, age);
+		c.getMatrices().popMatrix();
 	}
 }

@@ -64,7 +64,7 @@ public final class Auction {
 	public static final List<Payment> PAYMENTS = new ArrayList<>();
 	private static final Map<String, Bidder> BIDDERS = new LinkedHashMap<>();
 	private static State state = State.NONE;
-	private static boolean paused, test;
+	private static boolean paused, test, anti, showWinner;
 	private static long endMs, pauseLeft, totalMs, doneMs, extendMs, startMs;
 	private static double extendSec;
 	private static int lastBeep;
@@ -93,6 +93,11 @@ public final class Auction {
 
 	public static boolean test() {
 		return test;
+	}
+
+	/** Läuft gerade der Anti-Snipe-Timer nach der eigentlichen Zeit? */
+	public static boolean anti() {
+		return state == State.LIVE && anti;
 	}
 
 	// ---- Item ----
@@ -129,6 +134,8 @@ public final class Auction {
 		state = State.LIVE;
 		test = asTest;
 		paused = false;
+		anti = false;
+		showWinner = false;
 		totalMs = Math.max(5, Config.get().auDuration) * 1000L;
 		startMs = now();
 		endMs = startMs + totalMs;
@@ -176,6 +183,8 @@ public final class Auction {
 
 	public static void reset() {
 		state = State.NONE;
+		anti = false;
+		showWinner = false;
 		paused = false;
 		test = false;
 		PAYMENTS.clear();
@@ -195,7 +204,12 @@ public final class Auction {
 		PAYMENTS.add(new Payment(b.name, amount, before, b.sum, now()));
 		Skins.get(b.name);
 		Config c = Config.get();
-		if (c.auExtend && !paused && remainingMs() < c.auSnipe * 1000L) addTime(c.auExtendSec);
+		// Anti-Snipe: jedes neue Gebot gibt allen anderen wieder die volle Zusatz-Zeit
+		if (anti && c.auAntiReset) {
+			totalMs = c.auAntiSec * 1000L;
+			if (paused) pauseLeft = totalMs;
+			else endMs = now() + totalMs;
+		}
 		if (c.auSound) {
 			boolean lead = leader() == b && old != b;
 			SoundMixer.playVanilla(lead ? "entity.player.levelup" : "entity.experience_orb.pickup", lead ? 1.5f : 1.1f, 0.5f);
@@ -267,6 +281,7 @@ public final class Auction {
 				SoundMixer.playVanilla("block.anvil.land", 1.6f, 0.3f);
 			} else SoundMixer.playVanilla("block.note_block.bass", 0.7f, 0.7f);
 		}
+		showWinner = w != null && c.auWinner;
 		if (w == null || test) return;
 		Sale s = new Sale();
 		s.item = item().getName().getString();
@@ -280,7 +295,20 @@ public final class Auction {
 		Config.save();
 	}
 
+	/** Gewinner-Fenster öffnen; steckst du gerade in einem anderen Menü (Kiste, Chat), wartet es bis zu 30 Sekunden. */
+	private static void popWinner() {
+		if (!showWinner) return;
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (now() - doneMs > 30000) showWinner = false;
+		else if (mc.currentScreen == null || mc.currentScreen instanceof net.henrysmod.gui.AuctionScreen) {
+			showWinner = false;
+			Bidder w = leader();
+			if (w != null) mc.setScreen(new net.henrysmod.gui.AuctionWinnerScreen(mc.currentScreen, w.name, w.value(), item(), ranking().size(), PAYMENTS.size()));
+		}
+	}
+
 	public static void tick() {
+		if (state == State.DONE) popWinner();
 		if (state != State.LIVE) return;
 		if (test && !paused && now() >= nextTest) {
 			String[] n = {"Steve", "Alex", "Notch", "jeb_", "Dinnerbone", "Grumm"};
@@ -290,6 +318,15 @@ public final class Auction {
 		}
 		long left = remainingMs();
 		if (!paused && left <= 0) {
+			Config c = Config.get();
+			if (c.auAnti && !anti) {
+				anti = true;
+				totalMs = Math.max(1, c.auAntiSec) * 1000L;
+				endMs = now() + totalMs;
+				lastBeep = -1;
+				if (c.auSound) SoundMixer.playVanilla("block.bell.use", 1.3f, 0.7f);
+				return;
+			}
 			finish();
 			return;
 		}

@@ -235,6 +235,11 @@ public final class Textures {
 		return out;
 	}
 
+	/** Ist das Bild schon berechnet? (die Vorschauen rechnen pro Bild nur ein paar neue aus, damit nichts ruckelt) */
+	public static boolean ready(String packId, String path) {
+		return CACHE.containsKey(packId + "|" + path);
+	}
+
 	public static BufferedImage image(String packId, String path) {
 		String key = packId + "|" + path;
 		BufferedImage img = CACHE.get(key);
@@ -246,11 +251,11 @@ public final class Textures {
 				if (Files.exists(f)) img = ImageIO.read(f.toFile());
 			} else if (Art.is(packId)) {
 				BufferedImage r = Art.image(packId, path, image("vanilla", path));
-				if (r != null) img = r;
+				if (r != null) img = Polish.apply(r, path);
 			} else if (TexGen.is(packId)) {
 				TexGen.Style st = TexGen.style(packId);
 				BufferedImage base = image("vanilla", path);
-				if (st != null && base != null) img = TexGen.apply(st, base);
+				if (st != null && base != null) img = Polish.apply(TexGen.apply(st, base), path);
 			} else if (packId.startsWith("file/") && !packId.equals(MIX_ID)) {
 				byte[] b = readDisk(packId, entry(path));
 				if (b != null) img = ImageIO.read(new java.io.ByteArrayInputStream(b));

@@ -20,7 +20,7 @@ public class CosmeticsScreen extends BaseScreen {
 	private static final ItemStack[] TAB_ICONS = {new ItemStack(Items.RED_BANNER), new ItemStack(Items.ELYTRA), new ItemStack(Items.GOLDEN_HELMET),
 		new ItemStack(Items.NETHER_STAR), new ItemStack(Items.BONE), new ItemStack(Items.AMETHYST_SHARD), new ItemStack(Items.DIAMOND_SWORD),
 		new ItemStack(Items.ARMOR_STAND)};
-	private static final int SIDE = 138, RW = 196, CW = 92, CH = 104, GAP = 7, ROW = 22;
+	private static final int SIDE = 138, RW = 178, CW = 82, CH = 118, GAP = 8, ROW = 22;
 	private static final int[] PALETTE = {0, 0xFF3B3B, 0xFF8A1A, 0xFFD21A, 0x7CFF4A, 0x1ED27A, 0x1AD6C8, 0x3DB7FF, 0x2F5BFF, 0x9B4DFF, 0xFF3DD2, 0xFF8AB8, 0xFFFFFF, 0x2A2A30};
 	private static int tab;
 	private static String query = "";
@@ -33,11 +33,19 @@ public class CosmeticsScreen extends BaseScreen {
 	/** Avatar-Karten, die nach dem Zeichnen eine 3D-Figur bekommen: {x, y, w, h, index}. */
 	private final java.util.List<int[]> avatarSlots = new java.util.ArrayList<>();
 
+	/** Karte mit deinem Skin in 3D: Fläche der Karte, Cosmetic und Art (0 = ganze Figur, 1 = Kopf nah, 2 = Rücken). */
+	private record Live(int x, int y, int w, int h, Cosmetics.Item it, int kind) {}
+
+	private final java.util.List<Live> live = new java.util.ArrayList<>();
+	/** Cape-Bilder, die schon geladen sind. Pro Bild wird höchstens eins neu geladen, damit nichts ruckelt. */
+	private static final java.util.Set<String> LOADED = new java.util.HashSet<>();
+	private int loadBudget;
+	private float partScale = 1f;
+
 	public CosmeticsScreen(Screen parent) {
 		super("Cosmetics", parent);
 		pw = 600;
 		ph = 352;
-		glass = true;
 	}
 
 	@Override
@@ -132,6 +140,8 @@ public class CosmeticsScreen extends BaseScreen {
 	protected void draw(DrawContext c, float delta) {
 		int acc = cfg.accent();
 		avatarSlots.clear();
+		live.clear();
+		loadBudget = 1;
 		// ---- Kopfzeile ----
 		btn(c, px + 10, py + 8, 54, 18, "‹ Zurück", this::close);
 		c.getMatrices().pushMatrix();
@@ -142,18 +152,17 @@ public class CosmeticsScreen extends BaseScreen {
 		c.getMatrices().popMatrix();
 		search.render(c, mx, my, delta);
 		btn(c, px + pw - 28, py + 8, 18, 18, "×", () -> client.setScreen(null));
-		c.fill(px + 10, py + 31, px + pw - 10, py + 32, Ui.alpha(acc, 0x50));
 
 		// ---- Kategorien links ----
 		int sx = px + 8, sy = py + 38, sh = ph - 38 - 40;
-		Ui.rrad(c, sx, sy, SIDE, sh, 8, 0x660C0C12);
+		Ui.card(c, sx, sy, SIDE, sh, 9, 0f);
 		c.drawCenteredTextWithShadow(textRenderer, tx("KATEGORIEN"), sx + SIDE / 2, sy + 6, Ui.alpha(acc, 0xEE));
 		for (int i = 0; i < TABS.length; i++) {
 			final int ti = i;
 			int y = sy + 20 + i * (ROW + 3);
 			boolean sel = tab == i, hv = hit(sx + 4, y, SIDE - 8, ROW);
-			if (sel || hv) Ui.rrad(c, sx + 4, y, SIDE - 8, ROW, 6, sel ? Ui.alpha(acc, 0x88) : 0x40FFFFFF);
-			if (sel) c.fill(sx + 4, y + 4, sx + 6, y + ROW - 4, 0xFFFFFFFF);
+			if (sel) Ui.rgrad(c, sx + 4, y, SIDE - 8, ROW, 7, Ui.alpha(acc, 0xE0), Ui.alpha(acc, 0x88));
+			else if (hv) Ui.rrad(c, sx + 4, y, SIDE - 8, ROW, 7, 0x26FFFFFF);
 			c.drawItem(TAB_ICONS[i], sx + 10, y + 3);
 			c.drawTextWithShadow(textRenderer, tx(TABS[i]), sx + 30, y + 7, 0xFFFFFFFF);
 			int n = i == 7 ? cfg.avatars.size() : listOf(i).length;
@@ -179,7 +188,7 @@ public class CosmeticsScreen extends BaseScreen {
 		java.util.List<Cosmetics.Item> items = list();
 		String badge = tab == 7 ? cfg.avatars.size() + " gespeichert" : items.size() + " Stück";
 		int bdx = gx + (int) (textRenderer.getWidth(tx(TABS[tab])) * 1.3f) + 8;
-		Ui.rrad(c, bdx, py + 37, textRenderer.getWidth(badge) + 10, 13, 6, Ui.alpha(acc, 0x66));
+		Ui.rrad(c, bdx, py + 37, textRenderer.getWidth(badge) + 10, 13, 6, Ui.alpha(acc, 0x88));
 		c.drawTextWithShadow(textRenderer, badge, bdx + 5, py + 40, 0xFFFFFFFF);
 		String hint = tab == 7 ? "Klick = anlegen  ·  × = löschen" : "Klick = anlegen  ·  nochmal = ablegen";
 		if (bdx + textRenderer.getWidth(badge) + 20 + textRenderer.getWidth(tx(hint)) < gx + gw) c.drawTextWithShadow(textRenderer, tx(hint), gx + gw - textRenderer.getWidth(tx(hint)), py + 40, 0xFF9999AA);
@@ -201,15 +210,19 @@ public class CosmeticsScreen extends BaseScreen {
 				boolean sel = it.id().equals(cur);
 				boolean hv = hit(x, y, cw, CH) && my >= gy && my < gy + gh;
 				int col = it.color() | 0xFF000000;
-				Ui.rrad(c, x - 1, y - 1, cw + 2, CH + 2, 8, sel ? 0xFF5EE6B4 : hv ? Ui.alpha(acc, 0xEE) : 0x30FFFFFF);
-				Ui.rrad(c, x, y, cw, CH, 7, hv ? 0xC0222230 : 0x90101016);
-				c.fillGradient(x + 3, y + 3, x + cw - 3, y + CH - 22, Ui.alpha(col, hv ? 0x30 : 0x1C), 0x04FFFFFF);
-				icon(c, it, x + cw / 2, y + 40);
-				c.fill(x + 6, y + CH - 21, x + cw - 6, y + CH - 20, 0x20FFFFFF);
-				small(c, it.name(), x + cw / 2, y + CH - 16, cw - 8, sel ? 0xFF5EE6B4 : 0xFFFFFFFF);
+				Ui.card(c, x, y, cw, CH, 9, sel ? 0f : hover(x, y, cw, CH));
+				if (sel) {
+					Ui.rgrad(c, x - 1, y - 1, cw + 2, CH + 2, 10, 0xFF5EE6B4, 0xFF2A9A78);
+					Ui.rgrad(c, x, y, cw, CH, 9, 0xFF1C3A34, 0xFF101A1C);
+				}
+				// Bühne: farbiges Licht hinter dem Teil
+				Ui.glowDot(c, x + cw / 2, y + (CH - 20) / 2, Math.min(cw, CH - 20) + 14, Ui.alpha(col, hv || sel ? 0x58 : 0x34));
+				icon(c, it, x + cw / 2, y + (CH - 20) / 2, x, y, cw);
+				Ui.hline(c, x + 8, y + CH - 20, cw - 16, col, col, 0x90);
+				centeredFit(c, it.name(), x + cw / 2, y + CH - 14, cw - 8, sel ? 0xFF5EE6B4 : 0xFFFFFFFF);
 				if (tab == 3 && "3d".equals(it.tex())) {
-					Ui.rrad(c, x + 4, y + 4, 18, 10, 4, Ui.alpha(acc, 0xAA));
-					c.drawTextWithShadow(textRenderer, "3D", x + 7, y + 5, 0xFFFFFFFF);
+					Ui.rrad(c, x + 5, y + 5, 18, 10, 4, Ui.alpha(acc, 0xDD));
+					c.drawTextWithShadow(textRenderer, "3D", x + 8, y + 6, 0xFFFFFFFF);
 				}
 				if (sel) {
 					Ui.rrad(c, x + cw - 14, y + 4, 10, 10, 5, 0xFF5EE6B4);
@@ -222,8 +235,8 @@ public class CosmeticsScreen extends BaseScreen {
 		}
 		if (maxScroll > 0) {
 			int tx0 = gx + gw + 4, kh = Math.max(20, gh * gh / (gh + maxScroll)), ky = gy + Math.round((gh - kh) * Math.min(1f, scrollAnim / maxScroll));
-			c.fill(tx0, gy, tx0 + 3, gy + gh, 0x30FFFFFF);
-			c.fill(tx0, ky, tx0 + 3, ky + kh, Ui.alpha(acc, 0xDD));
+			Ui.rrad(c, tx0, gy, 4, gh, 2, 0x30000000);
+			Ui.rgrad(c, tx0, ky, 4, kh, 2, Ui.lerp(acc, 0xFFFFFFFF, 0.3f), acc);
 		}
 
 		// ---- Fußzeile ----
@@ -240,25 +253,35 @@ public class CosmeticsScreen extends BaseScreen {
 			Config.save();
 		});
 		btn(c, px + 146, fy, 130, 20, "Als Avatar speichern", () -> saveAvatar(Cosmetics.Profile.of(cfg)));
-		text(c, "Andere Spieler mit der Mod sehen deine Cosmetics, wenn Online an ist.", px + 286, fy + 6, 0xFF777788);
+		textFit(c, "Andere Spieler mit der Mod sehen deine Cosmetics, wenn Online an ist.", px + 286, fy + 6, pw - 300, 0xFF9999AA);
 
 		// ---- Avatar rechts ----
 		bx = px + pw - RW - 10;
 		by = py + 38;
 		bw = RW;
 		bh = ph - 38 - 40;
-		Ui.rrad(c, bx - 1, by - 1, bw + 2, bh + 2, 9, Ui.alpha(acc, 0x60));
-		Ui.rrad(c, bx, by, bw, bh, 8, 0xB0101016);
-		int stageH = Math.min(200, bh - 120);
-		c.fillGradient(bx + 3, by + 3, bx + bw - 3, by + stageH, Ui.alpha(acc, 0x26), 0x10000000);
-		Ui.rrad(c, bx + bw / 2 - 40, by + stageH - 12, 80, 8, 4, 0x50000000);
+		Ui.card(c, bx, by, bw, bh, 9, 0f);
+		int stageH = stageH();
+		c.enableScissor(bx + 2, by + 2, bx + bw - 2, by + stageH);
+		int rs = stageH * 7 / 5;
+		c.getMatrices().pushMatrix();
+		c.getMatrices().translate(bx + bw / 2f, by + stageH * 0.48f);
+		c.getMatrices().rotate((float) (net.minecraft.util.Util.getMeasuringTimeMs() / 9000.0));
+		Ui.tex(c, Ui.RAYS, -rs / 2, -rs / 2, rs, rs, 256, 256, Ui.alpha(acc, 0x38));
+		c.getMatrices().popMatrix();
+		Ui.glowDot(c, bx + bw / 2, by + stageH / 2, stageH, Ui.alpha(acc, 0x44));
+		c.disableScissor();
 		if (client.player == null) {
 			GlintPreview.drawSkin(c, bx + bw / 2 - 30, by + 30, 60, 120);
 			centered(c, "3D-Vorschau im Spiel", bx + bw / 2, by + stageH - 30, 0xFF9999AA);
-		} else text(c, "Ziehen = drehen", bx + 8, by + stageH - 12, 0xFF777788);
+		} else small(c, "Ziehen = drehen", bx + bw / 2, by + stageH - 10, bw - 10, 0xFF9999AA);
 		if (hit(bx, by, bw, stageH) && HenrysMod.leftDown(client)) rot = (rot + (mx - lastMx) * 1.5f) % 360f;
 		lastMx = mx;
 		settings(c, bx + 8, by + stageH + 6, bw - 16, by + bh - 6);
+	}
+
+	private int stageH() {
+		return Math.min(210, bh - (tab == 3 ? 142 : 118));
 	}
 
 	/** Einstellungen der aktuellen Kategorie und Liste der angelegten Sachen (rechts unter der Figur). */
@@ -294,7 +317,7 @@ public class CosmeticsScreen extends BaseScreen {
 					});
 				}
 				y += 2 * (sw + 2) + 4;
-				text(c, aura ? "A = Originalfarbe · Farbe gilt für 3D-Auren" : "A = Originalfarbe", x, y, 0xFF777788);
+				textFit(c, aura ? "A = Originalfarbe · Farbe gilt für 3D-Auren" : "A = Originalfarbe", x, y, w, 0xFF9999AA);
 				y += 12;
 				slider(c, aura ? "auraSize" : "petSize", x, y, w, "Größe", 0.5f, aura ? 2f : 1.8f, aura ? cfg.cosAuraSize : cfg.cosPetSize, v -> {
 					if (aura) cfg.cosAuraSize = v;
@@ -356,75 +379,6 @@ public class CosmeticsScreen extends BaseScreen {
 		if (!any) text(c, "noch nichts", x, y, 0xFF777788);
 	}
 
-	/** Auren-Symbol: 3D-Auren als kleine Animation ihrer Form, Partikel-Auren als kreisende Punkte. */
-	private void auraIcon(DrawContext c, Cosmetics.Item it, int cx, int cy, double t, float pulse) {
-		int col = cfg.cosAuraColor != 0 && "3d".equals(it.tex()) ? 0xFF000000 | cfg.cosAuraColor : it.color() | 0xFF000000;
-		int light = Ui.lerp(col, 0xFFFFFFFF, 0.5f);
-		// kleine Figur in der Mitte
-		c.fill(cx - 3, cy - 18, cx + 3, cy - 12, 0x90C99A74);
-		c.fill(cx - 4, cy - 12, cx + 4, cy + 2, 0x904A6AB0);
-		c.fill(cx - 4, cy + 2, cx + 4, cy + 14, 0x90303A6A);
-		switch (it.id()) {
-			case "helix" -> {
-				for (int k = 0; k < 30; k++) {
-					double f = k / 30.0, a = f * Math.PI * 4 + t * 2.2;
-					for (int s = 0; s < 2; s++) {
-						double aa = a + s * Math.PI;
-						boolean front = Math.sin(aa) > 0;
-						int x = cx + (int) (Math.cos(aa) * 22), y = cy + 16 - (int) (f * 40);
-						Ui.glowDot(c, x, y, 7, Ui.alpha(s == 0 ? col : light, front ? 0xA0 : 0x50));
-					}
-				}
-			}
-			case "magic_circle", "ripples" -> {
-				for (int r = 0; r < 3; r++) {
-					double rr = it.id().equals("ripples") ? ((t * 0.45 + r / 3.0) % 1.0) * 34 : 34 - r * 8;
-					for (int k = 0; k < 40; k++) {
-						double a = k * Math.PI / 20 + t * (r % 2 == 0 ? 0.6 : -0.9);
-						Ui.dot(c, cx + (int) (Math.cos(a) * rr), cy + 16 + (int) (Math.sin(a) * rr * 0.3), 2, Ui.alpha(col, 0xC0));
-					}
-				}
-			}
-			case "flame_ring" -> {
-				for (int k = 0; k < 12; k++) {
-					double a = k * Math.PI / 6 + t * 0.4;
-					int x = cx + (int) (Math.cos(a) * 26), y = cy + 16 + (int) (Math.sin(a) * 7);
-					int h = (int) (10 + 5 * Math.sin(t * 9 + k));
-					for (int r = 0; r < h; r++) c.fill(x - Math.max(1, 3 - r / 4), y - r, x + Math.max(1, 3 - r / 4), y - r + 1, Ui.lerp(col, 0xFFFFE08A, r / (float) h));
-				}
-			}
-			case "pillar" -> {
-				for (int r = 0; r < 44; r++) {
-					int a = (int) (0x60 * (1 - r / 44f) * (0.6 + 0.4 * Math.sin(r * 0.3 - t * 4)));
-					c.fill(cx - 24, cy + 16 - r, cx - 21, cy + 17 - r, Ui.alpha(col, a));
-					c.fill(cx + 21, cy + 16 - r, cx + 24, cy + 17 - r, Ui.alpha(col, a));
-				}
-			}
-			case "lightning" -> {
-				java.util.Random r = new java.util.Random((long) Math.floor(t * 7));
-				for (int b = 0; b < 2; b++) {
-					int x = cx + (b == 0 ? -22 : 22), y = cy - 26;
-					for (int s = 0; s < 6; s++) {
-						int nx = x + r.nextInt(9) - 4, ny = y + 8;
-						for (int k = 0; k < 8; k++) c.fill(x + (nx - x) * k / 8, y + k, x + (nx - x) * k / 8 + 2, y + k + 1, light);
-						x = nx;
-						y = ny;
-					}
-				}
-			}
-			default -> {
-				boolean is3d = "3d".equals(it.tex());
-				int n = is3d ? 14 : 10;
-				for (int k = 0; k < n; k++) {
-					double a = k * Math.PI * 2 / n + t * 1.1;
-					int x = cx + (int) (Math.cos(a) * 28), y = cy + (is3d ? -2 : 0) + (int) (Math.sin(a) * 9) - (int) (Math.sin(t * 2 + k) * 4);
-					boolean front = Math.sin(a) > 0;
-					Ui.glowDot(c, x, y, is3d ? 10 : 7, Ui.alpha(k % 3 == 0 ? light : col, front ? 0xB0 : 0x60));
-				}
-			}
-		}
-	}
-
 	// ------------------------------------------------------------ Avatare
 	/** Avatare: gespeicherte Zusammenstellungen mit deinem Skin in 3D. Klick = anlegen, × = löschen. */
 	private void avatars(DrawContext c, int gx, int gy, int gw, int gh) {
@@ -445,8 +399,7 @@ public class CosmeticsScreen extends BaseScreen {
 			int vy = Math.max(y, gy), vh = Math.min(y + ah, gy + gh) - vy;
 			boolean hv = hit(x, y, aw, ah) && my >= gy && my < gy + gh;
 			if (i == 0) {
-				Ui.rrad(c, x - 1, y - 1, aw + 2, ah + 2, 9, hv ? Ui.alpha(cfg.accent(), 0xCC) : 0x30FFFFFF);
-				Ui.rrad(c, x, y, aw, ah, 8, 0x90101016);
+				Ui.card(c, x, y, aw, ah, 9, hover(x, y, aw, ah));
 				bigCentered(c, "+", x + aw / 2, y + 44, 3f, 0xFF5EE6B4);
 				centered(c, "Speichern", x + aw / 2, y + ah - 34, 0xFFFFFFFF);
 				centered(c, "aktuelle Cosmetics", x + aw / 2, y + ah - 21, 0xFF9999AA);
@@ -456,9 +409,12 @@ public class CosmeticsScreen extends BaseScreen {
 			final int idx = i - 1;
 			Cosmetics.Profile a = av.get(idx);
 			boolean on = a.same(now);
-			Ui.rrad(c, x - 1, y - 1, aw + 2, ah + 2, 9, on ? 0xFF5EE6B4 : hv ? Ui.alpha(cfg.accent(), 0xCC) : 0x30FFFFFF);
-			Ui.rrad(c, x, y, aw, ah, 8, 0x90101016);
-			c.fillGradient(x + 3, y + 3, x + aw - 3, y + ah - 30, Ui.alpha(cfg.accent(), 0x22), 0x04FFFFFF);
+			Ui.card(c, x, y, aw, ah, 9, hover(x, y, aw, ah));
+			if (on) {
+				Ui.rgrad(c, x - 1, y - 1, aw + 2, ah + 2, 10, 0xFF5EE6B4, 0xFF2A9A78);
+				Ui.rgrad(c, x, y, aw, ah, 9, 0xFF1C3A34, 0xFF101A1C);
+			}
+			Ui.glowDot(c, x + aw / 2, y + 58, 120, Ui.alpha(cfg.accent(), 0x40));
 			if (client.player != null) {
 				if (y >= gy && y + ah - 30 <= gy + gh) avatarSlots.add(new int[]{x + 3, y + 3, aw - 6, ah - 34, idx});
 			} else GlintPreview.drawSkin(c, x + aw / 2 - 22, y + 14, 44, 88);
@@ -507,11 +463,13 @@ public class CosmeticsScreen extends BaseScreen {
 			int size = Math.round(sl[3] * 0.4f * s);
 			drawSpinning(c, x1, y1, x2, y2, size, (float) (160 + Math.sin(t * 0.6 + sl[4]) * 35), client.player, cfg.avatars.get(sl[4]));
 		}
-		int stageH = Math.min(200, bh - 120);
+		partScale = s;
+		drawLive(c, t);
+		int stageH = stageH();
 		int x1 = real(bx), y1 = real(by + 6), x2 = real(bx + bw), y2 = real(by + stageH - 4);
 		Cosmetics.Item aura = Config.on("cosmetics") ? Cosmetics.find(Cosmetics.AURA, cfg.cosAura) : null;
 		if (aura != null && "3d".equals(aura.tex())) aura = null; // 3D-Auren zeichnet die Figur selbst
-		int size = Math.round(Math.min(70, stageH * 0.36f) * s);
+		int size = Math.round(Math.min(78, stageH * 0.37f) * s);
 		float cx = (x1 + x2) / 2f, feet = (y1 + y2) / 2f + size * 0.9f, height = size * 1.9f, radius = size * 0.6f * Math.max(0.5f, cfg.cosAuraSize);
 		if (aura != null) auraPreview(c, aura, cx, feet, height, radius, false);
 		drawSpinning(c, x1, y1, x2, y2, size, rot, client.player);
@@ -530,159 +488,139 @@ public class CosmeticsScreen extends BaseScreen {
 		return Identifier.of("henrysmod", "textures/cosmetic/" + name + ".png");
 	}
 
-	/** Animierte Vorschau auf der Karte. */
-	private void icon(DrawContext c, Cosmetics.Item it, int cx, int cy) {
+	/** Vorschau auf der Karte: glattes 3D-Modell, Stoff oder dein eigener Skin mit dem Teil. (kx, ky, kw) = Karte. */
+	private void icon(DrawContext c, Cosmetics.Item it, int cx, int cy, int kx, int ky, int kw) {
 		double t = net.minecraft.util.Util.getMeasuringTimeMs() / 1000.0;
-		float pulse = 0.5f + 0.5f * (float) Math.sin(t * 2.4);
-		int col = it.color();
+		int size = Math.min(kw - 6, CH - 24);
 		switch (tab) {
-			case 0 -> { // Cape als kleine 3D-Karte mit Leuchtrand und laufender Animation
-				int w = 40, h = 64, x = cx - 20, y = cy - 36;
-				Ui.rrad(c, x - 5, y - 5, w + 10, h + 10, 8, Ui.alpha(col, 0x18 + Math.round(0x38 * pulse)));
-				Ui.rrad(c, x - 2, y - 2, w + 4, h + 4, 4, Ui.alpha(col, 0x30 + Math.round(0x50 * pulse)));
-				c.fill(x + w, y + 3, x + w + 4, y + h + 3, 0xFF0E0E12);
-				c.fill(x + 3, y + h, x + w + 4, y + h + 3, 0xFF0E0E12);
-				int frame = Cosmetics.capeFrame(t);
-				c.drawTexture(RenderPipelines.GUI_TEXTURED, ctex(it.tex()), x, y, 0f, (float) (frame * Cosmetics.CAPE_H), w, h,
-					Cosmetics.CAPE_W, Cosmetics.CAPE_H, Cosmetics.CAPE_W, Cosmetics.CAPE_H * Cosmetics.CAPE_FRAMES, 0xFFFFFFFF);
-			}
-			case 1 -> { // beide Flügel, die leicht schlagen und leuchten
-				Identifier id = ctex(it.tex());
-				float sx = 0.8f + 0.2f * (float) Math.cos(t * 3.2);
-				Ui.rrad(c, cx - 46, cy - 30, 92, 60, 30, Ui.alpha(col, 0x10 + Math.round(0x28 * pulse)));
-				for (int side = -1; side <= 1; side += 2) {
-					c.getMatrices().pushMatrix();
-					c.getMatrices().translate(cx + side * 3, cy - 4);
-					c.getMatrices().rotate((float) Math.toRadians(-side * 10 * Math.sin(t * 3.2)));
-					c.getMatrices().scale(side * sx, 1f);
-					c.drawTexture(RenderPipelines.GUI_TEXTURED, id, 0, -30, 0f, 0f, 48, 48, 128, 128, 128, 128, 0xFFFFFFFF);
-					c.drawTexture(RenderPipelines.GUI_TEXTURED, ctex(it.tex() + "_glow"), 0, -30, 0f, 0f, 48, 48, 128, 128, 128, 128,
-						((0x70 + Math.round(0x8F * pulse)) << 24) | 0xFFFFFF);
-					c.getMatrices().popMatrix();
-				}
-				c.fill(cx - 2, cy - 12, cx + 2, cy + 8, 0x66000000);
-			}
+			case 0 -> capeIcon(c, it, cx, cy, t);
+			case 1 -> wingIcon(c, it, cx, cy, kw, t);
 			case 2 -> {
 				net.henrysmod.Models.Model hm = net.henrysmod.Models.head(it.id());
-				if (hm != null) IsoIcon.draw(c, "h:" + it.id(), hm.boxes(), cx - 33, cy - 34, 66);
-				else if (it.id().startsWith("bandana_")) bandanaIcon(c, it, cx, cy, t, pulse);
-				else headIcon(c, it, cx, cy, t, pulse);
+				if (hm != null) IsoIcon.draw(c, "h:" + it.id(), hm.boxes(), cx - size / 2, cy - size / 2, size);
+				else figure(c, it, kx, ky, kw, 1);
 			}
-			case 3 -> auraIcon(c, it, cx, cy, t, pulse);
 			case 4 -> {
 				java.util.List<net.henrysmod.Models.Box> bx = new java.util.ArrayList<>();
 				for (net.henrysmod.PetModels.Box b : net.henrysmod.PetModels.get(it.id()).boxes())
 					bx.add(new net.henrysmod.Models.Box(b.group(), b.x0(), b.y0(), b.z0(), b.x1(), b.y1(), b.z1(), net.henrysmod.CosmeticFeature.recolor(b.color(), cfg.cosPetColor), 0));
-				IsoIcon.draw(c, "p:" + it.id() + ":" + cfg.cosPetColor, bx, cx - 33, cy - 34, 66);
+				IsoIcon.draw(c, "p:" + it.id() + ":" + cfg.cosPetColor, bx, cx - size / 2, cy - size / 2, size);
 			}
-			case 5 -> GlintPreview.drawOverlay(c, ctex(it.tex() + "_gui"), cx - 30, cy - 38, 60, 76);
-			default -> {
+			case 6 -> {
 				net.henrysmod.Models.Acc ac = net.henrysmod.Models.acc(it.id());
-				if (ac != null) IsoIcon.draw(c, "a:" + it.id(), ac.model().boxes(), cx - 33, cy - 34, 66);
-				else if (it.id().startsWith("minime_")) {
-					GlintPreview.drawSkin(c, cx - 20, cy - 26, 40, 54);
-					Ui.rrad(c, cx - 34, cy + 22, 68, 10, 5, Ui.alpha(col, 0x40));
-				} else {
-					net.henrysmod.Models.Sword sw = net.henrysmod.Models.sword(it.id());
-					if (sw != null) IsoIcon.draw(c, "s:" + it.id(), sw.model().boxes(), cx - 33, cy - 34, 66);
-				}
+				net.henrysmod.Models.Sword sw = ac == null && !it.id().startsWith("minime_") ? net.henrysmod.Models.sword(it.id()) : null;
+				if (ac != null) IsoIcon.draw(c, "a:" + it.id(), ac.model().boxes(), cx - size / 2, cy - size / 2, size, ac.anchor().equals("back") || ac.anchor().equals("diag"), ac.anchor().equals("diag") ? 35 : 0);
+				else if (sw != null) IsoIcon.draw(c, "s:" + it.id(), sw.model().boxes(), cx - size / 2, cy - size / 2, size, false, -140);
+				else figure(c, it, kx, ky, kw, 0);
 			}
+			default -> figure(c, it, kx, ky, kw, 0);
 		}
 	}
 
-	private void bandanaIcon(DrawContext c, Cosmetics.Item it, int cx, int cy, double t, float pulse) {
-		Ui.rrad(c, cx - 18, cy - 20, 36, 36, 5, 0xFF3A2C22);
-		Ui.rrad(c, cx - 16, cy - 18, 32, 34, 4, 0xFFC99A74);
-		c.fill(cx - 10, cy - 2, cx - 6, cy + 2, 0xFF2A1E18);
-		c.fill(cx + 6, cy - 2, cx + 10, cy + 2, 0xFF2A1E18);
-		float u = (float) ((t * 0.06 % 1.0) * 128);
-		c.drawTexture(RenderPipelines.GUI_TEXTURED, ctex(it.tex()), cx - 19, cy - 14, u, 0f, 38, 10, 64, 16, 128, 16, 0xFFFFFFFF);
-		c.drawTexture(RenderPipelines.GUI_TEXTURED, ctex(it.tex() + "_glow"), cx - 19, cy - 14, u, 0f, 38, 10, 64, 16, 128, 16,
-			(Math.round((0.5f + 0.5f * pulse) * 255) << 24) | 0xFFFFFF);
-		// flatternde Enden
-		for (int k = 0; k < 2; k++) {
-			int sw = (int) Math.round(Math.sin(t * 6 + k) * 3);
-			c.fill(cx + 18, cy - 12 + k * 5, cx + 30 + sw, cy - 9 + k * 5, Ui.alpha(it.color(), 0xFF));
+	private void figure(DrawContext c, Cosmetics.Item it, int kx, int ky, int kw, int kind) {
+		if (client.player != null) live.add(new Live(kx + 2, ky + 2, kw - 4, CH - 24, it, kind));
+		else if (tab == 5) GlintPreview.drawOverlay(c, ctex(it.tex() + "_gui"), kx + kw / 2 - 24, ky, 48, CH - 20);
+		else GlintPreview.drawSkin(c, kx + kw / 2 - 24, ky, 48, CH - 20);
+	}
+
+	/** Cape als wehender Stoff: feine Streifen mit Welle, Falten-Licht, Leucht-Ebene und Spangen. */
+	private void capeIcon(DrawContext c, Cosmetics.Item it, int cx, int cy, double t) {
+		if (!LOADED.contains(it.tex())) {
+			if (loadBudget-- <= 0) return;
+			LOADED.add(it.tex());
+		}
+		int w = 50, h = 80, y0 = cy - h / 2, n = 40, frame = Cosmetics.capeFrame(t);
+		double ph = it.tex().hashCode() % 100 / 16.0;
+		Ui.shadow(c, cx - w / 2 + 3, y0 + 6, w - 4, h - 4, 9, 0xA0000000);
+		Identifier id = ctex(it.tex()), glow = ctex(it.tex() + "_glow");
+		int gl = (Math.round((0.6f + 0.4f * (float) Math.sin(t * 1.8)) * 255) << 24) | 0xFFFFFF;
+		int sh = h / n;
+		for (int i = 0; i < n; i++) {
+			float f = (i + 0.5f) / n, wave = (float) Math.sin(t * 2.1 + ph - f * 4.2);
+			float sx = (0.90f + 0.10f * f) * (1f + 0.02f * wave * f), ox = 2.6f * f * wave;
+			int g = Math.max(0, Math.min(255, Math.round(255 * (0.86f + 0.14f * (float) Math.cos(t * 2.1 + ph - f * 4.2 + 0.6)))));
+			c.getMatrices().pushMatrix();
+			c.getMatrices().translate(cx + ox, y0 + i * sh);
+			c.getMatrices().scale(sx, 1f);
+			c.drawTexture(RenderPipelines.GUI_TEXTURED, id, -w / 2, 0, 0f, frame * Cosmetics.CAPE_H + Cosmetics.CAPE_H * i / (float) n, w, sh,
+				Cosmetics.CAPE_W, Cosmetics.CAPE_H / n, Cosmetics.CAPE_W, Cosmetics.CAPE_H * Cosmetics.CAPE_FRAMES, 0xFF000000 | g << 16 | g << 8 | g);
+			c.drawTexture(RenderPipelines.GUI_TEXTURED, glow, -w / 2, 0, 0f, frame * Cosmetics.CAPE_H + Cosmetics.CAPE_H * i / (float) n, w, sh,
+				Cosmetics.CAPE_W, Cosmetics.CAPE_H / n, Cosmetics.CAPE_W, Cosmetics.CAPE_H * Cosmetics.CAPE_FRAMES, gl);
+			c.getMatrices().popMatrix();
+		}
+		for (int k = -1; k <= 1; k += 2) {
+			Ui.dot(c, cx + k * 18, y0 + 2, 7, 0xFF8A6420);
+			Ui.dot(c, cx + k * 18, y0 + 1, 5, 0xFFFFDC80);
 		}
 	}
 
-	private static void diamond(DrawContext c, int cx, int cy, int w, int h, int col, int col2) {
-		for (int r = -h; r <= h; r++) {
-			int hw = Math.round(w * (1f - Math.abs(r) / (float) h));
-			if (hw <= 0) continue;
-			c.fill(cx - hw, cy + r, cx, cy + r + 1, r < 0 ? col : Ui.lerp(col, 0xFF000000, 0.25f));
-			c.fill(cx, cy + r, cx + hw, cy + r + 1, r < 0 ? col2 : Ui.lerp(col2, 0xFF000000, 0.25f));
-		}
+	/** Beide Flügel, die ruhig schlagen, mit Schatten und Leuchten. */
+	private void wingIcon(DrawContext c, Cosmetics.Item it, int cx, int cy, int kw, double t) {
+		Identifier id = ctex(it.tex()), glow = ctex(it.tex() + "_glow");
+		float beat = (float) Math.sin(t * 2.4 + it.id().hashCode() % 7), sx = 0.86f + 0.14f * beat;
+		int gl = (Math.round((0.65f + 0.35f * (float) Math.sin(t * 1.6)) * 255) << 24) | 0xFFFFFF, z = Math.min(58, kw / 2 - 1);
+		for (int pass = 0; pass < 2; pass++)
+			for (int side = -1; side <= 1; side += 2) {
+				c.getMatrices().pushMatrix();
+				c.getMatrices().translate(cx + side + (pass == 0 ? 2 : 0), cy + 4 + (pass == 0 ? 4 : 0));
+				c.getMatrices().rotate((float) Math.toRadians(-side * 6 * beat));
+				c.getMatrices().scale(sx, 1f);
+				// linker Flügel: Bild gespiegelt ablesen
+				int x = side > 0 ? 0 : -z, rw = side > 0 ? 128 : -128;
+				float u = side > 0 ? 0f : 128f;
+				c.drawTexture(RenderPipelines.GUI_TEXTURED, id, x, -z * 5 / 8, u, 0f, z, z, rw, 128, 128, 128, pass == 0 ? 0x70000000 : 0xFFFFFFFF);
+				if (pass == 1) c.drawTexture(RenderPipelines.GUI_TEXTURED, glow, x, -z * 5 / 8, u, 0f, z, z, rw, 128, 128, 128, gl);
+				c.getMatrices().popMatrix();
+			}
 	}
 
-	private void headIcon(DrawContext c, Cosmetics.Item it, int cx, int cy, double t, float pulse) {
-		int col = it.color();
-		// angedeuteter Kopf
-		Ui.rrad(c, cx - 16, cy - 2, 32, 30, 4, 0xFF3A2C22);
-		Ui.rrad(c, cx - 14, cy, 28, 26, 3, 0xFFC99A74);
-		switch (it.id()) {
-			case "halo" -> {
-				int y = cy - 14 + (int) Math.round(Math.sin(t * 2) * 2);
-				for (int k = 0; k < 36; k++) {
-					double a = k * Math.PI / 18 + t * 1.4;
-					int x = cx + (int) Math.round(Math.cos(a) * 24), yy = y + (int) Math.round(Math.sin(a) * 6);
-					boolean front = Math.sin(a) > 0;
-					Ui.rrad(c, x - 2, yy - 2, 4, 4, 2, Ui.alpha(col, front ? 0xFF : 0x99));
-				}
-				Ui.rrad(c, cx - 30, y - 10, 60, 20, 10, Ui.alpha(col, Math.round(0x30 * pulse)));
+	/** Karten mit deinem Skin: Overlays, Auren, Bandanas, Halos und Mini-Me. */
+	private void drawLive(DrawContext c, double t) {
+		int gy = py + 58, gh = ph - 58 - 40;
+		c.enableScissor(real(gridX()), real(gy), real(gridX() + gridW()), real(gy + gh));
+		float keep = rot;
+		for (Live l : live) {
+			Cosmetics.Profile p = new Cosmetics.Profile();
+			p.cosAuraColor = cfg.cosAuraColor;
+			p.cosAuraSize = 0.95f;
+			p.cosHeadSpin = cfg.cosHeadSpin;
+			p.cosOvSpeed = cfg.cosOvSpeed;
+			p.cosOvStrength = cfg.cosOvStrength;
+			String id = l.it().id();
+			switch (tab) {
+				case 2 -> p.cosHead = id;
+				case 3 -> p.cosAura = id;
+				case 5 -> p.cosOverlay = id;
+				default -> p.cosAcc = id;
 			}
-			case "crown" -> {
-				int y = cy - 4;
-				c.fill(cx - 18, y - 8, cx + 18, y, col);
-				for (int k = 0; k < 5; k++) {
-					int sx = cx - 18 + k * 9;
-					for (int r = 0; r < 10; r++) c.fill(sx + r / 3, y - 8 - r, sx + 9 - r / 3, y - 7 - r, Ui.lerp(col, 0xFFFFFFFF, 0.2f));
-				}
-				int[] gems = {0xFFFF3B3B, 0xFF3DB7FF, 0xFF4ADE80, 0xFFB055FF};
-				for (int k = 0; k < 4; k++) {
-					float b = 0.5f + 0.5f * (float) Math.sin(t * 3 + k);
-					Ui.rrad(c, cx - 14 + k * 9, y - 6, 5, 5, 2, Ui.lerp(gems[k], 0xFFFFFFFF, b * 0.4f));
-				}
-			}
-			case "crystal" -> {
-				int y = cy - 26 + (int) Math.round(Math.sin(t * 2) * 3);
-				int w = 4 + (int) Math.round(5 * Math.abs(Math.cos(t * 1.6)));
-				Ui.rrad(c, cx - 16, y - 16, 32, 32, 16, Ui.alpha(col, Math.round(0x40 * pulse)));
-				diamond(c, cx, y, w, 12, col, Ui.lerp(col, 0xFFFFFFFF, 0.4f));
-				for (int k = 0; k < 3; k++) {
-					double a = t * 2.5 + k * Math.PI * 2 / 3;
-					Ui.rrad(c, cx + (int) (Math.cos(a) * 16) - 2, y + (int) (Math.sin(a) * 5) - 2, 4, 4, 2, col);
-				}
-			}
-			case "horns" -> {
-				for (int side = -1; side <= 1; side += 2) {
-					for (int k = 0; k < 7; k++) {
-						int s = 5 - k * 2 / 3;
-						int x = cx + side * (10 + k * 2), y = cy - 2 - k * 3;
-						c.fill(x - s, y - 3, x + s, y, k < 5 ? Ui.lerp(0xFF5A0F14, 0xFFB02020, k / 5f) : 0xFF1A0A0A);
-					}
-					Ui.rrad(c, cx + side * 24 - 3, cy - 26, 6, 6, 3, Ui.alpha(0xFFFF5A1A, 0x60 + Math.round(0x9F * pulse)));
-				}
-			}
-			case "orbit" -> {
-				for (int k = 0; k < 5; k++) {
-					double a = t * 1.8 + k * Math.PI * 2 / 5;
-					int x = cx + (int) (Math.cos(a) * 28), y = cy + 8 + (int) (Math.sin(a) * 8);
-					boolean front = Math.sin(a) > 0;
-					diamond(c, x, y, front ? 4 : 3, front ? 6 : 4, col, 0xFFFFFFFF);
-				}
-			}
-			default -> {
-				for (int k = 0; k < 7; k++) {
-					float fl = 0.7f + 0.3f * (float) Math.sin(t * 9 + k * 1.7);
-					int x = cx - 18 + k * 6, h = Math.round(14 * fl);
-					for (int r = 0; r < h; r++) {
-						int hw = Math.max(1, Math.round(3 * (1 - r / (float) h)));
-						c.fill(x - hw, cy - 2 - r, x + hw, cy - 1 - r, Ui.lerp(0xFFFF5A1A, 0xFFFFE066, r / (float) h));
-					}
-				}
-			}
+			int x1 = real(l.x()), y1 = real(l.y()), x2 = real(l.x() + l.w()), y2 = real(l.y() + l.h());
+			int size = Math.round(l.h() * (l.kind() == 1 ? 0.88f : 0.40f) * s);
+			float yaw = (float) ((tab == 6 ? 150 : 0) + Math.sin(t * 0.8 + id.hashCode() % 13) * 32);
+			boolean parts = tab == 3 && !"3d".equals(l.it().tex());
+			float cx = (x1 + x2) / 2f, feet = (y1 + y2) / 2f + size * 0.9f;
+			rot = yaw;
+			partScale = 0.62f * s;
+			if (parts) auraPreview(c, l.it(), cx, feet, size * 1.9f, size * 0.62f, false);
+			drawSpinning(c, x1, y1, x2, y2, size, yaw, client.player, p, l.kind() == 1 ? 1.72f : 0f);
+			if (parts) auraPreview(c, l.it(), cx, feet, size * 1.9f, size * 0.62f, true);
 		}
+		rot = keep;
+		partScale = s;
+		c.disableScissor();
+	}
+
+	/** Beim Schließen die großen Cape-Bilder und Vorschauen wieder freigeben (das getragene Cape bleibt). */
+	@Override
+	public void removed() {
+		super.removed();
+		Cosmetics.Item own = Cosmetics.find(Cosmetics.CAPES, cfg.cosCape);
+		for (String n : LOADED) {
+			if (own != null && own.tex().equals(n)) continue;
+			client.getTextureManager().destroyTexture(ctex(n));
+			client.getTextureManager().destroyTexture(ctex(n + "_glow"));
+		}
+		LOADED.clear();
+		IsoIcon.clear();
 	}
 
 	/**
@@ -695,7 +633,7 @@ public class CosmeticsScreen extends BaseScreen {
 		boolean falling = id.equals("snow") || id.equals("blizzard") || id.equals("sakura") || id.equals("leaves");
 		boolean orbit = id.equals("magic") || id.equals("galaxy") || id.equals("rainbow") || id.equals("blizzard") || id.equals("void");
 		int n = 26;
-		float k = s;
+		float k = partScale;
 		for (int i = 0; i < n; i++) {
 			double seed = i * 2.399;
 			double speed = id.equals("embers") ? 0.55 : id.equals("fireflies") ? 0.12 : 0.28;
@@ -744,7 +682,12 @@ public class CosmeticsScreen extends BaseScreen {
 				}
 				case "sakura", "leaves" -> {
 					int w = Math.max(2, Math.round(sz * (0.5f + Math.abs((float) Math.sin(t * 3 + i)))));
-					Ui.rrad(c, x - w, y - sz / 2, w * 2, sz, Math.max(1, sz / 2), cc);
+					// weiches Blatt, das sich beim Fallen dreht und kippt
+					c.getMatrices().pushMatrix();
+					c.getMatrices().translate(px, py);
+					c.getMatrices().rotate((float) (t * 1.2 + i * 1.9));
+					Ui.tex(c, Ui.CIRCLE, -w, -Math.max(2, sz / 2), w * 2, Math.max(4, sz), 64, 64, cc);
+					c.getMatrices().popMatrix();
 				}
 				case "star", "glitter", "galaxy", "electric" -> {
 					float tw = 0.5f + 0.5f * (float) Math.sin(t * 6 + i);
@@ -768,6 +711,11 @@ public class CosmeticsScreen extends BaseScreen {
 
 	/** Wie oben, aber mit eigenen Cosmetics (für Avatar-Karten). */
 	static void drawSpinning(DrawContext c, int x1, int y1, int x2, int y2, int size, float yaw, net.minecraft.entity.LivingEntity e, Cosmetics.Profile prof) {
+		drawSpinning(c, x1, y1, x2, y2, size, yaw, e, prof, 0f);
+	}
+
+	/** focus = Höhe in Blöcken, die in der Mitte des Bildes liegt (0 = Körpermitte). */
+	static void drawSpinning(DrawContext c, int x1, int y1, int x2, int y2, int size, float yaw, net.minecraft.entity.LivingEntity e, Cosmetics.Profile prof, float focus) {
 		float body = e.bodyYaw, y = e.getYaw(), pitch = e.getPitch(), lastHead = e.lastHeadYaw, head = e.headYaw;
 		float a = 180f + yaw;
 		e.bodyYaw = a;
@@ -776,7 +724,7 @@ public class CosmeticsScreen extends BaseScreen {
 		e.headYaw = a;
 		e.lastHeadYaw = a;
 		float sc = e.getScale();
-		org.joml.Vector3f off = new org.joml.Vector3f(0f, e.getHeight() / 2f + 0.0625f * sc, 0f);
+		org.joml.Vector3f off = new org.joml.Vector3f(0f, focus > 0 ? focus * sc : e.getHeight() / 2f + 0.0625f * sc, 0f);
 		org.joml.Quaternionf q = new org.joml.Quaternionf().rotateZ((float) Math.PI);
 		org.joml.Quaternionf cam = new org.joml.Quaternionf().rotateX((float) Math.toRadians(-8));
 		q.mul(cam);

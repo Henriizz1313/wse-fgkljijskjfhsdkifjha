@@ -6,81 +6,146 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.Util;
 
 import java.util.List;
 
+/** Giveaway vorbereiten: links der Preis auf der Bühne, rechts die Regeln. */
 public class GiveawayScreen extends BaseScreen {
+	private static final int GREY = 0xFFA6A6B8, LW = 196;
 	private TextFieldWidget fee;
 
 	public GiveawayScreen(Screen parent) {
 		super("Giveaways", parent);
-		ph = 306;
+		pw = 520;
+		ph = 324;
 	}
 
 	@Override
 	protected void setup() {
 		if (!cfg.gaItem.isEmpty()) {
-			fee = makeField(px + 20, py + 128, 200, 18, "Gebühr, z.B. 5k oder 2.5m");
+			fee = makeField(px + 238, py + 150, pw - 268, 18, "Gebühr, z.B. 5k oder 2.5m");
 			fee.setText(cfg.gaFee);
 			fee.setChangedListener(t -> cfg.gaFee = t);
+			fee.setFocused(false);
+			setFocused(null);
 		} else fee = null;
+	}
+
+	private void pick() {
+		client.setScreen(new InvItemPickerScreen(this));
 	}
 
 	@Override
 	protected void draw(DrawContext c, float delta) {
 		header(c, "Giveaways");
+		double t = Util.getMeasuringTimeMs() / 1000.0;
 		if (cfg.gaItem.isEmpty()) {
-			int gx = px + pw / 2 - 40, gy = py + 70;
-			boolean hv = hit(gx - 10, gy - 10, 100, 100);
-			if (hv) Ui.rr(c, gx - 12, gy - 12, 104, 104, Ui.alpha(cfg.accent(), 0x55));
-			c.getMatrices().pushMatrix();
-			c.getMatrices().translate(gx, gy);
-			c.getMatrices().scale(5f, 5f);
-			Ui.gift(c, 0, 0);
-			c.getMatrices().popMatrix();
-			add(gx - 10, gy - 10, 100, 100, () -> client.setScreen(new InvItemPickerScreen(this)));
-			centered(c, "Klicke auf das Geschenk und wähle ein Item aus deinem Inventar", px + pw / 2, py + 190, 0xFFAAAAB8);
-			btn(c, px + pw / 2 - 90, py + 216, 180, 20, "Giveaway simulieren", this::simulate);
+			empty(c, t);
 			return;
 		}
-		ItemStack prize = Giveaway.prize();
-		c.drawItem(prize, px + 20, py + 38);
-		c.drawStackOverlay(textRenderer, prize, px + 20, py + 38);
-		if (hit(px + 20, py + 38, 16, 16)) tooltipStack = prize;
-		text(c, "Preis: " + prize.getName().getString() + " x" + cfg.gaCount, px + 42, py + 42, 0xFFFFFFFF);
-		btn(c, px + pw - 90, py + 38, 70, 18, "Ändern", () -> client.setScreen(new InvItemPickerScreen(this)));
+		int y0 = py + 44, ch = 214;
+		stage(c, px + 14, y0, LW, ch, t);
 
-		slider(c, "dur", px + 20, py + 68, 200, "Zeit zum Bezahlen", 10f, 900f, cfg.gaDuration,
-			v -> cfg.gaDuration = Math.round(v), v -> (Math.round(v) / 60) + ":" + String.format("%02d", Math.round(v) % 60) + " min");
-		slider(c, "min", px + 240, py + 68, 200, "Minimum Entries", 1f, 50f, cfg.gaMin,
-			v -> cfg.gaMin = Math.round(v), v -> String.valueOf(Math.round(v)));
-
-		text(c, "Gebühr zum Mitmachen", px + 20, py + 114, 0xFFDDDDEE);
+		int x = px + 222, w = pw - 236, ix = x + 16, iw = w - 32;
+		Ui.card(c, x, y0, w, ch, 10, 0f);
+		slider(c, "dur", ix, y0 + 12, iw, "Zeit zum Bezahlen", 10f, 900f, cfg.gaDuration,
+			v -> cfg.gaDuration = Math.round(v / 5f) * 5, v -> Math.round(v) / 60 + ":" + String.format("%02d", Math.round(v) % 60) + " min");
+		int[] quick = {60, 120, 300, 600};
+		String[] ql = {"1 min", "2 min", "5 min", "10 min"};
+		int qw = (iw - 18) / 4;
+		for (int i = 0; i < 4; i++) {
+			final int q = quick[i];
+			btn(c, ix + i * (qw + 6), y0 + 38, qw, 16, ql[i], () -> cfg.gaDuration = q);
+		}
+		slider(c, "min", ix, y0 + 64, iw, "So viele müssen mitmachen", 1f, 50f, cfg.gaMin, v -> cfg.gaMin = Math.round(v), v -> String.valueOf(Math.round(v)));
+		text(c, "Gebühr zum Mitmachen", ix, y0 + 94, 0xFFDDDDEE);
+		double f = Config.parseAmount(cfg.gaFee);
+		String fs = net.henrysmod.Pay.full(f);
+		text(c, fs, ix + iw - textRenderer.getWidth(fs), y0 + 94, 0xFFFFD24A);
 		fee.render(c, mx, my, delta);
-		toggle(c, px + 240, py + 112, 200, 18, "Name bei Klick kopieren", cfg.gaCopy, () -> cfg.gaCopy = !cfg.gaCopy);
-		toggle(c, px + 240, py + 134, 200, 18, "Overlay anzeigen", cfg.gaHud, () -> cfg.gaHud = !cfg.gaHud);
-		btn(c, px + 20, py + 160, 200, 20, "Overlay-Position  ✎", () -> client.setScreen(new PositionScreen(this)));
-		btn(c, px + 20, py + 186, 200, 20, "Giveaway simulieren", this::simulate);
+		toggle(c, ix, y0 + 134, iw, 20, "Name bei Klick kopieren", cfg.gaCopy, () -> cfg.gaCopy = !cfg.gaCopy);
+		int hw = (iw - 6) / 2;
+		toggle(c, ix, y0 + 160, iw, 20, "Kleines Fenster im Spiel", cfg.gaHud, () -> cfg.gaHud = !cfg.gaHud);
+		btn(c, ix, y0 + 186, hw, 20, "Verschieben", () -> client.setScreen(new PositionScreen(this)));
+		btn(c, ix + hw + 6, y0 + 186, hw, 20, "Auslosung testen", this::simulate);
 
+		int by = py + ph - 58;
 		if (Giveaway.active) {
-			btn(c, px + 240, py + 160, 200, 22, "Zum laufenden Giveaway", () -> client.setScreen(new GiveawayRunScreen()));
-			btn(c, px + 240, py + 186, 200, 20, "Giveaway stoppen", Giveaway::stop);
+			primary(c, px + 14, by, 330, 28, "Zum laufenden Giveaway", () -> client.setScreen(new GiveawayRunScreen()));
+			primary(c, px + 352, by, pw - 366, 28, "Giveaway stoppen", 0xFF9A2A38, Giveaway::stop);
 		} else if (net.henrysmod.Auction.live()) {
-			text(c, "Erst die laufende Auktion beenden.", px + 240, py + 168, 0xFFFFB060);
+			centered(c, "Erst die laufende Auktion beenden.", px + pw / 2, by + 9, 0xFFFFB060);
 		} else {
-			btn(c, px + 240, py + 160, 200, 26, "Giveaway starten", () -> {
+			primary(c, px + 14, by, pw - 28, 28, "Giveaway starten", () -> {
 				Config.save();
 				Giveaway.start();
 				client.setScreen(new GiveawayRunScreen());
 			});
 		}
-		text(c, "Zahlungen werden im Chat erkannt: \"Du hast $1 von Name erhalten.\"", px + 20, py + 226, 0xFF777788);
-		text(c, "Anderes Format? Das Muster 'gaRegex' steht in config/henrysmod.json.", px + 20, py + 240, 0xFF777788);
-		text(c, "Klick auf das Overlay im Spiel öffnet das große Giveaway-Fenster.", px + 20, py + 254, 0xFF777788);
+		centeredFit(c, "Zahlungen werden im Chat erkannt: \"Du hast $1 von Name erhalten.\" Anderes Format: 'gaRegex' in config/henrysmod.json.", px + pw / 2, py + ph - 20, pw - 30, 0xFF80809A);
+	}
+
+	private void rays(DrawContext c, int x, int y, int w, int h, int cx, int cy, double t, int a) {
+		c.enableScissor(x + 1, y + 1, x + w - 1, y + h - 1);
+		c.getMatrices().pushMatrix();
+		c.getMatrices().translate(cx, cy);
+		c.getMatrices().rotate((float) (t * 0.14));
+		int d = Math.max(w, h) + 60;
+		Ui.tex(c, Ui.RAYS, -d / 2, -d / 2, d, d, 256, 256, Ui.alpha(cfg.accent(), a));
+		c.getMatrices().popMatrix();
+		c.disableScissor();
+		Ui.glowDot(c, cx, cy, 150, Ui.alpha(cfg.accent(), 0x60));
+	}
+
+	private void stage(DrawContext c, int x, int y, int w, int h, double t) {
+		Ui.card(c, x, y, w, h, 10, 0f);
+		int cx = x + w / 2, cy = y + 78;
+		rays(c, x, y, w, h, cx, cy, t, 0x68);
+		ItemStack prize = Giveaway.prize();
+		float k = hover(cx - 38, cy - 38, 76, 76);
+		Ui.card(c, cx - 38, cy - 38, 76, 76, 17, k);
+		c.getMatrices().pushMatrix();
+		c.getMatrices().translate(cx, cy + (float) Math.sin(t * 2) * 2);
+		c.getMatrices().scale(3.6f, 3.6f);
+		c.drawItem(prize, -8, -8);
+		c.drawStackOverlay(textRenderer, prize, -8, -8);
+		c.getMatrices().popMatrix();
+		for (int i = 0; i < 4; i++) {
+			double p = (t * 0.6 + i * 0.27) % 1;
+			WinScene.sparkle(c, cx + (int) (Math.cos(i * 1.9) * 52), cy + (int) (Math.sin(i * 1.9) * 44), (float) Math.sin(p * Math.PI) * 6, 0xD0FFFFFF);
+		}
+		if (hit(cx - 38, cy - 38, 76, 76)) tooltipStack = prize;
+		addSelf(cx - 38, cy - 38, 76, 76, this::pick);
+		centered(c, "PREIS", cx, y + 128, cfg.accent());
+		String nm = prize.getName().getString();
+		bigCentered(c, nm, cx, y + 141, Math.min(1.3f, (w - 20f) / Math.max(1, textRenderer.getWidth(tx(nm)))), 0xFFFFFFFF);
+		centered(c, "Menge: " + cfg.gaCount, cx, y + 157, GREY);
+		btn(c, x + 12, y + h - 34, w - 24, 22, "Anderen Preis wählen", this::pick);
+	}
+
+	private void empty(DrawContext c, double t) {
+		int x = px + 14, y = py + 44, w = pw - 28, h = ph - 96, cx = px + pw / 2, cy = y + 92;
+		Ui.card(c, x, y, w, h, 12, 0f);
+		rays(c, x, y, w, h, cx, cy, t, 0x60);
+		float k = hover(cx - 60, cy - 60, 120, 120);
+		c.getMatrices().pushMatrix();
+		c.getMatrices().translate(cx, cy + (float) Math.sin(t * 2) * 3);
+		c.getMatrices().rotate((float) Math.sin(t * 5) * 0.06f * k);
+		float sc = 5.4f + 0.5f * k;
+		c.getMatrices().scale(sc, sc);
+		Ui.gift(c, -8, -8);
+		c.getMatrices().popMatrix();
+		addSelf(cx - 60, cy - 60, 120, 120, this::pick);
+		bigCentered(c, "Was gibt es zu gewinnen?", cx, y + 164, 1.4f, 0xFFFFFFFF);
+		centered(c, "Klicke auf das Geschenk und wähle ein Item aus deinem Inventar", cx, y + 184, GREY);
+		int by = py + ph - 42;
+		primary(c, px + 14, by, 300, 26, "Preis wählen", this::pick);
+		btn(c, px + 322, by, pw - 336, 26, "Auslosung testen", this::simulate);
 	}
 
 	private void simulate() {
-		java.util.List<String> names = new java.util.ArrayList<>(List.of("Steve", "Alex", "Notch", "Dream", "Technoblade", "Jeb_", "Dinnerbone", "Grumm"));
+		List<String> names = new java.util.ArrayList<>(List.of("Steve", "Alex", "Notch", "Dream", "Technoblade", "jeb_", "Dinnerbone", "Grumm"));
 		if (client.player != null) names.add(client.player.getName().getString());
 		client.setScreen(new WinnerScreen(names, this));
 	}

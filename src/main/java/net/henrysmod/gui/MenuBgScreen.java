@@ -28,14 +28,14 @@ public class MenuBgScreen extends PickerScreen {
 	}
 
 	private static String label(String k) {
-		return k.isEmpty() ? "Minecraft (Standard)" : k.contains(":") ? Backgrounds.label(k) : k;
+		return k.isEmpty() ? "Minecraft (Standard)" : Backgrounds.label(k);
 	}
 
 	@Override
 	protected void draw(DrawContext c, float delta) {
 		Ui.rrad(c, px, py, pw, ph, 10, 0x9A0A0A12);
 		header(c, "Custom Backgrounds");
-		text(c, "Aktuell: " + label(cfg.menuBg), px + 16, py + 38, 0xFFFFFFFF);
+		textFit(c, "Aktuell: " + label(cfg.menuBg), px + 16, py + 38, pw - 452, 0xFFFFFFFF);
 		btn(c, px + pw - 430, py + 34, 134, 16, LinkImport.busy() ? "Lädt …" : "Bild aus Link laden", () -> {
 			status = "Bild wird geladen …";
 			LinkImport.start(client.keyboard.getClipboard(), f -> filesDropped(List.of(f)), e -> status = e);
@@ -50,9 +50,7 @@ public class MenuBgScreen extends PickerScreen {
 		});
 		List<String> keys = new ArrayList<>();
 		keys.add("");
-		keys.addAll(Backgrounds.lives());
-		for (SceneList.Scene sc : Backgrounds.ALL) keys.add(sc.name());
-		keys.addAll(Backgrounds.customs());
+		keys.addAll(Backgrounds.all());
 		double t = Util.getMeasuringTimeMs() / 1000.0;
 		grid(c, px + 16, py + 58, pw - 40, ph - 92, keys, cfg.menuBg,
 			(cc, k, x, y, w, h) -> {
@@ -71,7 +69,7 @@ public class MenuBgScreen extends PickerScreen {
 			k -> {
 				Backgrounds.delete(k);
 				if (cfg.menuBg.equals(k)) cfg.menuBg = "";
-				if (cfg.stylesBg.equals(k)) cfg.stylesBg = Backgrounds.ALL[0].name();
+				if (cfg.stylesBg.equals(k)) cfg.stylesBg = Backgrounds.DEFAULT;
 				Config.save();
 			},
 			Backgrounds.customDir(), "Bild / GIF");

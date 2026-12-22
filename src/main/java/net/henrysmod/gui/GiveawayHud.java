@@ -40,7 +40,7 @@ public final class GiveawayHud {
 			int from = Math.max(0, Giveaway.entrants.size() - 6);
 			names.addAll(Giveaway.entrants.subList(from, Giveaway.entrants.size()));
 		}
-		int w = 150, h = 54 + Math.max(1, names.size()) * 11 + 4;
+		int w = 158, h = 58 + Math.max(1, names.size()) * 13 + 4;
 		int x = Math.max(0, Math.min(cfg.gaX, c.getScaledWindowWidth() - w));
 		int y = Math.max(0, Math.min(cfg.gaY, c.getScaledWindowHeight() - h));
 		ROWS.clear();
@@ -49,31 +49,39 @@ public final class GiveawayHud {
 		rw = w;
 		rh = h;
 
-		Ui.rr(c, x - 1, y - 1, w + 2, h + 2, Ui.alpha(th.accent(), 0xAA));
-		Ui.rr(c, x, y, w, h, 0xE6101018);
-		Ui.decorate(c, x, y, w, h, th, true);
-		Ui.gift(c, x + 4, y + 2);
-		c.drawTextWithShadow(tr, "Giveaway", x + 24, y + 6, th.accent());
-
-		ix = x + w - 20;
+		AuctionHud.hudBox(c, x, y, w, h, th, th.accent());
+		Ui.gift(c, x + 5, y + 3);
+		c.drawTextWithShadow(tr, "Giveaway", x + 25, y + 7, 0xFFFFFFFF);
+		ix = x + w - 22;
 		iy = y + 3;
 		ItemStack st = Giveaway.prize();
 		if (!st.isEmpty()) {
 			c.drawItem(st, ix, iy);
 			c.drawStackOverlay(tr, st, ix, iy);
 		}
-		long s = (preview ? cfg.gaDuration * 1000L : Giveaway.remainingMs()) / 1000;
-		String time = (s / 60) + ":" + String.format("%02d", s % 60);
-		int n = preview ? 3 : Giveaway.entrants.size();
-		c.drawTextWithShadow(tr, "Zeit: " + time, x + 5, y + 20, 0xFFFFFFFF);
-		c.drawTextWithShadow(tr, "Gebühr: " + cfg.gaFee, x + 5, y + 31, 0xFFDDDDEE);
-		c.drawTextWithShadow(tr, "Teilnehmer: " + n + "/" + cfg.gaMin, x + 5, y + 42, 0xFFDDDDEE);
-		int ry0 = y + 56;
-		if (names.isEmpty()) c.drawTextWithShadow(tr, "noch niemand", x + 5, ry0, 0xFF777788);
+		long ms = preview ? cfg.gaDuration * 700L : Giveaway.remainingMs(), s = ms / 1000;
+		int n = preview ? 3 : Giveaway.entrants.size(), min = Math.max(1, cfg.gaMin);
+		boolean hurry = !preview && s < 10;
+		String time = s / 60 + ":" + String.format("%02d", s % 60);
+		c.getMatrices().pushMatrix();
+		c.getMatrices().translate(x + 7, y + 24);
+		c.getMatrices().scale(1.5f, 1.5f);
+		c.drawTextWithShadow(tr, time, 0, 0, hurry ? 0xFFFF6A6A : 0xFFFFFFFF);
+		c.getMatrices().popMatrix();
+		String fee = "ab " + cfg.gaFee, cnt = n + " / " + min;
+		c.drawTextWithShadow(tr, fee, x + w - 7 - tr.getWidth(fee), y + 22, 0xFFFFD24A);
+		c.drawTextWithShadow(tr, cnt, x + w - 7 - tr.getWidth(cnt), y + 32, n >= min ? 0xFF7CF08C : 0xFFBFC4D4);
+		// Balken: Restzeit
+		int bw = w - 14, fill = Math.max(4, Math.round(bw * Math.min(1f, ms / (cfg.gaDuration * 1000f))));
+		Ui.rrad(c, x + 7, y + 44, bw, 4, 2, 0x38FFFFFF);
+		Ui.rgrad(c, x + 7, y + 44, fill, 4, 2, Ui.lerp(hurry ? 0xFFFF5555 : th.accent(), 0xFFFFFFFF, 0.3f), hurry ? 0xFFFF5555 : th.accent());
+		int ry0 = y + 54;
+		if (names.isEmpty()) c.drawTextWithShadow(tr, "noch niemand", x + 7, ry0 + 2, 0xFF8888A0);
 		for (String nm : names) {
-			c.drawTextWithShadow(tr, "• " + nm, x + 5, ry0, 0xFF9CFFB0);
-			ROWS.add(new Row(nm, x + 3, ry0 - 1, w - 6, 10));
-			ry0 += 11;
+			net.henrysmod.Skins.head(c, nm, x + 7, ry0, 10);
+			c.drawTextWithShadow(tr, nm, x + 21, ry0 + 1, 0xFF9CFFB0);
+			ROWS.add(new Row(nm, x + 4, ry0 - 1, w - 8, 12));
+			ry0 += 13;
 		}
 	}
 

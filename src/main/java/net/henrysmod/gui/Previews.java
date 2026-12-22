@@ -31,6 +31,14 @@ public final class Previews {
 	private Previews() {
 	}
 
+	/** Hochauflösende Vorschau: weich skaliert statt mit Pixel-Flimmern. */
+	private static final class Smooth extends NativeImageBackedTexture {
+		Smooth(NativeImage ni) {
+			super(() -> "henrysmod_preview", ni);
+			sampler = com.mojang.blaze3d.systems.RenderSystem.getSamplerCache().get(com.mojang.blaze3d.textures.FilterMode.LINEAR);
+		}
+	}
+
 	private static Tex tex(BufferedImage img) {
 		if (img == null) return NONE;
 		Tex t = TEX.get(img);
@@ -41,7 +49,7 @@ public final class Previews {
 			ImageIO.write(img, "png", bos);
 			NativeImage ni = NativeImage.read(new ByteArrayInputStream(bos.toByteArray()));
 			Identifier id = Identifier.of("henrysmod", "preview/t" + (counter++));
-			MinecraftClient.getInstance().getTextureManager().registerTexture(id, new NativeImageBackedTexture(() -> "henrysmod_preview", ni));
+			MinecraftClient.getInstance().getTextureManager().registerTexture(id, img.getWidth() >= 64 ? new Smooth(ni) : new NativeImageBackedTexture(() -> "henrysmod_preview", ni));
 			t = new Tex(id, img.getWidth(), img.getHeight());
 		} catch (Throwable ignored) {
 		}

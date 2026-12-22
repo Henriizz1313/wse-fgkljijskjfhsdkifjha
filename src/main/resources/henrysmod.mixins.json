@@ -18,6 +18,8 @@
 		"PlayerListHudMixin",
 		"ClientPlayNetworkHandlerMixin",
 		"PlayerEntityRendererMixin",
+		"LabelQueueMixin",
+		"TextDisplayMixin",
 		"TextRendererMixin",
 		"ScreenBackgroundMixin",
 		"SkyRenderingMixin",

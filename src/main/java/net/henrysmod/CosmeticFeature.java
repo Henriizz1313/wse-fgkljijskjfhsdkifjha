@@ -75,7 +75,13 @@ public class CosmeticFeature extends FeatureRenderer {
 		return (a << 24) | 0xFFFFFF;
 	}
 
+	/** Leuchtende Formen blenden durchsichtig aus statt dunkel zu werden (sonst sieht man vor hellem Himmel schwarze Streifen). */
+	private static boolean soft;
+	/** Wird die Figur gerade für ein Menü gezeichnet? */
+	private static boolean inMenu;
+
 	private static int tint(int col, float k) {
+		if (soft && k < 1f) return (Math.round((col >>> 24) * Math.max(0f, k)) << 24) | (col & 0xFFFFFF);
 		int r = Math.min(255, Math.round(((col >> 16) & 255) * k));
 		int g = Math.min(255, Math.round(((col >> 8) & 255) * k));
 		int b = Math.min(255, Math.round((col & 255) * k));
@@ -95,6 +101,8 @@ public class CosmeticFeature extends FeatureRenderer {
 		Cosmetics.Profile cfg = pv != null ? pv : self ? Cosmetics.Profile.of(Config.get()) : Online.profile(pl.getName().getString());
 		if (cfg == null) return;
 		cur = pl;
+		// Figuren in Menüs haben immer volles Block- und Himmelslicht
+		inMenu = pv != null || state.light == FULL_LIGHT;
 		BipedEntityModel model = (BipedEntityModel) this.getContextModel();
 		double t = Util.getMeasuringTimeMs() / 1000.0;
 		// Die letzten beiden Parameter von render() sind Kopf-Drehung und Blickwinkel, NICHT die Laufgeschwindigkeit.
@@ -166,7 +174,12 @@ public class CosmeticFeature extends FeatureRenderer {
 		Cosmetics.Item aura = Cosmetics.find(Cosmetics.AURA, cfg.cosAura);
 		if (aura != null && "3d".equals(aura.tex()) && (pv != null || !self || Config.get().cosAuraF5)) {
 			int ac = cfg.cosAuraColor != 0 ? (0xFF000000 | cfg.cosAuraColor) : aura.color();
-			aura3d(queue, m, aura.id(), ac, Math.max(0.4f, Math.min(2.2f, cfg.cosAuraSize)), t);
+			soft = true;
+			try {
+				aura3d(queue, m, aura.id(), ac, Math.max(0.4f, Math.min(2.2f, cfg.cosAuraSize)), t);
+			} finally {
+				soft = false;
+			}
 		}
 
 		Cosmetics.Item ov = Cosmetics.find(Cosmetics.OVERLAYS, cfg.cosOverlay);
@@ -237,6 +250,21 @@ public class CosmeticFeature extends FeatureRenderer {
 		vc.vertex(e, x, y, z).color(col).texture(u, v).overlay(OverlayTexture.DEFAULT_UV).light(light & 0xFFFF, (light >> 16) & 0xFFFF).normal(0f, -1f, 0f);
 	}
 
+	/** Richtung zum Licht: in der Welt +1, in Menü-Vorschauen (dort ist das Licht gespiegelt) -1. */
+	private static float lightDir = 1f;
+
+	/** Eckpunkt geschlossener Körper, deren Flächen nach außen zeigen: volles Licht auf der sichtbaren Seite. */
+	private static void lit(VertexConsumer vc, MatrixStack.Entry e, float x, float y, float z, int col, int light) {
+		vc.vertex(e, x, y, z).color(col).texture(0.5f, 0.5f).overlay(OverlayTexture.DEFAULT_UV).light(light & 0xFFFF, (light >> 16) & 0xFFFF).normal(0f, lightDir, 0f);
+	}
+
+	private static void quadOut(VertexConsumer vc, MatrixStack.Entry e, float[] a, float[] b, float[] c, float[] d, int ca, int cb, int cc, int cd, int light) {
+		lit(vc, e, a[0], a[1], a[2], ca, light);
+		lit(vc, e, b[0], b[1], b[2], cb, light);
+		lit(vc, e, c[0], c[1], c[2], cc, light);
+		lit(vc, e, d[0], d[1], d[2], cd, light);
+	}
+
 	private static void quad(VertexConsumer vc, MatrixStack.Entry e, float[] a, float[] b, float[] c, float[] d, int col, int light) {
 		vtx(vc, e, a[0], a[1], a[2], a[3], a[4], col, light);
 		vtx(vc, e, b[0], b[1], b[2], b[3], b[4], col, light);
@@ -267,7 +295,16 @@ public class CosmeticFeature extends FeatureRenderer {
 	private static final int OVERLAY_ORDER = 8;
 
 	private static void submit(OrderedRenderCommandQueue q, MatrixStack m, RenderLayer layer, java.util.function.BiConsumer<MatrixStack.Entry, VertexConsumer> draw) {
-		q.getBatchingQueue(0).submitCustom(m, layer, (e, vc) -> draw.accept(e, vc));
+		final float dir = inMenu ? -1f : 1f;
+		q.getBatchingQueue(0).submitCustom(m, layer, (e, vc) -> {
+			lightDir = dir;
+			soft = layer == RenderLayers.eyes(WHITE);
+			try {
+				draw.accept(e, vc);
+			} finally {
+				soft = false;
+			}
+		});
 	}
 
 	// ------------------------------------------------------------ Cape
@@ -514,7 +551,7 @@ public class CosmeticFeature extends FeatureRenderer {
 					double b0 = Math.PI * 2 * j / sv, b1 = Math.PI * 2 * (j + 1) / sv;
 					float[] p00 = tp(big, tube, a0, b0), p10 = tp(big, tube, a1, b0), p11 = tp(big, tube, a1, b1), p01 = tp(big, tube, a0, b1);
 					if (glow) quad2(vc, e, p00, p10, p11, p01, col, light);
-					else quadG(vc, e, p00, p10, p11, p01, shadeT(col, spec, gloss, a0, b0), shadeT(col, spec, gloss, a1, b0), shadeT(col, spec, gloss, a1, b1), shadeT(col, spec, gloss, a0, b1), light);
+					else quadOut(vc, e, p00, p10, p11, p01, shadeT(col, spec, gloss, a0, b0), shadeT(col, spec, gloss, a1, b0), shadeT(col, spec, gloss, a1, b1), shadeT(col, spec, gloss, a0, b1), light);
 				}
 			}
 		});
@@ -586,6 +623,12 @@ public class CosmeticFeature extends FeatureRenderer {
 			for (int i = 0; i < 4; i++) {
 				float[] a = ring[i], b = ring[(i + 1) % 4];
 				int c = tint(col, i % 2 == 0 ? 1f : 0.8f);
+				if (!glow) {
+					int cb = tint(c, 0.75f), ct = tint(c, 1.15f);
+					quadOut(vc, e, p(a[0], 0, a[2], 0, 1), p(b[0], 0, b[2], 1, 1), p(0, -h, 0, 0.5f, 0), p(0, -h, 0, 0.5f, 0), c, c, ct, ct, light);
+					quadOut(vc, e, p(b[0], 0, b[2], 1, 0), p(a[0], 0, a[2], 0, 0), p(0, h * 0.8f, 0, 0.5f, 1), p(0, h * 0.8f, 0, 0.5f, 1), c, c, cb, cb, light);
+					continue;
+				}
 				quad2(vc, e, p(a[0], 0, a[2], 0, 1), p(b[0], 0, b[2], 1, 1), p(0, -h, 0, 0.5f, 0), p(0, -h, 0, 0.5f, 0), c, light);
 				quad2(vc, e, p(a[0], 0, a[2], 0, 0), p(b[0], 0, b[2], 1, 0), p(0, h * 0.8f, 0, 0.5f, 1), p(0, h * 0.8f, 0, 0.5f, 1), tint(c, 0.75f), light);
 			}
@@ -612,8 +655,29 @@ public class CosmeticFeature extends FeatureRenderer {
 				p(ax + o[0], ay + o[1], az + o[2], 0, 1), col, FULL_LIGHT);
 	}
 
+	/** Kleine leuchtende Kugel. */
 	private static void cube(VertexConsumer vc, MatrixStack.Entry e, float x, float y, float z, float s, int col) {
-		box(vc, e, x - s, y - s, z - s, x + s, y + s, z + s, col, FULL_LIGHT);
+		float r = s * 1.15f;
+		RoundBox.mesh(x - r, y - r, z - r, x + r, y + r, z + r, r * 0.98f, 2, (px, py, pz, nx, ny, nz) -> lit(vc, e, px, py, pz, tint(col, 0.85f - 0.2f * ny), FULL_LIGHT));
+	}
+
+	/** Glattes, gewölbtes Herz (Breite etwa 2 * s), blickt nach z. */
+	private static void heart3(VertexConsumer vc, MatrixStack.Entry e, float s, int col, int hi) {
+		int n = 28;
+		for (int side = -1; side <= 1; side += 2)
+			for (int ring = 0; ring < 3; ring++) {
+				float r0 = ring / 3f, r1 = (ring + 1) / 3f, z0 = side * s * 0.34f * (float) Math.sqrt(1 - r0 * r0), z1 = side * s * 0.34f * (float) Math.sqrt(Math.max(0, 1 - r1 * r1));
+				int c0 = Ui3.lerp(hi, col, r0), c1 = Ui3.lerp(hi, col, r1);
+				for (int i = 0; i < n; i++) {
+					float[] a = heartPt(i * Math.PI * 2 / n, s), b = heartPt((i + 1) * Math.PI * 2 / n, s);
+					quadG(vc, e, p(a[0] * r0, a[1] * r0, z0, 0, 0), p(b[0] * r0, b[1] * r0, z0, 1, 0), p(b[0] * r1, b[1] * r1, z1, 1, 1), p(a[0] * r1, a[1] * r1, z1, 0, 1), c0, c0, c1, c1, FULL_LIGHT);
+				}
+			}
+	}
+
+	private static float[] heartPt(double a, float s) {
+		double sn = Math.sin(a);
+		return new float[]{(float) (sn * sn * sn) * s, (float) (-(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16) * s};
 	}
 
 	private static double h01(int i, int k) {
@@ -734,21 +798,12 @@ public class CosmeticFeature extends FeatureRenderer {
 				}
 			}
 			case "heart_ring" -> {
-				String[] rows = {"0110110", "1111111", "1111111", "0111110", "0011100", "0001000"};
 				for (int i = 0; i < 7; i++) {
 					double a = t * 0.8 + i * Math.PI * 2 / 7;
 					m.push();
 					m.translate((float) Math.cos(a) * 0.85f, -1.05f + (float) Math.sin(t * 2 + i) * 0.15f, (float) Math.sin(a) * 0.85f);
 					m.multiply(new Quaternionf().rotationY((float) (-a + Math.PI / 2)));
-					float k = 0.022f;
-					glow(q, m, (e, vc) -> {
-						for (int r = 0; r < rows.length; r++)
-							for (int c = 0; c < 7; c++)
-								if (rows[r].charAt(c) == '1') {
-									float x = (c - 3) * k * 2, y = (r - 3) * k * 2;
-									box(vc, e, x - k, y - k, -k, x + k, y + k, k, tint(r < 2 && c % 6 == 1 ? light : col, pulse), FULL_LIGHT);
-								}
-					});
+					glow(q, m, (e, vc) -> heart3(vc, e, 0.13f, tint(col, pulse), light));
 					m.pop();
 				}
 			}
@@ -821,6 +876,129 @@ public class CosmeticFeature extends FeatureRenderer {
 				});
 				m.pop();
 			}
+			case "force_field" -> glow(q, m, (e, vc) -> { // Kuppel aus Waben, über die eine Welle läuft
+				for (int row = 0; row < 9; row++) {
+					double la = -Math.PI / 2 + (row + 0.5) * Math.PI / 9;
+					int cnt = Math.max(3, (int) Math.round(18 * Math.cos(la)));
+					for (int i = 0; i < cnt; i++) {
+						double lo = (i + (row % 2) * 0.5) * Math.PI * 2 / cnt + t * 0.12;
+						float[] nn = {(float) (Math.cos(la) * Math.cos(lo)), (float) Math.sin(la), (float) (Math.cos(la) * Math.sin(lo))};
+						float[] u = {(float) -Math.sin(lo), 0, (float) Math.cos(lo)}, w = {(float) (-Math.sin(la) * Math.cos(lo)), (float) Math.cos(la), (float) (-Math.sin(la) * Math.sin(lo))};
+						float br = 0.30f + 0.7f * (float) Math.pow(0.5 + 0.5 * Math.sin(la * 3 - t * 2.4 + Math.sin(lo * 2)), 4);
+						int cc = tint(col, br * pulse);
+						for (int k = 0; k < 6; k++) {
+							double a0 = k * Math.PI / 3 + Math.PI / 6, a1 = a0 + Math.PI / 3;
+							float[][] q4 = new float[4][];
+							for (int v = 0; v < 4; v++) {
+								double aa = v == 0 || v == 3 ? a0 : a1;
+								float rr = v < 2 ? 0.185f : 0.165f, cu = (float) Math.cos(aa) * rr, cw = (float) Math.sin(aa) * rr;
+								q4[v] = p(nn[0] * 1.02f + u[0] * cu + w[0] * cw, -0.98f + (nn[1] + w[1] * cw) * 1.16f, nn[2] * 1.02f + u[2] * cu + w[2] * cw, 0, 0);
+							}
+							quad2(vc, e, q4[0], q4[1], q4[2], q4[3], cc, FULL_LIGHT);
+						}
+					}
+				}
+			});
+			case "butterflies" -> glow(q, m, (e, vc) -> {
+				for (int i = 0; i < 9; i++) {
+					double a = t * (0.5 + 0.25 * h01(i, 1)) * (i % 2 == 0 ? 1 : -1) + i * 2.4;
+					float r = 0.65f + 0.3f * (float) h01(i, 2), x = (float) Math.cos(a) * r, z = (float) Math.sin(a) * r;
+					float y = -0.3f - 1.8f * (float) h01(i, 3) + 0.14f * (float) Math.sin(t * 1.9 + i * 2);
+					double dir = a + (i % 2 == 0 ? Math.PI / 2 : -Math.PI / 2), fl = Math.toRadians(20 + 55 * Math.abs(Math.sin(t * 7 + i)));
+					float fx = (float) Math.cos(dir), fz = (float) Math.sin(dir), s = 0.10f + 0.03f * (float) h01(i, 4);
+					int c1 = i % 3 == 0 ? light : col, c2 = tint(col, 0.45f);
+					for (int sd = -1; sd <= 1; sd += 2) {
+						float ox = -fz * sd * (float) Math.cos(fl), oz = fx * sd * (float) Math.cos(fl), oy = -(float) Math.sin(fl);
+						// Vorder- und Hinterflügel
+						quadG(vc, e, p(x, y, z, 0, 0), p(x + (ox * 0.7f + fx * 0.9f) * s, y + oy * 0.7f * s, z + (oz * 0.7f + fz * 0.9f) * s, 0, 0),
+							p(x + (ox * 1.25f + fx * 0.75f) * s, y + oy * 1.25f * s, z + (oz * 1.25f + fz * 0.75f) * s, 0, 0), p(x + ox * s, y + oy * s, z + oz * s, 0, 0), c1, col, c2, col, FULL_LIGHT);
+						quadG(vc, e, p(x, y, z, 0, 0), p(x + ox * s, y + oy * s, z + oz * s, 0, 0), p(x + (ox * 0.8f - fx * 0.75f) * s, y + oy * 0.8f * s, z + (oz * 0.8f - fz * 0.75f) * s, 0, 0),
+							p(x + (ox * 0.25f - fx * 0.6f) * s, y + oy * 0.25f * s, z + (oz * 0.25f - fz * 0.6f) * s, 0, 0), c1, col, c2, c1, FULL_LIGHT);
+					}
+					beam(vc, e, x - fx * s * 0.5f, y, z - fz * s * 0.5f, x + fx * s * 0.6f, y, z + fz * s * 0.6f, 0.008f, white);
+				}
+			});
+			case "tornado" -> glow(q, m, (e, vc) -> {
+				for (int k = 0; k < 11; k++) {
+					double f = k / 10.0;
+					float r0 = 0.28f + 0.72f * (float) Math.pow(f, 1.3), y0 = -(float) f * 2.1f, ox = 0.07f * (float) Math.sin(t * 1.7 + f * 4), oz = 0.07f * (float) Math.cos(t * 1.4 + f * 4);
+					double sp = t * (5.5 - 3.2 * f) + k * 1.7;
+					int n = 26;
+					for (int i = 0; i < n; i++) {
+						double g0 = i / (double) n, g1 = (i + 1) / (double) n, a0 = sp + g0 * 4.6, a1 = sp + g1 * 4.6;
+						int c0 = tint(k % 3 == 0 ? light : col, (float) (g0 * (0.75 - 0.35 * f))), c1 = tint(k % 3 == 0 ? light : col, (float) (g1 * (0.75 - 0.35 * f)));
+						float h0 = 0.008f + 0.05f * (float) g0, h1 = 0.008f + 0.05f * (float) g1;
+						float x0 = ox + (float) Math.cos(a0) * r0, z0 = oz + (float) Math.sin(a0) * r0, x1 = ox + (float) Math.cos(a1) * r0, z1 = oz + (float) Math.sin(a1) * r0;
+						quadG(vc, e, p(x0, y0 - h0, z0, 0, 0), p(x1, y0 - h1, z1, 1, 0), p(x1, y0 + h1, z1, 1, 1), p(x0, y0 + h0, z0, 0, 1), c0, c1, c1, c0, FULL_LIGHT);
+					}
+				}
+			});
+			case "spirit_dragon" -> { // Drachengeist, der sich um dich windet
+				java.util.function.DoubleFunction<float[]> path = f -> {
+					double a = t * 1.5 - f * 5.2;
+					float r = 0.78f + 0.10f * (float) Math.sin(a * 2 + t);
+					return new float[]{(float) Math.cos(a) * r, -1.05f + 0.75f * (float) Math.sin(t * 0.7 - f * 3.4), (float) Math.sin(a) * r};
+				};
+				glow(q, m, (e, vc) -> {
+					int n = 44;
+					for (int i = 0; i < n; i++) {
+						double f = i / (double) n;
+						float[] a = path.apply(f), b = path.apply(f + 1.0 / n);
+						float w = 0.062f * (float) Math.pow(1 - f, 0.7) * (i < 3 ? 0.8f : 1f);
+						int cc = tint(Ui3.lerp(light, col, (float) Math.min(1, f * 2)), 1f - 0.65f * (float) f);
+						beam(vc, e, a[0], a[1], a[2], b[0], b[1], b[2], w, tint(cc, 0.55f));
+						beam(vc, e, a[0], a[1], a[2], b[0], b[1], b[2], w * 0.45f, cc);
+						if (i > 3 && i % 3 == 0 && i < 38) quad2(vc, e, p(a[0], a[1] - w, a[2], 0, 0), p(b[0], b[1] - w, b[2], 1, 0), p(b[0], b[1] - w * 2.4f, b[2], 1, 1), p(b[0], b[1] - w * 2.4f, b[2], 0, 1), light, FULL_LIGHT);
+					}
+					float[] h0 = path.apply(0), h1 = path.apply(-0.03);
+					cube(vc, e, h0[0], h0[1], h0[2], 0.075f, col);
+					beam(vc, e, h0[0], h0[1], h0[2], h1[0], h1[1] + 0.02f, h1[2], 0.05f, light);
+					float dx = h1[0] - h0[0], dz = h1[2] - h0[2], l = (float) Math.sqrt(dx * dx + dz * dz) + 1e-5f, sx = -dz / l, sz = dx / l;
+					for (int sd = -1; sd <= 1; sd += 2) {
+						cube(vc, e, h0[0] + sx * sd * 0.055f + dx * 0.3f, h0[1] - 0.045f, h0[2] + sz * sd * 0.055f + dz * 0.3f, 0.016f, white);
+						beam(vc, e, h0[0] + sx * sd * 0.045f, h0[1] - 0.06f, h0[2] + sz * sd * 0.045f, h0[0] + sx * sd * 0.10f - dx * 0.9f, h0[1] - 0.20f, h0[2] + sz * sd * 0.10f - dz * 0.9f, 0.012f, light);
+					}
+				});
+			}
+			case "atom" -> {
+				for (int k = 0; k < 3; k++) {
+					m.push();
+					m.translate(0f, -0.95f, 0f);
+					m.multiply(new Quaternionf().rotationY((float) (k * Math.PI / 3 + t * 0.25)));
+					m.multiply(new Quaternionf().rotationX((float) Math.toRadians(62)));
+					ring(q, m, 0.98f, 0.024f, tint(col, 0.9f * pulse), FULL_LIGHT, true);
+					double a = t * (2.6 + k * 0.5) + k * 2;
+					glow(q, m, (e, vc) -> {
+						for (int i = 9; i >= 0; i--) {
+							double aa = a - i * 0.085;
+							cube(vc, e, (float) Math.cos(aa) * 0.97f, 0, (float) Math.sin(aa) * 0.97f, 0.055f * (1 - i / 11f), tint(i == 0 ? white : light, 1 - i / 10f));
+						}
+					});
+					m.pop();
+				}
+			}
+			case "planets" -> {
+				int[] cols = {0xFFFF8A4A, 0xFF4AA8FF, 0xFFFFE08A, 0xFF8AFFB0, 0xFFC890FF};
+				for (int k = 0; k < 5; k++) {
+					double a = t * (1.3 - k * 0.17) + k * 1.9;
+					float r = 0.6f + k * 0.12f, y = -1.95f + k * 0.40f;
+					m.push();
+					m.translate((float) Math.cos(a) * r, y + 0.05f * (float) Math.sin(t + k), (float) Math.sin(a) * r);
+					m.multiply(new Quaternionf().rotationZ(0.4f));
+					float s = 0.075f + 0.022f * ((k * 2) % 3);
+					int pc = Ui3.lerp(cols[k], col, 0.25f);
+					submit(q, m, RenderLayers.entityTranslucent(WHITE), (e, vc) -> cube(vc, e, 0, 0, 0, s, pc));
+					if (k == 2) ring(q, m, s * 2.1f, s * 0.7f, tint(pc, 0.7f), FULL_LIGHT, true);
+					m.pop();
+				}
+				glow(q, m, (e, vc) -> {
+					for (int i = 0; i < 20; i++) {
+						float tw = (float) Math.max(0, Math.sin(t * (1.5 + h01(i, 6)) + i * 1.7));
+						double a = h01(i, 3) * Math.PI * 2;
+						cube(vc, e, (float) Math.cos(a) * 0.95f, (float) (-0.1 - h01(i, 5) * 2.2), (float) Math.sin(a) * 0.95f, 0.012f, tint(light, tw));
+					}
+				});
+			}
 			default -> glow(q, m, (e, vc) -> { // Blütenwirbel
 				for (int i = 0; i < 26; i++) {
 					double ph = (t * 0.18 + h01(i, 1)) % 1.0, a = ph * Math.PI * 4 + h01(i, 2) * Math.PI * 2;
@@ -882,27 +1060,6 @@ public class CosmeticFeature extends FeatureRenderer {
 	}
 
 	// ------------------------------------------------------------ Block-Modelle (Köpfe, Schwerter)
-	private static final float[][] FACE_SHADE = {{1f}, {0.6f}, {0.86f}, {0.86f}, {0.74f}, {0.74f}};
-
-	/** Eine Fläche aus Pixel-Zellen (leichte Farbvariation), beidseitig. */
-	private static void pixFace(VertexConsumer vc, MatrixStack.Entry e, float[] o, float[] du, float[] dv, int col, int light, int seed, boolean pixel) {
-		float lu = (float) Math.sqrt(du[0] * du[0] + du[1] * du[1] + du[2] * du[2]);
-		float lv = (float) Math.sqrt(dv[0] * dv[0] + dv[1] * dv[1] + dv[2] * dv[2]);
-		int nu = pixel ? Math.max(1, Math.min(24, Math.round(lu))) : 1, nv = pixel ? Math.max(1, Math.min(24, Math.round(lv))) : 1;
-		for (int i = 0; i < nu; i++) {
-			for (int j = 0; j < nv; j++) {
-				float a0 = (float) i / nu, a1 = (float) (i + 1) / nu, b0 = (float) j / nv, b1 = (float) (j + 1) / nv;
-				int c = pixel ? Models.Util.jitter(col, i, j, seed) : col;
-				float[] p00 = pt(o, du, dv, a0, b0), p10 = pt(o, du, dv, a1, b0), p11 = pt(o, du, dv, a1, b1), p01 = pt(o, du, dv, a0, b1);
-				quad2(vc, e, p00, p10, p11, p01, c, light);
-			}
-		}
-	}
-
-	private static float[] pt(float[] o, float[] du, float[] dv, float a, float b) {
-		return new float[]{o[0] + du[0] * a + dv[0] * b, o[1] + du[1] * a + dv[1] * b, o[2] + du[2] * a + dv[2] * b, a, b};
-	}
-
 	private static void quadG(VertexConsumer vc, MatrixStack.Entry e, float[] a, float[] b, float[] c, float[] d, int ca, int cb, int cc, int cd, int light) {
 		vtx(vc, e, a[0], a[1], a[2], a[3], a[4], ca, light);
 		vtx(vc, e, b[0], b[1], b[2], b[3], b[4], cb, light);
@@ -914,17 +1071,13 @@ public class CosmeticFeature extends FeatureRenderer {
 		vtx(vc, e, a[0], a[1], a[2], a[3], a[4], ca, light);
 	}
 
-	/** Glatte Box: oben hell, Seiten mit weichem Verlauf von oben nach unten, unten dunkel. */
+	/** Box mit runden Kanten: oben hell, Seiten mit weichem Verlauf, unten dunkel. */
 	private static void cleanBox(VertexConsumer vc, MatrixStack.Entry e, Models.Box b, int col, int light) {
-		float x0 = b.x0(), y0 = b.y0(), z0 = b.z0(), x1 = b.x1(), y1 = b.y1(), z1 = b.z1();
-		int top = tint(col, 1.08f), bot = tint(col, 0.55f);
-		int fT = tint(col, 1.0f), fB = tint(col, 0.78f), sT = tint(col, 0.88f), sB = tint(col, 0.66f);
-		quadG(vc, e, p(x0, y0, z0, 0, 0), p(x1, y0, z0, 1, 0), p(x1, y0, z1, 1, 1), p(x0, y0, z1, 0, 1), top, top, top, top, light);
-		quadG(vc, e, p(x0, y1, z0, 0, 0), p(x1, y1, z0, 1, 0), p(x1, y1, z1, 1, 1), p(x0, y1, z1, 0, 1), bot, bot, bot, bot, light);
-		quadG(vc, e, p(x0, y0, z0, 0, 0), p(x1, y0, z0, 1, 0), p(x1, y1, z0, 1, 1), p(x0, y1, z0, 0, 1), fT, fT, fB, fB, light);
-		quadG(vc, e, p(x0, y0, z1, 0, 0), p(x1, y0, z1, 1, 0), p(x1, y1, z1, 1, 1), p(x0, y1, z1, 0, 1), fT, fT, fB, fB, light);
-		quadG(vc, e, p(x0, y0, z0, 0, 0), p(x0, y0, z1, 1, 0), p(x0, y1, z1, 1, 1), p(x0, y1, z0, 0, 1), sT, sT, sB, sB, light);
-		quadG(vc, e, p(x1, y0, z0, 0, 0), p(x1, y0, z1, 1, 0), p(x1, y1, z1, 1, 1), p(x1, y1, z0, 0, 1), sT, sT, sB, sB, light);
+		float y0 = b.y0(), h = Math.max(0.01f, b.y1() - y0);
+		RoundBox.mesh(b.x0(), y0, b.z0(), b.x1(), b.y1(), b.z1(), RoundBox.radius(b.x1() - b.x0(), h, b.z1() - b.z0()), 1, (x, y, z, nx, ny, nz) -> {
+			float k = 0.90f - 0.20f * ny - 0.10f * Math.abs(nx) + 0.06f * Math.abs(nz) - 0.14f * (y - y0) / h * (1 - Math.abs(ny));
+			lit(vc, e, x, y, z, tint(col, k), light);
+		});
 	}
 
 	private static void modelBox(VertexConsumer vc, MatrixStack.Entry e, Models.Box b, int col, int light, boolean shade) {
@@ -932,18 +1085,8 @@ public class CosmeticFeature extends FeatureRenderer {
 			cleanBox(vc, e, b, col, light);
 			return;
 		}
-		float x0 = b.x0(), y0 = b.y0(), z0 = b.z0(), x1 = b.x1(), y1 = b.y1(), z1 = b.z1();
-		int seed = Float.floatToIntBits(x0 * 3 + y0 * 7 + z0 * 11 + x1 + y1 + z1);
-		boolean px = b.pixel();
-		float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
-		int[] cols = new int[6];
-		for (int i = 0; i < 6; i++) cols[i] = shade ? tint(col, FACE_SHADE[i][0]) : col;
-		pixFace(vc, e, new float[]{x0, y0, z0}, new float[]{dx, 0, 0}, new float[]{0, 0, dz}, cols[0], light, seed, px);
-		pixFace(vc, e, new float[]{x0, y1, z0}, new float[]{dx, 0, 0}, new float[]{0, 0, dz}, cols[1], light, seed + 1, px);
-		pixFace(vc, e, new float[]{x0, y0, z0}, new float[]{dx, 0, 0}, new float[]{0, dy, 0}, cols[2], light, seed + 2, px);
-		pixFace(vc, e, new float[]{x0, y0, z1}, new float[]{dx, 0, 0}, new float[]{0, dy, 0}, cols[3], light, seed + 3, px);
-		pixFace(vc, e, new float[]{x0, y0, z0}, new float[]{0, 0, dz}, new float[]{0, dy, 0}, cols[4], light, seed + 4, px);
-		pixFace(vc, e, new float[]{x1, y0, z0}, new float[]{0, 0, dz}, new float[]{0, dy, 0}, cols[5], light, seed + 5, px);
+		RoundBox.mesh(b.x0(), b.y0(), b.z0(), b.x1(), b.y1(), b.z1(), RoundBox.radius(b.x1() - b.x0(), b.y1() - b.y0(), b.z1() - b.z0()), 1,
+			(x, y, z, nx, ny, nz) -> lit(vc, e, x, y, z, col, light));
 	}
 
 	/** Zeichnet die Boxen eines Modells gruppenweise mit ihren Bewegungen; Leucht-Boxen bekommen eine zweite, helle Ebene. */

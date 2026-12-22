@@ -122,7 +122,6 @@ public class HenrysMod implements ClientModInitializer {
 		// HUD: eigene Effekte, Totem-Animation, Giveaway-Fenster, INVSEE+, runde Hotbar
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "fx"), (ctx, tick) -> Fx.render(ctx));
 		HudElementRegistry.addFirst(Identifier.of("henrysmod", "skybirds"), (ctx, tick) -> SkyBirds.render(ctx, tick.getTickProgress(false)));
-		HudElementRegistry.addLast(Identifier.of("henrysmod", "nameicon"), (ctx, tick) -> NameIcon.renderF5(ctx, tick.getTickProgress(false)));
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "totem"), (ctx, tick) -> {
 			if (MinecraftClient.getInstance().currentScreen instanceof TotemScreen) return;
 			TotemAnim.render(ctx, ctx.getScaledWindowWidth(), ctx.getScaledWindowHeight());

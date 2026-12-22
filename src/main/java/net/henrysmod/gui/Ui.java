@@ -12,6 +12,7 @@ public final class Ui {
 	}
 
 	public static final net.minecraft.util.Identifier CIRCLE = gui("circle"), GLOW = gui("glow"), HEART = gui("heart");
+	public static final net.minecraft.util.Identifier SHADOW = gui("shadow"), RAYS = gui("rays"), BEAM = gui("beam"), HALO = gui("halo"), GEAR = gui("gear");
 
 	/** Ganze Textur (tw x th) weich skaliert in ein Rechteck zeichnen, mit Farbe/Transparenz. */
 	public static void tex(DrawContext c, net.minecraft.util.Identifier id, int x, int y, int w, int h, int tw, int th, int color) {
@@ -69,6 +70,75 @@ public final class Ui {
 		c.drawTexture(p, CIRCLE, x + w - r, y + h - r, 64f, 64f, r, r, 64, 64, 128, 128, col);
 	}
 
+	/** Farbe mischen, auch die Deckkraft. */
+	public static int lerpA(int a, int b, float t) {
+		t = Math.max(0f, Math.min(1f, t));
+		int al = Math.round((a >>> 24) * (1 - t) + (b >>> 24) * t);
+		return (al << 24) | (lerp(a, b, t) & 0xFFFFFF);
+	}
+
+	/** Abgerundetes Rechteck mit echtem Farbverlauf von oben nach unten (auch in den Ecken). */
+	public static void rgrad(DrawContext c, int x, int y, int w, int h, float radius, int top, int bottom) {
+		int r = Math.max(0, Math.min((int) radius, Math.min(w, h) / 2));
+		if (r == 0) {
+			c.fillGradient(x, y, x + w, y + h, top, bottom);
+			return;
+		}
+		int a = lerpA(top, bottom, r / (float) h), b = lerpA(top, bottom, (h - r) / (float) h);
+		c.fillGradient(x + r, y, x + w - r, y + r, top, a);
+		if (h - 2 * r > 0) c.fillGradient(x, y + r, x + w, y + h - r, a, b);
+		c.fillGradient(x + r, y + h - r, x + w - r, y + h, b, bottom);
+		var p = net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED;
+		for (int i = 0; i < r; i++) {
+			int v0 = Math.round(i * 64f / r), v1 = Math.round((i + 1) * 64f / r), vh = Math.max(1, v1 - v0);
+			int ct = lerpA(top, bottom, (i + 0.5f) / h), cb = lerpA(top, bottom, (h - r + i + 0.5f) / h);
+			c.drawTexture(p, CIRCLE, x, y + i, 0f, v0, r, 1, 64, vh, 128, 128, ct);
+			c.drawTexture(p, CIRCLE, x + w - r, y + i, 64f, v0, r, 1, 64, vh, 128, 128, ct);
+			c.drawTexture(p, CIRCLE, x, y + h - r + i, 0f, 64f + v0, r, 1, 64, vh, 128, 128, cb);
+			c.drawTexture(p, CIRCLE, x + w - r, y + h - r + i, 64f, 64f + v0, r, 1, 64, vh, 128, 128, cb);
+		}
+	}
+
+	/** Weicher Schatten oder farbiger Schein rund um ein Rechteck; size = Breite des Auslaufs. */
+	public static void shadow(DrawContext c, int x, int y, int w, int h, int size, int col) {
+		var p = net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED;
+		int m = Math.min(size, Math.min(w, h) / 2);
+		int[] xs = {x - size, x + m, x + w - m, x + w + size}, ys = {y - size, y + m, y + h - m, y + h + size}, t = {0, 60, 68, 128};
+		for (int i = 0; i < 3; i++)
+			for (int j = 0; j < 3; j++) {
+				int cw = xs[i + 1] - xs[i], ch = ys[j + 1] - ys[j];
+				if (cw > 0 && ch > 0) c.drawTexture(p, SHADOW, xs[i], ys[j], t[i], t[j], cw, ch, t[i + 1] - t[i], t[j + 1] - t[j], 128, 128, col);
+			}
+	}
+
+	/** Dünne Linie, die an beiden Enden ausläuft und von Farbe a nach b wechselt. */
+	public static void hline(DrawContext c, int x, int y, int w, int a, int b, int alpha) {
+		int n = Math.max(8, Math.min(48, w / 5));
+		for (int i = 0; i < n; i++) {
+			int x0 = x + w * i / n, x1 = x + w * (i + 1) / n;
+			float t = (i + 0.5f) / n, k = (float) Math.sin(t * Math.PI);
+			c.fill(x0, y, x1, y + 1, alpha(lerp(a, b, t), Math.round(alpha * k)));
+		}
+	}
+
+	/** Karte: Verlauf, feiner heller Rand, weicher Schatten. Grundbaustein aller Menüs. */
+	public static void card(DrawContext c, int x, int y, int w, int h, float r, float hover) {
+		int a = accent();
+		shadow(c, x, y + 1, w, h, 7, alpha(lerp(0xFF000000, a, hover * 0.8f), Math.round(0x50 + hover * 0x40)));
+		rgrad(c, x - 1, y - 1, w + 2, h + 2, r + 1, lerpA(0x38FFFFFF, alpha(a, 0xF0), hover), lerpA(0x12FFFFFF, alpha(a, 0x70), hover));
+		rgrad(c, x, y, w, h, r, lerpA(0xF2232331, lerp(0xFF2B2B3D, a, 0.22f), hover), lerpA(0xF214141C, lerp(0xFF181824, a, 0.08f), hover));
+	}
+
+	/** An/Aus-Schalter, k = 0 (aus) bis 1 (an). */
+	public static void sw(DrawContext c, int x, int y, int w, int h, float k) {
+		int a = accent();
+		if (k > 0.05f) shadow(c, x + 1, y + 1, w - 2, h - 2, 5, alpha(a, Math.round(0x70 * k)));
+		rgrad(c, x, y, w, h, h / 2f, lerp(0xFF2A2A36, a, k), lerp(0xFF3A3A48, lerp(a, 0xFFFFFFFF, 0.25f), k));
+		int d = h - 2, cx = x + h / 2 + Math.round(k * (w - h));
+		glowDot(c, cx, y + h / 2 + 1, d + 6, 0x60000000);
+		dot(c, cx, y + h / 2, d, 0xFFFFFFFF);
+	}
+
 	public static void outline(DrawContext c, int x, int y, int w, int h, int col) {
 		c.fill(x, y, x + w, y + 1, col);
 		c.fill(x, y + h - 1, x + w, y + h, col);
@@ -78,7 +148,7 @@ public final class Ui {
 
 	/** Hervorgehobener Rand beim Überfahren mit der Maus (zweilagiger Glow). */
 	public static void glow(DrawContext c, int x, int y, int w, int h, int accent) {
-		softOutline(c, x - 2, y - 2, w + 4, h + 4, alpha(accent, 0x44));
+		shadow(c, x, y, w, h, 5, alpha(accent, 0x38));
 		softOutline(c, x - 1, y - 1, w + 2, h + 2, alpha(accent, 0xFF));
 	}
 

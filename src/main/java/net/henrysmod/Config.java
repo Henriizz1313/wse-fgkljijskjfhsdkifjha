@@ -21,6 +21,14 @@ public class Config {
 	public boolean enabled = true;
 	public Map<String, Boolean> modules = new HashMap<>();
 	public boolean cleanAll = true;
+	/** Clean Hit: Vorstoß, Schwung nach vorne, Abtauchen (je 1 = normal), Dauer in ms, Nachsinken ausblenden. */
+	public float chPush = 1f, chSwing = 1f, chDip = 1f;
+	public int chMs = 240;
+	public boolean chNoSink = true;
+	/** Styles: Karten pro Reihe (0 = automatisch). */
+	public int stylesPerRow = 0;
+	/** Eigenes Minecraft-Namensschild in F5 einblenden (falls sonst keins zu sehen ist). */
+	public boolean iconOwnTag = false;
 	public String lang = "de";
 	public int font = 0;
 	public String cosCape = "";
@@ -71,7 +79,7 @@ public class Config {
 	public boolean ipOpen = true;
 	public String trackerName = "";
 	public float uiScale = 1.0f;
-	public String stylesBg = "Regenwald bei Nacht";
+	public String stylesBg = "Sonnenuntergang am Meer";
 	// Custom Backgrounds (Hauptmenü & Serverliste): "" = normales Minecraft-Panorama
 	public String menuBg = "";
 	public boolean menuBgBlur = false;
@@ -155,9 +163,12 @@ public class Config {
 	public String auMin = "";
 	public boolean auSum = true;
 	public boolean auGroup = false;
-	public boolean auExtend = true;
-	public int auSnipe = 15;
-	public int auExtendSec = 15;
+	/** Anti-Snipe: nach Ablauf der Zeit läuft noch ein Zusatz-Timer; ein neues Gebot startet ihn von vorn. */
+	public boolean auAnti = true;
+	public int auAntiSec = 10;
+	public boolean auAntiReset = true;
+	/** Gewinner-Fenster am Ende einer Auktion. */
+	public boolean auWinner = true;
 	public boolean auHud = true;
 	public boolean auSound = true;
 	/** Position des kleinen Fensters; -1 = oben rechts. */
@@ -219,6 +230,8 @@ public class Config {
 		if (instance.auHistory == null) instance.auHistory = new ArrayList<>();
 		instance.auHistory.removeIf(s -> s == null || s.pays == null || s.winner == null || s.item == null);
 		if (instance.ipItems == null) instance.ipItems = new LinkedHashSet<>();
+		instance.stylesBg = net.henrysmod.gui.Backgrounds.known(instance.stylesBg);
+		instance.menuBg = instance.menuBg == null ? "" : net.henrysmod.gui.Backgrounds.known(instance.menuBg);
 	}
 
 	public static void save() {

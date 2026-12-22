@@ -56,16 +56,14 @@ public final class AuctionHud {
 		rh = h;
 
 		int acc = th.accent();
-		Ui.rrad(c, x - 1, y - 1, W + 2, h + 2, 8, Ui.alpha(acc, 0x99));
-		Ui.rrad(c, x, y, W, h, 7, 0xEE101018);
-		c.fillGradient(x + 3, y + 1, x + W - 3, y + h / 2, Ui.alpha(acc, 0x24), Ui.alpha(acc, 0));
+		hudBox(c, x, y, W, h, th, !preview && Auction.anti() ? 0xFFFF5A5A : acc);
 
 		// Item
 		ItemStack st = Auction.item();
 		if (st.isEmpty() && preview) st = new ItemStack(net.minecraft.item.Items.SPAWNER);
 		if (!st.isEmpty()) c.drawItem(st, x + 5, y + 4);
 		String nm = (st.getCount() > 1 ? st.getCount() + "x " : "") + st.getName().getString();
-		c.drawTextWithShadow(tr, cut(tr, nm, W - 64), x + 25, y + 8, 0xFFFFFFFF);
+		c.drawTextWithShadow(tr, cut(tr, !preview && Auction.anti() ? "Letzte Chance!" : nm, W - 64), x + 25, y + 8, 0xFFFFFFFF);
 
 		// Restzeit als Ring
 		int cx = x + W - 19, cy = y + 20;
@@ -75,7 +73,7 @@ public final class AuctionHud {
 			ring(c, cx, cy, 13, 1f, Auction.sold() ? 0xFF5EE6B4 : 0xFF8888A0);
 			c.drawCenteredTextWithShadow(tr, Auction.sold() ? "✔" : "×", cx, cy - 4, Auction.sold() ? 0xFF5EE6B4 : 0xFFAAAAB8);
 		} else {
-			int col = sec <= 5 && !preview ? 0xFFFF5555 : acc;
+			int col = !preview && (sec <= 5 || Auction.anti()) ? 0xFFFF5555 : acc;
 			ring(c, cx, cy, 13, p, col);
 			String t = sec >= 100 ? (sec + 59) / 60 + "m" : String.valueOf(sec);
 			c.drawCenteredTextWithShadow(tr, !preview && Auction.paused() ? "II" : t, cx, cy - 4, col);
@@ -120,6 +118,14 @@ public final class AuctionHud {
 		}
 	}
 
+	/** Gemeinsamer Kasten der kleinen Fenster im Spiel. */
+	static void hudBox(DrawContext c, int x, int y, int w, int h, Themes.Theme th, int acc) {
+		Ui.shadow(c, x, y + 2, w, h, 9, 0x90000000);
+		Ui.rgrad(c, x - 1, y - 1, w + 2, h + 2, 10, Ui.alpha(acc, 0xD0), Ui.alpha(Ui.lerp(acc, th.accent2(), 0.7f), 0x50));
+		Ui.rgrad(c, x, y, w, h, 9, 0xF01C1C2A, 0xF00C0C14);
+		Ui.rgrad(c, x + 1, y + 1, w - 2, Math.min(22, h / 2), 8, Ui.alpha(acc, 0x48), Ui.alpha(acc, 0x06));
+	}
+
 	static String cut(TextRenderer tr, String s, int max) {
 		if (tr.getWidth(s) <= max) return s;
 		while (s.length() > 1 && tr.getWidth(s + "…") > max) s = s.substring(0, s.length() - 1);
@@ -141,17 +147,25 @@ public final class AuctionHud {
 		c.fill(x, y + 5, x + 9, y + 6, d);
 	}
 
-	/** Zeit-Ring aus feinen Strichen; part = gefüllter Anteil (im Uhrzeigersinn ab oben). */
+	/** Glatter Zeit-Ring mit leuchtender Spitze; part = gefüllter Anteil (im Uhrzeigersinn ab oben). */
 	static void ring(DrawContext c, int cx, int cy, int r, float part, int col) {
-		int n = r > 24 ? 60 : 36, len = Math.max(2, r / 6);
+		int n = Math.max(40, Math.min(110, Math.round(r * 2.6f))), len = Math.max(2, r / 6);
+		float seg = (float) (Math.PI * 2 * r / n) + 0.7f;
+		if (part > 0) Ui.tex(c, Ui.GLOW, cx - r * 3 / 2, cy - r * 3 / 2, r * 3, r * 3, 64, 64, Ui.alpha(col, 0x30));
 		for (int i = 0; i < n; i++) {
 			boolean on = i < Math.ceil(part * n - 1e-4);
 			c.getMatrices().pushMatrix();
 			c.getMatrices().translate(cx, cy);
 			c.getMatrices().rotate((float) (i * Math.PI * 2 / n));
-			c.getMatrices().translate(-1f, 0);
-			c.fill(0, -r, 2, -r + len, on ? col : 0x38FFFFFF);
+			c.getMatrices().scale(seg / 4f, 1f);
+			c.fill(-2, -r, 2, -r + len, on ? Ui.lerp(col, 0xFFFFFFFF, 0.45f * i / n) : 0x26FFFFFF);
 			c.getMatrices().popMatrix();
+		}
+		if (part > 0.01f) {
+			double a = part * Math.PI * 2 - Math.PI / 2, m = r - len / 2.0;
+			int hx = (int) Math.round(cx + Math.cos(a) * m), hy = (int) Math.round(cy + Math.sin(a) * m);
+			Ui.glowDot(c, hx, hy, len * 5, Ui.alpha(col, 0xC0));
+			Ui.dot(c, hx, hy, len + 2, 0xFFFFFFFF);
 		}
 	}
 

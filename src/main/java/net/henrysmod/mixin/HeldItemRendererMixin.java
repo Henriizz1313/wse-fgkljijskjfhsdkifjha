@@ -1,5 +1,6 @@
 package net.henrysmod.mixin;
 
+import net.henrysmod.CleanHit;
 import net.henrysmod.Config;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
@@ -34,19 +35,23 @@ public abstract class HeldItemRendererMixin {
 											   float swingProgress, ItemStack item, float equipProgress, MatrixStack matrices,
 											   OrderedRenderCommandQueue queue, int light);
 
-	/** Clean Hit: kein Schwing-Bogen, stattdessen ein kurzer Stoß nach vorne (wie Bedrock). */
+	/** Clean Hit: der Schwung-Bogen entfällt, die Bewegung kommt komplett aus CleanHit. */
 	@Inject(method = "renderFirstPersonItem", at = @At("HEAD"), cancellable = true)
 	private void henrys$clean(AbstractClientPlayerEntity player, float tickProgress, float pitch, Hand hand,
 							  float swingProgress, ItemStack item, float equipProgress, MatrixStack matrices,
 							  OrderedRenderCommandQueue queue, int light, CallbackInfo ci) {
-		if (henrys$reentry || swingProgress <= 0f || hand != Hand.MAIN_HAND || !Config.isCleanHit(item)) return;
+		if (henrys$reentry || hand != Hand.MAIN_HAND) return;
+		CleanHit.update(swingProgress, item);
+		if (!Config.isCleanHit(item) || player.isUsingItem()) return;
 		henrys$reentry = true;
-		float thrust = (float) Math.sin(swingProgress * Math.PI) * 0.25f;
 		matrices.push();
-		matrices.translate(0f, -thrust * 0.1f, -thrust);
-		renderFirstPersonItem(player, tickProgress, pitch, hand, 0f, item, equipProgress, matrices, queue, light);
-		matrices.pop();
-		henrys$reentry = false;
+		try {
+			CleanHit.apply(matrices, item, player.getMainArm() == Arm.RIGHT);
+			renderFirstPersonItem(player, tickProgress, pitch, hand, 0f, item, CleanHit.equip(equipProgress), matrices, queue, light);
+		} finally {
+			matrices.pop();
+			henrys$reentry = false;
+		}
 		ci.cancel();
 	}
 

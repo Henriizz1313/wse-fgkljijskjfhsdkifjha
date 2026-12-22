@@ -5,6 +5,7 @@ import net.henrysmod.Config;
 import net.henrysmod.Giveaway;
 import net.henrysmod.Pay;
 import net.henrysmod.Skins;
+import net.henrysmod.Themes;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
@@ -24,15 +25,15 @@ public class AuctionScreen extends BaseScreen {
 
 	public AuctionScreen(Screen parent) {
 		super("Auktion", parent);
-		pw = 480;
-		ph = 292;
+		pw = 540;
+		ph = 324;
 	}
 
 	@Override
 	protected void setup() {
 		min = null;
 		if (tab == 0 && Auction.state() == Auction.State.NONE) {
-			min = makeField(px + 240, py + 118, 200, 18, "Mindestgebot, z.B. 50k (leer = keins)");
+			min = makeField(px + 246, py + 154, pw - 272, 18, "Mindestgebot, z.B. 50k (leer = keins)");
 			min.setText(cfg.auMin);
 			min.setChangedListener(t -> cfg.auMin = t);
 			min.setFocused(false);
@@ -55,17 +56,7 @@ public class AuctionScreen extends BaseScreen {
 	}
 
 	private void card(DrawContext c, int x, int y, int w, int h) {
-		Ui.rrad(c, x - 1, y - 1, w + 2, h + 2, 9, Ui.alpha(cfg.accent(), 0x44));
-		Ui.rrad(c, x, y, w, h, 8, 0xD0101018);
-	}
-
-	/** Farbiger Knopf (gefüllt mit einer Farbe). */
-	private void solid(DrawContext c, int x, int y, int w, int h, String label, int col, Runnable r) {
-		boolean hv = hit(x, y, w, h);
-		Ui.rrad(c, x, y, w, h, 7, hv ? Ui.lerp(col, 0xFFFFFFFF, 0.18f) : col);
-		c.fillGradient(x + 4, y + 1, x + w - 4, y + h / 2, 0x30FFFFFF, 0);
-		centered(c, label, x + w / 2, y + (h - 8) / 2, 0xFFFFFFFF);
-		add(x, y, w, h, r);
+		Ui.card(c, x, y, w, h, 10, 0f);
 	}
 
 	private void big(DrawContext c, String t, int x, int y, float sc, int col) {
@@ -93,18 +84,10 @@ public class AuctionScreen extends BaseScreen {
 
 	@Override
 	protected void draw(DrawContext c, float delta) {
-		btn(c, px + 10, py + 8, 62, 18, "‹ Zurück", this::close);
-		btn(c, px + pw - 28, py + 8, 18, 18, "×", () -> client.setScreen(null));
-		int x = px + 84;
-		for (int i = 0; i < TABS.length; i++) {
-			int w = textRenderer.getWidth(tx(TABS[i])) + 22;
-			final int t = i;
-			if (tab == i) {
-				Ui.rrad(c, x, py + 8, w, 18, 7, cfg.accent());
-				centered(c, TABS[i], x + w / 2, py + 13, 0xFFFFFFFF);
-			} else btn(c, x, py + 8, w, 18, TABS[i], () -> go(() -> tab = t));
-			x += w + 6;
-		}
+		navButtons(c);
+		int tw = 0;
+		for (String t : TABS) tw += textRenderer.getWidth(tx(t)) + 20;
+		tabs(c, px + (pw - tw) / 2, py + 8, 17, TABS, tab, i -> go(() -> tab = i));
 		if (tab == 1) stats(c);
 		else if (tab == 2) settings(c);
 		else if (Auction.state() == Auction.State.NONE) create(c, delta);
@@ -113,48 +96,90 @@ public class AuctionScreen extends BaseScreen {
 
 	// ------------------------------------------------------------ Auktion erstellen
 	private void create(DrawContext c, float delta) {
-		int y0 = py + 42;
-		card(c, px + 14, y0, 206, 172);
-		card(c, px + 230, y0, pw - 244, 172);
-		text(c, "Auktion erstellen", px + 26, y0 + 10, cfg.accent());
+		int y0 = py + 44, ch = 212, lw = 206;
+		double t = Util.getMeasuringTimeMs() / 1000.0;
+		// Bühne mit dem Item
+		card(c, px + 14, y0, lw, ch);
 		ItemStack st = Auction.item();
-		int ix = px + 14 + 103 - 36, iy = y0 + 30;
-		boolean hv = hit(ix, iy, 72, 72);
-		Ui.rrad(c, ix - 1, iy - 1, 74, 74, 10, hv ? cfg.accent() : 0x40FFFFFF);
-		Ui.rrad(c, ix, iy, 72, 72, 9, hv ? 0xFF242434 : 0xFF181824);
+		int cx = px + 14 + lw / 2, cy = y0 + 82;
+		float hk = hover(cx - 44, cy - 44, 88, 88);
+		c.enableScissor(px + 15, y0 + 1, px + 13 + lw, y0 + ch - 1);
+		c.getMatrices().pushMatrix();
+		c.getMatrices().translate(cx, cy);
+		c.getMatrices().rotate((float) (t * 0.14));
+		Ui.tex(c, Ui.RAYS, -110, -110, 220, 220, 256, 256, Ui.alpha(cfg.accent(), st.isEmpty() ? 0x30 : 0x70));
+		c.getMatrices().popMatrix();
+		c.disableScissor();
+		Ui.glowDot(c, cx, cy, 130, Ui.alpha(cfg.accent(), Math.round(0x50 + 0x50 * hk)));
+		Ui.card(c, cx - 36, cy - 36, 72, 72, 16, hk);
 		Runnable pick = () -> client.setScreen(new InvItemPickerScreen(this, "Item für die Auktion", Auction::setItem));
 		if (st.isEmpty()) {
-			bigCentered(c, "+", ix + 36, iy + 22, 3f, hv ? 0xFFFFFFFF : GREY);
-			centered(c, "Item aus dem Inventar wählen", px + 117, iy + 84, GREY);
+			bigCentered(c, "+", cx, cy - 12, 3f, Ui.lerp(GREY, 0xFFFFFFFF, hk));
+			centeredFit(c, "Welches Item versteigerst du?", cx, y0 + 140, lw - 20, 0xFFFFFFFF);
+			centeredFit(c, "Klicke hier und wähle es aus", cx, y0 + 153, lw - 20, GREY);
 		} else {
-			item(c, st, ix + 8, iy + 8, 3.5f);
-			centered(c, cut(st.getName().getString(), 190), px + 117, iy + 82, 0xFFFFFFFF);
-			centered(c, "Menge: " + st.getCount(), px + 117, iy + 94, GREY);
+			c.getMatrices().pushMatrix();
+			c.getMatrices().translate(cx, cy + (float) Math.sin(t * 2) * 2f);
+			c.getMatrices().scale(3.4f, 3.4f);
+			c.drawItem(st, -8, -8);
+			c.drawStackOverlay(textRenderer, st, -8, -8);
+			c.getMatrices().popMatrix();
+			if (hit(cx - 36, cy - 36, 72, 72)) tooltipStack = st;
+			String nm = st.getName().getString();
+			bigCentered(c, cut(nm, 140), cx, y0 + 136, Math.min(1.35f, (lw - 20f) / textRenderer.getWidth(cut(nm, 140))), 0xFFFFFFFF);
+			centered(c, "Menge: " + st.getCount(), cx, y0 + 153, GREY);
 		}
-		add(ix, iy, 72, 72, pick);
-		btn(c, px + 34, y0 + 144, 166, 18, st.isEmpty() ? "Item wählen" : "Anderes Item wählen", pick);
+		addSelf(cx - 36, cy - 36, 72, 72, pick);
+		btn(c, px + 26, y0 + ch - 34, lw - 24, 22, st.isEmpty() ? "Item wählen" : "Anderes Item wählen", pick);
 
-		slider(c, "dur", px + 240, y0 + 10, 200, "Dauer", 10, 600, cfg.auDuration,
+		// Regeln
+		int x = px + 230, w = pw - 244, ix = x + 16, iw = w - 32;
+		card(c, x, y0, w, ch);
+		slider(c, "dur", ix, y0 + 12, iw, "Dauer", 10, 600, cfg.auDuration,
 			v -> cfg.auDuration = Math.round(v / 5f) * 5, v -> time(Math.round(v)));
-		text(c, "Mindestgebot", px + 240, y0 + 64, 0xFFDDDDEE);
+		int[] quick = {30, 60, 120, 300};
+		String[] ql = {"30 s", "1 min", "2 min", "5 min"};
+		int qw = (iw - 18) / 4;
+		for (int i = 0; i < 4; i++) {
+			final int q = quick[i];
+			btn(c, ix + i * (qw + 6), y0 + 38, qw, 16, ql[i], () -> cfg.auDuration = q);
+		}
+		text(c, "Anti-Snipe", ix, y0 + 66, 0xFFFFFFFF);
+		text(c, cfg.auAnti ? "+" + cfg.auAntiSec + " s nach Ablauf" : "aus", ix + iw - 36 - textRenderer.getWidth(tx(cfg.auAnti ? "+" + cfg.auAntiSec + " s nach Ablauf" : "aus")), y0 + 66, cfg.auAnti ? cfg.accent() : DIM);
+		antiK = glide(antiK, cfg.auAnti ? 1 : 0);
+		Ui.sw(c, ix + iw - 28, y0 + 63, 28, 14, antiK);
+		addSelf(ix, y0 + 60, iw, 20, () -> cfg.auAnti = !cfg.auAnti);
+		Ui.hline(c, ix, y0 + 86, iw, 0xFFFFFFFF, 0xFFFFFFFF, 0x30);
+		text(c, "Mindestgebot", ix, y0 + 95, 0xFFDDDDEE);
 		if (min != null) min.render(c, mx, my, delta);
 		double m = Auction.minBid();
 		if (m > 0) {
-			String t = Pay.full(m);
-			text(c, t, px + 440 - textRenderer.getWidth(t), y0 + 64, GOLD);
+			String mt = Pay.full(m);
+			text(c, mt, ix + iw - textRenderer.getWidth(mt), y0 + 95, GOLD);
 		}
-		btn(c, px + 240, y0 + 106, 200, 18, cfg.auSum ? "Es zählt: Summe pro Spieler" : "Es zählt: höchste Einzelzahlung", () -> cfg.auSum = !cfg.auSum);
-		text(c, "Gebote kommen per:", px + 240, y0 + 134, GREY);
-		text(c, "/pay " + client.getSession().getUsername() + " <Betrag>", px + 240, y0 + 147, GREEN);
+		text(c, "Was zählt?", ix, y0 + 136, 0xFFDDDDEE);
+		int hw = (iw - 6) / 2;
+		choice(c, ix, y0 + 148, hw, "Summe pro Spieler", cfg.auSum, () -> cfg.auSum = true);
+		choice(c, ix + hw + 6, y0 + 148, hw, "Höchste Zahlung", !cfg.auSum, () -> cfg.auSum = false);
+		text(c, "Gebote kommen per:", ix, y0 + 178, GREY);
+		textFit(c, "/pay " + client.getSession().getUsername() + " <Betrag>", ix, y0 + 191, iw, GREEN);
 
-		int by = py + ph - 62;
+		int by = py + ph - 56;
 		if (Giveaway.active) centered(c, "Es läuft gerade ein Giveaway. Beende es zuerst, sonst zählen Zahlungen doppelt.", px + pw / 2, by + 8, 0xFFFF9A6A);
-		else if (st.isEmpty()) centered(c, "Wähle zuerst ein Item aus deinem Inventar.", px + pw / 2, by + 8, DIM);
+		else if (st.isEmpty()) centered(c, "Wähle zuerst ein Item aus deinem Inventar.", px + pw / 2, by + 8, GREY);
 		else {
-			solid(c, px + 14, by, 300, 26, "Auktion starten", Ui.lerp(cfg.accent(), 0xFF000000, 0.25f), () -> go(() -> Auction.start(false)));
-			btn(c, px + 322, by, pw - 336, 26, "Test-Auktion", () -> go(() -> Auction.start(true)));
+			primary(c, px + 14, by, 350, 28, "Auktion starten", () -> go(() -> Auction.start(false)));
+			btn(c, px + 374, by, pw - 388, 28, "Test-Auktion", () -> go(() -> Auction.start(true)));
 		}
-		centered(c, "Test-Auktion: erfundene Zahlungen zum Ausprobieren, zählt nicht in die Statistik.", px + pw / 2, py + ph - 24, DIM);
+		centered(c, "Test-Auktion: erfundene Zahlungen zum Ausprobieren, zählt nicht in die Statistik.", px + pw / 2, py + ph - 19, DIM);
+	}
+
+	private float antiK = cfg.auAnti ? 1 : 0;
+
+	/** Auswahl-Knopf: gewählt = gefüllt. */
+	private void choice(DrawContext c, int x, int y, int w, String label, boolean sel, Runnable r) {
+		if (sel) primary(c, x, y, w, 20, label, r);
+		else btn(c, x, y, w, 20, label, r);
 	}
 
 	private static String time(long s) {
@@ -162,77 +187,85 @@ public class AuctionScreen extends BaseScreen {
 	}
 
 	// ------------------------------------------------------------ laufende / beendete Auktion
+	private static final int COL1 = 172, COL2 = 164;
+
 	private void run(DrawContext c) {
-		boolean done = Auction.state() == Auction.State.DONE;
-		int y0 = py + 40, lw = 268, h = 202;
-		card(c, px + 12, y0, lw, h);
-		int x = px + 22;
+		boolean done = Auction.state() == Auction.State.DONE, anti = Auction.anti();
+		int y0 = py + 42, h = ph - 94;
+		// ---- links: Item und Zeit ----
+		card(c, px + 12, y0, COL1, h);
+		int x = px + 22, cx = px + 12 + COL1 / 2;
 		ItemStack st = Auction.item();
-
-		String tag = done ? Auction.sold() ? "VERKAUFT" : "BEENDET" : Auction.paused() ? "PAUSE" : Auction.test() ? "TEST" : "LIVE";
-		int tc = done ? Auction.sold() ? GOLD : GREY : Auction.paused() ? 0xFFFFB04A : GREEN;
-		int tw = textRenderer.getWidth(tx(tag)) + 10;
-		Ui.rrad(c, x, y0 + 12, tw, 14, 4, Ui.alpha(tc, done || Auction.paused() ? 0x50 : 0x30 + (int) (AuctionHud.pulse() * 0x40)));
-		text(c, tag, x + 5, y0 + 15, tc);
-		if (!st.isEmpty()) item(c, st, x + tw + 6, y0 + 8, 1.4f);
+		String tag = done ? Auction.sold() ? "VERKAUFT" : "BEENDET" : Auction.paused() ? "PAUSE" : anti ? "ANTI-SNIPE" : Auction.test() ? "TEST" : "LIVE";
+		int tc = done ? Auction.sold() ? GOLD : GREY : Auction.paused() ? 0xFFFFB04A : anti ? 0xFFFF6A6A : GREEN;
+		int tw = textRenderer.getWidth(tx(tag)) + 20;
+		Ui.rgrad(c, x, y0 + 9, tw, 14, 7, Ui.alpha(tc, 0x60), Ui.alpha(tc, 0x30));
+		Ui.glowDot(c, x + 8, y0 + 16, 8 + Math.round(8 * AuctionHud.pulse()), Ui.alpha(tc, 0xC0));
+		Ui.dot(c, x + 8, y0 + 16, 5, tc);
+		text(c, tag, x + 14, y0 + 12, tc);
+		if (!st.isEmpty()) item(c, st, px + 12 + COL1 - 30, y0 + 6, 1.3f);
 		String nm = (st.getCount() > 1 ? st.getCount() + "x " : "") + st.getName().getString();
-		int nx = x + tw + 34, nw = px + 12 + lw - 8 - nx;
-		float ns = Math.max(1f, Math.min(1.5f, nw / (float) textRenderer.getWidth(nm)));
-		big(c, cut(nm, Math.round(nw / ns)), nx, y0 + 13, ns, 0xFFFFFFFF);
+		textFit(c, cut(nm, 210), x, y0 + 30, COL1 - 20, 0xFFFFFFFF);
 
-		// Zeit-Ring
-		int cx = x + 32, cy = y0 + 70;
+		int cy = y0 + 96;
 		long sec = (long) Math.ceil(Auction.remainingMs() / 1000.0);
-		int col = done ? GREY : sec <= 5 ? 0xFFFF5555 : cfg.accent();
-		AuctionHud.ring(c, cx, cy, 31, done ? 0f : Auction.progress(), col);
+		int col = done ? GREY : anti || sec <= 5 ? 0xFFFF5555 : cfg.accent();
+		AuctionHud.ring(c, cx, cy, 48, done ? 0f : Auction.progress(), col);
 		String ts = sec >= 100 ? sec / 60 + ":" + String.format("%02d", sec % 60) : String.valueOf(sec);
-		bigCentered(c, ts, cx, cy - (sec >= 100 ? 6 : 10), sec >= 100 ? 1.6f : 2.6f, col);
+		float beat = !done && !Auction.paused() && sec <= 5 ? 1 + 0.16f * (Auction.remainingMs() % 1000 / 1000f) : 1f;
+		bigCentered(c, done ? "Ende" : ts, cx, Math.round(cy - (done ? 8 : sec >= 100 ? 9 : 14) * beat), (done ? 1.8f : sec >= 100 ? 2.2f : 3.4f) * beat, Ui.lerp(col, 0xFFFFFFFF, 0.35f));
 		int ex = Auction.justExtended();
-		if (done) text(c, "Auktion beendet", x + 74, cy - 4, GREY);
-		else {
-			text(c, Auction.paused() ? "Pausiert" : ex > 0 ? "Verlängert +" + ex + " s" : "Restzeit", x + 74, cy - 16, ex > 0 || Auction.paused() ? cfg.accent() : GREY);
-			int bx = x + 74;
+		String under = done ? "Auktion beendet" : Auction.paused() ? "Pausiert" : anti ? "Letzte Chance zu bieten!" : ex > 0 ? "Verlängert +" + ex + " s" : cfg.auAnti ? "danach +" + cfg.auAntiSec + " s Anti-Snipe" : "Restzeit";
+		centeredFit(c, under, cx, y0 + 152, COL1 - 16, anti ? 0xFFFF8A8A : ex > 0 ? cfg.accent() : GREY);
+		if (!done) {
 			int[] add = {15, 30, 60};
 			String[] lb = {"+15 s", "+30 s", "+1 min"};
+			int bw = (COL1 - 32) / 3;
 			for (int i = 0; i < 3; i++) {
 				final int a = add[i];
-				btn(c, bx, cy, 50, 16, lb[i], () -> Auction.addTime(a));
-				bx += 55;
+				btn(c, x - 2 + i * (bw + 6), y0 + 168, bw, 17, lb[i], () -> Auction.addTime(a));
 			}
 		}
+		textFit(c, "Eingenommen", x, y0 + h - 34, COL1 - 20, GREY);
+		textFit(c, Pay.full(Auction.income()), x, y0 + h - 21, COL1 - 20, 0xFFFFFFFF);
 
-		// höchste Summe
-		List<Auction.Bidder> rank = Auction.ranking();
+		// ---- Mitte: wer führt (3D-Figur kommt in afterDraw) ----
+		int x2 = px + 20 + COL1, c2 = x2 + COL2 / 2;
+		card(c, x2, y0, COL2, h);
 		Auction.Bidder lead = Auction.leader();
-		text(c, cfg.auSum ? "HÖCHSTE SUMME" : "HÖCHSTES GEBOT", x, y0 + 112, GREY);
+		Themes.Theme th = Themes.get(cfg.theme);
 		if (lead != null) {
-			String v = Pay.full(lead.value());
-			float vs = Math.min(2.2f, 180f / textRenderer.getWidth(v));
-			big(c, v, x, y0 + 125, vs, GOLD);
-			text(c, "(" + Pay.brief(lead.value()) + ")", x + Math.round(textRenderer.getWidth(v) * vs) + 6, y0 + 132, GREY);
-			AuctionHud.crown(c, x, y0 + 152);
-			Skins.head(c, lead.name, x + 13, y0 + 148, 14);
-			text(c, lead.name, x + 32, y0 + 151, GREEN);
+			WinScene.back(c, x2 + 1, y0 + 1, COL2 - 2, h - 66, y0 + h - 86, done ? GOLD : th.accent(), th.accent2());
+			centered(c, done ? "GEWINNER" : "FÜHRT GERADE", c2, y0 + 9, done ? GOLD : 0xFFFFFFFF);
+			int nw = Math.min(COL2 - 40, textRenderer.getWidth(lead.name));
+			AuctionHud.crown(c, c2 - nw / 2 - 13, y0 + h - 57);
+			textFit(c, lead.name, c2 - nw / 2, y0 + h - 58, COL2 - 40, GREEN);
 			final String n = lead.name;
-			add(x + 11, y0 + 146, textRenderer.getWidth(n) + 26, 18, () -> copy(n));
+			add(c2 - nw / 2 - 16, y0 + h - 62, nw + 22, 16, () -> copy("/tpa " + n));
+			String v = Pay.full(lead.value());
+			bigCentered(c, v, c2, y0 + h - 42, Math.min(2f, (COL2 - 18f) / textRenderer.getWidth(v)), GOLD);
+			centeredFit(c, cfg.auSum ? "Summe aus " + lead.count + (lead.count == 1 ? " Zahlung" : " Zahlungen") : "Höchste Zahlung", c2, y0 + h - 17, COL2 - 16, GREY);
 		} else {
-			big(c, "Noch kein Gebot", x, y0 + 127, 1.4f, GREY);
-			if (Auction.minBid() > 0) text(c, "Mindestens " + Pay.full(Auction.minBid()), x, y0 + 150, DIM);
+			Ui.glowDot(c, c2, y0 + 84, 130, Ui.alpha(cfg.accent(), 0x38));
+			bigCentered(c, "?", c2, y0 + 58, 6f, 0x60FFFFFF);
+			centered(c, done ? "Nicht verkauft" : "Noch kein Gebot", c2, y0 + 130, 0xFFFFFFFF);
+			if (Auction.minBid() > 0) centeredFit(c, "Mindestens " + Pay.full(Auction.minBid()), c2, y0 + 145, COL2 - 16, GOLD);
+			else centeredFit(c, cfg.auSum ? "Die höchste Summe gewinnt" : "Die größte Zahlung gewinnt", c2, y0 + 145, COL2 - 16, GREY);
 		}
-		text(c, cfg.auSum ? "Summe pro Spieler" : "Höchste Einzelzahlung", x, y0 + 173, cfg.accent());
-		text(c, cfg.auSum ? "Die höchste Summe gewinnt" : "Die größte Zahlung gewinnt", x, y0 + 185, GREY);
 
-		payments(c, rank, px + 12 + lw + 8, y0, pw - lw - 32, h);
+		int x3 = x2 + COL2 + 8;
+		payments(c, Auction.ranking(), x3, y0, px + pw - 12 - x3, h);
 
 		// Knöpfe unten
-		int by = py + ph - 42;
+		int by = py + ph - 45, bw = (pw - 32) / 2;
 		if (done) {
-			solid(c, px + 12, by, 226, 26, "Neue Auktion", Ui.lerp(cfg.accent(), 0xFF000000, 0.25f), () -> go(Auction::reset));
-			btn(c, px + 246, by, pw - 258, 26, "Statistik ansehen", () -> go(() -> tab = 1));
+			primary(c, px + 12, by, bw, 24, "Neue Auktion", () -> go(Auction::reset));
+			if (lead != null) btn(c, px + 20 + bw, by, bw, 24, "Gewinner zeigen", () -> client.setScreen(new AuctionWinnerScreen(this, lead.name, lead.value(), st, Auction.ranking().size(), Auction.PAYMENTS.size())));
+			else btn(c, px + 20 + bw, by, bw, 24, "Statistik ansehen", () -> go(() -> tab = 1));
 		} else {
-			solid(c, px + 12, by, 226, 26, Auction.paused() ? "Fortsetzen" : "Pausieren", Ui.lerp(cfg.accent(), 0xFF000000, 0.25f), Auction::togglePause);
+			primary(c, px + 12, by, bw, 24, Auction.paused() ? "Fortsetzen" : "Pausieren", Auction::togglePause);
 			boolean arm = Util.getMeasuringTimeMs() - armCancel < 3000;
-			solid(c, px + 246, by, pw - 258, 26, arm ? "Wirklich abbrechen?" : "Abbrechen – kein Verkauf", arm ? 0xFFC02A3A : 0xFF5A1A24, () -> {
+			primary(c, px + 20 + bw, by, bw, 24, arm ? "Wirklich abbrechen?" : "Abbrechen – kein Verkauf", arm ? 0xFFD83A4A : 0xFF7A2430, () -> {
 				if (Util.getMeasuringTimeMs() - armCancel < 3000) {
 					armCancel = 0;
 					go(Auction::cancel);
@@ -241,20 +274,29 @@ public class AuctionScreen extends BaseScreen {
 		}
 	}
 
+	@Override
+	protected void afterDraw(DrawContext c, int mouseX, int mouseY, float delta) {
+		if (tab != 0 || Auction.state() == Auction.State.NONE) return;
+		Auction.Bidder lead = Auction.leader();
+		if (lead == null) return;
+		int x2 = px + 20 + COL1, y0 = py + 42, h = ph - 94, size = Math.round(56 * s), half = Math.round(size * 1.35f);
+		int mid = real(y0 + h - 86) - Math.round(size * 0.93f);
+		WinScene.figure(c, lead.name, real(x2 + 4), mid - half, real(x2 + COL2 - 4), mid + half, size, (Util.getMeasuringTimeMs() % 9000L) * 0.04f, -9);
+	}
+
 	private void payments(DrawContext c, List<Auction.Bidder> rank, int x, int y, int w, int h) {
 		card(c, x, y, w, h);
-		Ui.rrad(c, x + 6, y + 6, w - 12, 28, 6, Ui.alpha(cfg.accent(), 0x44));
+		Ui.card(c, x + 6, y + 6, w - 12, 28, 7, hover(x + 6, y + 6, w - 12, 28));
 		text(c, cut("/pay " + client.getSession().getUsername(), w - 26), x + 12, y + 10, 0xFFFFFFFF);
 		Auction.Bidder lead = Auction.leader();
 		String need = "Platz 1 ab " + Pay.brief(lead == null ? Math.max(1, Auction.minBid()) : lead.value() + 1);
 		text(c, need, x + 12, y + 21, GOLD);
-		add(x + 6, y + 6, w - 12, 28, () -> copy("/pay " + client.getSession().getUsername() + " "));
-		text(c, "Gesamt " + Pay.full(Auction.income()), x + 10, y + 40, 0xFFDDDDEE);
+		addSelf(x + 6, y + 6, w - 12, 28, () -> copy("/pay " + client.getSession().getUsername() + " "));
 		int n = Auction.PAYMENTS.size();
-		text(c, n + (n == 1 ? " Zahlung" : " Zahlungen"), x + 10, y + 51, GREY);
-		c.fill(x + 8, y + 62, x + w - 8, y + 63, 0x30FFFFFF);
+		text(c, n + (n == 1 ? " Zahlung" : " Zahlungen"), x + 10, y + 41, GREY);
+		Ui.hline(c, x + 8, y + 53, w - 16, cfg.accent(), Themes.get(cfg.theme).accent2(), 0x90);
 
-		int rowH = 15, vis = 8, ly = y + 66;
+		int rowH = 16, ly = y + 58, vis = (h - 58 - 20) / rowH;
 		int size = cfg.auGroup ? rank.size() : n;
 		listOff = Math.min(listOff, Math.max(0, size - vis));
 		if (size == 0) text(c, "Warte auf Zahlungen ...", x + 10, ly + 4, DIM);
@@ -275,14 +317,14 @@ public class AuctionScreen extends BaseScreen {
 				if (hit(x + 6, yy, w - 14, rowH)) tip = p.name() + " hat " + Pay.full(p.amount()) + " gezahlt · zusammen " + Pay.full(p.after());
 			}
 			if (hit(x + 6, yy, w - 14, rowH)) Ui.rrad(c, x + 6, yy, w - 14, rowH - 1, 4, 0x28FFFFFF);
-			Skins.head(c, name, x + 9, yy + 2, 10);
+			Skins.head(c, name, x + 9, yy + 2, 11);
 			int vw = textRenderer.getWidth(val);
 			text(c, val, x + w - 12 - vw, yy + 3, GREEN);
 			int ew = extra.isEmpty() ? 0 : textRenderer.getWidth(extra) + 3;
 			String nm = cut(name, w - 40 - vw - ew);
 			text(c, nm, x + 23, yy + 3, 0xFFFFFFFF);
 			if (ew > 0) text(c, extra, x + 26 + textRenderer.getWidth(nm), yy + 3, DIM);
-			add(x + 6, yy, w - 14, rowH - 1, () -> copy(name));
+			addSelf(x + 6, yy, w - 14, rowH - 1, () -> copy(name));
 		}
 		if (size > vis) {
 			int th = vis * rowH, bh = Math.max(12, th * vis / size);
@@ -291,13 +333,13 @@ public class AuctionScreen extends BaseScreen {
 			c.fill(x + w - 5, by, x + w - 3, by + bh, cfg.accent());
 		}
 		// kleine Umschalter unter der Liste, neben dem Gesamt-Betrag wäre zu eng
-		int byy = y + h - 15;
-		btn(c, x + 7, byy, w / 2 - 10, 12, cfg.auGroup ? "Gruppiert" : "Einzeln", () -> {
+		int byy = y + h - 19;
+		btn(c, x + 7, byy, w / 2 - 10, 14, cfg.auGroup ? "Gruppiert" : "Einzeln", () -> {
 			cfg.auGroup = !cfg.auGroup;
 			listOff = 0;
 		});
-		if (Auction.live()) btn(c, x + w / 2 + 3, byy, w / 2 - 10, 12, "Rückgängig", Auction::undo);
-		centered(c, tip != null ? tip : "Maus auf eine Zahlung zeigt Details · Klick = Name kopieren", px + pw / 2, py + ph - 12, tip != null ? 0xFFFFFFFF : DIM);
+		if (Auction.live()) btn(c, x + w / 2 + 3, byy, w / 2 - 10, 14, "Rückgängig", Auction::undo);
+		centered(c, tip != null ? tip : "Maus auf eine Zahlung zeigt Details · Klick = Name kopieren", px + pw / 2, py + ph - 14, tip != null ? 0xFFFFFFFF : DIM);
 	}
 
 	private void copy(String s) {
@@ -369,34 +411,40 @@ public class AuctionScreen extends BaseScreen {
 
 	// ------------------------------------------------------------ Einstellungen
 	private void settings(DrawContext c) {
-		int x1 = px + 20, x2 = px + pw / 2 + 6, w = pw / 2 - 26, y = py + 46;
-		text(c, "Zeit", x1, y, cfg.accent());
-		toggle(c, x1, y + 14, w, 18, "Bei späten Geboten verlängern", cfg.auExtend, () -> cfg.auExtend = !cfg.auExtend);
-		slider(c, "snipe", x1, y + 42, w, "Verlängern, wenn weniger übrig ist als", 3, 60, cfg.auSnipe, v -> cfg.auSnipe = Math.round(v), v -> Math.round(v) + " s");
-		slider(c, "ext", x1, y + 72, w, "Verlängern um", 5, 60, cfg.auExtendSec, v -> cfg.auExtendSec = Math.round(v), v -> Math.round(v) + " s");
-		text(c, "Sieger", x1, y + 104, cfg.accent());
-		btn(c, x1, y + 118, w, 18, cfg.auSum ? "Summe pro Spieler zählt" : "Höchste Einzelzahlung zählt", () -> cfg.auSum = !cfg.auSum);
+		int w = (pw - 40) / 2, x1 = px + 14, x2 = px + 26 + w, y = py + 44, i1 = x1 + 14, i2 = x2 + 14, iw = w - 28;
+		panel(c, x1, y, w, 142, "Anti-Snipe");
+		toggle(c, i1, y + 26, iw, 20, "Zusatz-Timer nach Ablauf", cfg.auAnti, () -> cfg.auAnti = !cfg.auAnti);
+		slider(c, "anti", i1, y + 54, iw, "Wie lange?", 3, 60, cfg.auAntiSec, v -> cfg.auAntiSec = Math.round(v), v -> Math.round(v) + " s");
+		toggle(c, i1, y + 82, iw, 20, "Neues Gebot startet ihn neu", cfg.auAntiReset, () -> cfg.auAntiReset = !cfg.auAntiReset);
+		textFit(c, "Beispiel: Nach " + cfg.auDuration + " s laufen noch einmal " + cfg.auAntiSec + " s.", i1, y + 110, iw, cfg.auAnti ? GREEN : DIM);
+		textFit(c, cfg.auAntiReset ? "Bietet da jemand, geht es wieder bei " + cfg.auAntiSec + " s los." : "Danach ist Schluss, egal wer noch bietet.", i1, y + 122, iw, GREY);
 
-		text(c, "Anzeige", x2, y, cfg.accent());
-		toggle(c, x2, y + 14, w, 18, "Kleines Fenster im Spiel", cfg.auHud, () -> cfg.auHud = !cfg.auHud);
-		btn(c, x2, y + 38, w, 18, "Kleines Fenster verschieben", () -> client.setScreen(new PositionScreen(this, true)));
-		btn(c, x2, y + 62, w, 18, "Wieder oben rechts", () -> {
+		panel(c, x1, y + 150, w, 78, "Sieger");
+		int hw = (iw - 6) / 2;
+		choice(c, i1, y + 174, hw, "Summe pro Spieler", cfg.auSum, () -> cfg.auSum = true);
+		choice(c, i1 + hw + 6, y + 174, hw, "Höchste Zahlung", !cfg.auSum, () -> cfg.auSum = false);
+		toggle(c, i1, y + 200, iw, 20, "Gewinner-Fenster am Ende", cfg.auWinner, () -> cfg.auWinner = !cfg.auWinner);
+
+		panel(c, x2, y, w, 142, "Anzeige");
+		toggle(c, i2, y + 26, iw, 20, "Kleines Fenster im Spiel", cfg.auHud, () -> cfg.auHud = !cfg.auHud);
+		btn(c, i2, y + 52, iw, 20, "Kleines Fenster verschieben", () -> client.setScreen(new PositionScreen(this, true)));
+		btn(c, i2, y + 78, iw, 20, "Wieder oben rechts", () -> {
 			cfg.auX = -1;
 			cfg.auY = 6;
 		});
-		toggle(c, x2, y + 86, w, 18, "Töne", cfg.auSound, () -> cfg.auSound = !cfg.auSound);
+		toggle(c, i2, y + 104, iw, 20, "Töne", cfg.auSound, () -> cfg.auSound = !cfg.auSound);
+
+		panel(c, x2, y + 150, w, 78, "Statistik");
 		boolean arm = Util.getMeasuringTimeMs() - armClear < 3000;
-		btn(c, x2, y + 118, w, 18, arm ? "Wirklich alles löschen?" : "Statistik löschen", () -> {
+		btn(c, i2, y + 174, iw, 20, arm ? "Wirklich alles löschen?" : "Statistik löschen", () -> {
 			if (Util.getMeasuringTimeMs() - armClear < 3000) {
 				armClear = 0;
 				cfg.auHistory.clear();
 				Config.save();
 			} else armClear = Util.getMeasuringTimeMs();
 		});
-		int yy = py + 206;
-		text(c, "Zahlungen werden im Chat erkannt: \"Du hast $1 von Name erhalten.\"", x1, yy, GREY);
-		text(c, "Anderes Format? Das Muster 'gaRegex' steht in config/henrysmod.json.", x1, yy + 13, DIM);
-		text(c, "Das kleine Fenster kannst du bei offenem Chat anklicken, um hierher zu kommen.", x1, yy + 26, DIM);
-		text(c, "Abgebrochene Auktionen und Test-Auktionen zählen nicht in die Statistik.", x1, yy + 39, DIM);
+		textFit(c, "Abgebrochene und Test-Auktionen zählen nicht mit.", i2, y + 204, iw, DIM);
+		centeredFit(c, "Zahlungen werden im Chat erkannt: \"Du hast $1 von Name erhalten.\" Anderes Format: 'gaRegex' in config/henrysmod.json.", px + pw / 2, py + ph - 38, pw - 30, GREY);
+		centeredFit(c, "Das kleine Fenster kannst du bei offenem Chat anklicken, um hierher zu kommen.", px + pw / 2, py + ph - 24, pw - 30, DIM);
 	}
 }

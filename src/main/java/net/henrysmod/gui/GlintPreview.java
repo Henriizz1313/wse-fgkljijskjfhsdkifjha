@@ -146,7 +146,7 @@ public final class GlintPreview {
 		}
 		if (tex == null) return;
 		double t = Util.getMeasuringTimeMs() / 1000.0;
-		float perPx = 64f / (20f * k);
+		float perPx = 64f / (40f * k);
 		float su = (float) ((t * 0.08 % 1.0) * 64), sv = (float) ((t * 0.05 % 1.0) * 64);
 		float a = 0.75f + 0.25f * (float) Math.sin(t * 1.6);
 		int col = (Math.round(a * 255) << 24) | 0xFFFFFF;

@@ -11,7 +11,7 @@ public class IconScreen extends BaseScreen {
 	public IconScreen(Screen parent) {
 		super("Icon", parent);
 		pw = 420;
-		ph = 336;
+		ph = 350;
 	}
 
 	private void drawIcon(DrawContext c, int design, int color, int cx, int cy, float scale) {
@@ -36,7 +36,7 @@ public class IconScreen extends BaseScreen {
 			cfg.iconGlow = !cfg.iconGlow;
 			Config.save();
 		});
-		toggle(c, px + 32 + hw * 2, py + 40, hw, 22, "In F5 zeigen", cfg.iconF5, () -> {
+		toggle(c, px + 32 + hw * 2, py + 40, hw, 22, "Am Namensschild", cfg.iconF5, () -> {
 			cfg.iconF5 = !cfg.iconF5;
 			Config.save();
 		});
@@ -75,6 +75,11 @@ public class IconScreen extends BaseScreen {
 			Ui.rrad(c, x, y, sw, sw, 6, col);
 			add(x, y, sw, sw, () -> { cfg.iconColor = col; Config.save(); });
 		}
-		text(c, "Erscheint im Chat, in der Tab-Liste und in F5 über deinem Kopf (nur bei dir)", px + 20, py + 288, 0xFF777788);
+		toggle(c, px + 20, py + 284, pw - 40, 22, "Mein eigenes Namensschild in F5 einblenden", cfg.iconOwnTag, () -> {
+			cfg.iconOwnTag = !cfg.iconOwnTag;
+			Config.save();
+		});
+		centeredFit(c, "Das Icon sitzt direkt vor deinem Namen: im Chat, in der Tab-Liste und über deinem Kopf.", px + pw / 2, py + 313, pw - 30, 0xFF9090A6);
+		centeredFit(c, "Den Schalter brauchst du nur, wenn in F5 gar kein Name über dir steht.", px + pw / 2, py + 327, pw - 30, 0xFF77778C);
 	}
 }

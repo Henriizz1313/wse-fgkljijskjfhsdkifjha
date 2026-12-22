@@ -22,7 +22,12 @@ import java.util.Map;
 public class StylesScreen extends BaseScreen {
 	/** Ab dieser Gruppe in Textures.GROUPS gehört alles zu den Extras. */
 	private static final int EXTRAS = 6;
-	private static final int CW = 84, CH = 92, GAP = 8, SIDE = 164, ROW = 20, GREEN = 0xFF5EE6B4;
+	private static final int GAP = 8, SIDE = 164, ROW = 20, GREEN = 0xFF5EE6B4;
+	/** Regler „Pro Reihe“: kleinste und größte Anzahl Karten nebeneinander. */
+	private static final int MIN_ROW = 3, MIN_CARD = 42;
+	/** Größe einer Karte, ergibt sich aus dem Regler. */
+	private int cw = 84, ch = 92;
+	private long budget;
 	private static int tab, catIdx;
 	private int catScroll, varScroll, bgScroll;
 	private float varAnim, catAnim, tabAnim = -1;
@@ -76,8 +81,23 @@ public class StylesScreen extends BaseScreen {
 		return px + 8 + SIDE + 12;
 	}
 
+	private int areaW() {
+		return px + pw - 18 - mainX();
+	}
+
+	private int maxCols() {
+		return Math.max(MIN_ROW, (areaW() + GAP) / (MIN_CARD + GAP));
+	}
+
 	private int cols() {
-		return Math.max(1, (px + pw - 18 - mainX() + GAP) / (CW + GAP));
+		int n = cfg.stylesPerRow > 0 ? cfg.stylesPerRow : (areaW() + GAP) / (84 + GAP);
+		return Math.max(MIN_ROW, Math.min(maxCols(), n));
+	}
+
+	private void cardSize() {
+		int n = cols();
+		cw = (areaW() - (n - 1) * GAP) / n;
+		ch = cw < 60 ? cw + 12 : cw < 84 ? cw + 16 : Math.min(gridH() - 6, Math.round(cw * 0.86f) + 22);
 	}
 
 	private int gridY() {
@@ -89,8 +109,8 @@ public class StylesScreen extends BaseScreen {
 	}
 
 	private int maxScroll(int count) {
-		int rows = (count + cols() - 1) / cols(), h = rows * (CH + GAP) - GAP;
-		return Math.max(0, (int) Math.ceil((h - gridH()) / (double) (CH + GAP)));
+		int rows = (count + cols() - 1) / cols(), h = rows * (ch + GAP) - GAP;
+		return Math.max(0, (int) Math.ceil((h - gridH()) / (double) (ch + GAP)));
 	}
 
 	@Override
@@ -173,6 +193,18 @@ public class StylesScreen extends BaseScreen {
 
 	/** Stille, scharfe Vorschau einer Variante. */
 	private void preview(DrawContext c, Textures.Cat cat, String pack, int x, int y, int w, int h) {
+		boolean made = net.henrysmod.Art.is(pack) || net.henrysmod.TexGen.is(pack);
+		if (made && !Textures.ready(pack, cat.paths()[0])) {
+			// pro Bild nur ein paar neue Texturen berechnen → Scrollen bleibt flüssig, der Rest kommt gleich nach
+			if (budget <= 0) {
+				double a = Util.getMeasuringTimeMs() / 160.0;
+				for (int i = 0; i < 3; i++) Ui.dot(c, x + w / 2 - 8 + i * 8, y + h / 2, 5, Ui.alpha(cfg.accent(), (int) (90 + 80 * Math.sin(a - i))));
+				return;
+			}
+			long t0 = System.nanoTime();
+			img(pack, cat.paths()[0]);
+			budget -= System.nanoTime() - t0;
+		}
 		if (cat.name().equals("Effects")) {
 			GlintPreview.draw(c, pack, cat.paths()[0], x, y, w, h);
 		} else if (cat.name().equals("End Crystal")) {
@@ -217,16 +249,15 @@ public class StylesScreen extends BaseScreen {
 
 	/** Gefüllter Knopf in Akzentfarbe. */
 	private void strong(DrawContext c, int x, int y, int w, int h, String label, int col, Runnable r) {
-		boolean hv = !bgOpen && hit(x, y, w, h);
-		Ui.rrad(c, x - 1, y - 1, w + 2, h + 2, 8, Ui.alpha(col, hv ? 0xFF : 0x80));
-		Ui.rrad(c, x, y, w, h, 7, Ui.lerp(col, 0xFF000000, hv ? 0.25f : 0.42f));
-		c.fillGradient(x + 4, y + 1, x + w - 4, y + h / 2, 0x38FFFFFF, 0);
-		centered(c, label, x + w / 2, y + (h - 8) / 2, 0xFFFFFFFF);
-		if (!bgOpen) add(x, y, w, h, r);
+		primary(c, x, y, w, h, label, col, () -> {
+			if (!bgOpen) r.run();
+		});
 	}
 
 	@Override
 	protected void draw(DrawContext c, float delta) {
+		cardSize();
+		budget = 9_000_000L;
 		if (cfg.mix == null) cfg.mix = new HashMap<>();
 		int acc = cfg.accent();
 		long now = Util.getMeasuringTimeMs();
@@ -253,8 +284,7 @@ public class StylesScreen extends BaseScreen {
 	// ------------------------------------------------------------ Kategorien links
 	private void side(DrawContext c, int acc, float ease) {
 		int x = px + 8, y = py + 38, h = ph - 46;
-		Ui.rrad(c, x - 1, y - 1, SIDE + 2, h + 2, 10, Ui.alpha(acc, 0x40));
-		Ui.rrad(c, x, y, SIDE, h, 9, 0xC00D0D15);
+		glassPanel(c, x, y, SIDE, h);
 		// Umschalter Items / Extras mit gleitender Markierung
 		if (tabAnim < 0) tabAnim = tab;
 		tabAnim += (tab - tabAnim) * ease;
@@ -313,16 +343,19 @@ public class StylesScreen extends BaseScreen {
 		List<Textures.Variant> vs = filtered(cat);
 		int gx = mainX(), gy = gridY(), right = px + pw - 14, bottom = gy + gridH();
 		// Kopf: Icon, Name, Anzahl, Suche, darunter Regler oder Hinweis
-		Ui.rrad(c, gx - 4, py + 38, right - gx + 8, 48, 9, 0xB00D0D15);
-		icon(c, iconOf(cat), gx + 3, py + 44, 34);
+		glassPanel(c, gx - 4, py + 38, right - gx + 8, 48);
+		Ui.glowDot(c, gx + 20, py + 61, 58, Ui.alpha(acc, 0x60));
+		icon(c, iconOf(cat), gx + 4, py + 45, 32);
 		title(c, cat.name(), gx + 44, py + 45, 1.5f, 0xFFFFFFFF);
 		String badge = vs.size() + " Styles";
 		int bx = gx + 52 + (int) (textRenderer.getWidth(cat.name()) * 1.5f);
 		Ui.rrad(c, bx, py + 45, textRenderer.getWidth(badge) + 12, 13, 6, Ui.alpha(acc, 0x90));
 		c.drawTextWithShadow(textRenderer, badge, bx + 6, py + 48, 0xFFFFFFFF);
 		search.render(c, mx, my, delta);
-		if (cat.name().equals("End Crystal")) glowSlider(c, gx + 44, py + 68, Math.min(300, right - gx - 60), acc);
-		else text(c, "Klick = auswählen  ·  Doppelklick = anwenden", gx + 44, py + 69, 0xFFAAAABB);
+		sizeSlider(c, px + pw - 180, py + 69, 160, acc);
+		int free = px + pw - 192 - gx - 44;
+		if (cat.name().equals("End Crystal")) glowSlider(c, gx + 44, py + 69, Math.min(260, free), acc);
+		else textFit(c, "Klick = auswählen  ·  Doppelklick = anwenden", gx + 44, py + 70, free, 0xFFAAAABB);
 
 		String selected = cfg.mix.get(cat.name()), applied = cfg.mixApplied.get(cat.name());
 		int cols = cols(), max = maxScroll(vs.size());
@@ -337,29 +370,41 @@ public class StylesScreen extends BaseScreen {
 		else if (wipeDir > 0) c.enableScissor(l, gy - 3, Math.max(l + 1, edge), bottom);
 		else c.enableScissor(Math.min(r - 1, edge), gy - 3, r, bottom);
 		if (vs.isEmpty()) text(c, query.isBlank() ? "Keine Texturen gefunden." : "Nichts gefunden für \"" + query + "\".", gx, gy + 6, 0xFFAAAABB);
-		int x0 = gx + (right - gx - (cols * (CW + GAP) - GAP)) / 2;
+		int x0 = gx + (right - gx - (cols * (cw + GAP) - GAP)) / 2;
 		double time = now / 1000.0;
 		for (int i = 0; i < vs.size(); i++) {
-			int x = x0 + i % cols * (CW + GAP) + slide, y = gy + Math.round((i / cols - varAnim) * (CH + GAP));
-			if (y + CH <= gy - 3 || y >= bottom) continue;
+			int x = x0 + i % cols * (cw + GAP) + slide, y = gy + Math.round((i / cols - varAnim) * (ch + GAP));
+			if (y + ch <= gy - 3 || y >= bottom) continue;
 			Textures.Variant v = vs.get(i);
 			boolean sel = v.packId().equals(selected), on = v.packId().equals(applied);
-			boolean hv = !bgOpen && wt >= 1 && my >= gy - 3 && my < bottom && hit(x, y, CW, CH);
-			int lift = hv ? 2 : 0;
-			y -= lift;
-			if (sel) Ui.rrad(c, x - 3, y - 3, CW + 6, CH + 6, 11, Ui.alpha(GREEN, 0x40 + (int) (Math.sin(time * 3) * 20 + 20)));
-			Ui.rrad(c, x - 1, y - 1, CW + 2, CH + 2, 9, sel ? GREEN : hv ? acc : 0x38FFFFFF);
-			Ui.rrad(c, x, y, CW, CH, 8, hv ? 0xF01C1C2A : 0xD012121B);
-			Ui.glowDot(c, x + CW / 2, y + 34, 74, Ui.alpha(acc, hv ? 0x60 : 0x2A));
+			boolean hv = !bgOpen && wt >= 1 && my >= gy - 3 && my < bottom && hit(x, y, cw, ch);
+			float hk = hover(x, y, cw, ch) * (hv ? 1 : 0);
+			y -= Math.round(hk * 2);
+			boolean mini = cw < 60, mid = cw < 84;
+			int foot = mini ? 11 : mid ? 14 : 25;
+			if (sel) Ui.shadow(c, x, y, cw, ch, 9, Ui.alpha(GREEN, 0x70 + (int) (Math.sin(time * 3) * 24)));
+			else if (hk > 0) Ui.shadow(c, x, y, cw, ch, 8, Ui.alpha(acc, (int) (hk * 0x90)));
+			Ui.rgrad(c, x - 1, y - 1, cw + 2, ch + 2, 9, sel ? GREEN : Ui.lerpA(0x4CFFFFFF, acc, hk), sel ? Ui.lerp(GREEN, 0xFF000000, 0.35f) : Ui.lerpA(0x18FFFFFF, Ui.alpha(acc, 0x90), hk));
+			Ui.rgrad(c, x, y, cw, ch, 8, Ui.lerpA(0xE61B1B29, 0xF62A2A3E, hk), Ui.lerpA(0xE60C0C13, 0xF6151520, hk));
+			Ui.glowDot(c, x + cw / 2, y + (ch - foot) / 2 + 2, Math.round(cw * 0.95f), Ui.alpha(acc, hv ? 0x70 : 0x30));
 			Previews.spin = time * (hv ? 1.8 : 1) + i * 0.37;
-			preview(c, cat, v.packId(), x + 8, y + 5, CW - 16, CH - 32);
+			int in = Math.max(3, cw / 11);
+			preview(c, cat, v.packId(), x + in, y + in - 1, cw - in * 2, ch - foot - in * 2 + 3);
 			Previews.spin = -1;
-			c.fill(x + 8, y + CH - 25, x + CW - 8, y + CH - 24, 0x24FFFFFF);
-			small(c, v.label(), x + CW / 2, y + CH - 20, CW - 8, 0xFFFFFFFF);
-			small(c, sel && on ? "Angewendet ✓" : sel ? "Ausgewählt" : on ? "Noch im Spiel" : hv ? "Klick = auswählen" : "", x + CW / 2, y + CH - 10, CW - 6,
-				sel ? GREEN : 0xFF9999AA);
-			int cy0 = Math.max(y, gy - 3), cy1 = Math.min(y + CH, bottom);
-			if (!bgOpen && cy1 > cy0 && wt >= 1) add(x, cy0, CW, cy1 - cy0, () -> {
+			if (mini) small(c, v.label(), x + cw / 2, y + ch - 9, cw - 4, sel ? GREEN : 0xFFFFFFFF);
+			else if (mid) small(c, v.label(), x + cw / 2, y + ch - 11, cw - 6, sel ? GREEN : 0xFFFFFFFF);
+			else {
+				Ui.hline(c, x + 8, y + ch - 25, cw - 16, acc, 0xFFFFFFFF, hv ? 0x90 : 0x38);
+				small(c, v.label(), x + cw / 2, y + ch - 20, cw - 8, 0xFFFFFFFF);
+				small(c, sel && on ? "Angewendet ✓" : sel ? "Ausgewählt" : on ? "Noch im Spiel" : hv ? "Klick = auswählen" : "", x + cw / 2, y + ch - 10, cw - 6,
+					sel ? GREEN : 0xFF9999AA);
+			}
+			if (mid && sel) {
+				Ui.dot(c, x + cw - 8, y + 8, 11, GREEN);
+				small(c, on ? "✓" : "•", x + cw - 8, y + 5, 12, 0xFF0A1A14);
+			}
+			int cy0 = Math.max(y, gy - 3), cy1 = Math.min(y + ch, bottom);
+			if (!bgOpen && cy1 > cy0 && wt >= 1) add(x, cy0, cw, cy1 - cy0, () -> {
 				cfg.mix.put(cat.name(), v.packId());
 				if (dbl) apply();
 				else Config.save();
@@ -371,10 +416,43 @@ public class StylesScreen extends BaseScreen {
 			c.fill(ex, gy - 3, ex + 1, bottom, Ui.alpha(acc, (int) ((1 - we) * 0xC0 * (1 - k / 10f))));
 		}
 		if (max > 0) {
-			int th = bottom - gy, kh = Math.max(18, th * th / (th + max * (CH + GAP))), ky = gy + Math.round((th - kh) * Math.min(1, varAnim / max));
+			int th = bottom - gy, kh = Math.max(18, th * th / (th + max * (ch + GAP))), ky = gy + Math.round((th - kh) * Math.min(1, varAnim / max));
 			Ui.rrad(c, px + pw - 9, gy, 4, th, 2, 0x33FFFFFF);
 			Ui.rrad(c, px + pw - 9, ky, 4, kh, 2, acc);
 		}
+	}
+
+	/** Glas-Fläche mit Verlaufs-Rand (Seitenleiste, Kopf). */
+	private void glassPanel(DrawContext c, int x, int y, int w, int h) {
+		int acc = cfg.accent();
+		Ui.shadow(c, x, y, w, h, 7, 0x60000000);
+		Ui.rgrad(c, x - 1, y - 1, w + 2, h + 2, 10, Ui.alpha(acc, 0x80), 0x20FFFFFF);
+		Ui.rgrad(c, x, y, w, h, 9, 0xD8181824, 0xD80A0A11);
+	}
+
+	/** Wie viele Karten nebeneinander: links große, rechts viele kleine. */
+	private void sizeSlider(DrawContext c, int x, int y, int w, int acc) {
+		int n = cols(), max = maxCols();
+		String lab = "Pro Reihe";
+		int lw = textRenderer.getWidth(tx(lab)) + 10, bw = w - lw - 18;
+		text(c, lab, x, y + 1, 0xFFDDDDEE);
+		if ("size".equals(dragId)) {
+			int v = MIN_ROW + Math.round(Math.max(0, Math.min(1, (mx - x - lw) / (float) bw)) * (max - MIN_ROW));
+			if (v != n) {
+				int first = varScroll * n;
+				cfg.stylesPerRow = n = v;
+				cardSize();
+				varScroll = first / n;
+				varAnim = varScroll;
+			}
+		}
+		int k = Math.round(bw * (n - MIN_ROW) / (float) Math.max(1, max - MIN_ROW));
+		Ui.rrad(c, x + lw, y + 2, bw, 6, 3, 0xFF22222F);
+		if (k > 5) Ui.rrad(c, x + lw, y + 2, k, 6, 3, acc);
+		Ui.glowDot(c, x + lw + k, y + 5, 20, Ui.alpha(acc, 0xB0));
+		Ui.dot(c, x + lw + k, y + 5, 10, 0xFFFFFFFF);
+		text(c, String.valueOf(n), x + lw + bw + 9, y + 1, acc);
+		if (!bgOpen) add(x + lw - 5, y - 4, bw + 10, 17, () -> dragId = "size");
 	}
 
 	private void glowSlider(DrawContext c, int x, int y, int w, int acc) {
@@ -442,15 +520,12 @@ public class StylesScreen extends BaseScreen {
 		} else if (bad > 0) say("Nur PNG, JPG, BMP, GIF oder MP4-Video gehen als Hintergrund.");
 	}
 
-	/** Auswahl der Hintergründe: 50 Szenen, eigene Dateien und ein Feld zum Reinziehen. */
+	/** Auswahl der Hintergründe: Szenen, eigene Dateien und ein Feld zum Reinziehen. */
 	private void backgroundPicker(DrawContext c) {
 		c.fill(px, py, px + pw, py + ph, 0x90000000);
 		int ow = Math.min(pw - 60, 640), oh = ph - 70, ox = px + (pw - ow) / 2, oy = py + 40;
-		Ui.rrad(c, ox - 1, oy - 1, ow + 2, oh + 2, 10, Ui.alpha(cfg.accent(), 0xCC));
-		Ui.rrad(c, ox, oy, ow, oh, 10, 0xD80C0C12);
-		List<String> names = new ArrayList<>(Backgrounds.lives());
-		for (SceneList.Scene sc : Backgrounds.ALL) names.add(sc.name());
-		names.addAll(Backgrounds.customs());
+		glassPanel(c, ox, oy, ow, oh);
+		List<String> names = Backgrounds.all();
 		text(c, "Hintergrund wählen (" + names.size() + ")  ·  Bild/GIF reinziehen", ox + 12, oy + 9, 0xFFFFFFFF);
 		btn(c, ox + ow - 26, oy + 5, 18, 18, "×", () -> bgOpen = false);
 		btn(c, ox + ow - 150, oy + 5, 118, 18, cfg.bgFit ? "Eigene: ganzes Bild" : "Eigene: füllen", () -> {
@@ -498,7 +573,7 @@ public class StylesScreen extends BaseScreen {
 			boolean sel = name.equals(cfg.stylesBg);
 			c.fill(x - 1, y - 1, x + tw + 1, y + th + 1, sel ? 0xFF5EE6B4 : hv ? cfg.accent() : 0x40FFFFFF);
 			Backgrounds.drawBg(c, name, x, y, tw, th, t);
-			String lb = name.contains(":") ? Backgrounds.label(name) : name;
+			String lb = Backgrounds.label(name);
 			small(c, lb, x + tw / 2, y + th + 3, tw, sel ? 0xFF5EE6B4 : 0xFFFFFFFF);
 			add(x, y, tw, th + 12, () -> {
 				cfg.stylesBg = name;
@@ -507,7 +582,7 @@ public class StylesScreen extends BaseScreen {
 			if (name.startsWith(Backgrounds.CUSTOM) && hv) {
 				btn(c, x + tw - 13, y + 2, 11, 11, "×", () -> {
 					Backgrounds.delete(name);
-					if (cfg.stylesBg.equals(name)) cfg.stylesBg = Backgrounds.ALL[0].name();
+					if (cfg.stylesBg.equals(name)) cfg.stylesBg = Backgrounds.DEFAULT;
 					if (cfg.menuBg.equals(name)) cfg.menuBg = "";
 					Config.save();
 				});

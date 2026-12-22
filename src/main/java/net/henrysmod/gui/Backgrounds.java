@@ -4,19 +4,12 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.util.Identifier;
 
 import javax.imageio.ImageIO;
-import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.GradientPaint;
 import java.awt.Graphics2D;
-import java.awt.RadialGradientPaint;
 import java.awt.RenderingHints;
-import java.awt.geom.Ellipse2D;
-import java.awt.geom.Line2D;
-import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -27,17 +20,25 @@ import java.util.List;
 import java.util.Locale;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Hintergründe für HENRIIZZ Styles: gemalte Szenen in echter Bildschirmauflösung (nicht pixelig) und darüber
- * weiche Animationen aus Texturen (Regen, Schnee, Glühwürmchen, Blasen, Glut, Nebel, Blitze ...).
+ * Hintergründe für Styles und Hauptmenü: live berechnete Szenen ({@link SceneShader}), mitgelieferte Videos und eigene Bilder.
  */
 public final class Backgrounds {
-	public static final SceneList.Scene[] ALL = SceneList.ALL;
+	/** Live berechnete Szenen; die Stelle in der Liste ist SCENE in scenes.fsh. */
+	private static final String[] SCENES = {
+		"Sonnenuntergang am Meer", "Mondnacht am Meer", "Polarlicht am Bergsee", "Über den Wolken", "Spiralgalaxie", "Schwarzes Loch", "Erde aus dem All",
+		"Ringplanet", "Die Sonne", "Hyperraum", "Synthwave", "Neonstadt", "Regen am Fenster", "Verschneiter Wald", "Wüstendünen", "Bergsee am Morgen",
+		"Grünes Tal", "Quallen in der Tiefe", "Koi-Teich", "Glühwürmchen-Wiese", "Lavalampe", "Flüssiges Chrom", "Marmor-Tinte", "Feuerwerk",
+		"Digitaler Regen", "Kristallhöhle", "Vulkanausbruch", "Herbstwald", "Himmelslaternen", "Wasserfall", "Heißluftballons", "Weltraumnebel",
+		"Neon-Tunnel", "Seifenblasen", "Goldene Lichter", "Plasmakugel", "Leuchtturm im Sturm", "DNA", "Sechseck-Wellen", "Goldenes Uhrwerk",
+		"Tropenstrand", "Nachtfahrt", "Riesenrad", "Milchstraße", "Weizenfeld"};
+	/** Aufwendige Szenen laufen mit etwas weniger Auflösung. */
+	private static final java.util.Set<Integer> HEAVY = java.util.Set.of(3, 15, 16, 31);
+	public static final String DEFAULT = SCENES[0];
 
 	private record Tex(Identifier id, int w, int h) {}
 
@@ -47,18 +48,42 @@ public final class Backgrounds {
 		t.setPriority(Thread.MIN_PRIORITY);
 		return t;
 	});
-	/** Fertig gemalte Bilder, die noch auf den Render-Thread warten. */
-	private static final Map<String, NativeImage> READY = new ConcurrentHashMap<>();
 	private static final Map<String, Boolean> PENDING = new ConcurrentHashMap<>();
-	private static final Map<String, Tex> TEX = new HashMap<>();
-	private static String bigKey;
 	private static int counter;
 
 	private Backgrounds() {
 	}
 
-	public static int index(String name) {
-		return SceneList.index(name);
+	private static int index(String name) {
+		for (int i = 0; i < SCENES.length; i++) if (SCENES[i].equals(name)) return i;
+		return 0;
+	}
+
+	/** Alle mitgelieferten Hintergründe und danach die eigenen. */
+	public static List<String> all() {
+		List<String> out = new ArrayList<>(List.of(SCENES));
+		for (String[] l : LIVES) out.add(LIVE + l[0]);
+		out.addAll(customs());
+		return out;
+	}
+
+	/** Gespeicherte Namen von Hintergründen, die es nicht mehr gibt, auf einen passenden neuen umstellen. */
+	public static String known(String name) {
+		if (name == null) return DEFAULT;
+		if (name.isEmpty() || name.startsWith(CUSTOM)) return name;
+		if (name.startsWith(LIVE)) {
+			for (String[] l : LIVES) if (name.equals(LIVE + l[0])) return name;
+			return switch (name.substring(LIVE.length())) {
+				case "fenster", "strasse" -> "Regen am Fenster";
+				case "wolken" -> "Über den Wolken";
+				case "polar" -> "Polarlicht am Bergsee";
+				case "schnee" -> "Verschneiter Wald";
+				case "nebel" -> "Weltraumnebel";
+				case "lava" -> "Vulkanausbruch";
+				default -> DEFAULT;
+			};
+		}
+		return SCENES[index(name)];
 	}
 
 	// ---------- Texturen ----------
@@ -72,41 +97,6 @@ public final class Backgrounds {
 		return ni;
 	}
 
-	private interface Maker {
-		BufferedImage make();
-	}
-
-	/** Liefert die Textur zu key, oder null solange sie noch im Hintergrund gemalt wird. */
-	private static Tex get(String key, Maker maker) {
-		Tex t = TEX.get(key);
-		if (t != null) return t;
-		NativeImage ni = READY.remove(key);
-		if (ni != null) {
-			Identifier id = Identifier.of("henrysmod", "styles_bg/b" + (counter++));
-			int w = ni.getWidth(), h = ni.getHeight();
-			MinecraftClient.getInstance().getTextureManager().registerTexture(id, new SmoothTexture("henrysmod_bg", ni));
-			t = new Tex(id, w, h);
-			TEX.put(key, t);
-			PENDING.remove(key);
-			return t;
-		}
-		if (PENDING.putIfAbsent(key, Boolean.TRUE) == null) {
-			WORKER.submit(() -> {
-				try {
-					READY.put(key, toNative(maker.make()));
-				} catch (Throwable e) {
-					PENDING.remove(key);
-				}
-			});
-		}
-		return null;
-	}
-
-	private static void drop(String key) {
-		Tex t = TEX.remove(key);
-		if (t != null) MinecraftClient.getInstance().getTextureManager().destroyTexture(t.id());
-	}
-
 	private static float guiScale() {
 		var win = MinecraftClient.getInstance().getWindow();
 		return Math.max(1f, win.getFramebufferWidth() / (float) Math.max(1, win.getScaledWidth()));
@@ -118,468 +108,29 @@ public final class Backgrounds {
 
 	// ---------- Zeichnen ----------
 
-	/** Hintergrund i in das Rechteck zeichnen; t = Zeit in Sekunden. Kleine Rechtecke zeigen eine stille Vorschau. */
-	public static void draw(DrawContext c, int i, int x, int y, int w, int h, double t) {
-		i = Math.max(0, Math.min(ALL.length - 1, i));
-		float s = guiScale();
-		int rw = Math.round(w * s), rh = Math.round(h * s);
+	/** Szene zeichnen. Kleine Rechtecke zeigen ein Standbild und laufen erst los, wenn die Maus darauf steht. */
+	private static void scene(DrawContext c, int i, int x, int y, int w, int h) {
 		boolean small = w < 220;
-		final int idx = i;
-		Tex tex;
-		if (small) {
-			tex = get("thumb" + i + "@" + rw + "x" + rh, () -> SceneList.render(idx, rw, rh));
-		} else {
-			String key = "big" + i + "@" + rw + "x" + rh;
-			tex = get(key, () -> SceneList.render(idx, rw, rh));
-			if (tex != null && !key.equals(bigKey)) {
-				if (bigKey != null) drop(bigKey);
-				bigKey = key;
-			} else if (tex == null && bigKey != null) {
-				tex = TEX.get(bigKey); // altes Bild zeigen, bis das neue fertig ist
-			}
-		}
-		if (tex == null) {
-			c.fillGradient(x, y, x + w, y + h, 0xFF1A1C28, 0xFF07080C);
+		if (small && !hovered(x, y, w, h)) {
+			still(c, i, x, y, w, h);
 			return;
 		}
-		if (small) {
-			blit(c, tex, x, y, w, h, 0xFFFFFFFF);
-			return;
-		}
-		c.enableScissor(x, y, x + w, y + h);
-		// langsame Kamerafahrt: leichtes Zoomen und Schwenken, damit das Bild lebt
-		float zoom = 1.06f + 0.03f * (float) Math.sin(t * 0.07);
-		float panX = (float) Math.sin(t * 0.05) * 0.012f * w, panY = (float) Math.cos(t * 0.043) * 0.008f * h;
-		var m = c.getMatrices();
-		m.pushMatrix();
-		m.translate(x + w / 2f + panX, y + h / 2f + panY);
-		m.scale(zoom, zoom);
-		m.translate(-(x + w / 2f), -(y + h / 2f));
-		blit(c, tex, x, y, w, h, 0xFFFFFFFF);
-		m.popMatrix();
-		if (ALL[i].fx() != SceneList.NONE) mist(c, ALL[i], x, y, w, h, t, s);
-		effects(c, ALL[i], x, y, w, h, t, s);
-		c.disableScissor();
+		float s = guiScale();
+		if (!SceneShader.draw(c, i, HEAVY.contains(i), x, y, w, h, Math.round(w * s), Math.round(h * s), small)) still(c, i, x, y, w, h);
 	}
 
-	/** Nahtloser Nebel-/Wolkenstreifen (wiederholt sich waagerecht, oben und unten weich ausgeblendet). */
-	private static BufferedImage mistStrip(long seed) {
-		int sw = 1024, sh = 256, per = 8;
-		BufferedImage img = canvas(sw, sh);
-		Random r = new Random(seed);
-		float[][] grid = new float[4][];
-		for (int o = 0; o < 4; o++) {
-			int gx = per << o, gy = 4 << o;
-			grid[o] = new float[gx * (gy + 1)];
-			for (int k = 0; k < grid[o].length; k++) grid[o][k] = r.nextFloat();
-		}
-		for (int y = 0; y < sh; y++)
-			for (int x = 0; x < sw; x++) {
-				float v = 0, amp = 0.5f, norm = 0;
-				for (int o = 0; o < 4; o++) {
-					int gx = per << o, gy = 4 << o;
-					float fx = x / (float) sw * gx, fy = y / (float) sh * gy;
-					int x0 = (int) fx, y0 = (int) fy;
-					float tx = fx - x0, ty = fy - y0;
-					tx = tx * tx * (3 - 2 * tx);
-					ty = ty * ty * (3 - 2 * ty);
-					int x1 = (x0 + 1) % gx, y1 = Math.min(gy, y0 + 1);
-					float[] gr = grid[o];
-					float a = gr[y0 * gx + x0 % gx] + (gr[y0 * gx + x1] - gr[y0 * gx + x0 % gx]) * tx;
-					float b = gr[y1 * gx + x0 % gx] + (gr[y1 * gx + x1] - gr[y1 * gx + x0 % gx]) * tx;
-					v += (a + (b - a) * ty) * amp;
-					norm += amp;
-					amp *= 0.5f;
-				}
-				v /= norm;
-				float dens = Math.max(0, Math.min(1, (v - 0.42f) / 0.35f));
-				dens = dens * dens * (3 - 2 * dens);
-				float edge = (float) Math.sin(Math.PI * y / (sh - 1));
-				int al = Math.round(dens * edge * edge * 255);
-				img.setRGB(x, y, (al << 24) | 0xFFFFFF);
-			}
-		return img;
+	/** Standbild, auf das Rechteck zugeschnitten. */
+	private static void still(DrawContext c, int i, int x, int y, int w, int h) {
+		float cw = Math.min(1f, w / (float) h * 9f / 16f), ch = Math.min(1f, h / (float) w * 16f / 9f);
+		int tw = 3200, th = 1800;
+		c.drawTexture(RenderPipelines.GUI_TEXTURED, Identifier.of("henrysmod", "textures/gui/scene/" + i + ".png"), x, y,
+			(1 - cw) / 2 * tw, (1 - ch) / 2 * th, w, h, Math.round(cw * tw), Math.round(ch * th), tw, th);
 	}
 
-	/** Zwei Lagen Nebel/Wolken, die langsam durchs Bild ziehen. */
-	private static void mist(DrawContext c, SceneList.Scene sc, int x, int y, int w, int h, double t, float s) {
-		Tex strip = sprite("mist", () -> mistStrip(77));
-		if (strip == null) return;
-		boolean water = sc.fx() == SceneList.BUBBLES;
-		int col = water ? 0xA8E0FF : sc.fx() == SceneList.EMBERS ? 0x8A3A2A : 0xFFFFFF;
-		float a1 = water ? 0.10f : sc.fx() == SceneList.FOG ? 0.22f : 0.11f;
-		band(c, strip, x, y + h * 0.08f, w, h * 0.32f, t * w * 0.006, argb(col, a1 * 0.8f));
-		band(c, strip, x, y + h * 0.5f, w, h * 0.4f, -t * w * 0.011 + w * 0.37, argb(col, a1));
-	}
-
-	private static void band(DrawContext c, Tex strip, int x, float by, int w, float bh, double ox, int color) {
-		float tileW = bh * 4f; // Seitenverhältnis des Streifens beibehalten
-		float sx = (float) (((ox % tileW) + tileW) % tileW) - tileW;
-		var m = c.getMatrices();
-		for (float tx = sx; tx < w; tx += tileW) {
-			m.pushMatrix();
-			m.translate(x + tx, by);
-			m.scale(tileW / strip.w(), bh / strip.h());
-			blit(c, strip, 0, 0, strip.w(), strip.h(), color);
-			m.popMatrix();
-		}
-	}
-
-	// ---------- Animationen ----------
-
-	private static final int TILE = 512;
-
-	private static BufferedImage canvas(int w, int h) {
-		return new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-	}
-
-	private static Graphics2D gfx(BufferedImage img) {
-		Graphics2D g = img.createGraphics();
-		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-		return g;
-	}
-
-	/** Kachel mit Regenstreifen (nahtlos wiederholbar). */
-	private static BufferedImage rainTile(long seed, int n, float minLen, float maxLen, float width, float maxA) {
-		BufferedImage img = canvas(TILE, TILE);
-		Graphics2D g = gfx(img);
-		Random r = new Random(seed);
-		for (int i = 0; i < n; i++) {
-			float x = r.nextFloat() * TILE, y = r.nextFloat() * TILE, len = minLen + r.nextFloat() * (maxLen - minLen);
-			float a = 0.25f + r.nextFloat() * (maxA - 0.25f), dx = len * 0.12f;
-			g.setStroke(new BasicStroke(width * (0.6f + r.nextFloat() * 0.6f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-			for (int ox = -1; ox <= 1; ox++)
-				for (int oy = -1; oy <= 1; oy++) {
-					float sx = x + ox * TILE, sy = y + oy * TILE;
-					g.setPaint(new GradientPaint(sx, sy, new Color(1f, 1f, 1f, 0f), sx - dx, sy + len, new Color(1f, 1f, 1f, a)));
-					g.draw(new Line2D.Float(sx, sy, sx - dx, sy + len));
-				}
-		}
-		g.dispose();
-		return img;
-	}
-
-	/** Kachel mit weichen Schneeflocken. */
-	private static BufferedImage snowTile(long seed, int n, float minR, float maxR) {
-		BufferedImage img = canvas(TILE, TILE);
-		Graphics2D g = gfx(img);
-		Random r = new Random(seed);
-		for (int i = 0; i < n; i++) {
-			float x = r.nextFloat() * TILE, y = r.nextFloat() * TILE, rad = minR + r.nextFloat() * (maxR - minR);
-			float a = 0.5f + r.nextFloat() * 0.5f;
-			for (int ox = -1; ox <= 1; ox++)
-				for (int oy = -1; oy <= 1; oy++) {
-					float sx = x + ox * TILE, sy = y + oy * TILE;
-					g.setPaint(new RadialGradientPaint(new Point2D.Float(sx, sy), rad, new float[]{0f, 0.5f, 1f},
-						new Color[]{new Color(1f, 1f, 1f, a), new Color(1f, 1f, 1f, a * 0.7f), new Color(1f, 1f, 1f, 0f)}));
-					g.fill(new Ellipse2D.Float(sx - rad, sy - rad, rad * 2, rad * 2));
-				}
-		}
-		g.dispose();
-		return img;
-	}
-
-	/** Weiches Licht (für Glühwürmchen, Glut, Sterne, Nebel). */
-	private static BufferedImage glowSprite() {
-		int n = 64;
-		BufferedImage img = canvas(n, n);
-		Graphics2D g = gfx(img);
-		g.setPaint(new RadialGradientPaint(new Point2D.Float(n / 2f, n / 2f), n / 2f, new float[]{0f, 0.12f, 0.35f, 1f},
-			new Color[]{new Color(1f, 1f, 1f, 1f), new Color(1f, 1f, 1f, 0.85f), new Color(1f, 1f, 1f, 0.25f), new Color(1f, 1f, 1f, 0f)}));
-		g.fillRect(0, 0, n, n);
-		g.dispose();
-		return img;
-	}
-
-	/** Grauer Rabe von der Seite (Blick nach rechts); up = Flügel oben. */
-	private static BufferedImage ravenSprite(boolean up) {
-		int n = 96;
-		BufferedImage img = canvas(n, n);
-		Graphics2D g = gfx(img);
-		java.awt.geom.Path2D.Float body = new java.awt.geom.Path2D.Float();
-		// Körper mit Kopf, Schnabel und Fächerschwanz
-		body.moveTo(16, 50);
-		body.lineTo(4, 44);
-		body.lineTo(6, 56);
-		body.lineTo(18, 54);
-		body.curveTo(34, 60, 56, 58, 66, 52);
-		body.curveTo(72, 52, 76, 50, 78, 47);
-		body.lineTo(90, 48);
-		body.lineTo(79, 43);
-		body.curveTo(76, 39, 68, 39, 64, 43);
-		body.curveTo(52, 42, 30, 42, 16, 50);
-		body.closePath();
-		java.awt.geom.Path2D.Float wing = new java.awt.geom.Path2D.Float();
-		if (up) {
-			wing.moveTo(34, 47);
-			wing.curveTo(36, 30, 30, 16, 18, 4);
-			wing.curveTo(30, 10, 40, 14, 46, 20);
-			wing.curveTo(50, 12, 54, 10, 58, 8);
-			wing.curveTo(58, 24, 56, 38, 54, 46);
-		} else {
-			wing.moveTo(34, 50);
-			wing.curveTo(34, 64, 28, 78, 18, 92);
-			wing.curveTo(30, 86, 38, 80, 44, 74);
-			wing.curveTo(48, 82, 52, 86, 56, 90);
-			wing.curveTo(58, 74, 56, 60, 54, 52);
-		}
-		wing.closePath();
-		g.setPaint(new GradientPaint(0, 40, new Color(0.62f, 0.64f, 0.68f, 1f), 0, 60, new Color(0.38f, 0.40f, 0.44f, 1f)));
-		g.fill(body);
-		g.setPaint(new GradientPaint(0, up ? 4 : 92, new Color(0.30f, 0.32f, 0.36f, 1f), 0, 48, new Color(0.55f, 0.57f, 0.61f, 1f)));
-		g.fill(wing);
-		g.setColor(new Color(0.15f, 0.15f, 0.17f, 0.9f));
-		g.setStroke(new BasicStroke(1.4f));
-		for (int i = 0; i < 3; i++) {
-			float k = 0.35f + i * 0.2f;
-			g.draw(new Line2D.Float(44, up ? 46 - 0 : 50, up ? 18 + k * 40 : 18 + k * 40, up ? 4 + k * 20 : 92 - k * 20));
-		}
-		g.setColor(new Color(1f, 1f, 1f, 0.9f));
-		g.fill(new Ellipse2D.Float(73, 43, 2.6f, 2.6f));
-		g.dispose();
-		return img;
-	}
-
-	/** Luftblase mit Rand und Glanzpunkt. */
-	private static BufferedImage bubbleSprite() {
-		int n = 64;
-		BufferedImage img = canvas(n, n);
-		Graphics2D g = gfx(img);
-		g.setPaint(new RadialGradientPaint(new Point2D.Float(32, 32), 30, new float[]{0f, 0.75f, 0.93f, 1f},
-			new Color[]{new Color(1f, 1f, 1f, 0.04f), new Color(1f, 1f, 1f, 0.12f), new Color(1f, 1f, 1f, 0.75f), new Color(1f, 1f, 1f, 0f)}));
-		g.fill(new Ellipse2D.Float(2, 2, 60, 60));
-		g.setColor(new Color(1f, 1f, 1f, 0.9f));
-		g.fill(new Ellipse2D.Float(16, 14, 10, 7));
-		g.dispose();
-		return img;
-	}
-
-	/** Blüten- bzw. Blattform (weiß, wird eingefärbt). */
-	private static BufferedImage petalSprite() {
-		int n = 48;
-		BufferedImage img = canvas(n, n);
-		Graphics2D g = gfx(img);
-		java.awt.geom.Path2D.Float p = new java.awt.geom.Path2D.Float();
-		p.moveTo(24, 4);
-		p.quadTo(44, 18, 24, 44);
-		p.quadTo(4, 18, 24, 4);
-		g.setPaint(new GradientPaint(10, 4, new Color(1f, 1f, 1f, 1f), 38, 44, new Color(0.78f, 0.78f, 0.78f, 1f)));
-		g.fill(p);
-		g.setColor(new Color(0f, 0f, 0f, 0.15f));
-		g.setStroke(new BasicStroke(1.2f));
-		g.draw(new Line2D.Float(24, 8, 24, 40));
-		g.dispose();
-		return img;
-	}
-
-	private static Tex sprite(String key, Maker m) {
-		return get("fx_" + key, m);
-	}
-
-	private static int argb(int rgb, float a) {
-		return (Math.max(0, Math.min(255, Math.round(a * 255))) << 24) | (rgb & 0xFFFFFF);
-	}
-
-	private static float hash(int i, int salt) {
-		int h = i * 73856093 ^ salt * 19349663;
-		h ^= h >>> 13;
-		h *= 0x5bd1e995;
-		h ^= h >>> 15;
-		return (h & 0xFFFFFF) / (float) 0xFFFFFF;
-	}
-
-	/** Kachel wiederholt über das Rechteck legen, verschoben um (ox, oy) echte Pixel; scale = Kachelgröße. */
-	private static void tiled(DrawContext c, Tex tile, int x, int y, int w, int h, float s, double ox, double oy, float scale, int color) {
-		if (tile == null) return;
-		float size = TILE * scale;
-		float rw = w * s, rh = h * s;
-		float sx = (float) (((ox % size) + size) % size) - size, sy = (float) (((oy % size) + size) % size) - size;
-		var m = c.getMatrices();
-		m.pushMatrix();
-		m.translate(x, y);
-		m.scale(1f / s, 1f / s);
-		for (float ty = sy; ty < rh; ty += size)
-			for (float tx = sx; tx < rw; tx += size) {
-				m.pushMatrix();
-				m.translate(tx, ty);
-				m.scale(scale, scale);
-				blit(c, tile, 0, 0, TILE, TILE, color);
-				m.popMatrix();
-			}
-		m.popMatrix();
-	}
-
-	/** Ein Sprite an Position (px, py) in GUI-Koordinaten mit Größe size (echte Pixel), Drehung rot. */
-	private static void put(DrawContext c, Tex sp, float px, float py, float size, float rot, float s, int color) {
-		if (sp == null) return;
-		var m = c.getMatrices();
-		m.pushMatrix();
-		m.translate(px, py);
-		m.scale(1f / s, 1f / s);
-		if (rot != 0) m.rotate(rot);
-		m.scale(size / sp.w(), size / sp.w());
-		blit(c, sp, -sp.w() / 2, -sp.h() / 2, sp.w(), sp.h(), color);
-		m.popMatrix();
-	}
-
-	private static void effects(DrawContext c, SceneList.Scene sc, int x, int y, int w, int h, double t, float s) {
-		int col = sc.fxColor();
-		float u = h * s / 1080f; // Maßstab in echten Pixeln
-		switch (sc.fx()) {
-			case SceneList.RAIN, SceneList.STORM -> {
-				boolean storm = sc.fx() == SceneList.STORM;
-				Tex far = sprite("rain_far", () -> rainTile(11, 260, 18, 40, 1.1f, 0.55f));
-				Tex near = sprite("rain_near", () -> rainTile(29, 70, 50, 110, 2.0f, 0.8f));
-				float wind = storm ? 0.25f : 0.12f;
-				double v1 = t * 900 * u, v2 = t * 1500 * u;
-				tiled(c, far, x, y, w, h, s, -v1 * wind, v1, u * 1.2f, argb(col, 0.45f));
-				tiled(c, near, x, y, w, h, s, -v2 * wind, v2, u * 1.6f, argb(col, storm ? 0.6f : 0.5f));
-				ripples(c, x, y, w, h, t, s, col);
-				if (storm) lightning(c, x, y, w, h, t);
-			}
-			case SceneList.SNOW, SceneList.BLIZZARD -> {
-				boolean bl = sc.fx() == SceneList.BLIZZARD;
-				Tex far = sprite("snow_far", () -> snowTile(5, 220, 1.6f, 3.2f));
-				Tex near = sprite("snow_near", () -> snowTile(17, 45, 3.5f, 7f));
-				double sway = Math.sin(t * 0.7) * 40 * u;
-				double v1 = t * (bl ? 260 : 55) * u, v2 = t * (bl ? 520 : 110) * u;
-				double side = bl ? -t * 700 * u : 0;
-				tiled(c, far, x, y, w, h, s, sway + side * 0.6, v1, u * 1.3f, argb(col, 0.8f));
-				tiled(c, near, x, y, w, h, s, sway * 1.6 + side, v2, u * 1.5f, argb(col, 0.95f));
-			}
-			case SceneList.STARS -> {
-				Tex g = sprite("glow", Backgrounds::glowSprite);
-				for (int i = 0; i < 26; i++) {
-					float px = x + hash(i, 1) * w, py = y + hash(i, 2) * h * 0.6f;
-					float tw = (float) (0.5 + 0.5 * Math.sin(t * (1.5 + hash(i, 3) * 2.5) + i * 1.7));
-					put(c, g, px, py, (10 + tw * 12) * u, 0, s, argb(col, 0.25f + tw * 0.6f));
-				}
-				// Sternschnuppe alle paar Sekunden
-				double cyc = t / 6.0;
-				int n = (int) Math.floor(cyc);
-				float f = (float) (cyc - n);
-				if (f < 0.18f) {
-					float k = f / 0.18f, sx = x + (0.15f + hash(n, 4) * 0.7f) * w, sy = y + (0.05f + hash(n, 5) * 0.25f) * h;
-					for (int j = 0; j < 14; j++) {
-						float kk = Math.max(0, k - j * 0.012f);
-						put(c, g, sx + kk * w * 0.25f, sy + kk * h * 0.12f, (16 - j) * u, 0, s, argb(0xFFFFFF, (1 - k) * (1 - j / 14f) * 0.9f));
-					}
-				}
-			}
-			case SceneList.FIREFLIES -> {
-				Tex g = sprite("glow", Backgrounds::glowSprite);
-				for (int i = 0; i < 45; i++) {
-					double ph = hash(i, 7) * 100;
-					float px = x + (float) ((hash(i, 1) + 0.06 * Math.sin(t * 0.3 + ph) + 0.03 * Math.sin(t * 0.9 + ph * 2)) * w);
-					float py = y + (float) ((0.45 + hash(i, 2) * 0.55 + 0.05 * Math.cos(t * 0.4 + ph)) * h);
-					float blink = (float) Math.max(0, Math.sin(t * (0.8 + hash(i, 3)) + ph));
-					put(c, g, px, py, (26 + hash(i, 4) * 26) * u, 0, s, argb(col, blink * 0.9f));
-				}
-			}
-			case SceneList.BUBBLES -> {
-				Tex b = sprite("bubble", Backgrounds::bubbleSprite);
-				for (int i = 0; i < 40; i++) {
-					float sp = 0.04f + hash(i, 3) * 0.08f;
-					float k = (float) ((hash(i, 2) + t * sp) % 1.0);
-					float px = x + (hash(i, 1) * w) + (float) Math.sin(t * 1.5 + i) * 8;
-					float py = y + h * (1.05f - k * 1.15f);
-					put(c, b, px, py, (8 + hash(i, 4) * 26) * u, 0, s, argb(col, 0.85f));
-				}
-			}
-			case SceneList.PETALS, SceneList.LEAVES -> {
-				Tex p = sprite("petal", Backgrounds::petalSprite);
-				boolean leaf = sc.fx() == SceneList.LEAVES;
-				int[] cols = leaf ? new int[]{0xE0702A, 0xC8402A, 0xF0A83A, 0xFFC83A} : new int[]{col, 0xFFD8E8, 0xFF9AC8};
-				for (int i = 0; i < 55; i++) {
-					float sp = 0.05f + hash(i, 3) * 0.06f;
-					float k = (float) ((hash(i, 2) + t * sp) % 1.0);
-					float px = x + (float) (((hash(i, 1) - k * 0.35f) % 1 + 1) % 1) * w + (float) Math.sin(t * 1.2 + i) * 20;
-					float py = y + h * (k * 1.15f - 0.08f);
-					float rot = (float) (t * (0.6 + hash(i, 5) * 1.5) + i);
-					put(c, p, px, py, (leaf ? 22 : 14) * u + hash(i, 4) * 12 * u, rot, s, argb(cols[i % cols.length], 0.95f));
-				}
-			}
-			case SceneList.EMBERS -> {
-				Tex g = sprite("glow", Backgrounds::glowSprite);
-				for (int i = 0; i < 70; i++) {
-					float sp = 0.06f + hash(i, 3) * 0.12f;
-					float k = (float) ((hash(i, 2) + t * sp) % 1.0);
-					float px = x + hash(i, 1) * w + (float) Math.sin(t * 2 + i) * 14 * k;
-					float py = y + h * (1.05f - k * 1.1f);
-					float fl = (float) (0.6 + 0.4 * Math.sin(t * 9 + i * 3));
-					put(c, g, px, py, (6 + hash(i, 4) * 14) * u, 0, s, argb(i % 3 == 0 ? 0xFFE07A : col, (1 - k) * fl));
-				}
-			}
-			case SceneList.FOG -> {
-				Tex g = sprite("glow", Backgrounds::glowSprite);
-				for (int i = 0; i < 9; i++) {
-					float px = x + (float) (((hash(i, 1) + t * (0.008 + hash(i, 3) * 0.01)) % 1.2) - 0.1) * w;
-					float py = y + h * (0.45f + hash(i, 2) * 0.5f);
-					put(c, g, px, py, (700 + hash(i, 4) * 600) * u, 0, s, argb(col, 0.10f));
-				}
-			}
-			case SceneList.SPARKLE -> {
-				Tex g = sprite("glow", Backgrounds::glowSprite);
-				for (int i = 0; i < 60; i++) {
-					float px = x + (0.5f + (hash(i, 1) - 0.5f) * (0.2f + hash(i, 2) * 0.6f)) * w;
-					float py = y + h * (0.6f + hash(i, 2) * 0.4f);
-					float tw = (float) Math.max(0, Math.sin(t * (2 + hash(i, 3) * 3) + i * 2.3));
-					put(c, g, px, py, (8 + tw * 14) * u, 0, s, argb(col, tw * 0.8f));
-				}
-			}
-			case SceneList.RAVENS -> {
-				Tex up = sprite("raven_up", () -> ravenSprite(true));
-				Tex down = sprite("raven_down", () -> ravenSprite(false));
-				for (int i = 0; i < 9; i++) {
-					boolean left = hash(i, 9) < 0.4f;
-					float sp = 0.025f + hash(i, 3) * 0.035f;
-					float k = (float) ((hash(i, 2) + t * sp) % 1.0);
-					float far = 0.45f + hash(i, 4) * 0.8f;
-					float px = x + (left ? 1.1f - k * 1.2f : k * 1.2f - 0.1f) * w;
-					float py = y + h * (0.08f + hash(i, 1) * 0.42f) + (float) Math.sin(t * 0.9 + i * 2.1) * 18 * u * far;
-					// Flügelschlag: ab und zu gleiten
-					double fl = t * (2.4 + hash(i, 5) * 1.2) + i;
-					boolean glide = Math.sin(t * 0.35 + i * 1.3) > 0.55;
-					Tex fr = glide ? up : (((int) Math.floor(fl * 2)) % 2 == 0 ? up : down);
-					var m = c.getMatrices();
-					m.pushMatrix();
-					m.translate(px, py);
-					if (left) m.scale(-1f, 1f);
-					put(c, fr, 0, 0, 78 * u * far, (float) Math.sin(t * 0.7 + i) * 0.08f, s, argb(col, 0.55f + 0.4f * far));
-					m.popMatrix();
-				}
-			}
-			default -> {
-			}
-		}
-	}
-
-	/** Kleine Regentropfen-Ringe am Boden. */
-	private static void ripples(DrawContext c, int x, int y, int w, int h, double t, float s, int col) {
-		Tex b = sprite("bubble", Backgrounds::bubbleSprite);
-		for (int i = 0; i < 18; i++) {
-			double cyc = t * (0.8 + hash(i, 6) * 0.6) + hash(i, 7);
-			int n = (int) Math.floor(cyc);
-			float k = (float) (cyc - n);
-			float px = x + hash(i * 31 + n, 1) * w, py = y + h * (0.78f + hash(i * 31 + n, 2) * 0.22f);
-			var m = c.getMatrices();
-			m.pushMatrix();
-			m.translate(px, py);
-			m.scale(1, 0.3f);
-			put(c, b, 0, 0, (6 + k * 40) * (h * s / 1080f), 0, s, argb(col, (1 - k) * 0.55f));
-			m.popMatrix();
-		}
-	}
-
-	/** Blitze: kurze helle Aufhellung des ganzen Bildes in unregelmäßigen Abständen. */
-	private static void lightning(DrawContext c, int x, int y, int w, int h, double t) {
-		double cyc = t / 7.0;
-		int n = (int) Math.floor(cyc);
-		double f = (cyc - n) * 7.0 - hash(n, 9) * 4.0; // Sekunden seit dem Blitz
-		if (f < 0 || f > 0.6) return;
-		float a = (float) (f < 0.08 ? 0.55 : f < 0.16 ? 0.1 : f < 0.24 ? 0.4 : 0.4 * (1 - (f - 0.24) / 0.36));
-		c.fill(x, y, x + w, y + h, argb(0xDDE6FF, Math.max(0, a)));
+	private static boolean hovered(int x, int y, int w, int h) {
+		var mc = MinecraftClient.getInstance();
+		double mx = mc.mouse.getScaledX(mc.getWindow()), my = mc.mouse.getScaledY(mc.getWindow());
+		return mx >= x && my >= y && mx < x + w && my < y + h;
 	}
 
 	// ================= Eigene Hintergründe (Bild oder animiertes GIF) =================
@@ -688,17 +239,10 @@ public final class Backgrounds {
 	// ---------- Bewegte Hintergründe aus der Mod ----------
 	/** Mitgelieferte, nahtlos laufende Videos: "live:datei" → Name. */
 	public static final String LIVE = "live:";
-	private static final String[][] LIVES = {
-		{"fenster", "Regen am Fenster"}, {"strasse", "Regen auf der Straße"}, {"wald", "Regen im Nebelwald"}, {"meer", "Meer im Sonnenuntergang"},
-		{"wolken", "Flug über den Wolken"}, {"polar", "Polarlicht am See"}, {"schnee", "Schnee an der Hütte"}};
+	private static final String[][] LIVES = {{"kamin", "Kaminfeuer"}, {"unterwasser", "Korallenriff"}, {"gewitter", "Gewitter auf dem Meer"},
+		{"sakura", "Kirschblüten im Wind"}, {"berge", "Berge im Morgennebel"}};
 	/** Bei neuen Videos erhöhen, damit alte Kopien ersetzt werden. */
 	private static final String LIVE_VERSION = "1";
-
-	public static List<String> lives() {
-		List<String> out = new ArrayList<>();
-		for (String[] l : LIVES) out.add(LIVE + l[0]);
-		return out;
-	}
 
 	/** Datei des Videos; beim ersten Mal wird sie im Hintergrund aus der Mod kopiert (solange null). */
 	private static Path liveFile(String name) {
@@ -740,7 +284,7 @@ public final class Backgrounds {
 			int dot = f.lastIndexOf('.');
 			return "Eigenes: " + (dot > 0 ? f.substring(0, dot) : f);
 		}
-		return ALL[index(name)].name();
+		return SCENES[index(name)];
 	}
 
 	/** Hintergrund nach Namen zeichnen (Szene oder eigene Datei). */
@@ -749,7 +293,7 @@ public final class Backgrounds {
 			Path f = liveFile(name);
 			if (f == null || !VideoBg.draw(c, f, x, y, w, h, t, w < 220, false)) c.fillGradient(x, y, x + w, y + h, 0xFF1A2233, 0xFF07080C);
 		} else if (name != null && name.startsWith(CUSTOM)) drawCustom(c, name, x, y, w, h, t);
-		else draw(c, index(name), x, y, w, h, t);
+		else scene(c, index(name), x, y, w, h);
 	}
 
 	private static void drawCustom(DrawContext c, String name, int x, int y, int w, int h, double t) {
