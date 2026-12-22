@@ -8,7 +8,9 @@ import net.minecraft.util.Util;
 
 /** Eigene Totem-Pop-Animationen: Art, Größe, Dauer und Leuchten sind einstellbar. */
 public final class TotemAnim {
-	public static final String[] STYLES = {"Klassisch", "Aufploppen", "Wirbel", "Himmelfahrt", "Einschlag", "Herzschlag", "Scheinwerfer"};
+	public static final String[] STYLES = {"Klassisch", "Aufploppen", "Wirbel", "Himmelfahrt", "Einschlag", "Herzschlag", "Scheinwerfer", "Minecraft normal"};
+	/** Der echte Minecraft-Pop: wird vom Spiel selbst gezeichnet, ohne Kreis, Strahlen oder Leuchten. */
+	public static final int NORMAL = 7;
 	private static ItemStack stack;
 	private static long start;
 
@@ -20,7 +22,12 @@ public final class TotemAnim {
 		start = Util.getMeasuringTimeMs();
 	}
 
+	public static boolean normal() {
+		return Math.floorMod(Config.get().totemStyle, STYLES.length) == NORMAL;
+	}
+
 	public static float seconds() {
+		if (normal()) return 2f;
 		return Math.max(0.6f, Math.min(3f, Config.get().totemTime));
 	}
 
@@ -52,7 +59,7 @@ public final class TotemAnim {
 	/** Ein Bild der Animation: p = 0..1, Mitte cx/cy, unit = Größe des Bereichs. */
 	public static void draw(DrawContext c, ItemStack st, float p, float cx, float cy, float unit) {
 		Config cfg = Config.get();
-		float size = cfg.totemSize * unit;
+		float size = (normal() ? 1f : cfg.totemSize) * unit;
 		if (size <= 0.01f || p < 0 || p >= 1) return;
 		float k, x = 0, y = 0, rot = 0, flip = 1, glow;
 		float end = sat((1 - p) / 0.16f), t = p * seconds();
@@ -99,6 +106,14 @@ public final class TotemAnim {
 				y = (float) Math.sin(t * 2.4f) * 6;
 				glow = sat(p / 0.2f) * end;
 			}
+			case NORMAL -> {
+				// nur für die Vorschau im Menü: Bewegung und Drehung wie im Spiel
+				float p2 = p * p, p3 = p2 * p, l = (10.25f * p3 * p2 - 24.95f * p2 * p2 + 25.5f * p3 - 13.8f * p2 + 4.0f * p) * (float) Math.PI;
+				k = 50f + 175f * (float) Math.sin(l);
+				flip = (float) Math.cos(Math.toRadians(900 * Math.abs(Math.sin(l))));
+				rot = (float) Math.toRadians(6 * Math.cos(p * 8));
+				glow = 0;
+			}
 			default -> {
 				// gleiche Kurve wie das normale Totem-Pop
 				float p2 = p * p, p3 = p2 * p, j = 10.25f * p3 * p2 - 24.95f * p2 * p2 + 25.5f * p3 - 13.8f * p2 + 4.0f * p;
@@ -111,7 +126,7 @@ public final class TotemAnim {
 		cx += x * size;
 		cy += y * size;
 		k *= size;
-		if (cfg.totemGlow > 0.01f) light(c, p, cx, cy, size, glow * Math.min(1f, cfg.totemGlow), Math.floorMod(cfg.totemStyle, STYLES.length));
+		if (cfg.totemGlow > 0.01f && !normal()) light(c, p, cx, cy, size, glow * Math.min(1f, cfg.totemGlow), Math.floorMod(cfg.totemStyle, STYLES.length));
 		if (Math.abs(flip) < 0.06f) flip = 0.06f;
 		c.getMatrices().pushMatrix();
 		c.getMatrices().translate(cx, cy);

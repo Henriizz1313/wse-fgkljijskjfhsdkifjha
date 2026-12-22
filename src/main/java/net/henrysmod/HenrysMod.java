@@ -91,6 +91,7 @@ public class HenrysMod implements ClientModInitializer {
 			Auction.tick();
 			Fx.tick();
 			BlockBreak.tick(mc);
+			net.henrysmod.gui.TotemScreen.tick(mc);
 			swapCheck(mc);
 			hitFallback(mc);
 			Config cfg = Config.get();

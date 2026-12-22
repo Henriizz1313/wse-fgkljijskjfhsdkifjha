@@ -16,8 +16,10 @@ public class GameRendererMixin {
 	@Inject(method = "showFloatingItem", at = @At("HEAD"), cancellable = true)
 	private void henrys$totem(ItemStack stack, CallbackInfo ci) {
 		if (Config.on("totem") && stack.isOf(Items.TOTEM_OF_UNDYING)) {
-			TotemAnim.start(stack);
 			if (!Config.get().totemSilent) net.henrysmod.SoundMixer.playEvent("totem");
+			// "Minecraft normal": das Spiel zeichnet seinen eigenen Pop
+			if (TotemAnim.normal()) return;
+			TotemAnim.start(stack);
 			ci.cancel();
 		}
 	}
