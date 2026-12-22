@@ -7,7 +7,6 @@ import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
@@ -16,7 +15,6 @@ import net.henrysmod.gui.GiveawayHud;
 import net.henrysmod.gui.GiveawayRunScreen;
 import net.henrysmod.gui.MenuScreen;
 import net.henrysmod.gui.PositionScreen;
-import net.henrysmod.gui.RoundedUi;
 import net.henrysmod.gui.TrackerScreen;
 import net.henrysmod.gui.Ui;
 import net.henrysmod.mixin.HandledScreenAccessor;
@@ -93,6 +91,7 @@ public class HenrysMod implements ClientModInitializer {
 			Auction.tick();
 			Fx.tick();
 			BlockBreak.tick(mc);
+			swapCheck(mc);
 			hitFallback(mc);
 			Config cfg = Config.get();
 			if (Config.on("cosmetics") && !cfg.cosAura.isEmpty() && mc.player != null && mc.player.age % 2 == 0) {
@@ -145,12 +144,6 @@ public class HenrysMod implements ClientModInitializer {
 				if (Config.isLocked(inv.getStack(i))) Ui.lockScaled(ctx, w / 2 - 81 + i * 20, h - 20, cfg.lockScale * 0.8f);
 			}
 		});
-		HudElementRegistry.replaceElement(VanillaHudElements.HOTBAR, original -> (ctx, tick) -> {
-			Config cfg = Config.get();
-			if (Config.on("rounded") && cfg.roundHotbar && cfg.roundRadius >= 0.5f) RoundedUi.hotbar(ctx);
-			else original.render(ctx, tick);
-		});
-
 		// /invsee Name und /ecsee Name direkt im Chat: Fenster und Vorschau automatisch öffnen
 		ClientSendMessageEvents.COMMAND.register(command -> {
 			String[] p = command.trim().split("\\s+");
@@ -446,16 +439,43 @@ public class HenrysMod implements ClientModInitializer {
 
 	private static void onHit(LivingEntity le) {
 		MinecraftClient mc = MinecraftClient.getInstance();
-		Config cfg = Config.get();
 		long now = Util.getMeasuringTimeMs();
 		if (!Config.on("effects") && !Config.on("sound") || mc.player == null) return;
-		if (le == lastTarget && now - lastHitMs < 250) return;
-		boolean mace = mc.player.getMainHandStack().isOf(Items.MACE);
-		int idx = mace ? cfg.fxMace : cfg.fxHit;
-		if (Config.on("effects")) HitFx.spawn(idx, le, 1f);
-		SoundMixer.playEvent(mace ? "mace" : "hit");
+		boolean smash = mc.player.getMainHandStack().isOf(Items.MACE) && falling(mc);
+		// Doppelte Meldung desselben Treffers überspringen, aber nie einen Mace-Schlag direkt nach dem Schwert (Swap)
+		if (le == lastTarget && now - lastHitMs < 250 && (!smash || lastSmash)) return;
+		// Schwert im Fall und sofort auf den Mace gewechselt: der Effekt kommt gleich nach (siehe swapCheck)
+		swapTarget = !smash && falling(mc) ? le : null;
+		hitEffect(le, smash, now);
+	}
+
+	private static void hitEffect(LivingEntity le, boolean smash, long now) {
+		Config cfg = Config.get();
+		if (Config.on("effects")) HitFx.spawn(smash ? cfg.fxMace : cfg.fxHit, le, 1f);
+		SoundMixer.playEvent(smash ? "mace" : "hit");
 		lastTarget = le;
 		lastHitMs = now;
+		lastSmash = smash;
+	}
+
+	private static LivingEntity swapTarget;
+	private static boolean lastSmash;
+
+	/** Gleiche Regel wie in Minecraft: ab 1,5 Blöcken Fall und nicht mit Elytra. */
+	private static boolean falling(MinecraftClient mc) {
+		return net.minecraft.item.MaceItem.shouldDealAdditionalDamage(mc.player);
+	}
+
+	/** Mace-Swap: kurz nach dem Treffer liegt der Mace in der Hand. */
+	private static void swapCheck(MinecraftClient mc) {
+		if (swapTarget == null || mc.player == null) return;
+		long now = Util.getMeasuringTimeMs();
+		if (now - lastHitMs > 160) swapTarget = null;
+		else if (mc.player.getMainHandStack().isOf(Items.MACE)) {
+			LivingEntity le = swapTarget;
+			swapTarget = null;
+			hitEffect(le, true, now);
+		}
 	}
 
 	/** Falls der Angriff-Hook nicht greift: Treffer am Verletzungs-Zustand des Ziels erkennen. */

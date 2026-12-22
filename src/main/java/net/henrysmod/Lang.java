@@ -49,6 +49,7 @@ public final class Lang {
 		a("Nur drehen", "Spin only", "Rotation seule", "Solo girar");
 		a("Fast Items (schräg)", "Fast Items (tilted)", "Fast Items (incliné)", "Fast Items (inclinado)");
 		a("Auf 100% zurück", "Back to 100%", "Retour à 100%", "Volver al 100%");
+		a("Mace im Fall", "Mace smash", "Masse en chute", "Maza al caer");
 		a("Mace-Schlag", "Mace hit", "Coup de masse", "Golpe de maza");
 		a("Schlag (Hand/Schwert)", "Hit (hand/sword)", "Coup (main/épée)", "Golpe (mano/espada)");
 		a("Effekt zeigen", "Show effect", "Montrer l'effet", "Mostrar efecto");

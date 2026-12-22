@@ -18,8 +18,8 @@ import java.util.Set;
 
 /** Ersetzt/ergänzt Spielsounds: berechnete Sounds aus {@link Synth} oder eigene Dateien (mp3/wav) des Spielers. */
 public final class SoundMixer {
-	public static final String[] EVENTS = {"mace", "hit", "totem", "kill", "click", "crystal", "place"};
-	public static final String[] EVENT_NAMES = {"Mace-Hit", "Normaler Schlag", "Totem Pop", "Kill", "Menü-Klick", "Explosion (Crystal)", "Block platzieren"};
+	public static final String[] EVENTS = {"mace", "hit", "totem", "kill", "click", "mcclick", "crystal", "place"};
+	public static final String[] EVENT_NAMES = {"Mace-Hit", "Normaler Schlag", "Totem Pop", "Kill", "Klick im Mod-Menü", "Minecraft-Klick", "Explosion (Crystal)", "Block platzieren"};
 
 	/** synth = Kennung in {@link Synth} (null = Mischung aus Minecraft-Sounds), cat = Index in CATS. */
 	public record Preset(String name, String synth, int cat) {}
@@ -69,7 +69,7 @@ public final class SoundMixer {
 	/** Für Sounds ohne eigenen Auslöser (Explosion, Block setzen): beim Start des Vanilla-Sounds den eigenen abspielen. */
 	public static void onGenericMuted(Object inst, Identifier id) {
 		String p = id.getPath();
-		String ev = p.equals("entity.generic.explode") ? "crystal" : (p.startsWith("block.") && p.endsWith(".place") ? "place" : null);
+		String ev = p.equals("ui.button.click") ? "mcclick" : p.equals("entity.generic.explode") ? "crystal" : (p.startsWith("block.") && p.endsWith(".place") ? "place" : null);
 		if (ev == null || !SEEN.add(inst)) return;
 		MinecraftClient.getInstance().execute(() -> playEvent(ev));
 	}
@@ -146,7 +146,7 @@ public final class SoundMixer {
 	}
 
 	public static float volume(String event) {
-		return Math.max(0f, Math.min(1f, Config.get().soundVol.getOrDefault(event, 0.8f)));
+		return Math.max(0f, Math.min(1f, Config.get().soundVol.getOrDefault(event, event.equals("mcclick") && !custom(event) ? 1f : 0.8f)));
 	}
 
 	public static float pitch(String event) {
@@ -216,11 +216,17 @@ public final class SoundMixer {
 		playPreset(find(ORIGINAL), 0.8f, 1f);
 	}
 
+	/** Normaler Minecraft-Klick (Knöpfe, Optionen), bei dem nur Lautstärke und Tonhöhe eingestellt sind. */
+	public static boolean plainClick(Identifier id) {
+		return id != null && !busy && id.getPath().equals("ui.button.click") && Config.on("sound") && !custom("mcclick");
+	}
+
 	/** Wird vom Mixin gefragt: soll dieser Vanilla-Sound stumm sein? */
 	public static boolean muted(Identifier id) {
 		if (id == null || busy) return false;
 		String p = id.getPath();
 		if (!Config.on("sound")) return false;
+		if (p.equals("ui.button.click")) return custom("mcclick");
 		if (p.equals("entity.generic.explode")) return custom("crystal");
 		if (p.startsWith("block.") && p.endsWith(".place")) return custom("place");
 		if (MACE_IDS.contains(p)) return custom("mace");

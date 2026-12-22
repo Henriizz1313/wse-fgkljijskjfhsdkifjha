@@ -110,7 +110,7 @@ public final class Fonts {
 		Path fontDir = root.resolve("assets/henriizz/font");
 		Files.createDirectories(fontDir);
 		Files.writeString(root.resolve("pack.mcmeta"),
-			"{\"pack\":{\"description\":\"Henriizz Schrift\",\"pack_format\":75,\"min_format\":34,\"max_format\":99}}");
+			"{\"pack\":{\"description\":\"Henriizz Schrift\",\"pack_format\":75,\"min_format\":69,\"max_format\":99}}");
 		Files.copy(ttf, fontDir.resolve("henriizz_font.ttf"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 		// Sonderzeichen (Private Use Area), die Server/Clients für Namen und Icons nutzen, nie aus der eigenen Schrift nehmen
 		StringBuilder skip = new StringBuilder();
@@ -125,6 +125,13 @@ public final class Fonts {
 
 	/** Alte Version des Packs (ersetzte die Minecraft-Schrift) beim Start auf die neue Art umschreiben. */
 	public static void migrate() {
+		// alte Kopfdaten der eigenen Packs: Minecraft meldete dafür bei jedem Start einen Fehler
+		for (String pack : new String[]{PACK_NAME, "Henriizz Mix"}) try {
+			Path meta = MinecraftClient.getInstance().getResourcePackDir().resolve(pack).resolve("pack.mcmeta");
+			if (Files.exists(meta) && Files.readString(meta).contains("\"min_format\":34"))
+				Files.writeString(meta, Files.readString(meta).replace("\"min_format\":34", "\"min_format\":69"));
+		} catch (Exception ignored) {
+		}
 		try {
 			Config c = Config.get();
 			Path root = MinecraftClient.getInstance().getResourcePackDir().resolve(PACK_NAME);
@@ -164,6 +171,11 @@ public final class Fonts {
 
 	/** Marke für Wörter, die in der Minecraft-Schrift bleiben. */
 	private static final net.minecraft.text.StyleSpriteSource KEEP = new net.minecraft.text.StyleSpriteSource.Font(net.minecraft.util.Identifier.of("henriizz", "keep"));
+
+	/** Text, der immer in der Minecraft-Schrift erscheint (für Vorschauen). */
+	public static net.minecraft.text.MutableText keep(String s, int rgb) {
+		return net.minecraft.text.Text.literal(s).setStyle(net.minecraft.text.Style.EMPTY.withFont(KEEP).withColor(rgb & 0xFFFFFF));
+	}
 
 	/** Vom TextRenderer aufgerufen: Standard-Schrift auf die eigene umleiten, markierte Wörter zurück auf die Minecraft-Schrift. */
 	public static net.minecraft.text.StyleSpriteSource redirect(net.minecraft.text.StyleSpriteSource src) {

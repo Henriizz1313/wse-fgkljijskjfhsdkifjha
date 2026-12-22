@@ -9,7 +9,7 @@ import net.minecraft.util.Util;
 
 /** Effekte: alle Effekte als Karten mit Vorschau, rechts läuft der gewählte an deiner Figur. */
 public class EffectsScreen extends BaseScreen {
-	private static final String[] TABS = {"Schlag", "Mace-Schlag", "Kill"};
+	private static final String[] TABS = {"Schlag", "Mace im Fall", "Kill"};
 	private static final int CW = 92, CH = 92, GAP = 6, COLS = 4;
 	private static int tab;
 	private float scroll, anim;

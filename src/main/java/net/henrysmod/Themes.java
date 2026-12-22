@@ -1,27 +1,30 @@
 package net.henrysmod;
 
+/** Designs der Mod: Farben und eine eigene kleine Szene (gezeichnet in ThemeFx). */
 public final class Themes {
-	/** fx: "", "snow", "stars", "end", "embers", "bubbles" */
-	public record Theme(String name, int accent, int accent2, int bg, String fx, boolean icicles, boolean lights) {}
+	/** fx = Kennung der Szene. */
+	public record Theme(String name, String info, int accent, int accent2, int bg, String fx) {}
 
 	public static final Theme[] ALL = {
-		new Theme("Sakura", 0xFFFF7EB6, 0xFFFFC2DC, 0xF0180C14, "sakura", false, false),
-		new Theme("Winterwunder", 0xFFE5373B, 0xFF2FA84F, 0xF0101A14, "snow", true, true),
-		new Theme("Eispalast", 0xFF7FD6FF, 0xFFE6F7FF, 0xF00A1220, "snow", true, false),
-		new Theme("Polarlicht", 0xFF4AFFB0, 0xFF8A6BFF, 0xF0060E14, "aurora", false, false),
-		new Theme("Galaxie", 0xFFB06CFF, 0xFF4FA8FF, 0xF0070716, "stars", false, false),
-		new Theme("Ozean", 0xFF3DB7FF, 0xFF7CF0E2, 0xF0061320, "bubbles", false, false),
-		new Theme("Vulkan", 0xFFFF7A1A, 0xFFFFD23F, 0xF01A0A06, "embers", false, false),
-		new Theme("Herbst", 0xFFFF9A3A, 0xFFE0502A, 0xF0160E08, "leaves", false, false),
-		new Theme("Glühwürmchen", 0xFFC8FF5A, 0xFF5AE0A0, 0xF0081208, "fireflies", false, false),
-		new Theme("Regennacht", 0xFF7AA8D8, 0xFFB8D0F0, 0xF00A0E14, "rain", false, false),
-		new Theme("Neon-City", 0xFFFF3AD8, 0xFF3AF0FF, 0xF00C0618, "neon", false, false),
-		new Theme("Gold-Luxus", 0xFFFFC83A, 0xFFFFF0B0, 0xF0120E06, "glitter", false, false),
-		new Theme("Ender", 0xFFC27BFF, 0xFF7A3CCB, 0xF00D0817, "end", false, false),
-		new Theme("Clean Violett", 0xFFA855F7, 0xFF22D3EE, 0xF00B0B13, "", false, false),
-		new Theme("Clean Cyan", 0xFF22D3EE, 0xFF4ADE80, 0xF0090F14, "", false, false),
+		new Theme("Kirschblütennacht", "Mond und Blüten im Wind", 0xFFFF86BC, 0xFFB79CFF, 0xF01A0D1C, "sakura"),
+		new Theme("Weihnachtszauber", "Lichterkette und Schnee", 0xFFF0474B, 0xFF3FC46A, 0xF00D1A16, "xmas"),
+		new Theme("Frostkristall", "Eisblumen und Nebel", 0xFF86DCFF, 0xFFDDF4FF, 0xF0081424, "frost"),
+		new Theme("Nordlicht", "Leuchtende Himmelsbänder", 0xFF46F5AE, 0xFF8F7BFF, 0xF0050F18, "aurora"),
+		new Theme("Sternennebel", "Nebel und Sternschnuppen", 0xFFB57BFF, 0xFF58B4FF, 0xF0080718, "nebula"),
+		new Theme("Tiefsee", "Lichtstrahlen und Quallen", 0xFF38BDF8, 0xFF7DF5E1, 0xF0041424, "sea"),
+		new Theme("Lavaglut", "Flammen und Funken", 0xFFFF7A2A, 0xFFFFD04A, 0xF01A0905, "lava"),
+		new Theme("Ahornwind", "Buntes Laub im Sturm", 0xFFFF9340, 0xFFE8543A, 0xF0190E08, "maple"),
+		new Theme("Zauberwald", "Glühwürmchen im Nebel", 0xFFB9F55C, 0xFF52E0A4, 0xF0071409, "forest"),
+		new Theme("Gewitternacht", "Regen und ferne Blitze", 0xFF82B4F0, 0xFFC9DCF7, 0xF0090D16, "storm"),
+		new Theme("Synthwave", "Neonsonne und Gitter", 0xFFFF4FD0, 0xFF3CE8FF, 0xF0120620, "synth"),
+		new Theme("Goldrausch", "Goldstaub und Glanz", 0xFFFFCB45, 0xFFFFEFB5, 0xF0140F05, "gold"),
+		new Theme("Endportal", "Runen und Ender-Funken", 0xFFC68AFF, 0xFF4FE0C0, 0xF00B0714, "end"),
+		new Theme("Amethyst", "Schwebende Kristalle", 0xFFA66BFF, 0xFFE3B8FF, 0xF00F0A1C, "crystal"),
+		new Theme("Klares Glas", "Ruhige Lichtpunkte", 0xFF2FD6F0, 0xFF6EF0B4, 0xF0081218, "glass"),
+		new Theme("Blutmond", "Roter Mond und Fledermäuse", 0xFFFF4A56, 0xFFFF9A6A, 0xF0160609, "blood"),
+		new Theme("Zuckerwatte", "Wolken und Herzen", 0xFFFF9AD5, 0xFF9AD8FF, 0xF01A1226, "candy"),
+		new Theme("Mitternacht", "Schlicht, nur Mond und Sterne", 0xFFAEBBFF, 0xFFE8ECFF, 0xF0080A14, "night"),
 	};
-
 
 	public static Theme get(int i) {
 		return ALL[Math.floorMod(i, ALL.length)];

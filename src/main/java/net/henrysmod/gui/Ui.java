@@ -220,51 +220,14 @@ public final class Ui {
 		c.fill(x + 7, y + 2, x + 8, y + 5, gold);
 	}
 
-	private static float hash(int n) {
-		n = (n << 13) ^ n;
-		return (((n * (n * n * 15731 + 789221) + 1376312589) & 0x7fffffff)) / 2147483647f;
-	}
-
-	/** Zeichnet Design-Dekoration (Schnee, Eiszapfen, Lichter, Sterne, ...) in ein Rechteck. */
+	/** Szene und Schmuck des Designs in einem Rechteck (Menü oder kleine Vorschau). */
 	public static void decorate(DrawContext c, int x, int y, int w, int h, Themes.Theme th, boolean mini) {
-		long t = Util.getMeasuringTimeMs();
-		String fx = th.fx();
-		// Teilchen: im großen Menü übernimmt das der Vollbild-Effekt (BaseScreen), sonst hier im Rechteck
 		if (mini || !Config.get().themeFx) {
 			c.enableScissor(x, y, x + w, y + h);
-			ThemeFx.draw(c, x, y, w, h, th, mini ? 0.6f : 1f, false, 1f);
+			ThemeFx.draw(c, x, y, w, h, th, mini ? 0.7f : 1f, false, 1f);
 			c.disableScissor();
 		}
-		if (fx.equals("snow")) {
-			for (int bx = 0; bx < w; bx += 4) {
-				int hh = mini ? 1 + (int) (hash(bx * 3 + 5) * 2) : 2 + (int) (hash(bx * 3 + 5) * 3);
-				c.fill(x + bx, y - 1, Math.min(x + bx + 4, x + w), y + hh, 0xFFFFFFFF);
-			}
-		}
-		if (th.icicles()) {
-			int step = mini ? 13 : 20;
-			for (int ix = 8; ix < w - 8; ix += step) {
-				int len = (mini ? 4 : 7) + (int) (hash(ix * 7) * (mini ? 4 : 10));
-				int wd = mini ? 3 : 5;
-				for (int k = 0; k < len; k++) {
-					int cw = Math.max(1, wd * (len - k) / len);
-					int x0 = x + ix + (wd - cw) / 2;
-					c.fill(x0, y + 2 + k, x0 + cw, y + 3 + k, k < len / 2 ? 0xFFEAF8FF : 0xFFA8DFFF);
-				}
-			}
-		}
-		if (th.lights()) {
-			int[] cols = {0xFFFF4040, 0xFF40D060, 0xFFFFD040, 0xFF40A0FF};
-			int step = mini ? 14 : 18;
-			for (int lx = 14; lx < w - 8; lx += step) {
-				int idx = lx / step;
-				int drop = 3 + (idx % 2) * 2;
-				boolean on = ((t / 500) + idx) % 2 == 0;
-				int col = on ? cols[idx % 4] : lerp(cols[idx % 4], 0xFF101010, 0.65f);
-				c.fill(x + lx + 1, y, x + lx + 2, y + drop, 0xFF222222);
-				c.fill(x + lx, y + drop, x + lx + 3, y + drop + 4, col);
-			}
-		}
+		ThemeFx.frame(c, x, y, w, h, th, mini);
 	}
 
 	public static int accent() {

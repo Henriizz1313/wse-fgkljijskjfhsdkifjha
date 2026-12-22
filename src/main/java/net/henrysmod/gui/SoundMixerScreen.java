@@ -16,7 +16,7 @@ import java.util.List;
 
 /** Sound Mixer: links das Ereignis wählen, rechts den Sound; jede Kachel zeigt die echte Klangkurve. */
 public class SoundMixerScreen extends BaseScreen {
-	private static final Item[] ICONS = {Items.MACE, Items.DIAMOND_SWORD, Items.TOTEM_OF_UNDYING, Items.WITHER_SKELETON_SKULL, Items.STONE_BUTTON, Items.END_CRYSTAL, Items.OBSIDIAN};
+	private static final Item[] ICONS = {Items.MACE, Items.DIAMOND_SWORD, Items.TOTEM_OF_UNDYING, Items.WITHER_SKELETON_SKULL, Items.STONE_BUTTON, Items.COMPARATOR, Items.END_CRYSTAL, Items.OBSIDIAN};
 	private static final int LW = 208, TH = 46, STEP = 52, BARS = 26;
 	private static int event = 1, cat;
 	private String status = "", playing = "";
@@ -37,6 +37,10 @@ public class SoundMixerScreen extends BaseScreen {
 		if (key.isEmpty() && ev().equals("click")) key = "p:Original Klick";
 		playing = key;
 		playedAt = Util.getMeasuringTimeMs();
+		if (key.isEmpty() && ev().equals("mcclick")) {
+			SoundMixer.playVanilla("ui.button.click", SoundMixer.pitch(ev()), 0.25f * SoundMixer.volume(ev()));
+			return;
+		}
 		SoundMixer.playKey(key, SoundMixer.volume(ev()), SoundMixer.pitch(ev()));
 	}
 
@@ -74,20 +78,20 @@ public class SoundMixerScreen extends BaseScreen {
 		int x = px + 14, y = py + 44;
 		for (int i = 0; i < SoundMixer.EVENTS.length; i++) {
 			final int f = i;
-			int ey = y + i * 44;
+			int ey = y + i * 39;
 			String sel = SoundMixer.selection(SoundMixer.EVENTS[i]);
 			boolean on = i == event;
-			if (on) Ui.shadow(c, x, ey, LW, 39, 6, Ui.alpha(cfg.accent(), 0x90));
-			Ui.card(c, x, ey, LW, 39, 10, on ? 1f : hover(x, ey, LW, 39));
-			Ui.glowDot(c, x + 21, ey + 19, 50, Ui.alpha(cfg.accent(), on ? 0x80 : 0x38));
+			if (on) Ui.shadow(c, x, ey, LW, 35, 6, Ui.alpha(cfg.accent(), 0x90));
+			Ui.card(c, x, ey, LW, 35, 10, on ? 1f : hover(x, ey, LW, 35));
+			Ui.glowDot(c, x + 21, ey + 17, 50, Ui.alpha(cfg.accent(), on ? 0x80 : 0x38));
 			c.getMatrices().pushMatrix();
-			c.getMatrices().translate(x + 9.4f, ey + 7.6f);
+			c.getMatrices().translate(x + 9.4f, ey + 5.6f);
 			c.getMatrices().scale(1.45f, 1.45f);
 			c.drawItem(new ItemStack(ICONS[i]), 0, 0);
 			c.getMatrices().popMatrix();
-			textFit(c, SoundMixer.EVENT_NAMES[i], x + 42, ey + 9, LW - 50, 0xFFFFFFFF);
-			textFit(c, SoundMixer.label(sel), x + 42, ey + 22, LW - 50, sel.isEmpty() ? 0xFF8080A0 : Ui.lerp(cfg.accent(), 0xFFFFFFFF, 0.3f));
-			addSelf(x, ey, LW, 39, () -> event = f);
+			textFit(c, SoundMixer.EVENT_NAMES[i], x + 42, ey + 7, LW - 50, 0xFFFFFFFF);
+			textFit(c, SoundMixer.label(sel), x + 42, ey + 20, LW - 50, sel.isEmpty() ? 0xFF8080A0 : Ui.lerp(cfg.accent(), 0xFFFFFFFF, 0.3f));
+			addSelf(x, ey, LW, 35, () -> event = f);
 		}
 		int rx = x + LW + 12, rw = pw - LW - 40;
 		String cur = SoundMixer.selection(ev());
@@ -128,7 +132,7 @@ public class SoundMixerScreen extends BaseScreen {
 		String e = ev();
 		slider(c, "vol", rx + 14, sy + 27, half, "Lautstärke", 0f, 1f, SoundMixer.volume(e), v -> cfg.soundVol.put(e, v), Screens::pctF);
 		slider(c, "pit", rx + 28 + half, sy + 27, half, "Tonhöhe", 0.5f, 2f, SoundMixer.pitch(e), v -> cfg.soundPitch.put(e, v), Screens::pctF);
-		textFit(c, cur.startsWith("f:") ? "Eigene Dateien: Tonhöhe geht nicht, Lautstärke nur bei WAV" : cur.isEmpty() ? "Standard ist der normale Minecraft-Sound ohne Regler" : "Klick auf eine Kachel spielt den Sound und wählt ihn aus", rx + 14, sy + 57, rw - 28, 0xFF8080A0);
+		textFit(c, cur.startsWith("f:") ? "Eigene Dateien: Tonhöhe geht nicht, Lautstärke nur bei WAV" : cur.isEmpty() && e.equals("mcclick") ? "Der Klick auf Knöpfe und Optionen in Minecraft: Regler gelten auch hier" : cur.isEmpty() ? "Standard ist der normale Minecraft-Sound ohne Regler" : "Klick auf eine Kachel spielt den Sound und wählt ihn aus", rx + 14, sy + 57, rw - 28, 0xFF8080A0);
 	}
 
 	private void sound(DrawContext c, String key, int x, int y, int w, boolean sel, boolean inside) {

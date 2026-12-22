@@ -5,46 +5,68 @@ import net.henrysmod.Themes;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 
+/** Design der Mod wählen: jede Karte zeigt ihre Szene live. */
 public class ThemeScreen extends BaseScreen {
+	private static final int COLS = 3, CW = 184, CH = 88, GAP = 8, LH = 3 * (CH + GAP) - GAP;
+	private float scroll, anim;
+
 	public ThemeScreen(Screen parent) {
 		super("Design", parent);
-		ph = 358;
+		pw = 14 + COLS * (CW + GAP) - GAP + 14;
+		ph = 44 + LH + 10 + 30 + 12;
+	}
+
+	private float maxScroll() {
+		return Math.max(0, (Themes.ALL.length + COLS - 1) / COLS * (CH + GAP) - GAP - LH);
+	}
+
+	@Override
+	protected void onScroll(double v) {
+		scroll = Math.max(0, Math.min(maxScroll(), scroll - (float) v * (CH + GAP) / 2));
 	}
 
 	@Override
 	protected void draw(DrawContext c, float delta) {
 		header(c, "Design");
-		int cw = 140, ch = 52, gap = 6;
-		int x0 = px + (pw - (3 * cw + 2 * gap)) / 2;
-		int y0 = py + 38;
+		int x0 = px + 14, y0 = py + 44, lw = pw - 28;
+		anim = glide(anim, scroll);
+		boolean inside = hit(x0, y0, lw, LH);
+		c.enableScissor(x0 - 4, y0 - 4, x0 + lw + 4, y0 + LH + 4);
 		for (int i = 0; i < Themes.ALL.length; i++) {
-			Themes.Theme th = Themes.ALL[i];
-			int x = x0 + (i % 3) * (cw + gap);
-			int y = y0 + (i / 3) * (ch + gap);
-			boolean sel = cfg.theme == i;
-			boolean hv = hit(x, y, cw, ch);
-			Ui.rrad(c, x - 2, y - 2, cw + 4, ch + 4, 10, sel ? th.accent() : hv ? Ui.alpha(th.accent(), 0x90) : 0x30FFFFFF);
-			Ui.rrad(c, x, y, cw, ch, 8, 0xFF000000 | (th.bg() & 0xFFFFFF));
-			c.fillGradient(x + 2, y + 2, x + cw - 2, y + ch - 2, Ui.alpha(th.accent(), 0x30), Ui.alpha(th.accent2(), 0x10));
-			Ui.decorate(c, x, y, cw, ch, th, true);
-			// Glas-Glanz
-			c.fillGradient(x + 3, y + 2, x + cw - 3, y + ch / 2, 0x22FFFFFF, 0x00FFFFFF);
-			c.fill(x + 8, y + 1, x + cw - 8, y + 2, 0x50FFFFFF);
-			// Mini-Vorschau: Titel und zwei Kacheln
-			c.drawCenteredTextWithShadow(textRenderer, "Henriizz Mod", x + cw / 2, y + 10, th.accent());
-			Ui.rrad(c, x + 14, y + 22, 50, 12, 5, 0x30FFFFFF);
-			Ui.rrad(c, x + cw - 64, y + 22, 50, 12, 5, Ui.alpha(th.accent(), 0x70));
-			c.drawCenteredTextWithShadow(textRenderer, th.name() + (sel ? " ✔" : ""), x + cw / 2, y + ch - 12, 0xFFFFFFFF);
+			int x = x0 + i % COLS * (CW + GAP), y = y0 + i / COLS * (CH + GAP) - Math.round(anim);
+			if (y + CH < y0 || y > y0 + LH) continue;
+			card(c, i, x, y, inside ? hover(x, y, CW, CH) : 0);
 			final int idx = i;
-			add(x, y, cw, ch, () -> {
+			if (inside) addSelf(x, Math.max(y, y0), CW, CH, () -> {
 				cfg.theme = idx;
 				Config.save();
 			});
 		}
-		int ty = y0 + ((Themes.ALL.length + 2) / 3) * (ch + gap) + 2;
-		toggle(c, px + (pw - 220) / 2, ty, 220, 18, "Effekte über den ganzen Bildschirm", cfg.themeFx, () -> {
-			cfg.themeFx = !cfg.themeFx;
-			Config.save();
-		});
+		c.disableScissor();
+		scrollbar(c, x0 + lw + 5, y0, LH, anim, maxScroll());
+		int by = y0 + LH + 12, half = (lw - 16) / 2;
+		toggle(c, x0, by + 2, half, 22, "Szene über den ganzen Bildschirm", cfg.themeFx, () -> cfg.themeFx = !cfg.themeFx);
+		slider(c, "amount", x0 + half + 20, by, half - 8, "Menge der Teilchen", 0.2f, 2f, cfg.themeAmount, v -> cfg.themeAmount = v, Screens::pctF);
+	}
+
+	private void card(DrawContext c, int i, int x, int y, float k) {
+		Themes.Theme th = Themes.ALL[i];
+		boolean sel = Math.floorMod(cfg.theme, Themes.ALL.length) == i;
+		if (sel || k > 0) Ui.shadow(c, x, y, CW, CH, 8, Ui.alpha(th.accent(), sel ? 0xB0 : Math.round(0x70 * k)));
+		Ui.rgrad(c, x - 1, y - 1, CW + 2, CH + 2, 11, sel ? th.accent() : Ui.alpha(th.accent(), Math.round(0x60 + 0x80 * k)), sel ? th.accent2() : Ui.alpha(th.accent2(), Math.round(0x30 + 0x60 * k)));
+		Ui.rgrad(c, x, y, CW, CH, 10, 0xFF000000 | Ui.lerp(th.bg(), th.accent(), 0.16f), 0xFF000000 | th.bg());
+		Ui.decorate(c, x + 3, y + 3, CW - 6, CH - 6, th, true);
+		// kleines Menü in den Farben des Designs
+		int mx0 = x + 38, mw = CW - 76, my0 = y + 14;
+		Ui.rgrad(c, mx0 - 1, my0 - 1, mw + 2, 36, 7, Ui.alpha(th.accent(), 0xD0), Ui.alpha(th.accent2(), 0x70));
+		Ui.rgrad(c, mx0, my0, mw, 34, 6, 0xF0000000 | Ui.lerp(th.bg(), 0xFF20202E, 0.4f) & 0xFFFFFF, 0xF0000000 | th.bg() & 0xFFFFFF);
+		centered(c, "Henriizz Mod", x + CW / 2, my0 + 5, th.accent());
+		int bw = (mw - 18) / 2;
+		Ui.rgrad(c, mx0 + 6, my0 + 19, bw, 10, 4, Ui.lerp(th.accent(), 0xFFFFFFFF, 0.15f), Ui.lerp(th.accent(), 0xFF000000, 0.3f));
+		Ui.rgrad(c, mx0 + 12 + bw, my0 + 19, bw, 10, 4, Ui.alpha(th.accent2(), 0x90), Ui.alpha(th.accent2(), 0x50));
+		// Name auf dunklem Verlauf, damit er immer lesbar ist
+		Ui.rgrad(c, x + 1, y + CH - 32, CW - 2, 31, 9, 0x40000000, 0xD0000000);
+		centeredFit(c, th.name() + (sel ? " ✔" : ""), x + CW / 2, y + CH - 26, CW - 12, 0xFFFFFFFF);
+		centeredFit(c, th.info(), x + CW / 2, y + CH - 14, CW - 12, 0xFFB8B8C8);
 	}
 }

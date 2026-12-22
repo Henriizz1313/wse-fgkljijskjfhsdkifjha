@@ -81,6 +81,11 @@ public final class Previews {
 		return ni;
 	}
 
+	/** Weich skalierte Textur aus einem fertigen Bild. */
+	static NativeImageBackedTexture smooth(NativeImage ni) {
+		return new Smooth(ni);
+	}
+
 	private static Tex tex(BufferedImage img) {
 		if (img == null) return NONE;
 		Tex t = TEX.get(img);

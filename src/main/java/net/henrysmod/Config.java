@@ -43,6 +43,10 @@ public class Config {
 	public boolean cosSwordSide = false;
 	/** Design-Effekte (Sakura, Schnee ...) über den ganzen Bildschirm. */
 	public boolean themeFx = true;
+	/** Menge der Teilchen im Design. */
+	public float themeAmount = 1f;
+	/** Schriftart-Modul: gemerkte Schriften (Dateipfade). */
+	public List<String> fontFavs = new ArrayList<>();
 	public int cosAuraColor = 0, cosPetColor = 0;
 	public float cosAuraSize = 1f, cosPetSize = 1f, cosOvSpeed = 1f, cosOvStrength = 1f;
 	/** Alter Einzel-Key (wird nur noch übernommen); Keys stehen pro Account in henrysmod-keys.json (siehe License). */
@@ -185,10 +189,13 @@ public class Config {
 	public List<Auction.Sale> auHistory = new ArrayList<>();
 
 	// Rounded UI
-	public float roundRadius = 4f;
+	/** Rundung der Knöpfe und (eigener Regler) der Hotbar. */
+	public float roundRadius = 4f, roundHotRadius = 5f;
 	public boolean roundMenu = true;
 	public boolean roundAllButtons = false;
 	public boolean roundHotbar = true;
+	/** Jeden Slot einzeln runden, Auswahl-Rahmen runden, Regler und Textfelder runden. */
+	public boolean roundSlots = false, roundSelect = true, roundFields = true;
 
 	// Sound Mixer: Ereignis -> Auswahl ("" = Standard, "p:Name" = Preset, "f:datei.mp3" = eigene Datei)
 	public Map<String, String> sounds = new HashMap<>();
@@ -219,6 +226,7 @@ public class Config {
 		if (instance.mixApplied == null) instance.mixApplied = new HashMap<>(instance.mix == null ? Map.of() : instance.mix);
 		if (instance.lootScale == null) instance.lootScale = new HashMap<>();
 		if (instance.snaps == null) instance.snaps = new ArrayList<>();
+		if (instance.fontFavs == null) instance.fontFavs = new ArrayList<>();
 		if (instance.soundVol == null) instance.soundVol = new HashMap<>();
 		if (instance.soundPitch == null) instance.soundPitch = new HashMap<>();
 		if (instance.sounds == null) instance.sounds = new HashMap<>();

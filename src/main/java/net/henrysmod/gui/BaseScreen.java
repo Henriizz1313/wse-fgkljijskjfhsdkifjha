@@ -101,7 +101,7 @@ public abstract class BaseScreen extends Screen {
 		c.getMatrices().pushMatrix();
 		c.getMatrices().scale(s, s);
 		// Design-Effekt über den ganzen Bildschirm (hinter dem Menü)
-		if (cfg.themeFx) ThemeFx.draw(c, 0, 0, vw, vh, th, 1f, false, glass ? 0.8f : 1f);
+		if (cfg.themeFx) ThemeFx.draw(c, 0, 0, vw, vh, th, cfg.themeAmount, false, glass ? 0.8f : 1f);
 		// Menü ploppt beim Öffnen weich auf
 		if (openMs == 0) openMs = ms;
 		float op = Math.min(1f, (ms - openMs) / 190f);
@@ -135,7 +135,7 @@ public abstract class BaseScreen extends Screen {
 		if (!glass) Ui.decorate(c, px, py, pw, ph, th, false);
 		draw(c, delta);
 		// vordere Ebene: ein paar größere Teilchen fliegen über alles drüber
-		if (cfg.themeFx) ThemeFx.draw(c, 0, 0, vw, vh, th, 1f, true, 0.9f);
+		if (cfg.themeFx) ThemeFx.draw(c, 0, 0, vw, vh, th, cfg.themeAmount, true, 0.6f);
 		for (int i = rects.size() - 1; i >= 0; i--) {
 			int[] r = rects.get(i);
 			if (mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3]) {

@@ -27,7 +27,13 @@ public class AbstractSoundInstanceMixin {
 		else if (SoundMixer.muted(id)) {
 			SoundMixer.onGenericMuted(this, id);
 			cir.setReturnValue(0f);
-		}
+		} else if (SoundMixer.plainClick(id)) cir.setReturnValue(cir.getReturnValueF() * SoundMixer.volume("mcclick"));
+	}
+
+	/** Tonhöhe des normalen Minecraft-Klicks. */
+	@Inject(method = "getPitch", at = @At("RETURN"), cancellable = true)
+	private void henrys$pitch(CallbackInfoReturnable<Float> cir) {
+		if (!SoundMixer.isMine(this) && SoundMixer.plainClick(id)) cir.setReturnValue(cir.getReturnValueF() * SoundMixer.pitch("mcclick"));
 	}
 
 	@Unique
