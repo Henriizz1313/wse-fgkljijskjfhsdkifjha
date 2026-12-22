@@ -33,6 +33,7 @@ public class MenuScreen extends BaseScreen {
 		new Mod("invsave", "Inventory Save", "Inventar speichern und wieder ansehen", Items.CHEST, 0, () -> new InventorySaveScreen(null)),
 		new Mod("invseeplus", "INVSEE+", "Info-Fenster über fremde Inventare", Items.SPYGLASS, 0, () -> new InvSeePlusScreen(null)),
 		new Mod("sound", "Sound Mixer", "Neue Sounds für Treffer, Kills und Klicks", Items.JUKEBOX, 0, () -> new SoundMixerScreen(null)),
+		new Mod("keys", "Creamy Keys", "Tastatur-Sounds, für jede Taste einzeln einstellbar", null, 2, () -> new CreamyKeysScreen(null)),
 		new Mod("menubg", "Backgrounds", "Bewegte Hintergründe für das Hauptmenü", Items.ITEM_FRAME, 0, () -> new MenuBgScreen(null)),
 		new Mod("sky", "Custom Skies", "Eigener Himmel im Spiel", Items.SUNFLOWER, 0, () -> new SkyScreen(null)),
 		new Mod("rounded", "Rounded UI", "Runde Knöpfe und Slots in ganz Minecraft", Items.PAINTING, 0, () -> new RoundedScreen(null)),
@@ -227,9 +228,10 @@ public class MenuScreen extends BaseScreen {
 			c.getMatrices().scale(1.75f, 1.75f);
 			c.drawItem(new ItemStack(m.icon()), -8, -8);
 		} else {
-			float s = m.kind() == 1 ? 1.7f : 2f;
+			float s = m.kind() == 1 ? 1.7f : m.kind() == 2 ? 1.5f : 2f;
 			c.getMatrices().scale(s, s);
 			if (m.kind() == 1) Ui.gift(c, -8, -8);
+			else if (m.kind() == 2) CreamyKeysScreen.icon(c);
 			else Ui.lock(c, -4, -6);
 		}
 		c.getMatrices().popMatrix();

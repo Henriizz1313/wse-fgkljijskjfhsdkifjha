@@ -12,7 +12,44 @@ public final class Ui {
 	}
 
 	public static final net.minecraft.util.Identifier CIRCLE = gui("circle"), GLOW = gui("glow"), HEART = gui("heart");
-	public static final net.minecraft.util.Identifier SHADOW = gui("shadow"), RAYS = gui("rays"), BEAM = gui("beam"), HALO = gui("halo"), GEAR = gui("gear");
+	public static final net.minecraft.util.Identifier SHADOW = gui("shadow"), RAYS = gui("rays"), BEAM = gui("beam"), HALO = gui("halo"), GEAR = gui("gear"), RIM = gui("rim");
+
+	/** Solange true: normale Farben auch im Glas-Modus (Vorschauen). */
+	static boolean solid;
+
+	public static boolean glass() {
+		return !solid && Config.get().glassMode;
+	}
+
+	/** Deckkraft im Glas-Modus: kaum klar … ganz klar. */
+	static int glassA(int milky, int clear) {
+		float k = Math.max(0f, Math.min(1f, Config.get().glassClear));
+		return Math.round(milky + (clear - milky) * k);
+	}
+
+	/** Dunkle Flächen werden im Glas-Modus durchsichtig, bunte bleiben, wie sie sind. */
+	private static int thin(int col) {
+		int a = col >>> 24, max = Math.max(col >> 16 & 255, Math.max(col >> 8 & 255, col & 255));
+		if (a < 0x60 || max > 0x78) return col;
+		float k = Math.min(1f, (0x78 - max) / 40f), to = a * glassA(0xD0, 0x40) / 255f;
+		return alpha(col, Math.round(a + (to - a) * k));
+	}
+
+	/** Feiner Rand ohne Füllung, oben und unten eigene Farbe. */
+	public static void rim(DrawContext c, int x, int y, int w, int h, float radius, int top, int bottom) {
+		int r = Math.max(2, Math.min((int) radius, Math.min(w, h) / 2));
+		round(c, RIM, x, y, w, h, r, top, bottom);
+	}
+
+	/** Glasfläche: getönt, oben ein Lichtschimmer, heller Rand. */
+	public static void pane(DrawContext c, int x, int y, int w, int h, float r, int tint, int rim, int a) {
+		boolean s = solid;
+		solid = true;
+		rgrad(c, x, y, w, h, r, alpha(lerp(tint, 0xFFFFFFFF, 0.10f), a), alpha(tint, Math.min(255, a * 5 / 4)));
+		rgrad(c, x + 1, y + 1, w - 2, Math.max(4, h / 2), r - 1, 0x26FFFFFF, 0x02FFFFFF);
+		rim(c, x, y, w, h, r, alpha(lerp(rim, 0xFFFFFFFF, 0.65f), 0xB8), alpha(rim, 0x58));
+		solid = s;
+	}
 
 	/** Ganze Textur (tw x th) weich skaliert in ein Rechteck zeichnen, mit Farbe/Transparenz. */
 	public static void tex(DrawContext c, net.minecraft.util.Identifier id, int x, int y, int w, int h, int tw, int th, int color) {
@@ -56,6 +93,7 @@ public final class Ui {
 	/** Abgerundetes Rechteck mit beliebigem Radius. */
 	public static void rrad(DrawContext c, int x, int y, int w, int h, float radius, int col) {
 		int r = Math.max(0, Math.min((int) radius, Math.min(w, h) / 2));
+		if (glass() && w >= 60 && h >= 16) col = thin(col);
 		if (r == 0) {
 			c.fill(x, y, x + w, y + h, col);
 			return;
@@ -73,6 +111,10 @@ public final class Ui {
 	/** Abgerundetes Rechteck mit echtem Farbverlauf von oben nach unten (auch in den Ecken). */
 	public static void rgrad(DrawContext c, int x, int y, int w, int h, float radius, int top, int bottom) {
 		int r = Math.max(0, Math.min((int) radius, Math.min(w, h) / 2));
+		if (glass() && w >= 60 && h >= 16) {
+			top = thin(top);
+			bottom = thin(bottom);
+		}
 		if (r == 0) {
 			c.fillGradient(x, y, x + w, y + h, top, bottom);
 			return;
@@ -82,13 +124,32 @@ public final class Ui {
 
 	/** Rundes Rechteck als ein einziges Element: vier Ecken aus dem Kreis, dazwischen volle Flächen. */
 	private static void round(DrawContext c, int x, int y, int w, int h, int r, int top, int bottom) {
+		round(c, CIRCLE, x, y, w, h, r, top, bottom);
+	}
+
+	private static void round(DrawContext c, net.minecraft.util.Identifier tex, int x, int y, int w, int h, int r, int top, int bottom) {
+		Quads q = new Quads(c, tex);
+		if (tex != RIM) {
+			round(q, x, y, w, h, r, top, bottom);
+			q.draw();
+			return;
+		}
+		int a = lerpA(top, bottom, r / (float) h), b = lerpA(top, bottom, (h - r) / (float) h);
+		float m = 0.5f;
+		q.rect(x, y, r, r, 0, 0, m, m, top, a).rect(x + w - r, y, r, r, m, 0, 1, m, top, a)
+			.rect(x, y + h - r, r, r, 0, m, m, 1, b, bottom).rect(x + w - r, y + h - r, r, r, m, m, 1, 1, b, bottom)
+			.rect(x + r, y, w - 2 * r, r, m, 0, m, m, top, a).rect(x + r, y + h - r, w - 2 * r, r, m, m, m, 1, b, bottom)
+			.rect(x, y + r, r, h - 2 * r, 0, m, m, m, a, b).rect(x + w - r, y + r, r, h - 2 * r, m, m, 1, m, a, b).draw();
+	}
+
+	/** Rundes Rechteck in ein Sammel-Element (Textur CIRCLE) legen. */
+	static void round(Quads q, float x, float y, float w, float h, float r, int top, int bottom) {
 		int a = top == bottom ? top : lerpA(top, bottom, r / (float) h), b = top == bottom ? top : lerpA(top, bottom, (h - r) / (float) h);
 		float m = 0.5f;
-		new Quads(c, CIRCLE)
-			.rect(x, y, r, r, 0, 0, m, m, top, a).rect(x + w - r, y, r, r, m, 0, 1, m, top, a)
+		q.rect(x, y, r, r, 0, 0, m, m, top, a).rect(x + w - r, y, r, r, m, 0, 1, m, top, a)
 			.rect(x, y + h - r, r, r, 0, m, m, 1, b, bottom).rect(x + w - r, y + h - r, r, r, m, m, 1, 1, b, bottom)
 			.rect(x + r, y, w - 2 * r, r, m, m, m, m, top, a).rect(x, y + r, w, h - 2 * r, m, m, m, m, a, b)
-			.rect(x + r, y + h - r, w - 2 * r, r, m, m, m, m, b, bottom).draw();
+			.rect(x + r, y + h - r, w - 2 * r, r, m, m, m, m, b, bottom);
 	}
 
 	/** Weicher Schatten oder farbiger Schein rund um ein Rechteck; size = Breite des Auslaufs. */
@@ -96,9 +157,17 @@ public final class Ui {
 		int m = Math.min(size, Math.min(w, h) / 2);
 		int[] xs = {x - size, x + m, x + w - m, x + w + size}, ys = {y - size, y + m, y + h - m, y + h + size};
 		float[] t = {0, 60 / 128f, 68 / 128f, 1};
+		if (glass()) {
+			// durch Glas sieht man hindurch: der Schatten darf nur außen liegen
+			int e = Math.min(2, m);
+			float te = 60 / 128f * (size + e) / (size + m);
+			xs = new int[]{x - size, x + e, x + w - e, x + w + size};
+			ys = new int[]{y - size, y + e, y + h - e, y + h + size};
+			t = new float[]{0, te, 1 - te, 1};
+		}
 		Quads q = new Quads(c, SHADOW);
 		for (int i = 0; i < 3; i++)
-			for (int j = 0; j < 3; j++) q.rect(xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j], t[i], t[j], t[i + 1], t[j + 1], col, col);
+			for (int j = 0; j < 3; j++) if (i != 1 || j != 1 || !glass()) q.rect(xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j], t[i], t[j], t[i + 1], t[j + 1], col, col);
 		q.draw();
 	}
 
@@ -117,6 +186,11 @@ public final class Ui {
 	/** Karte: Verlauf, feiner heller Rand, weicher Schatten. Grundbaustein aller Menüs. */
 	public static void card(DrawContext c, int x, int y, int w, int h, float r, float hover) {
 		int a = accent();
+		if (glass()) {
+			shadow(c, x, y + 1, w, h, 6, alpha(lerp(0xFF000000, a, hover * 0.8f), Math.round(0x28 + hover * 0x40)));
+			pane(c, x, y, w, h, r, lerp(0xFF181824, a, hover * 0.75f), lerp(0xFFB8B8D0, a, 0.25f + 0.75f * hover), Math.round(glassA(0xB0, 0x30) + hover * 0x38));
+			return;
+		}
 		shadow(c, x, y + 1, w, h, 7, alpha(lerp(0xFF000000, a, hover * 0.8f), Math.round(0x50 + hover * 0x40)));
 		rgrad(c, x - 1, y - 1, w + 2, h + 2, r + 1, lerpA(0x38FFFFFF, alpha(a, 0xF0), hover), lerpA(0x12FFFFFF, alpha(a, 0x70), hover));
 		rgrad(c, x, y, w, h, r, lerpA(0xF2232331, lerp(0xFF2B2B3D, a, 0.22f), hover), lerpA(0xF214141C, lerp(0xFF181824, a, 0.08f), hover));

@@ -273,7 +273,67 @@ public final class Synth {
 		return s.drive(1.5).room(0.2, 0.6);
 	}
 
+	/**
+	 * Tastatur-Anschlag, id = "ck_" + Tastatur + "_" + Art + Nummer. Art: d = Taste, b = große Taste (Leertaste, Enter), u = Loslassen,
+	 * n = Ton einer Tonleiter. Aufbau: Kontakt, Aufschlag auf der Platte, Nachklang des Gehäuses.
+	 */
+	private static Synth keyboard(String id) {
+		String[] p = id.split("_");
+		char kind = p[2].charAt(0);
+		int n = Integer.parseInt(p[2].substring(1));
+		boolean big = kind == 'b', up = kind == 'u';
+		// jede Nummer klingt ein wenig anders, wie echte Tasten
+		double v = (1 + 0.035 * (n % 4 - 1.5)) * (big ? 0.74 : up ? 1.32 : 1), l = big ? 1.45 : up ? 0.55 : 1;
+		Synth s = new Synth(p[1].equals("kalimba") || p[1].equals("piano") ? 0.9 : big ? 0.34 : 0.24);
+		s.seed = 777 + n * 7919 + kind * 131;
+		double hit = up ? 0 : 0.005;
+		switch (p[1]) {
+			case "cream" -> s.noise(0, 2600 * v, 1700 * v, 0.004, 0.6, 0.34, 0.0006, 0.0035 * l, false).noise(hit, 1250 * v, 950 * v, 0.008, 0.4, 0.38, 0.0008, 0.007 * l, false).noise(hit, 620 * v, 430 * v, 0.012, 0.28, 1.0, 0.0012, 0.015 * l, false)
+				.tone(hit, 300 * v, 215 * v, 0.012, 0.75, 0.0012, 0.020 * l, 0).tone(hit, 640 * v, 560 * v, 0.02, 0.22, 0.001, 0.012 * l, 0).room(0.07, 0.10);
+			case "thock" -> s.noise(0, 1700 * v, 1000 * v, 0.004, 0.9, 0.14, 0.0006, 0.003 * l, false).noise(hit, 380 * v, 230 * v, 0.016, 0.3, 1.0, 0.0012, 0.022 * l, false)
+				.tone(hit, 190 * v, 128 * v, 0.018, 1.0, 0.0014, 0.034 * l, 0).room(0.09, 0.13);
+			case "marble" -> s.noise(0, 4200 * v, 3000 * v, 0.004, 0.6, 0.22, 0.0004, 0.002 * l, false).tone(hit, 980 * v, 930 * v, 0.01, 0.7, 0.0008, 0.011 * l, 0)
+				.tone(hit, 1540 * v, 1500 * v, 0.01, 0.35, 0.0006, 0.008 * l, 0).noise(hit, 900 * v, 700 * v, 0.01, 0.25, 0.7, 0.0008, 0.011 * l, false).tone(hit, 330 * v, 270 * v, 0.01, 0.3, 0.001, 0.014 * l, 0);
+			case "linear" -> s.noise(0, 3600 * v, 2200 * v, 0.005, 0.7, 0.4, 0.0005, 0.0035 * l, false).noise(hit, 1250 * v, 850 * v, 0.008, 0.4, 0.9, 0.0008, 0.009 * l, false).tone(hit, 420 * v, 300 * v, 0.01, 0.4, 0.001, 0.013 * l, 0);
+			case "tactile" -> s.noise(0, 2900 * v, 2100 * v, 0.004, 0.5, 0.6, 0.0004, 0.0028 * l, false).noise(hit + 0.006, 980 * v, 640 * v, 0.01, 0.35, 1.0, 0.0008, 0.012 * l, false)
+				.tone(hit + 0.006, 350 * v, 250 * v, 0.01, 0.55, 0.001, 0.016 * l, 0);
+			case "clicky" -> s.bell(0, 4100 * v, 0.55, 0.0045 * l, 1, 1.47, 1.93).noise(0, 6200 * v, 4800 * v, 0.004, 0.4, 0.9, 0.0002, 0.0022 * l, false)
+				.noise(up ? 0.004 : 0.013, 1500 * v, 1000 * v, 0.008, 0.4, 0.8, 0.0006, 0.009 * l, false).tone(up ? 0.004 : 0.013, 430 * v, 320 * v, 0.01, 0.35, 0.001, 0.012 * l, 0);
+			case "silent" -> s.noise(0, 900 * v, 420 * v, 0.01, 0.9, 0.9, 0.0025, 0.012 * l, true).tone(0, 170 * v, 120 * v, 0.015, 0.6, 0.003, 0.018 * l, 0);
+			case "typer" -> s.noise(0, 5600 * v, 2600 * v, 0.006, 0.5, 1.1, 0.0003, 0.006 * l, false).bell(0, 1900 * v, 0.25, 0.018 * l, 1, 2.3, 3.6).tone(0, 260 * v, 140 * v, 0.01, 0.5, 0.0005, 0.014 * l, 0)
+				.noise(up ? 0.01 : 0.03, 3200 * v, 2400 * v, 0.01, 0.4, 0.35, 0.0004, 0.004, false).bell(big ? 0.02 : 1, 2637, 0.35, 0.10, 1, 2.01);
+			case "alu" -> s.noise(0, 3900 * v, 2700 * v, 0.005, 0.5, 0.5, 0.0004, 0.003 * l, false).noise(hit, 1100 * v, 800 * v, 0.01, 0.35, 0.9, 0.0008, 0.010 * l, false)
+				.bell(hit, 1720 * v, 0.22, 0.045 * l, 1, 1.58, 2.31).tone(hit, 380 * v, 290 * v, 0.01, 0.4, 0.001, 0.015 * l, 0).room(0.12, 0.2);
+			case "wood" -> s.bell(hit, 610 * v, 0.7, 0.020 * l, 1, 2.57, 4.1).noise(0, 2200 * v, 1400 * v, 0.008, 0.7, 0.4, 0.0005, 0.004 * l, false).noise(hit, 520 * v, 420 * v, 0.01, 0.3, 0.5, 0.001, 0.014 * l, false);
+			case "dome" -> s.noise(0, 800 * v, 520 * v, 0.012, 0.6, 1.0, 0.002, 0.013 * l, false).tone(0.003, 260 * v, 165 * v, 0.014, 0.85, 0.002, 0.024 * l, 0).noise(0.016, 1500 * v, 1100 * v, 0.01, 0.7, 0.18, 0.001, 0.006 * l, false);
+			case "office" -> s.noise(0, 2600 * v, 1700 * v, 0.006, 0.7, 0.9, 0.0008, 0.007 * l, false).noise(0.009, 1300 * v, 900 * v, 0.01, 0.7, 0.8, 0.001, 0.010 * l, false).noise(0.020, 3400 * v, 2900 * v, 0.01, 0.6, 0.25, 0.0006, 0.004 * l, false);
+			case "bubble" -> s.tone(0, 340 * v, 1050 * v, 0.030, 0.8, 0.002, 0.020 * l, 0);
+			case "rain" -> s.tone(0, 1900 * v, 1150 * v, 0.010, 0.4, 0.001, 0.011 * l, 0).tone(0.018, 760 * v, 1500 * v, 0.030, 0.6, 0.002, 0.020 * l, 0).room(0.25, 0.25);
+			case "bit" -> s.tone(0, 880 * v, 440 * v, 0.012, 0.5, 0.0005, 0.018 * l, 1).noise(0, 5000 * v, 3000 * v, 0.01, 0.7, 0.2, 0.0004, 0.004, false);
+			case "laser" -> s.tone(0, 2500 * v, 320 * v, 0.022, 0.5, 0.0008, 0.024 * l, 3).tone(0, 1250 * v, 160 * v, 0.022, 0.3, 0.0008, 0.024 * l, 1);
+			case "piano" -> {
+				double f = note(kind == 'n' ? n - 5 : big ? -5 : 4, 261.63);
+				s.tone(0, f, f, 1, 0.7, 0.002, 0.20, 3).tone(0, f * 2.003, f * 2.003, 1, 0.22, 0.002, 0.11, 0).tone(0, f * 3.01, f * 3.01, 1, 0.09, 0.002, 0.07, 0).noise(0, 1500, 900, 0.01, 0.9, 0.12, 0.0006, 0.004, false).room(0.15, 0.5);
+			}
+			case "kalimba" -> {
+				double f = note(kind == 'n' ? n - 5 : big ? -5 : 4, 392.0);
+				s.tone(0, f, f, 1, 0.8, 0.0015, 0.16, 0).tone(0, f * 5.4, f * 5.4, 1, 0.16, 0.001, 0.018, 0).noise(0, 2600, 1800, 0.006, 0.7, 0.22, 0.0005, 0.004, false).room(0.2, 0.5);
+			}
+			default -> s.noise(0, 1500 * v, 900 * v, 0.01, 0.6, 1, 0.001, 0.01 * l, false);
+		}
+		// große Tasten klappern leicht nach (Stabilisator)
+		if (big && !p[1].matches("bubble|rain|bit|laser|piano|kalimba|silent|dome")) s.noise(0.014, 1900, 1500, 0.01, 0.6, 0.16, 0.0008, 0.005, false);
+		return s;
+	}
+
+	/** Pentatonik: klingt immer schön, egal in welcher Reihenfolge getippt wird. */
+	private static double note(int n, double base) {
+		int[] st = {0, 2, 4, 7, 9};
+		return base * Math.pow(2, Math.floorDiv(n, 5) + st[Math.floorMod(n, 5)] / 12.0);
+	}
+
 	private static Synth build(String id) {
+		if (id.startsWith("ck_")) return keyboard(id);
 		switch (id) {
 			case "bassdrop": return new Synth(0.9).tone(0, 230, 41, 0.07, 1, 0.002, 0.26, 0).noise(0, 3000, 900, 0.02, 0.8, 0.5, 0.001, 0.02, false).drive(2.2);
 			case "punch": return new Synth(0.35).tone(0, 260, 58, 0.025, 1.1, 0.001, 0.075, 0).noise(0, 2600, 700, 0.02, 0.9, 1.1, 0.001, 0.03, false).noise(0.012, 500, 260, 0.03, 1.1, 0.7, 0.001, 0.05, true).drive(2.4);

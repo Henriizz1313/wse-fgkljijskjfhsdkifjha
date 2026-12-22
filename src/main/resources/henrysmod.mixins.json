@@ -29,6 +29,8 @@
 		"TextHandlerMixin",
 		"ItemPickupParticleAccessor",
 		"ItemPickupParticleMixin",
-		"PickupInstanceMixin"
+		"PickupInstanceMixin",
+		"KeyboardMixin",
+		"MouseMixin"
 	]
 }

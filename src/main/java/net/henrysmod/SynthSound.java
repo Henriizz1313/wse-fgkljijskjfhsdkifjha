@@ -20,6 +20,13 @@ public class SynthSound extends AbstractSoundInstance {
 		this.attenuationType = AttenuationType.NONE;
 	}
 
+	/** Seite, aus der es klingt: -1 ganz links bis 1 ganz rechts. */
+	public SynthSound pan(float side) {
+		x = side;
+		z = -1;
+		return this;
+	}
+
 	@Override
 	public WeightedSoundSet getSoundSet(SoundManager manager) {
 		ConstantFloatProvider one = ConstantFloatProvider.create(1f);

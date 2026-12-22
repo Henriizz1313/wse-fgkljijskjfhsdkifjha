@@ -10,7 +10,7 @@ public class SettingsScreen extends BaseScreen {
 
 	public SettingsScreen(Screen parent) {
 		super("Einstellungen", parent);
-		ph = 292;
+		ph = 306;
 	}
 
 	@Override
@@ -29,7 +29,11 @@ public class SettingsScreen extends BaseScreen {
 	protected void draw(DrawContext c, float delta) {
 		header(c, "Einstellungen");
 		slider(c, "ui", px + 30, py + 50, pw - 60, "Größe der Mod", 0.5f, 1.5f, cfg.uiScale, v -> cfg.uiScale = v, Screens::pctF);
-		text(c, "Mit dem Regler oder dem Mausrad einstellen", px + 30, py + 78, 0xFF777788);
+		text(c, "Mit dem Regler oder dem Mausrad einstellen", px + 30, py + 78, 0xFFA0A0B4);
+		toggle(c, px + 30, py + 226, pw - 60, 24, "Glas-Modus (Menüs durchsichtig)", cfg.glassMode, () -> {
+			cfg.glassMode = !cfg.glassMode;
+			Config.save();
+		});
 		btn(c, px + 30, py + 104, pw - 60, 24, "Design", () -> client.setScreen(new ThemeScreen(this)));
 		btn(c, px + 30, py + 134, pw - 60, 24, "Sprache: " + langName(), () -> client.setScreen(new LanguageScreen(this)));
 		btn(c, px + 30, py + 164, pw - 60, 24, "Schriftart: " + FONTS[Math.floorMod(cfg.font, FONTS.length)], () -> client.setScreen(new FontScreen(this)));

@@ -108,6 +108,25 @@ public class Config {
 	/** Eigene Aura sichtbar in F5 / in der Ich-Ansicht. */
 	public boolean cosAuraF5 = true, cosAuraFP = true;
 	public int theme = 0;
+	/** Glas-Modus: alle Menüs der Mod durchsichtig wie Glas, bei jedem Design. Clear = wie klar, Blur = Spiel dahinter unscharf. */
+	public boolean glassMode = false, glassBlur = false;
+	public float glassClear = 0.6f;
+
+	/** Creamy Keys: Sound der Tastatur ("k:" = Tastatur aus KeySounds, "p:" = Sound Mixer, "f:" = eigene Datei). */
+	public String ckSound = "k:cream";
+	public float ckVol = 0.7f, ckPitch = 1f, ckVary = 0.5f;
+	/** Ton beim Loslassen, Maustasten, Raumklang (linke Tasten links). */
+	public boolean ckUp = true, ckMouse = false, ckPan = true;
+	/** 0 = überall, 1 = nur in Menüs und Chat, 2 = nur im Spiel. */
+	public int ckWhere = 0, ckLight = 1;
+	/** Einstellungen einzelner Tasten (GLFW-Nummer, Maustasten ab 1000). */
+	public Map<String, KeySet> ckKeys = new HashMap<>();
+
+	public static class KeySet {
+		public String sound = "";
+		public float vol = 1f, pitch = 1f;
+		public boolean mute;
+	}
 
 	public Set<String> lockedItems = new LinkedHashSet<>();
 	public Set<String> cleanHit = new LinkedHashSet<>();
@@ -239,6 +258,9 @@ public class Config {
 		if (instance.sounds == null) instance.sounds = new HashMap<>();
 		if (instance.gaRegex == null || instance.gaRegex.isEmpty() || instance.gaRegex.contains("hat dir|sent you")) instance.gaRegex = new Config().gaRegex;
 		if (instance.modules == null) instance.modules = new HashMap<>();
+		if (instance.ckKeys == null) instance.ckKeys = new HashMap<>();
+		instance.ckKeys.values().removeIf(java.util.Objects::isNull);
+		if (instance.ckSound == null) instance.ckSound = "k:cream";
 		if (instance.mix == null) instance.mix = new HashMap<>();
 		if (instance.customs == null) instance.customs = new LinkedHashSet<>();
 		if (instance.lang == null) instance.lang = "de";

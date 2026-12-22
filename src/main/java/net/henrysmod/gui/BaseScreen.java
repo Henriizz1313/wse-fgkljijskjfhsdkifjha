@@ -98,6 +98,12 @@ public abstract class BaseScreen extends Screen {
 		rects2.clear();
 		runs2.clear();
 		Themes.Theme th = Themes.get(cfg.theme);
+		boolean gm = Ui.glass();
+		if (gm && cfg.glassBlur) try {
+			c.applyBlur();
+		} catch (IllegalStateException ignored) {
+			// geht nur einmal pro Bild
+		}
 		c.getMatrices().pushMatrix();
 		c.getMatrices().scale(s, s);
 		// Design-Effekt über den ganzen Bildschirm (hinter dem Menü)
@@ -114,14 +120,20 @@ public abstract class BaseScreen extends Screen {
 		}
 		int body0 = Ui.alpha(Ui.lerp(Ui.lerp(th.bg(), 0xFF20202E, 0.45f), th.accent(), 0.07f), glass ? 0x20 : 0xE4);
 		int body1 = Ui.alpha(Ui.lerp(th.bg(), 0xFF08080E, 0.5f), glass ? 0x38 : 0xF0);
-		if (!glass) {
+		if (gm) {
+			Ui.shadow(c, px, py + 4, pw, ph, 18, 0x70000000);
+			Ui.shadow(c, px, py, pw, ph, 10, Ui.alpha(th.accent(), 0x38));
+		} else if (!glass) {
 			Ui.shadow(c, px, py + 5, pw, ph, 26, 0xB0000000);
 			Ui.shadow(c, px, py, pw, ph, 12, Ui.alpha(th.accent(), 0x40));
 		}
 		// feiner Rand mit Verlauf zwischen den beiden Designfarben
-		Ui.rgrad(c, px - 1, py - 1, pw + 2, ph + 2, 15, Ui.alpha(th.accent(), glass ? 0x60 : 0xB0), Ui.alpha(th.accent2(), glass ? 0x30 : 0x48));
-		Ui.rgrad(c, px, py, pw, ph, 14, body0, body1);
-		if (!glass) {
+		if (gm) glassBody(c, th);
+		else {
+			Ui.rgrad(c, px - 1, py - 1, pw + 2, ph + 2, 15, Ui.alpha(th.accent(), glass ? 0x60 : 0xB0), Ui.alpha(th.accent2(), glass ? 0x30 : 0x48));
+			Ui.rgrad(c, px, py, pw, ph, 14, body0, body1);
+		}
+		if (!glass && !gm) {
 			// zwei große, langsam wandernde Lichter im Panel
 			c.enableScissor(px + 3, py + 3, px + pw - 3, py + ph - 3);
 			double lt = ms / 5200.0;
@@ -152,6 +164,21 @@ public abstract class BaseScreen extends Screen {
 		}
 	}
 
+	/** Glas-Modus: getönte Scheibe mit Lichtkante und zwei schrägen Spiegelungen. */
+	private void glassBody(DrawContext c, Themes.Theme th) {
+		int tint = Ui.lerp(Ui.lerp(th.bg(), 0xFF141420, 0.4f), th.accent(), 0.10f);
+		Ui.pane(c, px, py, pw, ph, 14, tint, Ui.lerp(th.accent(), th.accent2(), 0.3f), glass ? Ui.glassA(0x60, 0x18) : Ui.glassA(0xC8, 0x38));
+		c.enableScissor(px + 2, py + 2, px + pw - 2, py + ph - 2);
+		Quads q = new Quads(c, Ui.CIRCLE);
+		float[][] st = {{0.10f, 0.13f}, {0.26f, 0.035f}, {0.74f, 0.08f}};
+		for (float[] f : st) {
+			float a = px + pw * f[0], w = pw * f[1], sl = ph * 0.42f;
+			q.free(a + sl, py, .5f, .5f, 0x1CFFFFFF, a + sl + w, py, .5f, .5f, 0x1CFFFFFF, a + w, py + ph, .5f, .5f, 0x04FFFFFF, a, py + ph, .5f, .5f, 0x04FFFFFF);
+		}
+		q.draw();
+		c.disableScissor();
+	}
+
 	/** Kein Vanilla-Hintergrund (kein Blur, keine Abdunklung). */
 	@Override
 	public void renderBackground(DrawContext c, int mouseX, int mouseY, float delta) {
@@ -173,7 +200,7 @@ public abstract class BaseScreen extends Screen {
 			for (int i = rects.size() - 1; i >= 0; i--) {
 				int[] r = rects.get(i);
 				if (mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3]) {
-					Ui.click();
+					if (r.length < 6) Ui.click();
 					runs.get(i).run();
 					return true;
 				}
@@ -248,6 +275,12 @@ public abstract class BaseScreen extends Screen {
 		runs.add(r);
 	}
 
+	/** Wie addSelf, aber ohne Klick-Ton (die Fläche macht ihren eigenen). */
+	protected void addQuiet(int x, int y, int w, int h, Runnable r) {
+		rects.add(new int[]{x, y, w, h, 1, 1});
+		runs.add(r);
+	}
+
 	@Override
 	public void removed() {
 		Config.save();
@@ -280,13 +313,16 @@ public abstract class BaseScreen extends Screen {
 				// rundes Feld statt des eckigen Minecraft-Kastens
 				int a = cfg.accent();
 				boolean on = isFocused();
-				Ui.rrad(c, getX() - 1, getY() - 1, getWidth() + 2, getHeight() + 2, 7, on ? Ui.alpha(a, 0xDD) : 0x40FFFFFF);
-				Ui.rrad(c, getX(), getY(), getWidth(), getHeight(), 6, 0xF0101018);
+				if (Ui.glass()) Ui.pane(c, getX(), getY(), getWidth(), getHeight(), 6, 0xFF101018, on ? a : 0xFFB8B8D0, 0xA0);
+				else {
+					Ui.rrad(c, getX() - 1, getY() - 1, getWidth() + 2, getHeight() + 2, 7, on ? Ui.alpha(a, 0xDD) : 0x40FFFFFF);
+					Ui.rrad(c, getX(), getY(), getWidth(), getHeight(), 6, 0xF0101018);
+				}
 				plain = true;
 				super.renderWidget(c, mouseX, mouseY, delta);
 				plain = false;
 				// Hinweis auch dann zeigen, wenn das Feld schon ausgewählt ist
-				if (on && getText().isEmpty()) c.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(hint, getWidth() - 16), getX() + 10, getY() + (getHeight() - 8) / 2, 0xFF777788);
+				if (on && getText().isEmpty()) c.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(hint, getWidth() - 16), getX() + 10, getY() + (getHeight() - 8) / 2, 0xFF9C9CB0);
 			}
 
 			private boolean plain;

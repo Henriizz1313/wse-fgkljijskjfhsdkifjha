@@ -229,7 +229,7 @@ public final class SoundMixer {
 		play(PositionedSoundInstance.ui(e, pitch, vol));
 	}
 
-	private static void play(net.minecraft.client.sound.SoundInstance inst) {
+	static void play(net.minecraft.client.sound.SoundInstance inst) {
 		busy = true;
 		try {
 			MINE.add(inst);

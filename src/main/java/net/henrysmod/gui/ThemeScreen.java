@@ -5,15 +5,15 @@ import net.henrysmod.Themes;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 
-/** Design der Mod wählen: jede Karte zeigt ihre Szene live. */
+/** Design der Mod wählen: jede Karte zeigt ihre Szene live. Darunter der Glas-Modus für alle Designs. */
 public class ThemeScreen extends BaseScreen {
-	private static final int COLS = 3, CW = 184, CH = 88, GAP = 8, LH = 3 * (CH + GAP) - GAP;
+	private static final int COLS = 3, CW = 184, CH = 80, GAP = 8, LH = 3 * (CH + GAP) - GAP;
 	private float scroll, anim;
 
 	public ThemeScreen(Screen parent) {
 		super("Design", parent);
 		pw = 14 + COLS * (CW + GAP) - GAP + 14;
-		ph = 44 + LH + 10 + 30 + 12;
+		ph = 44 + LH + 10 + 30 + 32 + 10;
 	}
 
 	private float maxScroll() {
@@ -35,7 +35,9 @@ public class ThemeScreen extends BaseScreen {
 		for (int i = 0; i < Themes.ALL.length; i++) {
 			int x = x0 + i % COLS * (CW + GAP), y = y0 + i / COLS * (CH + GAP) - Math.round(anim);
 			if (y + CH < y0 || y > y0 + LH) continue;
+			Ui.solid = true;
 			card(c, i, x, y, inside ? hover(x, y, CW, CH) : 0);
+			Ui.solid = false;
 			final int idx = i;
 			if (inside) addSelf(x, Math.max(y, y0), CW, CH, () -> {
 				cfg.theme = idx;
@@ -47,6 +49,13 @@ public class ThemeScreen extends BaseScreen {
 		int by = y0 + LH + 12, half = (lw - 16) / 2;
 		toggle(c, x0, by + 2, half, 22, "Szene über den ganzen Bildschirm", cfg.themeFx, () -> cfg.themeFx = !cfg.themeFx);
 		slider(c, "amount", x0 + half + 20, by, half - 8, "Menge der Teilchen", 0.2f, 2f, cfg.themeAmount, v -> cfg.themeAmount = v, Screens::pctF);
+		// Glas-Modus: gilt für jedes Design und alle Menüs
+		int gy = by + 32, q = (lw - 24) / 3;
+		toggle(c, x0, gy + 2, q, 22, "Glas-Modus", cfg.glassMode, () -> cfg.glassMode = !cfg.glassMode);
+		if (cfg.glassMode) {
+			slider(c, "glass", x0 + q + 14, gy, q - 4, "Durchsichtigkeit", 0f, 1f, cfg.glassClear, v -> cfg.glassClear = v, Screens::pctF);
+			toggle(c, x0 + 2 * q + 24, gy + 2, q, 22, "Spiel dahinter unscharf", cfg.glassBlur, () -> cfg.glassBlur = !cfg.glassBlur);
+		} else textFit(c, "Alle Menüs werden durchsichtig wie Glas, bei jedem Design", x0 + q + 14, gy + 9, 2 * q - 4, 0xFF9090A6);
 	}
 
 	private void card(DrawContext c, int i, int x, int y, float k) {
