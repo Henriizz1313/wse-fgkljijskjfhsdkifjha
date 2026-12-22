@@ -23,4 +23,10 @@ public class GameRendererMixin {
 			ci.cancel();
 		}
 	}
+
+	/** Kino-Kamera: kein Rahmen um den angeschauten Block. */
+	@Inject(method = "shouldRenderBlockOutline", at = @At("HEAD"), cancellable = true)
+	private void henrys$outline(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir) {
+		if (net.henrysmod.Cinema.active()) cir.setReturnValue(false);
+	}
 }

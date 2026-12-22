@@ -144,6 +144,20 @@ public class Config {
 	public float awAmount = 1f, awSize = 1f, awSpeed = 1f, awAlpha = 1f;
 	public boolean awOutside = true;
 
+	/** Sprint-Nachbild: Art (siehe Afterimage.NAMES), Farbe 0 = Original, Länge in Sekunden, Abstand in Blöcken, Deckkraft. */
+	public int aiStyle = 0, aiColor = 0;
+	public float aiLen = 0.5f, aiGap = 0.45f, aiAlpha = 0.6f;
+	public boolean aiAlways = false, aiSparks = true, aiOthers = false;
+	/** Kino-Kamera: Fahrt (siehe Cinema.MOVES), Tempo, Abstand, Höhe der Balken, Dauer in Sekunden (0 = bis zum Tastendruck). */
+	public int kiStyle = 0;
+	public float kiSpeed = 1f, kiDist = 4.5f, kiBars = 0.11f, kiTime = 0f;
+	public boolean kiRec = true, kiHud = true, kiStop = true;
+	/** Ladebildschirm: Bild (siehe Loading.all), Animation, Leiste, Abdunklung, jedes Mal ein anderes Bild, Tipps, auch beim Starten. */
+	public String ldBg = "motif:Crystal-Sturm";
+	public int ldAnim = 0, ldBar = 0;
+	public float ldDark = 0.25f;
+	public boolean ldRandom = false, ldTips = true, ldBoot = true;
+
 	/** Creamy Keys: Sound der Tastatur ("k:" = Tastatur aus KeySounds, "p:" = Sound Mixer, "f:" = eigene Datei). */
 	public String ckSound = "k:cream";
 	public float ckVol = 0.7f, ckPitch = 1f, ckVary = 0.5f;
@@ -313,6 +327,7 @@ public class Config {
 		if (instance.ipItems == null) instance.ipItems = new LinkedHashSet<>();
 		instance.upgrade();
 		instance.stylesBg = net.henrysmod.gui.Backgrounds.known(instance.stylesBg);
+		instance.ldBg = net.henrysmod.gui.Loading.known(instance.ldBg);
 		instance.menuBg = instance.menuBg == null ? "" : net.henrysmod.gui.Backgrounds.known(instance.menuBg);
 	}
 

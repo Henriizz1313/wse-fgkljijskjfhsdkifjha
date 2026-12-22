@@ -52,6 +52,8 @@ public final class Backgrounds {
 	});
 	private static final Map<String, Boolean> PENDING = new ConcurrentHashMap<>();
 	private static int counter;
+	/** Beim Starten gibt es noch keine Schrift: dann keine Hinweistexte. */
+	static boolean quiet;
 
 	private Backgrounds() {
 	}
@@ -309,6 +311,7 @@ public final class Backgrounds {
 			boolean ok = !CONVERTING.containsKey(name) && Files.exists(file) && VideoBg.draw(c, file, x, y, w, h, t, small, fit && !small);
 			if (!ok) {
 				c.fillGradient(x, y, x + w, y + h, 0xFF1A1C28, 0xFF07080C);
+				if (quiet) return;
 				var tr = MinecraftClient.getInstance().textRenderer;
 				Double part = CONVERTING.get(name);
 				String msg = part != null ? "Video wird umgewandelt ... " + Math.round(part * 100) + "%"
@@ -327,7 +330,7 @@ public final class Backgrounds {
 		}
 		if (a == null) {
 			c.fillGradient(x, y, x + w, y + h, 0xFF1A1C28, 0xFF07080C);
-			if (!small) {
+			if (!small && !quiet) {
 				var tr = MinecraftClient.getInstance().textRenderer;
 				String msg = FAILED.containsKey(key) ? "Datei konnte nicht gelesen werden" : "Lädt " + label(name) + " ...";
 				c.drawCenteredTextWithShadow(tr, msg, x + w / 2, y + h / 2, 0xFFAAAABB);

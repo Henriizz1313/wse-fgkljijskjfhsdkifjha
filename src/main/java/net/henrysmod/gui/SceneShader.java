@@ -92,6 +92,17 @@ final class SceneShader {
 			.build());
 	}
 
+	/** Quelltext direkt aus den Spieldateien: so laufen die Szenen schon, während Minecraft noch lädt. */
+	private static String source(Identifier id, com.mojang.blaze3d.shaders.ShaderType type) {
+		boolean own = id.getNamespace().equals("henrysmod");
+		String path = "/assets/" + id.getNamespace() + "/shaders/" + id.getPath() + (type == com.mojang.blaze3d.shaders.ShaderType.VERTEX ? ".vsh" : ".fsh");
+		try (var in = (own ? SceneShader.class : MinecraftClient.class).getResourceAsStream(path)) {
+			return in == null ? null : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+		} catch (java.io.IOException e) {
+			return null;
+		}
+	}
+
 	/** Szene zeichnen. false = geht auf dieser Grafikkarte nicht, dann das Standbild zeigen. */
 	static boolean draw(DrawContext c, int scene, boolean heavy, int x, int y, int w, int h, int rw, int rh, boolean small) {
 		if (BROKEN.containsKey(scene)) return false;
@@ -109,7 +120,7 @@ final class SceneShader {
 			rh = Math.max(16, rh);
 			var dev = RenderSystem.getDevice();
 			RenderPipeline p = pipe(scene);
-			if (!dev.precompilePipeline(p).isValid()) {
+			if (!dev.precompilePipeline(p, SceneShader::source).isValid()) {
 				BROKEN.put(scene, true);
 				return false;
 			}
@@ -151,6 +162,10 @@ final class SceneShader {
 
 	/** Alle 1,5 Sekunden schauen, ob es flüssig läuft; sonst die Auflösung senken. */
 	private static void watch(long now) {
+		if (Loading.recent() || MinecraftClient.getInstance().getOverlay() != null) {
+			bigLast = 0;
+			return;
+		}
 		if (now - bigLast > 500) {
 			bigSince = now;
 			lastCheck = now + 1500;

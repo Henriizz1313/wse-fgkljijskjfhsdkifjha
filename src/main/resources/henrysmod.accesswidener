@@ -2,3 +2,9 @@ accessWidener	v2	named
 accessible	class	net/minecraft/client/gui/DrawContext$ScissorStack
 accessible	field	net/minecraft/client/gui/DrawContext	scissorStack	Lnet/minecraft/client/gui/DrawContext$ScissorStack;
 accessible	field	net/minecraft/client/gui/DrawContext	state	Lnet/minecraft/client/gui/render/state/GuiRenderState;
+accessible	class	net/minecraft/client/render/RenderSetup$TextureSpec
+accessible	field	net/minecraft/client/render/RenderLayer	renderSetup	Lnet/minecraft/client/render/RenderSetup;
+accessible	field	net/minecraft/client/render/RenderSetup	textures	Ljava/util/Map;
+accessible	field	net/minecraft/client/gui/screen/multiplayer/ConnectScreen	status	Lnet/minecraft/text/Text;
+accessible	field	net/minecraft/client/gui/screen/world/LevelLoadingScreen	loadProgress	F
+accessible	field	net/minecraft/client/gui/screen/world/LevelLoadingScreen	chunkLoadProgress	Lnet/minecraft/client/world/ClientChunkLoadProgress;

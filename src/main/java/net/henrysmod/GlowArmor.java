@@ -52,6 +52,7 @@ public final class GlowArmor {
 
 	/** Farbe, in der diese Figur ihre Rüstung trägt (0 = normal). */
 	public static int styleOf(Object state) {
+		if (Afterimage.drawing) return 0;
 		Integer p = PREVIEW.get(state);
 		if (p != null) return p;
 		if (!(state instanceof PlayerEntityRenderState ps) || !Config.on("glowarmor")) return 0;

@@ -36,6 +36,11 @@
 		"EquipmentRendererMixin",
 		"EntityHitboxDebugRendererMixin",
 		"DebugRendererMixin",
-		"GameRendererFilterMixin"
+		"GameRendererFilterMixin",
+		"EntityRenderManagerMixin",
+		"CameraMixin",
+		"InGameHudMixin",
+		"SplashOverlayMixin",
+		"LoadingScreenMixin"
 	]
 }

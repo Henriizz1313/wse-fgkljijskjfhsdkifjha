@@ -38,7 +38,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class HenrysMod implements ClientModInitializer {
-	public static KeyBinding openKey, trickKey, filterUp, filterDown;
+	public static KeyBinding openKey, trickKey, filterUp, filterDown, cinemaKey;
 	public static String pendingInvSee;
 	public static String pendingKind = "invsee";
 	public static long pendingMs;
@@ -85,6 +85,7 @@ public class HenrysMod implements ClientModInitializer {
 		trickKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.trick", GLFW.GLFW_KEY_R, cat));
 		filterUp = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.filter_up", GLFW.GLFW_KEY_PAGE_UP, cat));
 		filterDown = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.filter_down", GLFW.GLFW_KEY_PAGE_DOWN, cat));
+		cinemaKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.cinema", GLFW.GLFW_KEY_K, cat));
 		net.fabricmc.fabric.api.resource.ResourceManagerHelper.get(net.minecraft.resource.ResourceType.CLIENT_RESOURCES).registerReloadListener(new net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener() {
 			@Override
 			public Identifier getFabricId() {
@@ -94,6 +95,7 @@ public class HenrysMod implements ClientModInitializer {
 			@Override
 			public void reload(net.minecraft.resource.ResourceManager manager) {
 				GlowArmor.clear();
+				Afterimage.clear();
 			}
 		});
 
@@ -103,6 +105,7 @@ public class HenrysMod implements ClientModInitializer {
 			}
 			WeaponTricks.tick(mc);
 			ColorFilter.tick(mc);
+			Cinema.tick(mc);
 			KillTracker.tick(mc);
 			Cursors.tick(mc);
 			Giveaway.tick();
@@ -150,6 +153,7 @@ public class HenrysMod implements ClientModInitializer {
 			ElytraTrail.render(ctx);
 			ArenaWeather.render(ctx);
 			GlowArmor.render(ctx);
+			Afterimage.render(ctx);
 		});
 		HudElementRegistry.addFirst(Identifier.of("henrysmod", "speedlines"), (ctx, tick) -> ElytraTrail.hud(ctx));
 
