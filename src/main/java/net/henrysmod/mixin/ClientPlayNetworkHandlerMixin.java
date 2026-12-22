@@ -1,9 +1,15 @@
 package net.henrysmod.mixin;
 
 import net.henrysmod.HenrysMod;
+import net.henrysmod.KillTracker;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
+import net.minecraft.network.packet.s2c.play.EntityDamageS2CPacket;
+import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
 import net.minecraft.network.packet.s2c.play.OpenScreenS2CPacket;
+import net.minecraft.network.packet.s2c.play.OverlayMessageS2CPacket;
+import net.minecraft.network.packet.s2c.play.SubtitleS2CPacket;
+import net.minecraft.network.packet.s2c.play.TitleS2CPacket;
 import net.minecraft.screen.ScreenHandler;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -21,5 +27,32 @@ public class ClientPlayNetworkHandlerMixin {
 		mc.player.currentScreenHandler = h;
 		HenrysMod.silentOpened(h);
 		ci.cancel();
+	}
+
+	/** Kill-Erkennung: Schaden, Tod, Titel und Text über der Hotbar. */
+	@Inject(method = "onEntityDamage", at = @At("TAIL"))
+	private void henrys$damage(EntityDamageS2CPacket packet, CallbackInfo ci) {
+		KillTracker.damage(packet);
+	}
+
+	@Inject(method = "onEntityStatus", at = @At("TAIL"))
+	private void henrys$status(EntityStatusS2CPacket packet, CallbackInfo ci) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (packet.getStatus() == 3 && mc.world != null) KillTracker.died(packet.getEntity(mc.world));
+	}
+
+	@Inject(method = "onTitle", at = @At("TAIL"))
+	private void henrys$title(TitleS2CPacket packet, CallbackInfo ci) {
+		KillTracker.message(packet.text(), true);
+	}
+
+	@Inject(method = "onSubtitle", at = @At("TAIL"))
+	private void henrys$subtitle(SubtitleS2CPacket packet, CallbackInfo ci) {
+		KillTracker.message(packet.text(), true);
+	}
+
+	@Inject(method = "onOverlayMessage", at = @At("TAIL"))
+	private void henrys$overlay(OverlayMessageS2CPacket packet, CallbackInfo ci) {
+		KillTracker.message(packet.text(), true);
 	}
 }

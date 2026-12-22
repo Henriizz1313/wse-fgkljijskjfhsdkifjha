@@ -112,6 +112,14 @@ public class Config {
 	public boolean glassMode = false, glassBlur = false;
 	public float glassClear = 0.6f;
 
+	/** Crosshair Studio: Form (0 = Minecraft, siehe Crosshair.NAMES), Größe, Abstand, Länge, Dicke, Deckkraft, Farben. */
+	public int xhStyle = 0, xhColor = 0xFFFFFF, xhEnemyColor = 0xFF2B3A;
+	public float xhSize = 1f, xhGap = 2f, xhLen = 4f, xhThick = 1f, xhAlpha = 1f;
+	/** Dunkler Rand; Farbe wechseln, wenn ein Spieler (oder auch ein Mob) in Schlag-Reichweite ist. */
+	public boolean xhOutline = true, xhEnemy = true, xhMobs = false;
+	/** Mauszeiger in Menüs: 0 = normal (siehe Cursors), Größe in Bildpunkten, Farbe 0 = Original. */
+	public int curStyle = 0, curSize = 40, curColor = 0;
+
 	/** Creamy Keys: Sound der Tastatur ("k:" = Tastatur aus KeySounds, "p:" = Sound Mixer, "f:" = eigene Datei). */
 	public String ckSound = "k:cream";
 	public float ckVol = 0.7f, ckPitch = 1f, ckVary = 0.5f;

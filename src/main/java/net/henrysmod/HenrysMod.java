@@ -88,7 +88,8 @@ public class HenrysMod implements ClientModInitializer {
 			while (openKey.wasPressed()) {
 				if (mc.currentScreen == null) mc.setScreen(License.ok() ? new MenuScreen() : new net.henrysmod.gui.ActivationScreen(null));
 			}
-			killCheck();
+			KillTracker.tick(mc);
+			Cursors.tick(mc);
 			Giveaway.tick();
 			Auction.tick();
 			Fx.tick();
@@ -115,7 +116,17 @@ public class HenrysMod implements ClientModInitializer {
 
 		AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
 			MinecraftClient mc = MinecraftClient.getInstance();
+			if (world.isClient() && player == mc.player) KillTracker.attacked(entity);
 			if (world.isClient() && player == mc.player && entity instanceof LivingEntity le) onHit(le);
+			return ActionResult.PASS;
+		});
+
+		// Anker und Betten explodieren beim Rechtsklick
+		net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+			if (world.isClient()) {
+				net.minecraft.block.BlockState st = world.getBlockState(hit.getBlockPos());
+				if (st.isOf(net.minecraft.block.Blocks.RESPAWN_ANCHOR) || st.getBlock() instanceof net.minecraft.block.BedBlock) KillTracker.exploded(hit.getBlockPos().toCenterPos());
+			}
 			return ActionResult.PASS;
 		});
 
@@ -164,6 +175,7 @@ public class HenrysMod implements ClientModInitializer {
 		});
 
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+			KillTracker.message(message, overlay);
 			String t = message.getString();
 			Pay.onMessage(t);
 			Tracker.onMessage(t);
@@ -490,27 +502,6 @@ public class HenrysMod implements ClientModInitializer {
 		if (mc.targetedEntity instanceof LivingEntity le && le != mc.player && le.maxHurtTime > 0
 			&& le.hurtTime >= le.maxHurtTime - 1) {
 			onHit(le);
-		}
-	}
-
-	private static void killCheck() {
-		if (lastTarget == null) return;
-		long now = Util.getMeasuringTimeMs();
-		if (now - lastHitMs > 4000) {
-			lastTarget = null;
-			return;
-		}
-		if (lastTarget.isDead() || lastTarget.getHealth() <= 0f) {
-			// Kill-Effekt und Kill-Sound nur, wenn ein Spieler stirbt (nicht bei Mobs oder Tieren)
-			if (!(lastTarget instanceof net.minecraft.entity.player.PlayerEntity)) {
-				lastTarget = null;
-				return;
-			}
-			Config cfg = Config.get();
-			int idx = cfg.fxKill;
-			if (Config.on("effects")) HitFx.spawn(idx, lastTarget, 1.35f);
-			SoundMixer.playEvent("kill");
-			lastTarget = null;
 		}
 	}
 }

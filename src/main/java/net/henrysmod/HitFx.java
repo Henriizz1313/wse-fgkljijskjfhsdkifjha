@@ -847,13 +847,20 @@ public final class HitFx {
 	public static void spawn(int idx, Entity e, float mult) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (idx <= 0 || idx > DEFS.length || e == null || mc.world == null) return;
+		spawnAt(idx, e.getX(), e.getY(), e.getZ(), e.getHeight(), mult);
+	}
+
+	/** Effekt an einer festen Stelle (das Ziel kann schon verschwunden sein). */
+	public static void spawnAt(int idx, double x, double y, double z, float height, float mult) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (idx <= 0 || idx > DEFS.length || mc.world == null) return;
 		double dx = 0, dz = 1;
-		if (mc.player != null && e != mc.player) {
-			dx = e.getX() - mc.player.getX();
-			dz = e.getZ() - mc.player.getZ();
+		if (mc.player != null && mc.player.squaredDistanceTo(x, y, z) > 0.0001) {
+			dx = x - mc.player.getX();
+			dz = z - mc.player.getZ();
 		}
 		if (LIVE.size() >= 12) LIVE.removeFirst();
-		LIVE.add(new Live(DEFS[idx - 1], e.getX(), e.getY(), e.getZ(), Math.max(0.8f, Math.min(3f, e.getHeight())), (float) Math.atan2(-dx, dz), mult, Util.getMeasuringTimeMs(), ++counter * 613));
+		LIVE.add(new Live(DEFS[idx - 1], x, y, z, Math.max(0.8f, Math.min(3f, height)), (float) Math.atan2(-dx, dz), mult, Util.getMeasuringTimeMs(), ++counter * 613));
 	}
 
 	private static float speed() {

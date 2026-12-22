@@ -28,6 +28,10 @@ public abstract class DrawContextMixin {
 
 	@Inject(method = "drawGuiTexture(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/util/Identifier;IIIII)V", at = @At("HEAD"), cancellable = true)
 	private void henrys$round(RenderPipeline pipeline, Identifier id, int x, int y, int w, int h, int color, CallbackInfo ci) {
+		if (net.henrysmod.gui.Crosshair.hud((DrawContext) (Object) this, id, x, y, w, h)) {
+			ci.cancel();
+			return;
+		}
 		float r = RoundedUi.radius(id);
 		if (r < 0.5f) return;
 		Sprite sprite = spriteAtlasTexture.getSprite(id);
