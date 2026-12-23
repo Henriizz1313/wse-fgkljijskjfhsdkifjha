@@ -35,7 +35,7 @@ public class Config {
 		}
 	}
 
-	public ArrayList<Folder> folders = new ArrayList<>(java.util.List.of(new Folder("Visuals", "weather", "filter", "hitbox", "glowarmor", "elytra", "tricks")));
+	public ArrayList<Folder> folders = new ArrayList<>(java.util.List.of(new Folder("Visuals", "shield", "weather", "filter", "hitbox", "glowarmor", "elytra", "tricks")));
 	public boolean cleanAll = true;
 	/** Clean Hit: Vorstoß, Schwung nach vorne, Abtauchen (je 1 = normal), Dauer in ms, Nachsinken ausblenden. */
 	public float chPush = 1f, chSwing = 1f, chDip = 1f;
@@ -169,6 +169,27 @@ public class Config {
 	public int ldAnim = 0, ldBar = 0;
 	public float ldDark = 0.25f;
 	public boolean ldRandom = false, ldTips = true, ldBoot = true;
+
+	/** Schild-Designs: "" = Minecraft, "d:id" = Design (siehe ShieldArt), "f:datei" = eigenes Bild; Farbe 0 = Original, Rand 0..1. */
+	public String shStyle = "d:fire";
+	public int shColor = 0;
+	public float shRim = 0.7f;
+	public boolean shGlow = false, shNoGlint = false, shOthers = false, shInside = true, shStatus = true;
+	/** Wechsel-Animation: Bewegung und Form (siehe SlotGlide), Dauer in Sekunden; Chat und Listen auch weich scrollen. */
+	public int swMove = 0, swForm = 0;
+	public float swTime = 0.22f;
+	public boolean swWrap = true, swHotbar = true, swChat = true, swLists = true;
+	/** Soundboard: Tasten je Sound (Nummer, Maustasten ab 1000, Strg/Umschalt/Alt in den oberen Bits), Lautstärke, Tonhöhe. */
+	public Map<String, Integer> sbKeys = new HashMap<>();
+	public Map<String, Float> sbVol = new HashMap<>(), sbPitch = new HashMap<>();
+	public List<String> sbFavs = new ArrayList<>();
+	public float sbVolume = 0.8f;
+	public boolean sbSolo = true, sbMenus = false;
+	/** Geld-Rechner: gemerkte Preise, Einkaufsliste, Befehl für die Suche, welcher Preis gilt (0 = günstigster, 1 = mittlerer, 2 = Durchschnitt). */
+	public Map<String, Prices.Entry> gcPrices = new HashMap<>();
+	public List<Prices.Line> gcCart = new ArrayList<>();
+	public String gcCmd = "ah %s", gcName = "";
+	public int gcMode = 0;
 
 	/** Creamy Keys: Sound der Tastatur ("k:" = Tastatur aus KeySounds, "p:" = Sound Mixer, "f:" = eigene Datei). */
 	public String ckSound = "k:cream";
@@ -318,6 +339,17 @@ public class Config {
 		if (instance.modules == null) instance.modules = new HashMap<>();
 		if (instance.folders == null) instance.folders = new ArrayList<>();
 		instance.folders.removeIf(f -> f == null || f.name == null || f.mods == null);
+		if (instance.shStyle == null) instance.shStyle = "";
+		if (instance.sbKeys == null) instance.sbKeys = new HashMap<>();
+		if (instance.sbVol == null) instance.sbVol = new HashMap<>();
+		if (instance.sbPitch == null) instance.sbPitch = new HashMap<>();
+		if (instance.sbFavs == null) instance.sbFavs = new ArrayList<>();
+		if (instance.gcPrices == null) instance.gcPrices = new HashMap<>();
+		instance.gcPrices.values().removeIf(java.util.Objects::isNull);
+		if (instance.gcCart == null) instance.gcCart = new ArrayList<>();
+		instance.gcCart.removeIf(l -> l == null || l.key == null);
+		if (instance.gcCmd == null || !instance.gcCmd.contains("%s")) instance.gcCmd = "ah %s";
+		if (instance.gcName == null) instance.gcName = "";
 		if (instance.ckKeys == null) instance.ckKeys = new HashMap<>();
 		instance.ckKeys.values().removeIf(java.util.Objects::isNull);
 		if (instance.ckSound == null) instance.ckSound = "k:cream";
@@ -361,6 +393,12 @@ public class Config {
 			// Leuchtende Rüstung stand auf „Aus“, obwohl das Modul an war
 			if (arStyle == 0) arStyle = 1;
 			version = 2;
+		}
+		if (version < 3) {
+			// Schild-Designs gehören in den Ordner Visuals, auch wenn es ihn schon länger gibt
+			if (folders.stream().noneMatch(f -> f.mods.contains("shield")))
+				folders.stream().filter(f -> f.name.equals("Visuals")).findFirst().ifPresent(f -> f.mods.add(0, "shield"));
+			version = 3;
 		}
 	}
 

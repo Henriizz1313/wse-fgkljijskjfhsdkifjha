@@ -8,30 +8,30 @@ import java.util.concurrent.ConcurrentHashMap;
 /** Eigene Sounds, komplett berechnet (keine Dateien): Bässe, Klingen, Glocken, Retro-Töne und Klicks. */
 public final class Synth {
 	public static final int RATE = 44100;
-	private static final double TAU = Math.PI * 2;
+	static final double TAU = Math.PI * 2;
 	private static final Map<String, short[]> PCM = new ConcurrentHashMap<>();
 	private static final Map<String, float[]> WAVES = new ConcurrentHashMap<>();
 
-	private final float[] b;
+	final float[] b;
 	private int seed = 12345;
 
-	private Synth(double sec) {
+	Synth(double sec) {
 		b = new float[(int) (sec * RATE)];
 	}
 
 	// ------------------------------------------------------------ Bausteine
 
-	private float rnd() {
+	float rnd() {
 		seed = seed * 1103515245 + 12345;
 		return ((seed >> 16) & 0x7FFF) / 16383.5f - 1f;
 	}
 
-	private static double env(double t, double a, double d) {
+	static double env(double t, double a, double d) {
 		return t < a ? t / a : Math.exp(-(t - a) / d);
 	}
 
 	/** Ton, dessen Höhe von f0 nach f1 gleitet; wave 0 = Sinus, 1 = Rechteck, 2 = Säge, 3 = Dreieck. */
-	private Synth tone(double at, double f0, double f1, double tau, double amp, double a, double d, int wave) {
+	Synth tone(double at, double f0, double f1, double tau, double amp, double a, double d, int wave) {
 		double ph = 0;
 		for (int i = (int) (at * RATE); i < b.length; i++) {
 			double t = i / (double) RATE - at, e = env(t, a, d);
@@ -49,7 +49,7 @@ public final class Synth {
 	}
 
 	/** Rauschen durch einen Bandfilter, dessen Mitte von f0 nach f1 gleitet; q = Schärfe (0,1 scharf … 1,5 weich). */
-	private Synth noise(double at, double f0, double f1, double tau, double q, double amp, double a, double d, boolean low) {
+	Synth noise(double at, double f0, double f1, double tau, double q, double amp, double a, double d, boolean low) {
 		double lo = 0, bp = 0;
 		for (int i = (int) (at * RATE); i < b.length; i++) {
 			double t = i / (double) RATE - at, e = env(t, a, d);
@@ -63,13 +63,13 @@ public final class Synth {
 	}
 
 	/** Glocke/Metall: mehrere Teiltöne, die hohen verklingen schneller. */
-	private Synth bell(double at, double f, double amp, double d, double... ratio) {
+	Synth bell(double at, double f, double amp, double d, double... ratio) {
 		for (int k = 0; k < ratio.length; k++) tone(at, f * ratio[k], f * ratio[k], 1, amp / (1 + k * 0.7), 0.001, d / (1 + k * 0.55), 0);
 		return this;
 	}
 
 	/** Frequenzmodulation: glasige, metallische Töne. */
-	private Synth fm(double at, double f, double ratio, double index, double amp, double d) {
+	Synth fm(double at, double f, double ratio, double index, double amp, double d) {
 		for (int i = (int) (at * RATE); i < b.length; i++) {
 			double t = i / (double) RATE - at, e = env(t, 0.002, d);
 			if (t > 0.01 && e < 1e-4) break;
@@ -78,13 +78,13 @@ public final class Synth {
 		return this;
 	}
 
-	private Synth drive(double k) {
+	Synth drive(double k) {
 		for (int i = 0; i < b.length; i++) b[i] = (float) Math.tanh(b[i] * k);
 		return this;
 	}
 
 	/** Raumklang aus vier Echos mit Rückkopplung. */
-	private Synth room(double mix, double len) {
+	Synth room(double mix, double len) {
 		int[] dl = {1557, 1277, 1931, 2203};
 		float[] wet = new float[b.length];
 		for (int n : dl) {
@@ -102,7 +102,7 @@ public final class Synth {
 	}
 
 	/** Gleichanteil weg, Ende ausblenden, auf gleiche Lautheit bringen. */
-	private short[] done() {
+	short[] done() {
 		float hp = 0, px = 0;
 		for (int i = 0; i < b.length; i++) {
 			float x = b[i];
@@ -130,7 +130,7 @@ public final class Synth {
 	// ------------------------------------------------------------ Die Sounds
 
 	/** Tonfolge: wave wie bei tone, step = Abstand, d = Ausklang der Töne, last = Ausklang des letzten. */
-	private static Synth melody(double sec, int wave, double step, double d, double last, double... f) {
+	static Synth melody(double sec, int wave, double step, double d, double last, double... f) {
 		Synth s = new Synth(sec);
 		for (int i = 0; i < f.length; i++) {
 			double k = i == f.length - 1 ? last : d;
@@ -140,7 +140,7 @@ public final class Synth {
 	}
 
 	/** Gezupfte Saiten (Karplus-Strong), nacheinander im Abstand step. */
-	private static Synth pluck(double sec, double step, double... f) {
+	static Synth pluck(double sec, double step, double... f) {
 		Synth s = new Synth(sec);
 		for (int k = 0; k < f.length; k++) {
 			int n = Math.max(2, (int) Math.round(RATE / f[k]));
@@ -156,18 +156,18 @@ public final class Synth {
 		return s;
 	}
 
-	private static Synth chimes(double sec, double step, double... f) {
+	static Synth chimes(double sec, double step, double... f) {
 		Synth s = new Synth(sec);
 		for (int i = 0; i < f.length; i++) s.bell(i * step, f[i], 0.5, 0.22, 1, 3.01, 5.2);
 		return s.room(0.35, 1.0);
 	}
 
-	private static Synth crush(Synth s, int hold, int steps) {
+	static Synth crush(Synth s, int hold, int steps) {
 		for (int i = 0; i < s.b.length; i++) s.b[i] = Math.round(s.b[i - i % hold] * steps) / (float) steps;
 		return s;
 	}
 
-	private static Synth rocks() {
+	static Synth rocks() {
 		Synth s = new Synth(1.3);
 		double at = 0;
 		for (int i = 0; i < 15; i++) {
@@ -178,27 +178,27 @@ public final class Synth {
 		return s.noise(0, 300, 120, 0.3, 0.8, 0.8, 0.02, 0.35, true).drive(1.4).room(0.3, 0.8);
 	}
 
-	private static Synth fairy() {
+	static Synth fairy() {
 		Synth s = new Synth(1.6);
 		double[] f = {2093, 2349, 2637, 3136, 3520, 4186, 4699};
 		for (int i = 0; i < 16; i++) s.bell(i * 0.045, f[(i * 3 + i / 4) % 7], 0.32 - i * 0.012, 0.14, 1, 2.76);
 		return s.room(0.6, 1.3);
 	}
 
-	private static Synth zap() {
+	static Synth zap() {
 		Synth s = new Synth(0.9);
 		for (int i = 0; i < 11; i++) s.noise(i * 0.028 + (i * 5 % 3) * 0.007, 2400 + i * 977 % 5200, 1500, 0.02, 0.2, 1.1 - i * 0.07, 0.0005, 0.012, false);
 		return s.tone(0, 118, 112, 1, 0.5, 0.002, 0.12, 2).tone(0, 1900, 240, 0.05, 0.4, 0.001, 0.09, 1).drive(1.8).room(0.35, 0.8);
 	}
 
-	private static Synth heal() {
+	static Synth heal() {
 		Synth s = new Synth(1.6);
 		double[] f = {523, 659, 784, 1047, 1319};
 		for (int i = 0; i < f.length; i++) s.tone(i * 0.08, f[i], f[i], 1, 0.35, 0.03, 0.30, 0).tone(i * 0.08, f[i] * 2, f[i] * 2, 1, 0.12, 0.03, 0.22, 3);
 		return s.noise(0.1, 4000, 8000, 0.3, 0.4, 0.08, 0.2, 0.2, false).room(0.6, 1.4);
 	}
 
-	private static Synth starfall() {
+	static Synth starfall() {
 		Synth s = new Synth(1.7);
 		for (int i = 0; i < 9; i++) {
 			double f = 4600 - i * 330, at = i * 0.095;
@@ -207,7 +207,7 @@ public final class Synth {
 		return s.room(0.65, 1.4);
 	}
 
-	private static Synth beat() {
+	static Synth beat() {
 		Synth s = new Synth(1.5);
 		for (double at : new double[]{0, 0.50, 0.62}) s.tone(at, 190, 48, 0.025, 1.1, 0.001, 0.13, 0);
 		for (double at : new double[]{0.25, 0.75}) s.noise(at, 2600, 1800, 0.03, 0.9, 0.9, 0.0008, 0.05, false).tone(at, 240, 170, 0.02, 0.5, 0.001, 0.04, 3);
@@ -215,13 +215,13 @@ public final class Synth {
 		return s.tone(1.0, 190, 41, 0.03, 1.2, 0.001, 0.2, 0).noise(1.0, 6000, 4000, 0.1, 0.6, 0.5, 0.001, 0.14, false).drive(1.5);
 	}
 
-	private static Synth roll() {
+	static Synth roll() {
 		Synth s = new Synth(1.5);
 		for (int i = 0; i < 22; i++) s.noise(i * 0.042, 2400, 1700, 0.02, 0.9, 0.25 + i * 0.03, 0.0008, 0.022, false).tone(i * 0.042, 210, 170, 0.02, 0.15 + i * 0.015, 0.001, 0.02, 3);
 		return s.noise(0.93, 7000, 5200, 0.2, 0.7, 1.0, 0.001, 0.16, false).tone(0.93, 160, 50, 0.03, 1.1, 0.001, 0.13, 0).room(0.25, 0.7);
 	}
 
-	private static Synth sleigh() {
+	static Synth sleigh() {
 		Synth s = new Synth(1.3);
 		for (int i = 0; i < 6; i++) {
 			double at = i * 0.15, a = i % 2 == 0 ? 0.5 : 0.3;
@@ -232,7 +232,7 @@ public final class Synth {
 	}
 
 	/** Feder: Ton, dessen Höhe schnell schwingt und dabei steigt. */
-	private static Synth wobble(Synth s, double f0, double f1, double rate, double depth) {
+	static Synth wobble(Synth s, double f0, double f1, double rate, double depth) {
 		double ph = 0;
 		for (int i = 0; i < s.b.length; i++) {
 			double t = i / (double) RATE, dur = s.b.length / (double) RATE, e = env(t, 0.003, 0.22);
@@ -242,7 +242,7 @@ public final class Synth {
 		return s;
 	}
 
-	private static Synth fart() {
+	static Synth fart() {
 		Synth s = new Synth(0.8);
 		double ph = 0;
 		float lp = 0;
@@ -256,7 +256,7 @@ public final class Synth {
 		return s.drive(1.8);
 	}
 
-	private static Synth sad() {
+	static Synth sad() {
 		Synth s = new Synth(1.9);
 		double[] f = {294, 277, 262, 247};
 		for (int k = 0; k < f.length; k++) {
@@ -334,6 +334,7 @@ public final class Synth {
 
 	private static Synth build(String id) {
 		if (id.startsWith("ck_")) return keyboard(id);
+		if (id.startsWith("sb_")) return SynthBoard.build(id.substring(3));
 		switch (id) {
 			case "bassdrop": return new Synth(0.9).tone(0, 230, 41, 0.07, 1, 0.002, 0.26, 0).noise(0, 3000, 900, 0.02, 0.8, 0.5, 0.001, 0.02, false).drive(2.2);
 			case "punch": return new Synth(0.35).tone(0, 260, 58, 0.025, 1.1, 0.001, 0.075, 0).noise(0, 2600, 700, 0.02, 0.9, 1.1, 0.001, 0.03, false).noise(0.012, 500, 260, 0.03, 1.1, 0.7, 0.001, 0.05, true).drive(2.4);
@@ -455,7 +456,7 @@ public final class Synth {
 	}
 
 	public static short[] pcm(String id) {
-		return PCM.computeIfAbsent(id, k -> build(k).done());
+		return PCM.computeIfAbsent(id, k -> k.startsWith("file_") ? Soundboard.decode(k) : build(k).done());
 	}
 
 	public static float seconds(String id) {

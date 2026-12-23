@@ -39,6 +39,10 @@
 		"GameRendererFilterMixin",
 		"EntityRenderManagerMixin",
 		"SplashOverlayMixin",
-		"LoadingScreenMixin"
+		"LoadingScreenMixin",
+		"ShieldModelRendererMixin",
+		"ItemModelManagerMixin",
+		"ChatHudScrollMixin",
+		"ScrollableWidgetMixin"
 	]
 }

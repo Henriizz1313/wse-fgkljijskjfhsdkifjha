@@ -32,6 +32,10 @@ public abstract class DrawContextMixin {
 			ci.cancel();
 			return;
 		}
+		if (id.getPath().equals("hud/hotbar_selection") && net.henrysmod.SlotGlide.hud((DrawContext) (Object) this, id, spriteAtlasTexture.getSprite(id), x, y, w, h, color)) {
+			ci.cancel();
+			return;
+		}
 		float r = RoundedUi.radius(id);
 		if (r < 0.5f) return;
 		Sprite sprite = spriteAtlasTexture.getSprite(id);

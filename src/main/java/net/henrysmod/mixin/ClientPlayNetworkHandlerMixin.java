@@ -22,10 +22,22 @@ public class ClientPlayNetworkHandlerMixin {
 	@Inject(method = "onOpenScreen", at = @At("HEAD"), cancellable = true)
 	private void henrys$silentInvSee(OpenScreenS2CPacket packet, CallbackInfo ci) {
 		MinecraftClient mc = MinecraftClient.getInstance();
-		if (!mc.isOnThread() || mc.player == null || !HenrysMod.silentPending()) return;
+		if (!mc.isOnThread() || mc.player == null) return;
+		boolean price = net.henrysmod.Prices.pending();
+		if (!price && !HenrysMod.silentPending()) return;
 		ScreenHandler h = packet.getScreenHandlerType().create(packet.getSyncId(), mc.player.getInventory());
 		mc.player.currentScreenHandler = h;
-		HenrysMod.silentOpened(h);
+		if (price) net.henrysmod.Prices.opened(h);
+		else HenrysMod.silentOpened(h);
+		ci.cancel();
+	}
+
+	/** Schließt der Server ein unsichtbares Preis-Fenster (z. B. ein Lade-Fenster), bleibt der Geld-Rechner offen. */
+	@Inject(method = "onCloseScreen", at = @At("HEAD"), cancellable = true)
+	private void henrys$silentClose(net.minecraft.network.packet.s2c.play.CloseScreenS2CPacket packet, CallbackInfo ci) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (!mc.isOnThread() || mc.player == null || !net.henrysmod.Prices.pending()) return;
+		mc.player.currentScreenHandler = mc.player.playerScreenHandler;
 		ci.cancel();
 	}
 

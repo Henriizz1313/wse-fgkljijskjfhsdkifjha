@@ -15,6 +15,9 @@ public class MouseMixin {
 	@Inject(method = "onMouseButton", at = @At("HEAD"))
 	private void henrys$button(long window, MouseInput input, int action, CallbackInfo ci) {
 		MinecraftClient mc = MinecraftClient.getInstance();
-		if (window == mc.getWindow().getHandle()) CreamyKeys.event(CreamyKeys.MOUSE + input.button(), action);
+		if (window == mc.getWindow().getHandle()) {
+			CreamyKeys.event(CreamyKeys.MOUSE + input.button(), action);
+			net.henrysmod.Soundboard.event(CreamyKeys.MOUSE + input.button(), action, input.modifiers());
+		}
 	}
 }

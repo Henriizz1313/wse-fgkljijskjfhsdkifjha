@@ -15,6 +15,9 @@ public class KeyboardMixin {
 	@Inject(method = "onKey", at = @At("HEAD"))
 	private void henrys$key(long window, int action, KeyInput input, CallbackInfo ci) {
 		MinecraftClient mc = MinecraftClient.getInstance();
-		if (window == mc.getWindow().getHandle()) CreamyKeys.event(input.key(), action);
+		if (window == mc.getWindow().getHandle()) {
+			CreamyKeys.event(input.key(), action);
+			net.henrysmod.Soundboard.event(input.key(), action, input.modifiers());
+		}
 	}
 }
