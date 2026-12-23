@@ -20,6 +20,22 @@ public class Config {
 
 	public boolean enabled = true;
 	public Map<String, Boolean> modules = new HashMap<>();
+	/** Ordner im Hauptmenü; ein Modul liegt höchstens in einem. */
+	public static class Folder {
+		public String name = "";
+		public ArrayList<String> mods = new ArrayList<>();
+		public boolean open;
+
+		public Folder() {
+		}
+
+		public Folder(String name, String... mods) {
+			this.name = name;
+			this.mods.addAll(java.util.List.of(mods));
+		}
+	}
+
+	public ArrayList<Folder> folders = new ArrayList<>(java.util.List.of(new Folder("Visuals", "weather", "filter", "hitbox", "glowarmor", "elytra", "tricks")));
 	public boolean cleanAll = true;
 	/** Clean Hit: Vorstoß, Schwung nach vorne, Abtauchen (je 1 = normal), Dauer in ms, Nachsinken ausblenden. */
 	public float chPush = 1f, chSwing = 1f, chDip = 1f;
@@ -148,10 +164,6 @@ public class Config {
 	public int aiStyle = 0, aiColor = 0;
 	public float aiLen = 0.5f, aiGap = 0.45f, aiAlpha = 0.6f;
 	public boolean aiAlways = false, aiSparks = true, aiOthers = false;
-	/** Kino-Kamera: Fahrt (siehe Cinema.MOVES), Tempo, Abstand, Höhe der Balken, Dauer in Sekunden (0 = bis zum Tastendruck). */
-	public int kiStyle = 0;
-	public float kiSpeed = 1f, kiDist = 4.5f, kiBars = 0.11f, kiTime = 0f;
-	public boolean kiRec = true, kiHud = true, kiStop = true;
 	/** Ladebildschirm: Bild (siehe Loading.all), Animation, Leiste, Abdunklung, jedes Mal ein anderes Bild, Tipps, auch beim Starten. */
 	public String ldBg = "motif:Crystal-Sturm";
 	public int ldAnim = 0, ldBar = 0;
@@ -304,6 +316,8 @@ public class Config {
 		if (instance.sounds == null) instance.sounds = new HashMap<>();
 		if (instance.gaRegex == null || instance.gaRegex.isEmpty() || instance.gaRegex.contains("hat dir|sent you")) instance.gaRegex = new Config().gaRegex;
 		if (instance.modules == null) instance.modules = new HashMap<>();
+		if (instance.folders == null) instance.folders = new ArrayList<>();
+		instance.folders.removeIf(f -> f == null || f.name == null || f.mods == null);
 		if (instance.ckKeys == null) instance.ckKeys = new HashMap<>();
 		instance.ckKeys.values().removeIf(java.util.Objects::isNull);
 		if (instance.ckSound == null) instance.ckSound = "k:cream";

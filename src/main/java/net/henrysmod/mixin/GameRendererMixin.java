@@ -2,6 +2,7 @@ package net.henrysmod.mixin;
 
 import net.henrysmod.Config;
 import net.henrysmod.TotemAnim;
+import net.henrysmod.gui.Loading;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -24,9 +25,15 @@ public class GameRendererMixin {
 		}
 	}
 
-	/** Kino-Kamera: kein Rahmen um den angeschauten Block. */
-	@Inject(method = "shouldRenderBlockOutline", at = @At("HEAD"), cancellable = true)
-	private void henrys$outline(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir) {
-		if (net.henrysmod.Cinema.active()) cir.setReturnValue(false);
+	/** Andere Mod versteckt den Ladebildschirm: unseren über das fertige Bild legen. */
+	@Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/hud/InGameHud;renderDeferredSubtitles()V", shift = At.Shift.AFTER))
+	private void henrys$loading(net.minecraft.client.render.RenderTickCounter t, boolean tick, CallbackInfo ci, @com.llamalad7.mixinextras.sugar.Local net.minecraft.client.gui.DrawContext c) {
+		if (!Loading.hidden) return;
+		Loading.hidden = false;
+		try {
+			Loading.start(c, c.getScaledWindowWidth(), c.getScaledWindowHeight(), Loading.hiddenProgress, Loading.hiddenDone);
+		} catch (RuntimeException e) {
+			Loading.fail(e);
+		}
 	}
 }

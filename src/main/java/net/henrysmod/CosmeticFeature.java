@@ -45,7 +45,7 @@ public class CosmeticFeature extends FeatureRenderer {
 	private static boolean wingsOn;
 
 	private static Identifier tex(String name) {
-		return Identifier.of("henrysmod", "textures/cosmetic/" + name + ".png");
+		return Baked.keep("t:", name, k -> Identifier.of("henrysmod", "textures/cosmetic/" + k + ".png"));
 	}
 
 	private static void updateMotion(MinecraftClient mc, double t) {
@@ -101,6 +101,7 @@ public class CosmeticFeature extends FeatureRenderer {
 		Cosmetics.Profile cfg = pv != null ? pv : self ? Cosmetics.Profile.of(Config.get()) : Online.profile(pl.getName().getString());
 		if (cfg == null) return;
 		cur = pl;
+		if (self) Baked.zoom = mc.getWindow().getFramebufferHeight() / (2 * (float) Math.tan(Math.toRadians(Math.max(10, mc.options.getFov().getValue()) / 2.0)));
 		// Figuren in Menüs haben immer volles Block- und Himmelslicht
 		inMenu = pv != null || state.light == FULL_LIGHT;
 		BipedEntityModel model = (BipedEntityModel) this.getContextModel();
@@ -159,7 +160,7 @@ public class CosmeticFeature extends FeatureRenderer {
 		if (head != null) {
 			m.push();
 			model.head.applyTransform(m);
-			Models.Model hm = Models.head(head.id());
+			Models.Model hm = Baked.keep("h:", head.id(), Models::head);
 			boolean helmet = !cur.getEquippedStack(net.minecraft.entity.EquipmentSlot.HEAD).isEmpty();
 			if (hm != null) renderModel(queue, m, hm, t, light, cfg.cosHeadSpin, helmet);
 			else if (head.id().startsWith("bandana_")) bandana(queue, m, head, t, light, helmet);
@@ -188,7 +189,7 @@ public class CosmeticFeature extends FeatureRenderer {
 		// mehrere Accessoires: was am selben Platz sitzt, rückt etwas nach außen und dreht sich leicht weg
 		int[] used = new int[3];
 		for (Cosmetics.Item acc : Cosmetics.accessories(cfg.cosAcc)) {
-			Models.Acc ac = Models.acc(acc.id());
+			Models.Acc ac = Baked.keep("a:", acc.id(), Models::acc);
 			if (ac != null) {
 				m.push();
 				model.body.applyTransform(m);
@@ -211,7 +212,8 @@ public class CosmeticFeature extends FeatureRenderer {
 			} else if (acc.id().startsWith("minime_")) {
 				miniMe(queue, m, model, acc.id(), t, light, mc);
 			} else {
-				Models.Sword sw = Models.sword(acc.id(), cfg.cosSwordSide);
+				boolean hip = cfg.cosSwordSide;
+				Models.Sword sw = Baked.keep(hip ? "sh:" : "sb:", acc.id(), k -> Models.sword(k, hip));
 				if (sw != null) {
 					m.push();
 					model.body.applyTransform(m);
@@ -230,7 +232,7 @@ public class CosmeticFeature extends FeatureRenderer {
 						m.translate(0f, -15f, 0.6f);
 					}
 					renderBoxes(queue, m, sw.model(), t, light);
-					if (cfg.cosSwordSide) renderBoxes(queue, m, Models.sheath(sw), t, light);
+					if (cfg.cosSwordSide) renderBoxes(queue, m, Baked.keep("ss:", acc.id(), k -> Models.sheath(sw)), t, light);
 					else swordFx(queue, m, sw, t);
 					m.pop();
 				}
@@ -243,7 +245,7 @@ public class CosmeticFeature extends FeatureRenderer {
 			model.body.applyTransform(m);
 			// rechte Schulter (Spieler-rechts = -x)
 			m.translate(-0.36f, -0.005f, 0.02f);
-			pet(queue, m, PetModels.get(pet.id()), t, light, cfg.cosPetColor, Math.max(0.5f, Math.min(2f, cfg.cosPetSize)));
+			pet(queue, m, Baked.keep("p:", pet.id(), PetModels::get), t, light, cfg.cosPetColor, Math.max(0.5f, Math.min(2f, cfg.cosPetSize)));
 			m.pop();
 		}
 	}
@@ -255,7 +257,7 @@ public class CosmeticFeature extends FeatureRenderer {
 
 	// ------------------------------------------------------------ Grundformen
 	private static void vtx(VertexConsumer vc, MatrixStack.Entry e, float x, float y, float z, float u, float v, int col, int light) {
-		vc.vertex(e, x, y, z).color(col).texture(u, v).overlay(OverlayTexture.DEFAULT_UV).light(light & 0xFFFF, (light >> 16) & 0xFFFF).normal(0f, -1f, 0f);
+		put(vc, e, x, y, z, u, v, col, light, -1f);
 	}
 
 	/** Richtung zum Licht: in der Welt +1, in Menü-Vorschauen (dort ist das Licht gespiegelt) -1. */
@@ -263,7 +265,15 @@ public class CosmeticFeature extends FeatureRenderer {
 
 	/** Eckpunkt geschlossener Körper, deren Flächen nach außen zeigen: volles Licht auf der sichtbaren Seite. */
 	private static void lit(VertexConsumer vc, MatrixStack.Entry e, float x, float y, float z, int col, int light) {
-		vc.vertex(e, x, y, z).color(col).texture(0.5f, 0.5f).overlay(OverlayTexture.DEFAULT_UV).light(light & 0xFFFF, (light >> 16) & 0xFFFF).normal(0f, lightDir, 0f);
+		put(vc, e, x, y, z, 0.5f, 0.5f, col, light, lightDir);
+	}
+
+	/** Lichtrichtung immer senkrecht, unabhängig davon, wie das Teil gedreht ist. */
+	private static void put(VertexConsumer vc, MatrixStack.Entry e, float x, float y, float z, float u, float v, int col, int light, float up) {
+		org.joml.Matrix4f m = e.getPositionMatrix();
+		// ein Aufruf statt sechs: diesen Weg schreiben Minecraft und Sodium direkt in den Speicher
+		vc.vertex(m.m00() * x + (m.m10() * y + (m.m20() * z + m.m30())), m.m01() * x + (m.m11() * y + (m.m21() * z + m.m31())), m.m02() * x + (m.m12() * y + (m.m22() * z + m.m32())),
+			col, u, v, OverlayTexture.DEFAULT_UV, light, 0f, up, 0f);
 	}
 
 	private static void quadOut(VertexConsumer vc, MatrixStack.Entry e, float[] a, float[] b, float[] c, float[] d, int ca, int cb, int cc, int cd, int light) {
@@ -301,10 +311,12 @@ public class CosmeticFeature extends FeatureRenderer {
 	}
 
 	private static final int OVERLAY_ORDER = 8;
+	private static final boolean SHADERS = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("iris");
 
 	private static void submit(OrderedRenderCommandQueue q, MatrixStack m, RenderLayer layer, java.util.function.BiConsumer<MatrixStack.Entry, VertexConsumer> draw) {
 		final float dir = inMenu ? -1f : 1f;
-		q.getBatchingQueue(0).submitCustom(m, layer, (e, vc) -> {
+		// Leuchtendes merkt sich keine Tiefe: immer zuletzt, sonst wird es von Cape oder Flügeln dahinter übermalt
+		q.getBatchingQueue(layer.getRenderPipeline().isWriteDepth() ? 0 : 1).submitCustom(m, layer, (e, vc) -> {
 			lightDir = dir;
 			soft = layer == RenderLayers.eyes(WHITE);
 			try {
@@ -313,6 +325,14 @@ public class CosmeticFeature extends FeatureRenderer {
 				soft = false;
 			}
 		});
+	}
+
+	/** Fertiges Modellteil. Undurchsichtiges kommt vor allem anderen und ohne das teure Sortieren jeder Fläche. */
+	private static void submit(OrderedRenderCommandQueue q, MatrixStack m, Baked.Mesh mesh, int light) {
+		// in Menüs gibt es kein Auge im Nullpunkt, und Shader-Mods zeichnen auch aus Sicht der Sonne
+		final boolean front = mesh.opaque && !inMenu && !SHADERS;
+		final float dir = inMenu ? -1f : 1f;
+		q.getBatchingQueue(mesh.opaque ? -1 : 0).submitCustom(m, mesh.opaque ? RenderLayers.entityCutoutNoCull(WHITE) : RenderLayers.entityTranslucent(WHITE), (e, vc) -> Baked.pick(mesh, e, dir < 0, 0.5f).draw(vc, e, dir, light, -1, front));
 	}
 
 	// ------------------------------------------------------------ Cape
@@ -665,8 +685,7 @@ public class CosmeticFeature extends FeatureRenderer {
 
 	/** Kleine leuchtende Kugel. */
 	private static void cube(VertexConsumer vc, MatrixStack.Entry e, float x, float y, float z, float s, int col) {
-		float r = s * 1.15f;
-		RoundBox.mesh(x - r, y - r, z - r, x + r, y + r, z + r, r * 0.98f, 2, (px, py, pz, nx, ny, nz) -> lit(vc, e, px, py, pz, tint(col, 0.85f - 0.2f * ny), FULL_LIGHT));
+		Baked.orb(vc, e, x, y, z, s * 1.15f, col, soft, lightDir, lightDir > 0 && !SHADERS);
 	}
 
 	/** Glattes, gewölbtes Herz (Breite etwa 2 * s), blickt nach z. */
@@ -1098,25 +1117,16 @@ public class CosmeticFeature extends FeatureRenderer {
 		final float px = 0.03f * size;
 		m.translate(0f, (float) Math.sin(t * 2.5) * 0.006f, 0f);
 		m.scale(px, px, px);
-		java.util.Map<String, java.util.List<PetModels.Box>> groups = new java.util.LinkedHashMap<>();
-		for (PetModels.Box b : pet.boxes()) groups.computeIfAbsent(b.group(), k -> new java.util.ArrayList<>()).add(b);
-		for (var en : groups.entrySet()) {
-			String g = en.getKey();
+		for (Baked.Part part : Baked.of(pet, recol)) {
 			m.push();
-			float[] pv = pet.pivots().get(g);
+			float[] pv = part.pivot();
 			if (pv != null) {
-				float[] pose = PetModels.pose(g, pet, t);
+				float[] pose = PetModels.pose(part.group(), pet, t);
 				m.translate(pv[0], pv[1], pv[2]);
 				m.multiply(new Quaternionf().rotationYXZ((float) Math.toRadians(pose[0]), (float) Math.toRadians(pose[1]), (float) Math.toRadians(pose[2])));
 				m.translate(-pv[0], -pv[1], -pv[2]);
 			}
-			var list = en.getValue();
-			submit(q, m, RenderLayers.entityTranslucent(WHITE), (e, vc) -> {
-				for (PetModels.Box b : list) {
-					int bc = recol != 0 ? recolor(b.color(), recol) : b.color();
-					cleanBox(vc, e, new Models.Box(g, b.x0(), b.y0(), b.z0(), b.x1(), b.y1(), b.z1(), bc, 0), bc, light);
-				}
-			});
+			submit(q, m, part.body(), light);
 			m.pop();
 		}
 	}
@@ -1153,36 +1163,22 @@ public class CosmeticFeature extends FeatureRenderer {
 
 	/** Zeichnet die Boxen eines Modells gruppenweise mit ihren Bewegungen; Leucht-Boxen bekommen eine zweite, helle Ebene. */
 	private static void renderBoxes(OrderedRenderCommandQueue q, MatrixStack m, Models.Model mdl, double t, int light) {
-		java.util.Map<String, java.util.List<Models.Box>> groups = new java.util.LinkedHashMap<>();
-		for (Models.Box b : mdl.boxes()) groups.computeIfAbsent(b.group(), k -> new java.util.ArrayList<>()).add(b);
 		float pulse = 0.55f + 0.35f * (float) Math.sin(t * 2.8);
-		for (var en : groups.entrySet()) {
-			String g = en.getKey();
+		final float dir = inMenu ? -1f : 1f;
+		final int a = Math.round(pulse * 255);
+		for (Baked.Part part : Baked.of(mdl)) {
 			m.push();
-			if (!g.equals("main")) {
-				float[] pv = mdl.pivots().getOrDefault(g, new float[]{0, 0, 0});
-				float[] ps = Models.pose(g, t);
+			float[] pv = part.pivot();
+			if (pv != null) {
+				float[] ps = Models.pose(part.group(), t);
 				m.translate(pv[0] + ps[0], pv[1] + ps[1], pv[2] + ps[2]);
 				m.multiply(new Quaternionf().rotationYXZ((float) Math.toRadians(ps[3]), (float) Math.toRadians(ps[4]), (float) Math.toRadians(ps[5])));
 				m.scale(ps[6], ps[6], ps[6]);
 				m.translate(-pv[0], -pv[1], -pv[2]);
 			}
-			var list = en.getValue();
-			submit(q, m, RenderLayers.entityTranslucent(WHITE), (e, vc) -> {
-				for (Models.Box b : list) modelBox(vc, e, b, b.color(), b.glow() ? FULL_LIGHT : light, true);
-			});
-			boolean anyGlow = false;
-			for (Models.Box b : list) anyGlow |= b.glow();
-			if (anyGlow) {
-				int a = Math.round(pulse * 255);
-				submit(q, m, RenderLayers.entityTranslucentEmissive(WHITE), (e, vc) -> {
-					for (Models.Box b : list) {
-						if (!b.glow()) continue;
-						Models.Box big = new Models.Box(b.group(), b.x0() - 0.12f, b.y0() - 0.12f, b.z0() - 0.12f, b.x1() + 0.12f, b.y1() + 0.12f, b.z1() + 0.12f, 0, 0);
-						modelBox(vc, e, big, (a << 24) | (b.color() & 0xFFFFFF), FULL_LIGHT, false);
-					}
-				});
-			}
+			submit(q, m, part.body(), light);
+			Baked.Mesh glow = part.glow();
+			if (glow != null) q.getBatchingQueue(1).submitCustom(m, RenderLayers.entityTranslucentEmissive(WHITE), (e, vc) -> Baked.pick(glow, e, dir < 0, 0.9f).draw(vc, e, dir, FULL_LIGHT, a, false));
 			m.pop();
 		}
 	}

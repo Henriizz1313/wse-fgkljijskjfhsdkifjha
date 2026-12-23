@@ -70,13 +70,17 @@ public final class Loading {
 	public static final String[] BARS = {"Glatt", "Pixel", "Herzen", "Erfahrung", "Unten am Rand"};
 	private static final String[] TIPS = {
 		"Mit der rechten Umschalt-Taste öffnest du das Mod-Menü.", "Rechtsklick auf ein Modul öffnet seine Einstellungen.", "Mit R wirbelst du deine Waffe herum.",
-		"Mit K startest du die Kino-Kamera.", "Bild auf und Bild ab ändern die Stärke vom Farbfilter.", "Du kannst mehrere Accessoires gleichzeitig tragen.",
+		"Bild auf und Bild ab ändern die Stärke vom Farbfilter.", "Du kannst mehrere Accessoires gleichzeitig tragen.",
 		"Zieh ein eigenes Bild ins Fenster, dann wird es dein Ladebildschirm.", "In den Cosmetics findest du auch Capes und Haustiere.", "Im Sound Mixer gibt es neue Sounds für Treffer und Kills.",
 		"Crosshair Studio färbt dein Crosshair rot, wenn ein Gegner in Reichweite ist.", "Beim Rennen lässt du mit Sprint-Nachbild farbige Schatten zurück.", "Wertvolle Items schützt du mit Drop Protection.",
 	};
 
 	private static final Map<String, Identifier> TEX = new HashMap<>();
-	private static boolean broken;
+	/** Nach einem Fehler: bis dahin zeichnet Minecraft selbst, danach neuer Versuch. */
+	private static long broken = -1;
+	/** Mods wie „Remove Reloading Screen“ blenden Minecrafts Ladebildschirm aus; dann zeichnen wir ihn selbst ans Ende des Bildes. */
+	public static boolean hidden;
+	public static float hiddenProgress, hiddenDone;
 	private static long shown;
 	private static String random;
 	private static int tip;
@@ -459,7 +463,7 @@ public final class Loading {
 	// ================================================================ Ganzer Bildschirm
 
 	public static boolean active() {
-		return !broken && Config.on("loading");
+		return (broken < 0 || Util.getMeasuringTimeMs() - broken > 5000) && Config.on("loading");
 	}
 
 	/** Beim Starten und beim Neuladen der Texturen. */
@@ -468,7 +472,7 @@ public final class Loading {
 	}
 
 	public static void fail(Throwable e) {
-		broken = true;
+		broken = Util.getMeasuringTimeMs();
 		org.slf4j.LoggerFactory.getLogger("henrysmod").warn("Ladebildschirm geht nicht, Minecraft zeigt den normalen", e);
 	}
 
@@ -491,6 +495,19 @@ public final class Loading {
 		// gelöschtes eigenes Bild
 		if (k.startsWith(Backgrounds.CUSTOM) && !java.nio.file.Files.exists(Backgrounds.customDir().resolve(k.substring(Backgrounds.CUSTOM.length())))) return MOTIF + MOTIFS[0].name;
 		return k;
+	}
+
+	/** Beim Start von Minecraft; done 0..1 = wird am Ende dunkel, 1..2 = das Menü dahinter erscheint. */
+	public static void start(DrawContext c, int w, int h, float p, float done) {
+		c.createNewRootLayer();
+		if (done < 1) {
+			c.fill(0, 0, w, h, 0xFF000000);
+			full(c, w, h, null, done > 0 ? 1 : p, false);
+			if (done <= 0) return;
+			c.createNewRootLayer();
+		}
+		int a = Math.round(255 * Math.max(0, Math.min(1, done < 1 ? done : 2 - done)));
+		if (a > 0) c.fill(0, 0, w, h, a << 24);
 	}
 
 	/** Ladebildschirm über das ganze Fenster; text = false, solange es noch keine Schrift gibt. */

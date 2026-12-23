@@ -35,6 +35,16 @@ public class SplashOverlayMixin {
 	@Inject(method = "render", at = @At("HEAD"), cancellable = true)
 	private void henrys$loading(DrawContext c, int mouseX, int mouseY, float delta, CallbackInfo ci) {
 		if (!Loading.splash()) return;
+		if (c.state == null) {
+			// Mod wie „Remove Reloading Screen“: ruft das hier nur zum Schein auf. Ablauf ihr überlassen, Bild kommt später (GameRendererMixin)
+			// beim Texturen-Laden mitten im Spiel bleibt der Bildschirm frei
+			if (client.world == null) {
+				Loading.hidden = true;
+				Loading.hiddenProgress = Math.max(0, Math.min(1, progress * 0.95f + reload.getProgress() * 0.05f));
+				Loading.hiddenDone = reloadCompleteTime > -1L ? (Util.getMeasuringTimeMs() - reloadCompleteTime) / 380f : 0;
+			}
+			return;
+		}
 		int w = c.getScaledWindowWidth(), h = c.getScaledWindowHeight();
 		long now = Util.getMeasuringTimeMs();
 		if (reloading && reloadStartTime == -1L) reloadStartTime = now;
@@ -51,13 +61,7 @@ public class SplashOverlayMixin {
 			return;
 		}
 		try {
-			c.createNewRootLayer();
-			c.fill(0, 0, w, h, 0xFF000000);
-			Loading.full(c, w, h, null, done > 0 ? 1 : progress, false);
-			if (done > 0) {
-				c.createNewRootLayer();
-				c.fill(0, 0, w, h, Math.round(255 * done) << 24);
-			}
+			Loading.start(c, w, h, progress, done);
 			ci.cancel();
 		} catch (RuntimeException e) {
 			Loading.fail(e);

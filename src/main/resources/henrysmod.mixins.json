@@ -38,8 +38,6 @@
 		"DebugRendererMixin",
 		"GameRendererFilterMixin",
 		"EntityRenderManagerMixin",
-		"CameraMixin",
-		"InGameHudMixin",
 		"SplashOverlayMixin",
 		"LoadingScreenMixin"
 	]
