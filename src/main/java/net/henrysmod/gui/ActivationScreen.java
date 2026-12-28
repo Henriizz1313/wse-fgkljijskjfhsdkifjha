@@ -1,5 +1,7 @@
 package net.henrysmod.gui;
 
+import net.henrysmod.Backup;
+import net.henrysmod.Lang;
 import net.henrysmod.License;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -24,12 +26,24 @@ public class ActivationScreen extends BaseScreen {
 	}
 
 	private void tryActivate() {
+		if (Backup.busy()) return;
+		boolean fresh = License.fresh();
 		String k = input.getText().trim();
 		if (k.isEmpty()) {
 			msg = "Bitte zuerst einen Key einfügen.";
 			msgCol = 0xFFFF7070;
 		} else if (License.activate(k)) {
-			client.setScreen(new MenuScreen());
+			// erster Key in diesem Launcher: den letzten Stand aus dem alten Launcher holen
+			var saved = fresh ? Backup.list() : java.util.List.<Backup.Saved>of();
+			if (saved.isEmpty()) {
+				client.setScreen(new MenuScreen());
+				return;
+			}
+			msg = Lang.t("Aktiviert! Deine Einstellungen werden geholt von:") + " " + Backup.launcher(saved.get(0).from());
+			msgCol = 0xFF9CFFB0;
+			Backup.restore(saved.get(0), true, true, ok -> {
+				if (client.currentScreen == this) client.setScreen(new MenuScreen());
+			});
 		} else {
 			msg = "Ungültiger Key für den Account " + License.accountName() + ".";
 			msgCol = 0xFFFF7070;
@@ -44,6 +58,7 @@ public class ActivationScreen extends BaseScreen {
 		text(c, "Pro Account nur einmal nötig – auch nach einem Account-Wechsel.", px + 20, py + 74, 0xFF777788);
 		btn(c, px + 20, py + 122, 120, 22, "Einfügen", () -> input.setText(client.keyboard.getClipboard().trim()));
 		btn(c, px + pw - 160, py + 122, 140, 22, "Aktivieren", this::tryActivate);
-		if (!msg.isEmpty()) text(c, msg, px + 20, py + 156, msgCol);
+		if (!msg.isEmpty()) textFit(c, msg, px + 20, py + 156, pw - 40, msgCol);
+		if (Backup.busy()) textFit(c, Backup.progress(), px + 20, py + 172, pw - 40, 0xFF9C9CB0);
 	}
 }

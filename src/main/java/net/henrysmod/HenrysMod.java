@@ -97,9 +97,11 @@ public class HenrysMod implements ClientModInitializer {
 			public void reload(net.minecraft.resource.ResourceManager manager) {
 				GlowArmor.clear();
 				Afterimage.clear();
+				Backup.touchFiles();
 			}
 		});
 
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> Backup.stop());
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			while (openKey.wasPressed()) {
 				if (mc.currentScreen == null) mc.setScreen(License.ok() ? new MenuScreen() : new net.henrysmod.gui.ActivationScreen(null));
@@ -107,6 +109,7 @@ public class HenrysMod implements ClientModInitializer {
 			while (calcKey.wasPressed()) if (mc.currentScreen == null && License.ok() && Config.on("calc")) mc.setScreen(new net.henrysmod.gui.CalcScreen(null));
 			while (boardKey.wasPressed()) if (mc.currentScreen == null && License.ok() && Config.on("board")) mc.setScreen(new net.henrysmod.gui.BoardScreen(null));
 			Prices.tick(mc);
+			Backup.tick();
 			WeaponTricks.tick(mc);
 			ColorFilter.tick(mc);
 			KillTracker.tick(mc);

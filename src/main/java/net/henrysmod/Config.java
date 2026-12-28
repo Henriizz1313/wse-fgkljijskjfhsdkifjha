@@ -170,6 +170,8 @@ public class Config {
 	public float ldDark = 0.25f;
 	public boolean ldRandom = false, ldTips = true, ldBoot = true;
 
+	/** Umzug: Einstellungen für andere Launcher auf diesem PC sichern. */
+	public boolean bkOn = true;
 	/** Schild-Designs: "" = Minecraft, "d:id" = Design (siehe ShieldArt), "f:datei" = eigenes Bild; Farbe 0 = Original, Rand 0..1. */
 	public String shStyle = "d:fire";
 	public int shColor = 0;
@@ -402,9 +404,18 @@ public class Config {
 		}
 	}
 
+	/** Datei neu einlesen (nach dem Umzug aus einem anderen Launcher). */
+	public static void reload() {
+		instance = null;
+		load();
+	}
+
 	public static void save() {
+		// während ein anderer Stand geholt wird, darf der alte ihn nicht überschreiben
+		if (Backup.busy()) return;
 		try {
 			Files.writeString(path(), GSON.toJson(get()));
+			Backup.touch();
 		} catch (Exception ignored) {
 		}
 	}

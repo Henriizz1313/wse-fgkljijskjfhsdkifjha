@@ -64,6 +64,11 @@ public final class License {
 		return out;
 	}
 
+	/** Wurde in diesem Launcher noch nie ein Key eingegeben? */
+	public static boolean fresh() {
+		return read().isEmpty() && Config.get().licenseKey.isEmpty();
+	}
+
 	/** Gespeicherter Key für einen Account (jeder Account behält seinen eigenen Key). */
 	public static String keyFor(String name) {
 		if (keys == null) keys = read();

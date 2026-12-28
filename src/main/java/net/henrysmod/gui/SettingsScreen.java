@@ -10,7 +10,7 @@ public class SettingsScreen extends BaseScreen {
 
 	public SettingsScreen(Screen parent) {
 		super("Einstellungen", parent);
-		ph = 306;
+		ph = 336;
 	}
 
 	@Override
@@ -39,6 +39,7 @@ public class SettingsScreen extends BaseScreen {
 		btn(c, px + 30, py + 164, pw - 60, 24, "Schriftart: " + FONTS[Math.floorMod(cfg.font, FONTS.length)], () -> client.setScreen(new FontScreen(this)));
 		btn(c, px + 30, py + 194, pw - 60, 24, "Icon: " + (cfg.iconOn ? "AN" : "AUS"),
 			() -> client.setScreen(new IconScreen(this)));
+		btn(c, px + 30, py + 258, pw - 60, 24, "Umzug: Einstellungen in andere Launcher mitnehmen", () -> client.setScreen(new BackupScreen(this)));
 		if (dragId == null && Math.abs(cfg.uiScale - applied) > 0.001f) {
 			Config.save();
 			client.setScreen(new SettingsScreen(parent));
