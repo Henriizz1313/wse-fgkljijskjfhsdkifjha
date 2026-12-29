@@ -252,6 +252,7 @@ public class Config {
 	public float fxDensity = 1f;
 
 	public String lastInvSee = "";
+	public boolean autoUpdate = true;
 	public List<Snap> snaps = new ArrayList<>();
 	public int activeSnap = -1;
 	public boolean showPreview = true;

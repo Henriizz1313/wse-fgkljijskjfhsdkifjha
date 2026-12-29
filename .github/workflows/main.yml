@@ -1,7 +1,10 @@
 name: build
 on:
   push:
+    paths-ignore: [update.json]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,3 +24,11 @@ jobs:
           path: |
             build/libs/*.jar
             !build/libs/*-sources.jar
+      # neue Versionsnummer in gradle.properties = neuer Release; die Mod nimmt ihn erst mit unterschriebener update.json
+      - name: Release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(sed -n 's/^mod_version=//p' gradle.properties | tr -d '\r')
+          gh release view "v$V" > /dev/null 2>&1 || gh release create "v$V" "build/libs/henriizz-mod-$V.jar" --target "$GITHUB_SHA" --title "Henriizz Mod $V" --notes "Automatisch gebaut."

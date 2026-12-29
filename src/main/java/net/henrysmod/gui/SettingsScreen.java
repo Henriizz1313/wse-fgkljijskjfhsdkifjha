@@ -2,6 +2,7 @@ package net.henrysmod.gui;
 
 import net.henrysmod.Config;
 import net.henrysmod.Lang;
+import net.henrysmod.Updater;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 
@@ -10,7 +11,7 @@ public class SettingsScreen extends BaseScreen {
 
 	public SettingsScreen(Screen parent) {
 		super("Einstellungen", parent);
-		ph = 336;
+		ph = 382;
 	}
 
 	@Override
@@ -40,6 +41,12 @@ public class SettingsScreen extends BaseScreen {
 		btn(c, px + 30, py + 194, pw - 60, 24, "Icon: " + (cfg.iconOn ? "AN" : "AUS"),
 			() -> client.setScreen(new IconScreen(this)));
 		btn(c, px + 30, py + 258, pw - 60, 24, "Umzug: Einstellungen in andere Launcher mitnehmen", () -> client.setScreen(new BackupScreen(this)));
+		toggle(c, px + 30, py + 290, pw - 60, 24, "Automatische Updates", cfg.autoUpdate, () -> {
+			cfg.autoUpdate = !cfg.autoUpdate;
+			Config.save();
+		});
+		String up = Lang.t("Version") + " " + Updater.version() + (cfg.autoUpdate && !Updater.status().isEmpty() ? "  ·  " + Lang.t(Updater.status()) : "");
+		centeredFit(c, up, px + pw / 2, py + 324, pw - 60, 0xFFA0A0B4);
 		if (dragId == null && Math.abs(cfg.uiScale - applied) > 0.001f) {
 			Config.save();
 			client.setScreen(new SettingsScreen(parent));
