@@ -514,11 +514,14 @@ public class CosmeticsScreen extends BaseScreen {
 				y += 26;
 				if (aura) {
 					int hw = (w - 4) / 2;
-					toggle(c, x, y, hw, 18, "In F5", cfg.cosAuraF5, () -> {
+					// 3D-Auren gibt es nur in F5, die Funken auch in der Ich-Ansicht
+					Cosmetics.Item it = Cosmetics.find(Cosmetics.AURA, cfg.cosAura);
+					boolean f5 = it != null && "3d".equals(it.tex());
+					toggle(c, x, y, f5 ? w : hw, 18, "In F5", cfg.cosAuraF5, () -> {
 						cfg.cosAuraF5 = !cfg.cosAuraF5;
 						Config.save();
 					});
-					toggle(c, x + hw + 4, y, hw, 18, "Ich-Ansicht", cfg.cosAuraFP, () -> {
+					if (!f5) toggle(c, x + hw + 4, y, hw, 18, "Ich-Ansicht", cfg.cosAuraFP, () -> {
 						cfg.cosAuraFP = !cfg.cosAuraFP;
 						Config.save();
 					});

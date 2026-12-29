@@ -173,7 +173,7 @@ public class CosmeticFeature extends FeatureRenderer {
 		}
 
 		Cosmetics.Item aura = Cosmetics.find(Cosmetics.AURA, cfg.cosAura);
-		if (aura != null && "3d".equals(aura.tex()) && (pv != null || !self || Config.get().cosAuraF5)) {
+		if (aura != null && "3d".equals(aura.tex()) && (pv != null || !self || Config.get().cosAuraF5 && !ownView())) {
 			int ac = cfg.cosAuraColor != 0 ? (0xFF000000 | cfg.cosAuraColor) : aura.color();
 			soft = true;
 			try {
@@ -734,6 +734,12 @@ public class CosmeticFeature extends FeatureRenderer {
 	}
 
 	/** Echte 3D-Auren um den Spieler; Farbe und Größe kommen aus den Einstellungen. Koordinaten: y = 0 Füße, nach oben negativ. */
+	/** Ich-Ansicht im Spiel; andere Mods zeichnen dort manchmal den eigenen Körper mit. Im Inventar bleibt die Aura zu sehen. */
+	private static boolean ownView() {
+		var mc = net.minecraft.client.MinecraftClient.getInstance();
+		return mc.currentScreen == null && mc.options.getPerspective().isFirstPerson();
+	}
+
 	private static void aura3d(OrderedRenderCommandQueue q, MatrixStack m, String id, int col, float size, double t) {
 		m.push();
 		m.translate(0f, 1.5f, 0f);
