@@ -5,14 +5,12 @@ import net.henrysmod.gui.Phone;
 import net.henrysmod.gui.Ui;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.PlayerSkinDrawer;
 import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.util.Util;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -154,16 +152,9 @@ public final class Messages {
 		mc.setScreen(new MsgChatScreen(mc.currentScreen instanceof net.henrysmod.gui.BaseScreen b ? b : null, name));
 	}
 
-	/** Kopf des Spielers, ohne Skin sein Anfangsbuchstabe. */
+	/** Kopf des Spielers, auch wenn er auf einem anderen Server-Teil oder offline ist. */
 	public static void head(DrawContext c, String name, int x, int y, int size) {
-		PlayerListEntry e = entry(name);
-		if (e != null) {
-			PlayerSkinDrawer.draw(c, e.getSkinTextures(), x, y, size);
-			return;
-		}
-		int col = 0xFF000000 | java.awt.Color.HSBtoRGB((name.hashCode() & 255) / 255f, 0.55f, 0.75f);
-		Ui.rrad(c, x, y, size, size, size / 4f, col);
-		c.drawCenteredTextWithShadow(MinecraftClient.getInstance().textRenderer, name.substring(0, 1).toUpperCase(Locale.ROOT), x + size / 2, y + size / 2 - 4, 0xFFFFFFFF);
+		Skins.head(c, name, x, y, size);
 	}
 
 	// ------------------------------------------------------------ Benachrichtigung
