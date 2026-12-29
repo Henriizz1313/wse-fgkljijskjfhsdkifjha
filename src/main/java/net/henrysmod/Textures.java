@@ -414,6 +414,7 @@ public final class Textures {
 		Files.createDirectories(root);
 		Files.writeString(root.resolve("pack.mcmeta"),
 			"{\"pack\":{\"description\":\"Henriizz Mix\",\"pack_format\":75,\"min_format\":69,\"max_format\":99}}");
+		Fonts.packIcon(root);
 		Config cfg = Config.get();
 		for (Cat cat : CATS) {
 			String pack = cfg.mix.get(cat.name());

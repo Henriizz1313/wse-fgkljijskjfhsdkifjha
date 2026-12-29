@@ -123,6 +123,16 @@ public final class Fonts {
 		readyChecked = 0;
 	}
 
+	/** Eigene Packs bekommen in der Pack-Liste dasselbe Icon wie die Mod. */
+	static void packIcon(Path root) {
+		Path to = root.resolve("pack.png");
+		if (!Files.isDirectory(root) || Files.exists(to)) return;
+		try (var in = Fonts.class.getResourceAsStream("/assets/henrysmod/icon.png")) {
+			if (in != null) Files.write(to, in.readAllBytes());
+		} catch (Exception ignored) {
+		}
+	}
+
 	/** Alte Version des Packs (ersetzte die Minecraft-Schrift) beim Start auf die neue Art umschreiben. */
 	public static void migrate() {
 		// alte Kopfdaten der eigenen Packs: Minecraft meldete dafür bei jedem Start einen Fehler
@@ -130,6 +140,7 @@ public final class Fonts {
 			Path meta = MinecraftClient.getInstance().getResourcePackDir().resolve(pack).resolve("pack.mcmeta");
 			if (Files.exists(meta) && Files.readString(meta).contains("\"min_format\":34"))
 				Files.writeString(meta, Files.readString(meta).replace("\"min_format\":34", "\"min_format\":69"));
+			packIcon(meta.getParent());
 		} catch (Exception ignored) {
 		}
 		try {
@@ -354,6 +365,7 @@ public final class Fonts {
 				}
 			}
 			write(root, f.file(), size);
+			packIcon(root);
 			rpm.scanPacks();
 			rpm.enable(PACK_ID);
 			mc.options.refreshResourcePacks(rpm);
