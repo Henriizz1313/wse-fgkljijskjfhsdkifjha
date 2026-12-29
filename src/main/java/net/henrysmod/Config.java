@@ -243,6 +243,8 @@ public class Config {
 	public int fxMace = 3;
 	public int fxHit = 1;
 	public int fxKill = 18;
+	/** Effekt, wenn bei jemandem (auch bei dir) ein Totem auslöst. */
+	public int fxTotem = 14;
 	public int fxColor = 0;
 	public float fxSize = 1f, fxSpeed = 1f;
 	/** Stand der Einstellungen, damit Umstellungen nur einmal passieren. */

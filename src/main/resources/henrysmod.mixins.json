@@ -26,6 +26,8 @@
 		"ScreenBackgroundMixin",
 		"SkyRenderingMixin",
 		"SoundLoaderMixin",
+		"SoundBoostMixin",
+		"SourceGainMixin",
 		"TextHandlerMixin",
 		"ItemPickupParticleAccessor",
 		"ItemPickupParticleMixin",

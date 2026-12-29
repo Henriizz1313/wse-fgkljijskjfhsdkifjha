@@ -9,7 +9,7 @@ import net.minecraft.util.Util;
 
 /** Effekte: alle Effekte als Karten mit Vorschau, rechts läuft der gewählte an deiner Figur. */
 public class EffectsScreen extends BaseScreen {
-	private static final String[] TABS = {"Schlag", "Mace im Fall", "Kill"};
+	private static final String[] TABS = {"Schlag", "Mace im Fall", "Kill", "Totem-Pop"};
 	private static final int CW = 92, CH = 92, GAP = 6, COLS = 4;
 	private static int tab;
 	private float scroll, anim;
@@ -24,13 +24,14 @@ public class EffectsScreen extends BaseScreen {
 	}
 
 	private int get() {
-		return tab == 0 ? cfg.fxHit : tab == 1 ? cfg.fxMace : cfg.fxKill;
+		return tab == 0 ? cfg.fxHit : tab == 1 ? cfg.fxMace : tab == 2 ? cfg.fxKill : cfg.fxTotem;
 	}
 
 	private void set(int v) {
 		if (tab == 0) cfg.fxHit = v;
 		else if (tab == 1) cfg.fxMace = v;
-		else cfg.fxKill = v;
+		else if (tab == 2) cfg.fxKill = v;
+		else cfg.fxTotem = v;
 		shownIdx = -1;
 		Config.save();
 	}

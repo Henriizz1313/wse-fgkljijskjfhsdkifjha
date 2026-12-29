@@ -107,8 +107,19 @@ public final class Soundboard {
 
 	// ------------------------------------------------------------ Abspielen
 
+	/** Regler gehen bis hier (300 %). */
+	public static final float LOUD = 3f;
+	/** Verstärkung über 100 %; Minecraft selbst kappt dort. */
+	private static final Map<Object, Float> BOOST = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+	/** 1 = normale Lautstärke, mehr = verstärkt. */
 	public static float volume(String key) {
-		return Math.max(0, Math.min(1, Config.get().sbVolume * Config.get().sbVol.getOrDefault(key, 1f)));
+		return Math.max(0, Math.min(LOUD * LOUD, Config.get().sbVolume * Config.get().sbVol.getOrDefault(key, 1f)));
+	}
+
+	/** Verstärkung für einen laufenden Sound, 1 für alles, was nicht vom Soundboard kommt. */
+	public static float boost(SoundInstance i) {
+		return BOOST.isEmpty() ? 1f : BOOST.getOrDefault(i, 1f);
 	}
 
 	public static float pitch(String key) {
@@ -119,7 +130,7 @@ public final class Soundboard {
 		var sm = MinecraftClient.getInstance().getSoundManager();
 		PLAYING.removeIf(i -> !sm.isPlaying(i));
 		if (Config.get().sbSolo) stop();
-		float vol = volume(key), pitch = pitch(key);
+		float loud = volume(key), vol = Math.min(1f, loud), pitch = pitch(key);
 		last = key;
 		lastMs = Util.getMeasuringTimeMs();
 		if (vol < 0.005f) return;
@@ -133,6 +144,7 @@ public final class Soundboard {
 			if (s.isEmpty()) return;
 			inst = new SynthSound(s, vol, pitch);
 		}
+		if (loud > 1f) BOOST.put(inst, loud);
 		SoundMixer.play(inst);
 		PLAYING.add(inst);
 	}

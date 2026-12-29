@@ -27,7 +27,7 @@ public class MenuScreen extends BaseScreen {
 		new Mod("giveaway", "Giveaways", "Teilnehmer sammeln und den Gewinner auslosen", null, 1, () -> new GiveawayScreen(null)),
 		new Mod("calc", "Geld-Rechner", "Preise von /ah ausrechnen und bezahlen", Items.GOLD_NUGGET, 0, () -> new CalcScreen(null)),
 		new Mod("clean", "Clean Hit", "Sauberer Schlag nach vorne statt Schwung-Animation", Items.IRON_SWORD, 0, () -> new CleanHitScreen(null)),
-		new Mod("effects", "Effects", "24 Effekte für Schlag, Mace und Kill", Items.NETHER_STAR, 0, () -> new EffectsScreen(null)),
+		new Mod("effects", "Effects", "24 Effekte für Schlag, Mace, Kill und Totem-Pop", Items.NETHER_STAR, 0, () -> new EffectsScreen(null)),
 		new Mod("lock", "Drop Protection", "Sperrt wichtige Items gegen Wegwerfen", null, 0, () -> new DropProtectionScreen(null)),
 		new Mod("loot", "Dropped Loot", "Items am Boden mit Glanz und Lichtstrahl", Items.DIAMOND, 0, () -> new DroppedLootScreen(null)),
 		new Mod("pickup", "Pickup Animation", "Wie Items beim Aufheben zu dir fliegen", Items.HOPPER, 0, () -> new PickupScreen(null)),

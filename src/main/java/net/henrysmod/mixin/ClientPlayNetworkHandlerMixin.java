@@ -51,6 +51,8 @@ public class ClientPlayNetworkHandlerMixin {
 	private void henrys$status(EntityStatusS2CPacket packet, CallbackInfo ci) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (packet.getStatus() == 3 && mc.world != null) KillTracker.died(packet.getEntity(mc.world));
+		// 35 = ein Totem hat ausgelöst
+		if (packet.getStatus() == 35 && mc.world != null && net.henrysmod.Config.on("effects")) net.henrysmod.HitFx.spawn(net.henrysmod.Config.get().fxTotem, packet.getEntity(mc.world), 1.15f);
 	}
 
 	@Inject(method = "onTitle", at = @At("TAIL"))

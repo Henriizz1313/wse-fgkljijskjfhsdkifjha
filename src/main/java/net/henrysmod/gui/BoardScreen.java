@@ -238,10 +238,10 @@ public class BoardScreen extends BaseScreen {
 			Config.save();
 		});
 		int sx = x + 172;
-		slider(c, "sbv", sx, y + 9, third - 8, "Lautstärke", 0f, 1f, cfg.sbVol.getOrDefault(sel, 1f), v -> cfg.sbVol.put(sel, v), BaseScreen::pct);
+		slider(c, "sbv", sx, y + 9, third - 8, "Lautstärke", 0f, Soundboard.LOUD, cfg.sbVol.getOrDefault(sel, 1f), v -> cfg.sbVol.put(sel, Math.abs(v - 1) < 0.05f ? 1f : v), BaseScreen::pct);
 		slider(c, "sbp", sx, y + 34, third - 8, "Tonhöhe", 0.5f, 2f, cfg.sbPitch.getOrDefault(sel, 1f), v -> cfg.sbPitch.put(sel, Math.abs(v - 1) < 0.03f ? 1f : v), BaseScreen::pct);
 		int ox = sx + third + 2, ow = x + w - 10 - ox, half = (ow - 5) / 2;
-		slider(c, "sba", ox, y + 9, ow, "Alle Sounds", 0f, 1f, cfg.sbVolume, v -> cfg.sbVolume = v, BaseScreen::pct);
+		slider(c, "sba", ox, y + 9, ow, "Alle Sounds", 0f, Soundboard.LOUD, cfg.sbVolume, v -> cfg.sbVolume = Math.abs(v - 1) < 0.05f ? 1f : v, BaseScreen::pct);
 		Integer stop = cfg.sbKeys.get(Soundboard.STOP);
 		btn(c, ox, y + 34, half, 18, "Stopp", Soundboard::stop);
 		btn(c, ox + half + 5, y + 34, half, 18, listen.equals(Soundboard.STOP) ? "Taste …" : stop == null ? "Stopp-Taste" : "Stopp: " + Soundboard.label(stop), () -> listen = listen.isEmpty() ? Soundboard.STOP : "");
