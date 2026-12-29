@@ -25,6 +25,7 @@ public class MenuScreen extends BaseScreen {
 		new Mod("cosmetics", "Cosmetics", "Capes, Flügel, Hüte, Pets und Auren", Items.ELYTRA, 0, () -> new CosmeticsScreen(null)),
 		new Mod("auction", "Auktion", "Spieler bieten mit /pay, die höchste Summe gewinnt", Items.GOLD_INGOT, 0, () -> new AuctionScreen(null)),
 		new Mod("giveaway", "Giveaways", "Teilnehmer sammeln und den Gewinner auslosen", null, 1, () -> new GiveawayScreen(null)),
+		new Mod("holo", "Holo-TV", "Twitch, YouTube und TikTok als Hologramm im Spiel", Items.ENDER_EYE, 0, () -> new HoloBrowserScreen(null)),
 		new Mod("calc", "Geld-Rechner", "Preise von /ah ausrechnen und bezahlen", Items.GOLD_NUGGET, 0, () -> new CalcScreen(null)),
 		new Mod("clean", "Clean Hit", "Sauberer Schlag nach vorne statt Schwung-Animation", Items.IRON_SWORD, 0, () -> new CleanHitScreen(null)),
 		new Mod("effects", "Effects", "24 Effekte für Schlag, Mace, Kill und Totem-Pop", Items.NETHER_STAR, 0, () -> new EffectsScreen(null)),

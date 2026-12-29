@@ -5,5 +5,9 @@
 	"key.henrysmod.filter_down": "Color filter weaker",
 	"key.henrysmod.calc": "Open money calculator",
 	"key.henrysmod.board": "Open soundboard",
+	"key.henrysmod.tv": "Open Holo TV",
+	"key.henrysmod.holo": "Control Holo TV",
+	"key.henrysmod.holo_show": "Toggle Holo TV",
+	"key.henrysmod.holo_pause": "Holo TV play/pause",
 	"key.category.henrysmod.main": "Henriizz Mod"
 }

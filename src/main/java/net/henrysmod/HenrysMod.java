@@ -37,7 +37,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class HenrysMod implements ClientModInitializer {
-	public static KeyBinding openKey, trickKey, filterUp, filterDown, calcKey, boardKey;
+	public static KeyBinding openKey, trickKey, filterUp, filterDown, calcKey, boardKey, tvKey, holoKey, holoShowKey, holoPauseKey;
 	public static String pendingInvSee;
 	public static String pendingKind = "invsee";
 	public static long pendingMs;
@@ -87,6 +87,10 @@ public class HenrysMod implements ClientModInitializer {
 		filterDown = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.filter_down", GLFW.GLFW_KEY_PAGE_DOWN, cat));
 		calcKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.calc", GLFW.GLFW_KEY_UNKNOWN, cat));
 		boardKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.board", GLFW.GLFW_KEY_UNKNOWN, cat));
+		tvKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.tv", GLFW.GLFW_KEY_UNKNOWN, cat));
+		holoKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.holo", GLFW.GLFW_KEY_H, cat));
+		holoShowKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.holo_show", GLFW.GLFW_KEY_UNKNOWN, cat));
+		holoPauseKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.holo_pause", GLFW.GLFW_KEY_UNKNOWN, cat));
 		net.fabricmc.fabric.api.resource.ResourceManagerHelper.get(net.minecraft.resource.ResourceType.CLIENT_RESOURCES).registerReloadListener(new net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener() {
 			@Override
 			public Identifier getFabricId() {
@@ -101,13 +105,23 @@ public class HenrysMod implements ClientModInitializer {
 			}
 		});
 
-		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> Backup.stop());
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {
+			Backup.stop();
+			HoloWeb.shutdown();
+		});
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			while (openKey.wasPressed()) {
 				if (mc.currentScreen == null) mc.setScreen(License.ok() ? new MenuScreen() : new net.henrysmod.gui.ActivationScreen(null));
 			}
 			while (calcKey.wasPressed()) if (mc.currentScreen == null && License.ok() && Config.on("calc")) mc.setScreen(new net.henrysmod.gui.CalcScreen(null));
 			while (boardKey.wasPressed()) if (mc.currentScreen == null && License.ok() && Config.on("board")) mc.setScreen(new net.henrysmod.gui.BoardScreen(null));
+			while (tvKey.wasPressed()) if (mc.currentScreen == null && License.ok() && Config.on("holo")) mc.setScreen(new net.henrysmod.gui.HoloBrowserScreen(null));
+			// ohne Hologramm öffnet die Taste nichts, damit sie beim Spielen nie stört
+			while (holoKey.wasPressed()) if (mc.currentScreen == null && Holo.shown && Config.on("holo")) mc.setScreen(new net.henrysmod.gui.HoloScreen());
+			while (holoShowKey.wasPressed()) if (mc.currentScreen == null && Config.on("holo")) Holo.show(!Holo.shown);
+			while (holoPauseKey.wasPressed()) if (mc.currentScreen == null && Config.on("holo")) HoloWeb.pause();
+			Holo.tick();
+			HoloWeb.tick();
 			Prices.tick(mc);
 			Backup.tick();
 			WeaponTricks.tick(mc);
@@ -160,6 +174,7 @@ public class HenrysMod implements ClientModInitializer {
 			ArenaWeather.render(ctx);
 			GlowArmor.render(ctx);
 			Afterimage.render(ctx);
+			Holo.render(ctx);
 		});
 		HudElementRegistry.addFirst(Identifier.of("henrysmod", "speedlines"), (ctx, tick) -> ElytraTrail.hud(ctx));
 
@@ -179,6 +194,7 @@ public class HenrysMod implements ClientModInitializer {
 			net.henrysmod.gui.AuctionHud.render(ctx, false);
 		});
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "invseeplus"), (ctx, tick) -> InvSeePlus.render(ctx));
+		HudElementRegistry.addLast(Identifier.of("henrysmod", "holo"), (ctx, tick) -> Holo.hud(ctx));
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "locks"), (ctx, tick) -> {
 			MinecraftClient mc = MinecraftClient.getInstance();
 			Config cfg = Config.get();

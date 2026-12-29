@@ -5,5 +5,9 @@
 	"key.henrysmod.filter_down": "Farbfilter schwächer",
 	"key.henrysmod.calc": "Geld-Rechner öffnen",
 	"key.henrysmod.board": "Soundboard öffnen",
+	"key.henrysmod.tv": "Holo-TV öffnen",
+	"key.henrysmod.holo": "Holo-TV bedienen",
+	"key.henrysmod.holo_show": "Holo-TV an/aus",
+	"key.henrysmod.holo_pause": "Holo-TV Play/Pause",
 	"key.category.henrysmod.main": "Henriizz Mod"
 }

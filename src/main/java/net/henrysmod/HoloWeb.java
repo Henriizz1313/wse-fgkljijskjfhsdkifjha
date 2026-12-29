@@ -1,0 +1,671 @@
+package net.henrysmod;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.fabricmc.loader.api.FabricLoader;
+import net.henrysmod.gui.SmoothTexture;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.texture.NativeImage;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.Util;
+import org.lwjgl.stb.STBImage;
+import org.lwjgl.system.MemoryStack;
+import org.lwjgl.system.MemoryUtil;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.WebSocket;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
+/**
+ * Holo-TV, der Browser dahinter: startet Google Chrome vom PC (ohne Chrome: Edge) unsichtbar mit eigenem Profil und steuert ihn über die
+ * eingebaute Entwickler-Schnittstelle (nur auf diesem PC erreichbar). Die Seite kommt als Bilder ins Spiel, der Ton direkt vom Browser.
+ */
+public final class HoloWeb {
+	private static final Logger LOG = LoggerFactory.getLogger("henrysmod");
+	public enum State {OFF, STARTING, ON, LOGIN, FAILED}
+
+	/** Seitengrößen: Breitbild scharf, Breitbild flüssig, hochkant. */
+	public static final int[][] SIZES = {{1280, 720}, {960, 540}, {540, 900}};
+	private static final Identifier TEX = Identifier.of("henrysmod", "holo_tv");
+	/** So lange nach dem letzten Zeichnen gilt die Seite noch als sichtbar. */
+	private static final long SEEN = 1500, IDLE = 10 * 60_000L;
+
+	/**
+	 * Läuft in jeder Seite mit: Lautstärke, Pause, Links im selben Fenster. Meldet sich das Spiel nicht mehr (Absturz),
+	 * hält die Seite von selbst an, damit kein unsichtbarer Browser weiterspielt.
+	 */
+	private static final String SCRIPT = """
+		(()=>{if(window.__holo)return;const all=()=>[...document.querySelectorAll('video,audio')];
+		const h=window.__holo={v:-1,t:Date.now(),off:false,held:[],
+		vol(v){h.v=v;h.apply()},apply(){if(h.v>=0)all().forEach(m=>{if(m.__hv!==h.v){m.__hv=h.v;m.volume=h.v}})},
+		big(){return all().filter(m=>m.tagName==='VIDEO').map(m=>[m,m.getBoundingClientRect()]).map(([m,r])=>[m,Math.max(0,Math.min(innerWidth,r.right)-Math.max(0,r.left))*Math.max(0,Math.min(innerHeight,r.bottom)-Math.max(0,r.top))]).sort((a,b)=>b[1]-a[1]).map(x=>x[0])[0]},
+		toggle(){const p=all().filter(m=>!m.paused);if(p.length)p.forEach(m=>m.pause());else{const b=h.big()||all()[0];if(b)b.play()}},
+		sleep(){if(h.off)return;h.off=true;h.held=all().filter(m=>!m.paused);h.held.forEach(m=>m.pause())},
+		wake(){if(!h.off)return;h.off=false;h.held.forEach(m=>{if(m.isConnected)m.play()});h.held=[]},
+		full(){const old=document.querySelectorAll('[data-holo]');if(old.length){old.forEach(e=>e.removeAttribute('data-holo'));return}
+		const b=h.big()||(window===top?[...document.querySelectorAll('iframe')].sort((a,b)=>b.offsetWidth*b.offsetHeight-a.offsetWidth*a.offsetHeight)[0]:null);if(!b)return;
+		if(!h.css){h.css=new CSSStyleSheet();h.css.replaceSync('html:has([data-holo]){overflow:hidden!important}[data-holo=u]>:not([data-holo]){visibility:hidden!important}[data-holo]{transform:none!important;filter:none!important;backdrop-filter:none!important;perspective:none!important;contain:none!important;container-type:normal!important;will-change:auto!important;clip-path:none!important;overflow:visible!important;opacity:1!important;z-index:2147483647!important}[data-holo=v]{position:fixed!important;inset:0!important;margin:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;object-fit:contain!important;background:#000!important}');document.adoptedStyleSheets=[...document.adoptedStyleSheets,h.css]}
+		for(let e=b;e&&e!==document.documentElement;e=e.parentElement)e.setAttribute('data-holo',e===b?'v':'u')}};
+		document.addEventListener('play',e=>{h.apply();if(h.off)e.target.pause()},true);
+		setInterval(()=>{h.apply();const d=Date.now()-h.t;if(d>25000)h.sleep();if(d>90000&&window===top)location.href='about:blank'},1000);
+		document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[target]');if(a&&a.target!=='_self'&&a.target!=='_top')a.target='_top'},true);
+		window.open=u=>{if(u)setTimeout(()=>{location.href=u},0);return null}})()""";
+
+	public static volatile State state = State.OFF;
+	/** Letzte Meldung für die Anzeige, z. B. warum es nicht klappt. */
+	public static volatile String note = "";
+	public static volatile String url = "", title = "";
+	/** Bilder der letzten Sekunde. */
+	public static int fps;
+
+	private static int run;
+	private static Process proc;
+	private static volatile WebSocket ws;
+	private static CompletableFuture<?> queue = CompletableFuture.completedFuture(null);
+	private static int nextId;
+	private static final Map<Integer, CompletableFuture<JsonObject>> ANSWERS = new ConcurrentHashMap<>();
+	/** Eingebettete Seiten (fremde Player), die in einem eigenen Prozess laufen. */
+	private static final Set<String> FRAMES = ConcurrentHashMap.newKeySet();
+	private static final ExecutorService STARTER = Executors.newSingleThreadExecutor(r -> daemon(r, "Holo-TV"));
+	private static final ExecutorService DECODER = Executors.newSingleThreadExecutor(r -> daemon(r, "Holo-TV-Bild"));
+
+	private record Pic(ByteBuffer px, int w, int h) {}
+
+	private static final AtomicReference<String> RAW = new AtomicReference<>();
+	private static final AtomicReference<Pic> READY = new AtomicReference<>();
+	private static SmoothTexture tex;
+	private static int count;
+	private static long countMs, seen, beat;
+	private static boolean asleep, hasPic;
+	private static volatile boolean fresh;
+	private static int w = 1280, h = 720;
+
+	private HoloWeb() {
+	}
+
+	private static Thread daemon(Runnable r, String name) {
+		Thread t = new Thread(r, name);
+		t.setDaemon(true);
+		return t;
+	}
+
+	// ------------------------------------------------------------ Starten und Beenden
+
+	/** Jeder Browser bekommt sein eigenes Profil, sie vertragen sich nicht im selben Ordner. */
+	private static Path profile(String exe) {
+		String n = exe.toLowerCase(Locale.ROOT);
+		return FabricLoader.getInstance().getConfigDir().resolve("henrysmod-browser").resolve(n.contains("edge") ? "edge" : n.contains("brave") ? "brave" : n.contains("chromium") ? "chromium" : "chrome").toAbsolutePath();
+	}
+
+	/** Am liebsten Google Chrome; fehlt es, Edge (bei Windows immer dabei) oder ein anderer mit derselben Technik. */
+	private static String exe() {
+		List<String> all = new ArrayList<>();
+		for (String env : new String[]{"ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"}) {
+			String d = System.getenv(env);
+			if (d != null) for (String s : new String[]{"\\Microsoft\\Edge\\Application\\msedge.exe", "\\Google\\Chrome\\Application\\chrome.exe", "\\BraveSoftware\\Brave-Browser\\Application\\brave.exe"}) all.add(d + s);
+		}
+		all.sort(java.util.Comparator.comparingInt(s -> s.contains("Chrome") ? 0 : s.contains("Edge") ? 1 : 2));
+		all.addAll(List.of("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge", "/usr/bin/google-chrome", "/usr/bin/microsoft-edge", "/usr/bin/chromium", "/usr/bin/chromium-browser"));
+		for (String s : all) if (Files.isRegularFile(Path.of(s))) return s;
+		return null;
+	}
+
+	private static List<String> base(String exe) {
+		return new ArrayList<>(List.of(exe, "--user-data-dir=" + profile(exe), "--no-first-run", "--no-default-browser-check", "--disable-sync", "--disable-background-mode", "--disk-cache-size=150000000"));
+	}
+
+	/** Adresse öffnen; startet den Browser, falls er noch aus ist. */
+	public static void open(String address) {
+		url = address;
+		seen = Util.getMeasuringTimeMs();
+		if (state == State.ON) {
+			go(address);
+			return;
+		}
+		if (state == State.STARTING || state == State.LOGIN) return;
+		state = State.STARTING;
+		note = "";
+		int me = ++run;
+		STARTER.execute(() -> {
+			try {
+				start(me);
+			} catch (Exception e) {
+				LOG.warn("Holo-TV: Browser startet nicht", e);
+				kill();
+				if (me == run) {
+					if (note.isEmpty()) note = "Der Browser ist nicht gestartet";
+					state = State.FAILED;
+				}
+			}
+		});
+	}
+
+	private static void start(int me) throws Exception {
+		String exe = exe();
+		if (exe == null) {
+			note = "Kein Google Chrome gefunden";
+			throw new IllegalStateException(note);
+		}
+		Path dir = profile(exe), port = dir.resolve("DevToolsActivePort");
+		Files.createDirectories(dir);
+		closeOld(port);
+		int[] size = size();
+		List<String> cmd = base(exe);
+		cmd.addAll(List.of("--headless=new", "--remote-debugging-port=0", "--window-size=" + size[0] + "," + size[1], "--autoplay-policy=no-user-gesture-required", "--disable-extensions",
+			"--disable-features=CalculateNativeWinOcclusion,Translate,msImplicitSignin", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling"));
+		// für Testläufe ohne Ton
+		if (Boolean.getBoolean("henrysmod.stumm")) cmd.add("--mute-audio");
+		cmd.add("about:blank");
+		Process p = new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+		proc = p;
+		long end = System.currentTimeMillis() + 20_000;
+		List<String> lines = List.of();
+		while (lines.size() < 2) {
+			if (System.currentTimeMillis() > end) throw new java.io.IOException("keine Antwort vom Browser");
+			if (me != run) throw new InterruptedException("abgebrochen");
+			Thread.sleep(40);
+			if (Files.exists(port)) lines = Files.readAllLines(port);
+		}
+		HttpClient http = HttpClient.newHttpClient();
+		String target = null;
+		while (target == null) {
+			if (System.currentTimeMillis() > end) throw new java.io.IOException("keine Seite im Browser");
+			String list = http.send(java.net.http.HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + lines.get(0).strip() + "/json/list")).build(), java.net.http.HttpResponse.BodyHandlers.ofString()).body();
+			for (var e : JsonParser.parseString(list).getAsJsonArray()) if (e.getAsJsonObject().get("type").getAsString().equals("page") && e.getAsJsonObject().get("url").getAsString().equals("about:blank")) target = e.getAsJsonObject().get("webSocketDebuggerUrl").getAsString();
+			if (target == null) Thread.sleep(50);
+		}
+		FRAMES.clear();
+		ANSWERS.clear();
+		queue = CompletableFuture.completedFuture(null);
+		ws = http.newWebSocketBuilder().buildAsync(URI.create(target), new Ears(me)).get(10, TimeUnit.SECONDS);
+		send("Page.enable", null);
+		send("Page.setDownloadBehavior", obj("behavior", "deny"));
+		send("Page.addScriptToEvaluateOnNewDocument", obj("source", SCRIPT));
+		send("Target.setAutoAttach", obj("autoAttach", true, "waitForDebuggerOnStart", false, "flatten", true));
+		send("Emulation.setFocusEmulationEnabled", obj("enabled", true));
+		resize();
+		asleep = false;
+		fresh = true;
+		if (me != run) throw new InterruptedException("abgebrochen");
+		state = State.ON;
+		go(url);
+	}
+
+	/** Reste vom letzten Mal (Spiel abgestürzt) freundlich schließen, sonst ist das Profil gesperrt. */
+	private static void closeOld(Path port) {
+		try {
+			if (!Files.exists(port)) return;
+			List<String> l = Files.readAllLines(port);
+			HttpClient http = HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(1)).build();
+			WebSocket old = http.newWebSocketBuilder().buildAsync(URI.create("ws://127.0.0.1:" + l.get(0).strip() + l.get(1).strip()), new WebSocket.Listener() {
+			}).get(2, TimeUnit.SECONDS);
+			old.sendText("{\"id\":1,\"method\":\"Browser.close\"}", true).get(1, TimeUnit.SECONDS);
+			Thread.sleep(1200);
+		} catch (Exception ignored) {
+			// läuft nicht mehr: genau richtig
+		}
+		try {
+			Files.deleteIfExists(port);
+		} catch (Exception ignored) {
+		}
+	}
+
+	/** Browser schließen (Anmeldungen bleiben im Profil gespeichert). */
+	public static void stop() {
+		run++;
+		if (state == State.LOGIN) {
+			state = State.OFF;
+			return;
+		}
+		state = State.OFF;
+		Process p = proc;
+		quit();
+		if (p != null) CompletableFuture.delayedExecutor(4, TimeUnit.SECONDS).execute(() -> end(p));
+	}
+
+	private static void quit() {
+		if (ws != null) send("Browser.close", null);
+		ws = null;
+		proc = null;
+		hasPic = false;
+	}
+
+	private static void kill() {
+		Process p = proc;
+		quit();
+		if (p != null) end(p);
+	}
+
+	private static void end(Process p) {
+		if (!p.isAlive()) return;
+		p.descendants().forEach(ProcessHandle::destroyForcibly);
+		p.destroyForcibly();
+	}
+
+	/**
+	 * Zum Anmelden dasselbe Profil als ganz normales Fenster öffnen: Passwörter gehen so nie durch die Mod.
+	 * Sobald das Fenster zu ist, geht es im Spiel angemeldet weiter.
+	 */
+	public static void login() {
+		String exe = exe();
+		if (exe == null || state == State.LOGIN || state == State.STARTING) return;
+		int me = ++run;
+		Process old = proc;
+		quit();
+		state = State.LOGIN;
+		note = "";
+		STARTER.execute(() -> {
+			try {
+				if (old != null && !old.waitFor(5, TimeUnit.SECONDS)) end(old);
+				List<String> cmd = base(exe);
+				if (Boolean.getBoolean("henrysmod.stumm")) cmd.addAll(List.of("--mute-audio", "--window-position=-4000,-4000"));
+				cmd.add("--new-window");
+				cmd.add(url.isEmpty() ? "about:blank" : url);
+				Process p = new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+				proc = p;
+				p.waitFor();
+				proc = null;
+				if (me != run) return;
+				state = State.OFF;
+				MinecraftClient.getInstance().execute(() -> open(url));
+			} catch (Exception e) {
+				note = "Das Fenster ging nicht auf";
+				if (me == run) state = State.FAILED;
+			}
+		});
+	}
+
+	// ------------------------------------------------------------ Nachrichten
+
+	private static JsonObject obj(Object... kv) {
+		JsonObject o = new JsonObject();
+		for (int i = 0; i < kv.length; i += 2) {
+			String k = (String) kv[i];
+			switch (kv[i + 1]) {
+				case Number n -> o.addProperty(k, n);
+				case Boolean b -> o.addProperty(k, b);
+				case com.google.gson.JsonElement e -> o.add(k, e);
+				default -> o.addProperty(k, String.valueOf(kv[i + 1]));
+			}
+		}
+		return o;
+	}
+
+	private static CompletableFuture<JsonObject> send(String method, JsonObject params) {
+		return send(method, params, null);
+	}
+
+	private static synchronized CompletableFuture<JsonObject> send(String method, JsonObject params, String session) {
+		WebSocket s = ws;
+		CompletableFuture<JsonObject> f = new CompletableFuture<>();
+		if (s == null) return f;
+		int id = ++nextId;
+		JsonObject o = obj("id", id, "method", method);
+		if (params != null) o.add("params", params);
+		if (session != null) o.addProperty("sessionId", session);
+		ANSWERS.put(id, f);
+		String text = o.toString();
+		// immer nur eine Nachricht gleichzeitig, sonst wirft die Verbindung einen Fehler
+		queue = queue.handle((x, e) -> null).thenCompose(x -> s.sendText(text, true));
+		return f;
+	}
+
+	/** JavaScript in der Seite und in eingebetteten Playern ausführen. */
+	private static void js(String code) {
+		JsonObject p = obj("expression", "try{" + code + "}catch(e){}", "userGesture", true);
+		send("Runtime.evaluate", p);
+		for (String f : FRAMES) send("Runtime.evaluate", p, f);
+	}
+
+	private static final class Ears implements WebSocket.Listener {
+		private final StringBuilder buf = new StringBuilder();
+		private final int me;
+
+		Ears(int me) {
+			this.me = me;
+		}
+
+		@Override
+		public CompletionStage<?> onText(WebSocket s, CharSequence d, boolean last) {
+			buf.append(d);
+			if (last) {
+				String m = buf.toString();
+				buf.setLength(0);
+				try {
+					if (me == run) message(m);
+				} catch (Exception e) {
+					LOG.debug("Holo-TV: Nachricht nicht verstanden", e);
+				}
+			}
+			s.request(1);
+			return null;
+		}
+	}
+
+	private static void message(String m) {
+		if (m.startsWith("{\"method\":\"Page.screencastFrame\"")) {
+			// Bild: sofort bestätigen, damit das nächste kommt; ein noch nicht ausgepacktes altes entfällt
+			int a = m.lastIndexOf("\"sessionId\":") + 12, b = a;
+			while (Character.isDigit(m.charAt(b))) b++;
+			send("Page.screencastFrameAck", obj("sessionId", Integer.parseInt(m.substring(a, b))));
+			if (RAW.getAndSet(m) == null) DECODER.execute(HoloWeb::decode);
+			return;
+		}
+		JsonObject o = JsonParser.parseString(m).getAsJsonObject();
+		if (o.has("id")) {
+			var f = ANSWERS.remove(o.get("id").getAsInt());
+			if (f != null) f.complete(o);
+			return;
+		}
+		JsonObject p = o.getAsJsonObject("params");
+		switch (o.get("method").getAsString()) {
+			case "Page.frameNavigated" -> {
+				JsonObject f = p.getAsJsonObject("frame");
+				if (f.has("parentId") || o.has("sessionId")) return;
+				String u = f.get("url").getAsString();
+				address(u);
+				// die leere Startseite aus dem Verlauf nehmen, damit „zurück“ nicht dort landet
+				if (fresh && u.startsWith("http")) {
+					fresh = false;
+					send("Page.resetNavigationHistory", null);
+				}
+				// nach dem Wechsel auf eine andere Seite muss die Übertragung neu beginnen
+				cast(true);
+				js("__holo.vol(" + volume() + ")");
+			}
+			case "Page.navigatedWithinDocument" -> {
+				if (!o.has("sessionId")) send("Runtime.evaluate", obj("expression", "location.href", "returnByValue", true)).thenAccept(r -> address(value(r)));
+			}
+			case "Page.loadEventFired" -> cast(true);
+			case "Page.javascriptDialogOpening" -> send("Page.handleJavaScriptDialog", obj("accept", p.get("type").getAsString().equals("beforeunload")));
+			case "Target.attachedToTarget" -> {
+				if (!p.getAsJsonObject("targetInfo").get("type").getAsString().equals("iframe")) return;
+				String s = p.get("sessionId").getAsString();
+				FRAMES.add(s);
+				send("Page.enable", null, s);
+				send("Page.addScriptToEvaluateOnNewDocument", obj("source", SCRIPT), s);
+				send("Runtime.evaluate", obj("expression", SCRIPT + ";__holo.vol(" + volume() + ")"), s);
+			}
+			case "Target.detachedFromTarget" -> FRAMES.remove(p.get("sessionId").getAsString());
+			case "Inspector.targetCrashed" -> {
+				note = "Die Seite ist abgestürzt";
+				kill();
+				state = State.FAILED;
+			}
+			default -> {
+			}
+		}
+	}
+
+	private static String value(JsonObject r) {
+		try {
+			return r.getAsJsonObject("result").getAsJsonObject("result").get("value").getAsString();
+		} catch (Exception e) {
+			return "";
+		}
+	}
+
+	private static void address(String u) {
+		if (u.startsWith("http")) {
+			url = u;
+			Config.get().hoUrl = u;
+		}
+	}
+
+	private static void cast(boolean on) {
+		send("Page.stopScreencast", null);
+		if (on && !asleep) send("Page.startScreencast", obj("format", "jpeg", "quality", 72, "maxWidth", w, "maxHeight", h, "everyNthFrame", 1));
+	}
+
+	// ------------------------------------------------------------ Bild
+
+	private static void decode() {
+		String m = RAW.getAndSet(null);
+		if (m == null) return;
+		ByteBuffer in = null;
+		try {
+			int a = m.indexOf("\"data\":\"") + 8, b = m.indexOf('"', a);
+			byte[] jpg = Base64.getDecoder().decode(m.substring(a, b).getBytes(StandardCharsets.ISO_8859_1));
+			in = MemoryUtil.memAlloc(jpg.length).put(jpg).flip();
+			try (MemoryStack st = MemoryStack.stackPush()) {
+				var iw = st.mallocInt(1);
+				var ih = st.mallocInt(1);
+				ByteBuffer px = STBImage.stbi_load_from_memory(in, iw, ih, st.mallocInt(1), 4);
+				if (px != null) free(READY.getAndSet(new Pic(px, iw.get(0), ih.get(0))));
+			}
+		} catch (Exception e) {
+			LOG.debug("Holo-TV: Bild kaputt", e);
+		} finally {
+			if (in != null) MemoryUtil.memFree(in);
+		}
+	}
+
+	private static void free(Pic p) {
+		if (p != null) STBImage.stbi_image_free(p.px);
+	}
+
+	/** Aktuelles Bild als Textur; null, solange noch nichts da ist. Hält die Seite wach, also nur aufrufen, wenn sie zu sehen ist. */
+	public static Identifier texture() {
+		long now = Util.getMeasuringTimeMs();
+		seen = now;
+		Pic p = READY.getAndSet(null);
+		if (p != null) {
+			if (tex == null || tex.getImage() == null || tex.getImage().getWidth() != p.w || tex.getImage().getHeight() != p.h) {
+				tex = new SmoothTexture("henrysmod holo-tv", new NativeImage(p.w, p.h, false));
+				MinecraftClient.getInstance().getTextureManager().registerTexture(TEX, tex);
+			}
+			MemoryUtil.memCopy(MemoryUtil.memAddress(p.px), tex.getImage().imageId(), (long) p.w * p.h * 4);
+			tex.upload();
+			free(p);
+			hasPic = state == State.ON;
+			count++;
+		}
+		if (now - countMs >= 1000) {
+			fps = count;
+			count = 0;
+			countMs = now;
+		}
+		return hasPic && state == State.ON ? TEX : null;
+	}
+
+	public static float ratio() {
+		int[] s = size();
+		return s[0] / (float) s[1];
+	}
+
+	private static int[] size() {
+		return SIZES[Math.floorMod(Config.get().hoFormat, SIZES.length)];
+	}
+
+	/** Seitengröße aus den Einstellungen übernehmen. */
+	public static void resize() {
+		int[] s = size();
+		w = s[0];
+		h = s[1];
+		send("Emulation.setDeviceMetricsOverride", obj("width", w, "height", h, "deviceScaleFactor", 1, "mobile", false));
+		cast(true);
+	}
+
+	// ------------------------------------------------------------ Bedienen
+
+	private static String volume() {
+		return String.format(Locale.ROOT, "%.3f", Math.max(0, Math.min(1, Config.get().hoVolume)));
+	}
+
+	public static void applyVolume() {
+		js("__holo.vol(" + volume() + ")");
+	}
+
+	private static void go(String address) {
+		if (address.startsWith("https://") || address.startsWith("http://")) send("Page.navigate", obj("url", address));
+	}
+
+	public static void back() {
+		js("history.back()");
+	}
+
+	public static void forward() {
+		js("history.forward()");
+	}
+
+	public static void reload() {
+		if (state == State.ON) send("Page.reload", null);
+		else open(url);
+	}
+
+	/** Video anhalten oder weiterlaufen lassen. */
+	public static void pause() {
+		js("__holo.toggle()");
+	}
+
+	/** Nur das Video zeigen, noch mal = wieder die ganze Seite. */
+	public static void onlyVideo() {
+		js("__holo.full()");
+	}
+
+	/** Text aus dem Adressfeld: Adresse oder Suche. */
+	public static String parse(String s) {
+		s = s.strip();
+		if (s.isEmpty()) return "";
+		if (s.matches("(?i)https?://\\S+")) return s;
+		if (s.matches("(?i)[a-z0-9-]+(\\.[a-z0-9-]+)+(:\\d+)?([/?#]\\S*)?")) return "https://" + s;
+		return "https://www.bing.com/search?q=" + java.net.URLEncoder.encode(s, StandardCharsets.UTF_8);
+	}
+
+	private static int buttons;
+
+	/** Maus; u und v von 0 bis 1 auf der Seite. */
+	public static void mouse(String type, float u, float v, int button, int clicks, int mods) {
+		int bit = button == 0 ? 1 : button == 1 ? 2 : 4;
+		if (type.equals("mousePressed")) buttons |= bit;
+		if (type.equals("mouseReleased")) buttons &= ~bit;
+		String name = type.equals("mouseMoved") ? (buttons & 1) != 0 ? "left" : "none" : button == 0 ? "left" : button == 1 ? "right" : "middle";
+		send("Input.dispatchMouseEvent", obj("type", type, "x", u * w, "y", v * h, "button", name, "buttons", buttons, "clickCount", clicks, "modifiers", mods(mods)));
+	}
+
+	public static void wheel(float u, float v, double dx, double dy) {
+		send("Input.dispatchMouseEvent", obj("type", "mouseWheel", "x", u * w, "y", v * h, "deltaX", -dx * 110, "deltaY", -dy * 110));
+	}
+
+	/** GLFW: Umschalt 1, Strg 2, Alt 4 -> Browser: Alt 1, Strg 2, Umschalt 8. */
+	private static int mods(int g) {
+		return ((g & 1) != 0 ? 8 : 0) | (g & 2) | ((g & 4) != 0 ? 1 : 0);
+	}
+
+	/** GLFW-Taste, Windows-Code, Name im Browser. */
+	private static final Object[][] KEYS = {{257, 13, "Enter"}, {335, 13, "Enter"}, {259, 8, "Backspace"}, {258, 9, "Tab"}, {261, 46, "Delete"}, {262, 39, "ArrowRight"}, {263, 37, "ArrowLeft"}, {264, 40, "ArrowDown"}, {265, 38, "ArrowUp"},
+		{266, 33, "PageUp"}, {267, 34, "PageDown"}, {268, 36, "Home"}, {269, 35, "End"}, {32, 32, " "}};
+
+	public static void key(boolean down, int key, int scan, int mods) {
+		boolean ctrl = (mods & 2) != 0 && (mods & 4) == 0;
+		int vk = 0;
+		String name = "";
+		for (Object[] k : KEYS) if ((int) k[0] == key) {
+			vk = (int) k[1];
+			name = (String) k[2];
+		}
+		if (vk == 0) {
+			// Buchstabe nach dem eigenen Tastaturlayout, damit Z und Y stimmen
+			String n = org.lwjgl.glfw.GLFW.glfwGetKeyName(key, scan);
+			if (n == null || n.length() != 1 || !Character.isLetterOrDigit(n.charAt(0)) || n.charAt(0) > 'z') return;
+			name = n;
+			vk = Character.toUpperCase(n.charAt(0));
+		}
+		if (ctrl && down) {
+			var kb = MinecraftClient.getInstance().keyboard;
+			switch (vk) {
+				case 'V' -> {
+					send("Input.insertText", obj("text", kb.getClipboard()));
+					return;
+				}
+				case 'C', 'X' -> {
+					send("Runtime.evaluate", obj("expression", "(()=>{const a=document.activeElement;return a&&typeof a.selectionStart==='number'&&a.type!=='password'?a.value.slice(a.selectionStart,a.selectionEnd):String(getSelection())})()", "returnByValue", true)).thenAccept(r -> {
+						String t = value(r);
+						if (!t.isEmpty()) MinecraftClient.getInstance().execute(() -> kb.setClipboard(t));
+					});
+					if (vk == 'C') return;
+				}
+				default -> {
+				}
+			}
+		}
+		JsonObject o = obj("type", down ? "rawKeyDown" : "keyUp", "windowsVirtualKeyCode", vk, "key", name, "code", code(vk, name), "modifiers", mods(mods));
+		if (ctrl && down && (vk == 'A' || vk == 'X' || vk == 'Z')) {
+			JsonArray c = new JsonArray();
+			c.add(vk == 'A' ? "selectAll" : vk == 'X' ? "cut" : "undo");
+			o.add("commands", c);
+		}
+		send("Input.dispatchKeyEvent", o);
+		if (down && vk == 13) send("Input.dispatchKeyEvent", obj("type", "char", "text", "\r", "key", "Enter", "windowsVirtualKeyCode", 13, "modifiers", mods(mods)));
+	}
+
+	private static String code(int vk, String name) {
+		return vk == 32 ? "Space" : vk >= 'A' && vk <= 'Z' ? "Key" + (char) vk : vk >= '0' && vk <= '9' ? "Digit" + (char) vk : name;
+	}
+
+	public static void type(String text) {
+		send("Input.dispatchKeyEvent", obj("type", "char", "text", text));
+	}
+
+	// ------------------------------------------------------------ Jeden Tick
+
+	public static void tick() {
+		if (state != State.ON) return;
+		long now = Util.getMeasuringTimeMs();
+		Process p = proc;
+		if (p != null && !p.isAlive()) {
+			quit();
+			run++;
+			note = "Der Browser wurde beendet";
+			state = State.FAILED;
+			return;
+		}
+		if (!Config.on("holo") || now - seen > IDLE) {
+			stop();
+			return;
+		}
+		boolean hide = now - seen > SEEN;
+		if (hide != asleep) {
+			asleep = hide;
+			js(hide ? "__holo.sleep()" : "__holo.wake()");
+			cast(!hide);
+		}
+		if (now - beat > 3000) {
+			beat = now;
+			js("__holo.t=Date.now()");
+			send("Runtime.evaluate", obj("expression", "document.title", "returnByValue", true)).thenAccept(r -> title = value(r));
+		}
+	}
+
+	/** Spiel wird beendet. */
+	public static void shutdown() {
+		Process p = state == State.LOGIN ? null : proc;
+		run++;
+		state = State.OFF;
+		quit();
+		try {
+			if (p != null && !p.waitFor(2500, TimeUnit.MILLISECONDS)) end(p);
+		} catch (Exception ignored) {
+		}
+	}
+}

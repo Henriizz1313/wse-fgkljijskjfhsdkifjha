@@ -253,6 +253,12 @@ public class Config {
 
 	public String lastInvSee = "";
 	public boolean autoUpdate = true;
+	/** Holo-TV: letzte Seite, gemerkte Seiten, Bildformat (HoloWeb.SIZES), Platz (Holo.MODES), Maße in Blöcken, Fenster als Anteil am Bildschirm. */
+	public String hoUrl = "";
+	public List<String> hoFavs = new ArrayList<>();
+	public int hoFormat = 0, hoMode = 0, hoColor = 0x5CE1FF;
+	public float hoVolume = 0.6f, hoSize = 1.7f, hoDist = 1.5f, hoSide = 0, hoUp = 0.05f, hoAlpha = 1, hoX = 0.98f, hoY = 0.06f, hoWin = 0.32f;
+	public boolean hoFx = true;
 	public List<Snap> snaps = new ArrayList<>();
 	public int activeSnap = -1;
 	public boolean showPreview = true;
@@ -354,6 +360,10 @@ public class Config {
 		instance.gcCart.removeIf(l -> l == null || l.key == null);
 		if (instance.gcCmd == null || !instance.gcCmd.contains("%s")) instance.gcCmd = "ah %s";
 		if (instance.gcName == null) instance.gcName = "";
+		if (instance.hoUrl == null) instance.hoUrl = "";
+		if (instance.hoFavs == null) instance.hoFavs = new ArrayList<>();
+		instance.hoFavs.removeIf(java.util.Objects::isNull);
+		instance.hoMode = Math.floorMod(instance.hoMode, 4);
 		if (instance.ckKeys == null) instance.ckKeys = new HashMap<>();
 		instance.ckKeys.values().removeIf(java.util.Objects::isNull);
 		if (instance.ckSound == null) instance.ckSound = "k:cream";

@@ -1,0 +1,173 @@
+package net.henrysmod.gui;
+
+import net.henrysmod.Config;
+import net.henrysmod.Holo;
+import net.henrysmod.HoloWeb;
+import net.henrysmod.Lang;
+import net.minecraft.client.gui.Click;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.client.input.KeyInput;
+import net.minecraft.text.Text;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Hologramm bedienen: das Spiel bleibt zu sehen, die Maus klickt und scrollt auf der Seite, oben anfassen = verschieben. */
+public class HoloScreen extends Screen {
+	private record Knob(int x, int y, int w, int h, Runnable run) {}
+
+	private final List<Knob> knobs = new ArrayList<>();
+	private final Config cfg = Config.get();
+	private boolean moving, volume;
+	private int held = -1, volX, volW;
+	private double mx, my, lx, ly;
+	private float k = 1;
+
+	public HoloScreen() {
+		super(Text.literal("Holo-TV"));
+	}
+
+	@Override
+	public boolean shouldPause() {
+		return false;
+	}
+
+	@Override
+	public void renderBackground(DrawContext c, int x, int y, float delta) {
+	}
+
+	private void knob(DrawContext c, int x, int y, int w, String label, Runnable run) {
+		boolean hv = mx / k >= x && mx / k < x + w && my / k >= y && my / k < y + 18;
+		Ui.card(c, x, y, w, 18, 7, hv ? 1 : 0);
+		c.drawCenteredTextWithShadow(textRenderer, BaseScreen.styled(Lang.t(label), cfg.font), x + w / 2, y + 5, 0xFFFFFFFF);
+		knobs.add(new Knob(x, y, w, 18, run));
+	}
+
+	private void mode() {
+		Holo.mode((cfg.hoMode + 1) % Holo.MODES.length);
+		Config.save();
+	}
+
+	@Override
+	public void render(DrawContext c, int mouseX, int mouseY, float delta) {
+		mx = client.mouse.getScaledX(client.getWindow());
+		my = client.mouse.getScaledY(client.getWindow());
+		if (moving) Holo.drag(mx, my);
+		float[] p = Holo.pick(mx, my);
+		Holo.grip = moving || p != null && p[1] < 0 ? 1 : 0;
+		if (!moving && p != null && p[1] >= 0 && (mx != lx || my != ly)) HoloWeb.mouse("mouseMoved", p[0], p[1], 0, 0, 0);
+		lx = mx;
+		ly = my;
+		knobs.clear();
+		int w = 548, h = 26;
+		k = Math.min(1, (width - 8f) / w);
+		int x = Math.round((width / k - w) / 2), y = Math.round(height / k) - h - 26;
+		c.getMatrices().pushMatrix();
+		c.getMatrices().scale(k, k);
+		if (volume) {
+			cfg.hoVolume = (float) Math.max(0, Math.min(1, (mx / k - volX) / volW));
+			HoloWeb.applyVolume();
+		}
+		Ui.shadow(c, x, y, w, h, 10, 0x90000000);
+		Ui.rrad(c, x - 1, y - 1, w + 2, h + 2, 10, Ui.alpha(cfg.hoColor, 0x90));
+		Ui.rrad(c, x, y, w, h, 9, 0xEE10121C);
+		int bx = x + 4, by = y + 4;
+		knob(c, bx, by, 18, "‹", HoloWeb::back);
+		knob(c, bx + 21, by, 74, "Play / Pause", HoloWeb::pause);
+		knob(c, bx + 98, by, 60, "Nur Video", HoloWeb::onlyVideo);
+		volX = bx + 170;
+		volW = 70;
+		Ui.rrad(c, volX, by + 6, volW, 6, 3, 0xFF2A2A3A);
+		int f = Math.round(volW * cfg.hoVolume);
+		if (f > 3) Ui.rrad(c, volX, by + 6, f, 6, 3, 0xFF000000 | cfg.hoColor);
+		Ui.dot(c, volX + f, by + 9, 11, 0xFFFFFFFF);
+		knob(c, bx + 252, by, 18, "−", () -> Holo.grow(1 / 1.12f));
+		knob(c, bx + 273, by, 18, "+", () -> Holo.grow(1.12f));
+		knob(c, bx + 294, by, 84, Holo.MODES[Math.floorMod(cfg.hoMode, 4)], this::mode);
+		knob(c, bx + 381, by, 54, "Browser", () -> client.setScreen(new HoloBrowserScreen(null)));
+		knob(c, bx + 438, by, 56, "Optionen", () -> client.setScreen(new HoloSettingsScreen(this)));
+		knob(c, bx + 497, by, 43, "Weg", () -> {
+			Holo.show(false);
+			close();
+		});
+		String hint = HoloWeb.state == HoloWeb.State.FAILED && !HoloWeb.note.isEmpty() ? HoloWeb.note : moving ? "Mausrad = näher oder weiter weg" : "Oben am Bild anfassen = verschieben  ·  tippen geht direkt auf der Seite  ·  Esc = weiterspielen";
+		c.drawCenteredTextWithShadow(textRenderer, BaseScreen.styled(Lang.t(hint), cfg.font), x + w / 2, y + h + 7, 0xFFD6D6E2);
+		c.getMatrices().popMatrix();
+	}
+
+	@Override
+	public boolean mouseClicked(Click click, boolean doubled) {
+		double x = click.x() / k, y = click.y() / k;
+		if (click.button() == 0) {
+			if (x >= volX - 5 && x < volX + volW + 5 && knobs.stream().anyMatch(b -> y >= b.y && y < b.y + b.h)) {
+				volume = true;
+				return true;
+			}
+			for (Knob b : knobs) if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) {
+				Ui.click();
+				b.run.run();
+				return true;
+			}
+		}
+		float[] p = Holo.pick(click.x(), click.y());
+		if (p == null || click.button() > 2) return true;
+		if (p[1] < 0) {
+			moving = true;
+			Holo.grab(click.x(), click.y());
+			return true;
+		}
+		held = click.button();
+		HoloWeb.mouse("mousePressed", p[0], p[1], held, doubled ? 2 : 1, click.modifiers());
+		return true;
+	}
+
+	@Override
+	public boolean mouseReleased(Click click) {
+		if (moving || volume) Config.save();
+		moving = volume = false;
+		if (held == click.button()) {
+			held = -1;
+			float[] p = Holo.pick(click.x(), click.y());
+			// außerhalb losgelassen: an den Rand, damit nichts gedrückt bleibt
+			HoloWeb.mouse("mouseReleased", p == null ? 0 : p[0], p == null ? 0 : Math.max(0, p[1]), click.button(), 1, click.modifiers());
+		}
+		return true;
+	}
+
+	@Override
+	public boolean mouseScrolled(double x, double y, double h, double v) {
+		float[] p = Holo.pick(x, y);
+		if (moving || p != null && p[1] < 0) {
+			Holo.move(v > 0 ? 1.1f : 1 / 1.1f);
+			if (moving) Holo.grab(x, y);
+		} else if (p != null) HoloWeb.wheel(p[0], p[1], h, v);
+		return true;
+	}
+
+	@Override
+	public boolean keyPressed(KeyInput in) {
+		if (in.key() == 256) return super.keyPressed(in);
+		HoloWeb.key(true, in.key(), in.scancode(), in.modifiers());
+		return true;
+	}
+
+	@Override
+	public boolean keyReleased(KeyInput in) {
+		HoloWeb.key(false, in.key(), in.scancode(), in.modifiers());
+		return true;
+	}
+
+	@Override
+	public boolean charTyped(CharInput in) {
+		HoloWeb.type(in.asString());
+		return true;
+	}
+
+	@Override
+	public void removed() {
+		Holo.grip = -1;
+		Config.save();
+	}
+}
