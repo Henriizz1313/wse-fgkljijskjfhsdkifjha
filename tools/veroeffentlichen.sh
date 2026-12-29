@@ -13,8 +13,12 @@ OWN="build/libs/henriizz-mod-$V.jar"
 curl -sSfL -o build/release.jar "$U"
 python -I - "$OWN" build/release.jar <<'P'
 import sys, zipfile
-a, b = ({i.filename: i.CRC for i in zipfile.ZipFile(p).infolist()} for p in sys.argv[1:])
-d = sorted(k for k in a.keys() | b.keys() if a.get(k) != b.get(k))
+A, B = (zipfile.ZipFile(p) for p in sys.argv[1:])
+a, b = ({i.filename: i.CRC for i in z.infolist()} for z in (A, B))
+# Textdateien dürfen sich nur in den Zeilenenden von Windows unterscheiden
+text = lambda z, k: z.read(k).replace(b"\r\n", b"\n")
+same = lambda k: a.get(k) == b.get(k) or k in a and k in b and k.endswith((".json", ".accesswidener", ".MF")) and text(A, k) == text(B, k)
+d = sorted(k for k in a.keys() | b.keys() if not same(k))
 print(len(b), "Dateien,", len(d), "anders", d[:15])
 sys.exit(1 if d else 0)
 P
