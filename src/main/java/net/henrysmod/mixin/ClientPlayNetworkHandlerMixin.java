@@ -45,6 +45,13 @@ public class ClientPlayNetworkHandlerMixin {
 	@Inject(method = "onEntityDamage", at = @At("TAIL"))
 	private void henrys$damage(EntityDamageS2CPacket packet, CallbackInfo ci) {
 		KillTracker.damage(packet);
+		net.henrysmod.PopCause.damage(packet);
+	}
+
+	/** Mace-Sound: der Schlag wurde wirklich ausgeführt. */
+	@Inject(method = "onPlaySound", at = @At("TAIL"))
+	private void henrys$smash(net.minecraft.network.packet.s2c.play.PlaySoundS2CPacket packet, CallbackInfo ci) {
+		net.henrysmod.PopCause.sound(packet);
 	}
 
 	@Inject(method = "onEntityStatus", at = @At("TAIL"))
@@ -52,7 +59,7 @@ public class ClientPlayNetworkHandlerMixin {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (packet.getStatus() == 3 && mc.world != null) KillTracker.died(packet.getEntity(mc.world));
 		// 35 = ein Totem hat ausgelöst
-		if (packet.getStatus() == 35 && mc.world != null && net.henrysmod.Config.on("effects")) net.henrysmod.HitFx.spawn(net.henrysmod.Config.get().fxTotem, packet.getEntity(mc.world), 1.15f);
+		if (packet.getStatus() == 35 && mc.world != null) net.henrysmod.PopCause.pop(packet.getEntity(mc.world));
 	}
 
 	@Inject(method = "onTitle", at = @At("TAIL"))

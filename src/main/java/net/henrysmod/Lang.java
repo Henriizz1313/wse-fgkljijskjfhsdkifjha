@@ -64,6 +64,12 @@ public final class Lang {
 		a("Fast Items (schräg)", "Fast Items (tilted)", "Fast Items (incliné)", "Fast Items (inclinado)");
 		a("Auf 100% zurück", "Back to 100%", "Retour à 100%", "Volver al 100%");
 		a("Mace im Fall", "Mace smash", "Masse en chute", "Maza al caer");
+		a("Schwert", "Sword", "Épée", "Espada");
+		a("Sonstiges", "Other", "Autre", "Otros");
+		a("Totem-Pop durch einen Endkristall", "Totem pop from an end crystal", "Totem activé par un cristal", "Tótem activado por un cristal");
+		a("Totem-Pop durch einen Spieler mit Schwert, Axt oder Faust", "Totem pop from a player with sword, axe or fist", "Totem activé par un joueur (épée, hache, poing)", "Tótem activado por un jugador (espada, hacha, puño)");
+		a("Totem-Pop durch einen Mace-Schlag", "Totem pop from a mace smash", "Totem activé par un coup de masse", "Tótem activado por un golpe de maza");
+		a("Alles andere: Anker, TNT, Pfeile, Sturz, Feuer", "Everything else: anchors, TNT, arrows, falls, fire", "Tout le reste : ancres, TNT, flèches, chutes, feu", "Todo lo demás: anclas, TNT, flechas, caídas, fuego");
 		a("Mace-Schlag", "Mace hit", "Coup de masse", "Golpe de maza");
 		a("Schlag (Hand/Schwert)", "Hit (hand/sword)", "Coup (main/épée)", "Golpe (mano/espada)");
 		a("Effekt zeigen", "Show effect", "Montrer l'effet", "Mostrar efecto");

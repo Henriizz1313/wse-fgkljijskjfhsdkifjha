@@ -146,7 +146,8 @@ public class HenrysMod implements ClientModInitializer {
 			Fx.tick();
 			BlockBreak.tick(mc);
 			net.henrysmod.gui.TotemScreen.tick(mc);
-			swapCheck(mc);
+			if (mc.player != null && mc.player.getMainHandStack().isOf(Items.MACE)) maceMs = Util.getMeasuringTimeMs();
+			PopCause.tick(mc);
 			hitFallback(mc);
 			Config cfg = Config.get();
 			if (Config.on("cosmetics") && !cfg.cosAura.isEmpty() && mc.player != null && mc.player.age % 2 == 0) {
@@ -164,6 +165,9 @@ public class HenrysMod implements ClientModInitializer {
 			long now = Util.getMeasuringTimeMs();
 			silentTick(mc);
 		});
+
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents.ENTITY_LOAD.register((e, w) -> PopCause.loaded(e));
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents.ENTITY_UNLOAD.register((e, w) -> PopCause.unloaded(e));
 
 		AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
 			MinecraftClient mc = MinecraftClient.getInstance();
@@ -521,38 +525,62 @@ public class HenrysMod implements ClientModInitializer {
 		boolean smash = mc.player.getMainHandStack().isOf(Items.MACE) && falling(mc);
 		// Doppelte Meldung desselben Treffers überspringen, aber nie einen Mace-Schlag direkt nach dem Schwert (Swap)
 		if (le == lastTarget && now - lastHitMs < 250 && (!smash || lastSmash)) return;
-		// Schwert im Fall und sofort auf den Mace gewechselt: der Effekt kommt gleich nach (siehe swapCheck)
-		swapTarget = !smash && falling(mc) ? le : null;
-		hitEffect(le, smash, now);
+		if (falling(mc)) {
+			smashTarget = le;
+			smashMs = now;
+			smashClick = smash;
+		}
+		// Mace im Fall: erst zeigen, wenn der Server den Schlag wirklich ausführt (Mace-Sound, siehe smashed)
+		if (!smash) hitEffect(le, false, now);
+		lastTarget = le;
+		lastHitMs = now;
+		lastSmash = smash;
 	}
 
 	private static void hitEffect(LivingEntity le, boolean smash, long now) {
 		Config cfg = Config.get();
 		if (Config.on("effects")) HitFx.spawn(smash ? cfg.fxMace : cfg.fxHit, le, 1f);
 		SoundMixer.playEvent(smash ? "mace" : "hit");
+		shownOn = le;
+		shownMs = now;
 		lastTarget = le;
 		lastHitMs = now;
 		lastSmash = smash;
 	}
 
-	private static LivingEntity swapTarget;
-	private static boolean lastSmash;
+	/** Im Fall geschlagenes Ziel: hier wird auf den echten Mace-Schlag gewartet (auch beim Wechsel vom Schwert auf den Mace). */
+	private static LivingEntity smashTarget, shownOn;
+	private static long shownMs = -100000, smashMs, maceMs = -100000;
+	private static boolean lastSmash, smashClick;
 
 	/** Gleiche Regel wie in Minecraft: ab 1,5 Blöcken Fall und nicht mit Elytra. */
 	private static boolean falling(MinecraftClient mc) {
 		return net.minecraft.item.MaceItem.shouldDealAdditionalDamage(mc.player);
 	}
 
-	/** Mace-Swap: kurz nach dem Treffer liegt der Mace in der Hand. */
-	private static void swapCheck(MinecraftClient mc) {
-		if (swapTarget == null || mc.player == null) return;
+	private static boolean waiting(MinecraftClient mc) {
+		return smashTarget != null && mc.player != null && Util.getMeasuringTimeMs() - smashMs < 1000;
+	}
+
+	/** Der Mace-Sound vom Server: nur dann war es wirklich ein Mace-Schlag. at = wo der Schlagende steht. */
+	static void smashed(net.minecraft.util.math.Vec3d at) {
+		MinecraftClient mc = MinecraftClient.getInstance();
 		long now = Util.getMeasuringTimeMs();
-		if (now - lastHitMs > 160) swapTarget = null;
-		else if (mc.player.getMainHandStack().isOf(Items.MACE)) {
-			LivingEntity le = swapTarget;
-			swapTarget = null;
-			hitEffect(le, true, now);
-		}
+		if (!waiting(mc) || !mc.player.getMainHandStack().isOf(Items.MACE) && now - maceMs > 1000) return;
+		double dx = at.x - mc.player.getX(), dz = at.z - mc.player.getZ();
+		if (dx * dx + dz * dz > 6 * 6) return;
+		LivingEntity le = smashTarget;
+		smashTarget = null;
+		hitEffect(le, true, now);
+	}
+
+	/** Mit dem Mace getroffen, aber ohne Mace-Schlag: normaler Treffer. Ein Mace-Sound darf danach trotzdem noch kommen. */
+	static void plainHit(net.minecraft.entity.Entity e) {
+		if (e != smashTarget || !smashClick || !waiting(MinecraftClient.getInstance())) return;
+		// die Meldung gehört zum Schwert-Schlag kurz davor, der seinen Effekt schon hat
+		if (e == shownOn && Util.getMeasuringTimeMs() - shownMs < 1000) return;
+		smashClick = false;
+		hitEffect(smashTarget, false, Util.getMeasuringTimeMs());
 	}
 
 	/** Falls der Angriff-Hook nicht greift: Treffer am Verletzungs-Zustand des Ziels erkennen. */

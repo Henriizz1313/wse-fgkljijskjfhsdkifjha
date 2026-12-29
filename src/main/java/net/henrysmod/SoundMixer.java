@@ -111,10 +111,15 @@ public final class SoundMixer {
 	}
 
 	/** Vanilla-Sounds, die stumm geschaltet werden, wenn für das Ereignis ein eigener Sound gewählt ist. */
-	private static final Set<String> MACE_IDS = Set.of("item.mace.smash_air", "item.mace.smash_ground", "item.mace.heavy_smash_ground");
+	private static final Set<String> MACE_IDS = Set.of("item.mace.smash_air", "item.mace.smash_ground", "item.mace.smash_ground_heavy");
 	private static final Set<String> HIT_IDS = Set.of("entity.player.attack.strong", "entity.player.attack.weak",
 		"entity.player.attack.crit", "entity.player.attack.knockback", "entity.player.attack.sweep", "entity.player.attack.nodamage");
 	private static final Set<String> TOTEM_IDS = Set.of("item.totem.use");
+
+	/** Der Sound, den Minecraft nur bei einem echten Mace-Schlag spielt. */
+	public static boolean smash(Identifier id) {
+		return MACE_IDS.contains(id.getPath());
+	}
 
 	public static boolean busy;
 	private static final java.util.Set<Object> SEEN =

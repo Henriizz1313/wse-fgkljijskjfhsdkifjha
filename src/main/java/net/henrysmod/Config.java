@@ -242,8 +242,8 @@ public class Config {
 	public int fxMace = 3;
 	public int fxHit = 1;
 	public int fxKill = 18;
-	/** Effekt, wenn bei jemandem (auch bei dir) ein Totem auslöst. */
-	public int fxTotem = 14;
+	/** Effekt, wenn bei jemandem (auch bei dir) ein Totem auslöst: durch Crystal, Schwert, Mace oder etwas anderes (fxTotem). */
+	public int fxPopCrystal = 4, fxPopSword = 23, fxPopMace = 17, fxTotem = 14;
 	public int fxColor = 0;
 	public float fxSize = 1f, fxSpeed = 1f;
 	/** Stand der Einstellungen, damit Umstellungen nur einmal passieren. */
@@ -443,6 +443,16 @@ public class Config {
 				folders.stream().filter(f -> f.name.equals("Visuals")).findFirst().ifPresent(f -> f.mods.add(0, "shield"));
 			version = 3;
 		}
+		if (version < 4) {
+			// der Totem-Effekt ist jetzt je Ursache einstellbar; war er aus, bleibt er überall aus
+			if (fxTotem == 0) fxPopCrystal = fxPopSword = fxPopMace = 0;
+			version = 4;
+		}
+	}
+
+	/** Effekt für einen Totem-Pop, cause siehe PopCause. */
+	public int totemFx(int cause) {
+		return cause == PopCause.CRYSTAL ? fxPopCrystal : cause == PopCause.SWORD ? fxPopSword : cause == PopCause.MACE ? fxPopMace : fxTotem;
 	}
 
 	/** Datei neu einlesen (nach dem Umzug aus einem anderen Launcher). */

@@ -2,6 +2,7 @@ package net.henrysmod.gui;
 
 import net.henrysmod.Config;
 import net.henrysmod.HitFx;
+import net.henrysmod.PopCause;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
@@ -9,9 +10,12 @@ import net.minecraft.util.Util;
 
 /** Effekte: alle Effekte als Karten mit Vorschau, rechts läuft der gewählte an deiner Figur. */
 public class EffectsScreen extends BaseScreen {
-	private static final String[] TABS = {"Schlag", "Mace im Fall", "Kill", "Totem-Pop"};
+	private static final String[] TABS = {"Schlag", "Mace-Schlag", "Kill", "Totem-Pop"};
 	private static final int CW = 92, CH = 92, GAP = 6, COLS = 4;
-	private static int tab;
+	/** Totem-Pop: wodurch (Reihenfolge wie in PopCause). */
+	private static final String[] POPS = {"Crystal", "Schwert", "Mace", "Sonstiges"};
+	private static final String[] POP_INFO = {"Totem-Pop durch einen Endkristall", "Totem-Pop durch einen Spieler mit Schwert, Axt oder Faust", "Totem-Pop durch einen Mace-Schlag", "Alles andere: Anker, TNT, Pfeile, Sturz, Feuer"};
+	private static int tab, pop;
 	private float scroll, anim;
 	private int over = -1;
 	private long shownSince;
@@ -24,21 +28,29 @@ public class EffectsScreen extends BaseScreen {
 	}
 
 	private int get() {
-		return tab == 0 ? cfg.fxHit : tab == 1 ? cfg.fxMace : tab == 2 ? cfg.fxKill : cfg.fxTotem;
+		return tab == 0 ? cfg.fxHit : tab == 1 ? cfg.fxMace : tab == 2 ? cfg.fxKill : cfg.totemFx(pop);
 	}
 
 	private void set(int v) {
 		if (tab == 0) cfg.fxHit = v;
 		else if (tab == 1) cfg.fxMace = v;
 		else if (tab == 2) cfg.fxKill = v;
+		else if (pop == PopCause.CRYSTAL) cfg.fxPopCrystal = v;
+		else if (pop == PopCause.SWORD) cfg.fxPopSword = v;
+		else if (pop == PopCause.MACE) cfg.fxPopMace = v;
 		else cfg.fxTotem = v;
 		shownIdx = -1;
 		Config.save();
 	}
 
+	/** Beim Totem-Pop braucht die Auswahl der Ursache oben Platz. */
+	private int extra() {
+		return tab == 3 ? 42 : 0;
+	}
+
 	private int maxScroll() {
 		int rows = (HitFx.DEFS.length + 1 + COLS - 1) / COLS;
-		return Math.max(0, rows * (CH + GAP) - GAP - 290);
+		return Math.max(0, rows * (CH + GAP) - GAP - 290 + extra());
 	}
 
 	@Override
@@ -49,11 +61,19 @@ public class EffectsScreen extends BaseScreen {
 	@Override
 	protected void draw(DrawContext c, float delta) {
 		header(c, "Effects");
-		int x0 = px + 14, y0 = py + 74, w = COLS * (CW + GAP) - GAP, h = 290;
+		int x0 = px + 14, y0 = py + 74 + extra(), w = COLS * (CW + GAP) - GAP, h = 290 - extra();
 		tabs(c, x0 + 2, py + 44, 20, TABS, tab, i -> {
 			tab = i;
 			shownIdx = -1;
+			scroll = Math.min(scroll, maxScroll());
 		});
+		if (tab == 3) {
+			tabs(c, x0 + 2, py + 72, 20, POPS, pop, i -> {
+				pop = i;
+				shownIdx = -1;
+			});
+			textFit(c, POP_INFO[pop], x0 + 4, py + 100, w - 8, 0xFFA8A8BC);
+		}
 		anim = glide(anim, scroll);
 		double now = Util.getMeasuringTimeMs() / 1000.0;
 		over = -1;
