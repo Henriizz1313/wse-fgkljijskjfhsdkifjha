@@ -15,6 +15,8 @@ import net.minecraft.util.Util;
 /** Holo-TV: der Browser im Menü. Oben die Adresse, in der Mitte die Seite, unten Pause, Lautstärke und Pop-out. */
 public class HoloBrowserScreen extends BaseScreen {
 	private static final String[][] SITES = {{"Twitch", "https://www.twitch.tv/directory/all", "9146FF"}, {"YouTube", "https://www.youtube.com/", "FF2D3D"}, {"TikTok", "https://www.tiktok.com/foryou", "25E0DC"}, {"Suche", "https://www.bing.com/", "FF8A3D"}};
+	private final boolean chrome = HoloWeb.chrome();
+	private boolean account;
 	private static final int VW = 640, VH = 360;
 	private boolean home, inPage;
 	private int picX, picY, picW, picH, lastX = -1, lastY = -1;
@@ -81,6 +83,7 @@ public class HoloBrowserScreen extends BaseScreen {
 		Ui.rrad(c, x - 1, y - 1, VW + 2, VH + 2, 6, 0x50FFFFFF);
 		c.fill(x, y, x + VW, y + VH, 0xF008080E);
 		picW = 0;
+		if (account && HoloWeb.state == HoloWeb.State.OFF) home = true;
 		if (home) {
 			start(c, x, y);
 			return;
@@ -106,8 +109,9 @@ public class HoloBrowserScreen extends BaseScreen {
 			case STARTING -> centered(c, Lang.t("Browser startet") + dots(), cx, cy - 4, 0xFFB8B8CC);
 			case LOGIN -> {
 				centered(c, "Das Anmelde-Fenster ist offen", cx, cy - 34, 0xFFFFFFFF);
-				centeredFit(c, "Wechsle mit Alt+Tab dorthin und melde dich an.", cx, cy - 14, VW - 40, 0xFFB8B8CC);
-				centeredFit(c, "Mach das Fenster danach zu, dann geht es hier angemeldet weiter.", cx, cy, VW - 40, 0xFFB8B8CC);
+				centeredFit(c, account ? "Wechsle mit Alt+Tab dorthin und melde dich bei Google an. Fragt Chrome nach dem Konto: Ja." : "Wechsle mit Alt+Tab dorthin und melde dich an.", cx, cy - 14, VW - 40, 0xFFB8B8CC);
+				if (account) centeredFit(c, "Danach in den anderen Tabs bei Twitch und TikTok anmelden: Chrome füllt deine Passwörter ein.", cx, cy, VW - 40, 0xFFB8B8CC);
+				centeredFit(c, "Mach das Fenster danach zu, dann geht es hier angemeldet weiter.", cx, account ? cy + 14 : cy, VW - 40, 0xFFB8B8CC);
 			}
 			default -> {
 				centeredFit(c, HoloWeb.note.isEmpty() ? "Der Browser ist aus" : HoloWeb.note, cx, cy - 24, VW - 40, 0xFFFFC04A);
@@ -132,6 +136,18 @@ public class HoloBrowserScreen extends BaseScreen {
 			Ui.rgrad(c, bx + 3, by + 3, w - 6, h - 6, 8, Ui.alpha(col, Math.round(0x50 + 0x40 * k)), Ui.alpha(col, 0x18));
 			bigCentered(c, s[0], bx + w / 2, by + h / 2 - 6, 1.6f, 0xFFFFFFFF);
 			addSelf(bx, by, w, h, () -> go(s[1]));
+		}
+		if (chrome) {
+			centeredFit(c, cfg.hoMine ? "Weitere Seiten anmelden oder das Google-Konto ändern:" : "Einmal mit Google anmelden, dann holt Chrome deine Passwörter und Lesezeichen hierher.", x + VW / 2, y + VH - 48, VW - 40, 0xFFA0A0B4);
+			Runnable r = () -> {
+				home = false;
+				account = true;
+				cfg.hoMine = true;
+				Config.save();
+				HoloWeb.account();
+			};
+			if (cfg.hoMine) btn(c, x + VW / 2 - 100, y + VH - 32, 200, 20, "Konten verwalten", r);
+			else primary(c, x + VW / 2 - 100, y + VH - 32, 200, 20, "Mein Chrome übernehmen", r);
 		}
 		int ly = y + 150;
 		if (!cfg.hoUrl.isEmpty()) {
@@ -172,6 +188,7 @@ public class HoloBrowserScreen extends BaseScreen {
 		}, BaseScreen::pct);
 		btn(c, x + 326, y, 68, 18, "Anmelden", () -> {
 			home = false;
+			account = false;
 			HoloWeb.login();
 		});
 		btn(c, x + 398, y, 84, 18, "Einstellungen", () -> client.setScreen(new HoloSettingsScreen(this)));

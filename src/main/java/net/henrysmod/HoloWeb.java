@@ -131,7 +131,11 @@ public final class HoloWeb {
 	}
 
 	private static List<String> base(String exe) {
-		return new ArrayList<>(List.of(exe, "--user-data-dir=" + profile(exe), "--no-first-run", "--no-default-browser-check", "--disable-sync", "--disable-background-mode", "--disk-cache-size=150000000"));
+		List<String> l = new ArrayList<>(List.of(exe, "--user-data-dir=" + profile(exe), "--no-first-run", "--no-default-browser-check", "--disable-background-mode", "--disk-cache-size=150000000"));
+		// Chrome darf abgleichen: so holt es nach der Anmeldung selbst Passwörter und Lesezeichen aus dem Google-Konto.
+		// Edge würde sich dagegen ungefragt mit dem Windows-Konto verbinden.
+		if (exe.toLowerCase(Locale.ROOT).contains("edge")) l.add("--disable-sync");
+		return l;
 	}
 
 	/** Adresse öffnen; startet den Browser, falls er noch aus ist. */
@@ -267,6 +271,21 @@ public final class HoloWeb {
 	 * Sobald das Fenster zu ist, geht es im Spiel angemeldet weiter.
 	 */
 	public static void login() {
+		window(url.isEmpty() ? "about:blank" : url);
+	}
+
+	/** Ist Google Chrome da (nur damit gibt es den Abgleich mit dem Google-Konto)? */
+	public static boolean chrome() {
+		String e = exe();
+		return e != null && e.toLowerCase(Locale.ROOT).contains("google");
+	}
+
+	/** Eigenes Chrome übernehmen: erst bei Google anmelden (Chrome fragt dann, ob es das Konto nutzen soll), daneben warten schon die Anmeldeseiten. */
+	public static void account() {
+		window("https://accounts.google.com/", "https://www.twitch.tv/login", "https://www.tiktok.com/login");
+	}
+
+	private static void window(String... pages) {
 		String exe = exe();
 		if (exe == null || state == State.LOGIN || state == State.STARTING) return;
 		int me = ++run;
@@ -280,14 +299,14 @@ public final class HoloWeb {
 				List<String> cmd = base(exe);
 				if (Boolean.getBoolean("henrysmod.stumm")) cmd.addAll(List.of("--mute-audio", "--window-position=-4000,-4000"));
 				cmd.add("--new-window");
-				cmd.add(url.isEmpty() ? "about:blank" : url);
+				cmd.addAll(List.of(pages));
 				Process p = new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
 				proc = p;
 				p.waitFor();
 				proc = null;
 				if (me != run) return;
 				state = State.OFF;
-				MinecraftClient.getInstance().execute(() -> open(url));
+				if (!url.isEmpty()) MinecraftClient.getInstance().execute(() -> open(url));
 			} catch (Exception e) {
 				note = "Das Fenster ging nicht auf";
 				if (me == run) state = State.FAILED;
