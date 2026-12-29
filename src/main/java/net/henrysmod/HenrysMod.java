@@ -37,7 +37,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class HenrysMod implements ClientModInitializer {
-	public static KeyBinding openKey, trickKey, filterUp, filterDown, calcKey, boardKey, tvKey, holoKey, holoShowKey, holoPauseKey, holoScrollKey, holoLikeKey, holoAutoKey, holoFullKey;
+	public static KeyBinding openKey, trickKey, filterUp, filterDown, calcKey, boardKey, tvKey, holoKey, holoShowKey, holoPauseKey, holoScrollKey, holoLikeKey, holoAutoKey, holoFullKey, msgKey;
 
 	/** Alle Tasten von Holo-TV, die beim Spielen wirken. */
 	public static java.util.List<KeyBinding> holoKeys() {
@@ -100,6 +100,7 @@ public class HenrysMod implements ClientModInitializer {
 		holoLikeKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.holo_like", GLFW.GLFW_KEY_UNKNOWN, cat));
 		holoAutoKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.holo_auto", GLFW.GLFW_KEY_UNKNOWN, cat));
 		holoFullKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.holo_full", GLFW.GLFW_KEY_UNKNOWN, cat));
+		msgKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.msg", GLFW.GLFW_KEY_J, cat));
 		ClientTickEvents.START_CLIENT_TICK.register(mc -> Holo.claimKeys());
 		net.fabricmc.fabric.api.resource.ResourceManagerHelper.get(net.minecraft.resource.ResourceType.CLIENT_RESOURCES).registerReloadListener(new net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener() {
 			@Override
@@ -121,9 +122,10 @@ public class HenrysMod implements ClientModInitializer {
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			while (openKey.wasPressed()) {
-				if (mc.currentScreen == null) mc.setScreen(License.ok() ? new MenuScreen() : new net.henrysmod.gui.ActivationScreen(null));
+				if (mc.currentScreen == null) mc.setScreen(License.ok() ? MenuScreen.root() : new net.henrysmod.gui.ActivationScreen(null));
 			}
 			while (calcKey.wasPressed()) if (mc.currentScreen == null && License.ok() && Config.on("calc")) mc.setScreen(new net.henrysmod.gui.CalcScreen(null));
+			while (msgKey.wasPressed()) if (mc.currentScreen == null && Config.on("msg") && !Messages.latest().isEmpty()) Messages.openChat(Messages.latest());
 			while (boardKey.wasPressed()) if (mc.currentScreen == null && License.ok() && Config.on("board")) mc.setScreen(new net.henrysmod.gui.BoardScreen(null));
 			while (tvKey.wasPressed()) if (mc.currentScreen == null && License.ok() && Config.on("holo")) mc.setScreen(new net.henrysmod.gui.HoloBrowserScreen(null));
 			// ohne Hologramm öffnet die Taste nichts, damit sie beim Spielen nie stört
@@ -206,6 +208,9 @@ public class HenrysMod implements ClientModInitializer {
 		});
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "invseeplus"), (ctx, tick) -> InvSeePlus.render(ctx));
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "holo"), (ctx, tick) -> Holo.hud(ctx));
+		HudElementRegistry.addLast(Identifier.of("henrysmod", "msg"), (ctx, tick) -> {
+			if (MinecraftClient.getInstance().currentScreen == null) Messages.render(ctx);
+		});
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "locks"), (ctx, tick) -> {
 			MinecraftClient mc = MinecraftClient.getInstance();
 			Config cfg = Config.get();
@@ -237,16 +242,21 @@ public class HenrysMod implements ClientModInitializer {
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
 			KillTracker.message(message, overlay);
 			String t = message.getString();
+			if (!overlay) Messages.message(t);
 			Pay.onMessage(t);
 			Prices.message(t);
 		});
 		ClientReceiveMessageEvents.CHAT.register((message, signed, sender, params, ts) -> {
 			String t = message.getString();
+			if (!Messages.vanilla(signed, params)) Messages.message(t);
 			Pay.onMessage(t);
 			Prices.message(t);
 		});
 
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+			// Nachrichten liegen über jedem Menü und lassen sich anklicken
+			ScreenEvents.afterRender(screen).register((scr, ctx, mx, my, td) -> Messages.render(ctx));
+			ScreenMouseEvents.allowMouseClick(screen).register((scr, ev) -> ev.button() != 0 || !Messages.click(client.mouse.getScaledX(client.getWindow()), client.mouse.getScaledY(client.getWindow())));
 			// Custom Backgrounds: Knopf im Hauptmenü, um den Hintergrund direkt dort zu wechseln
 			if (screen instanceof net.minecraft.client.gui.screen.TitleScreen && Config.on("menubg")) {
 				net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).add(new net.henrysmod.gui.MenuBgButton(screen, w / 2 - 88, 1));

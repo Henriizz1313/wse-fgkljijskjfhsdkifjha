@@ -74,7 +74,7 @@ public class BackupScreen extends BaseScreen {
 					ask = -1;
 					Backup.restore(s, packs, options, ok -> {
 						if (!ok) msg = "Das hat nicht geklappt, es wurde nichts geändert";
-						else if (client.currentScreen == this) client.setScreen(new MenuScreen());
+						else if (client.currentScreen == this) client.setScreen(MenuScreen.root());
 					});
 				}
 			};

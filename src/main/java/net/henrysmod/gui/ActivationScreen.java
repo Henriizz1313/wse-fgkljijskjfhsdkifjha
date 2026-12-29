@@ -36,13 +36,13 @@ public class ActivationScreen extends BaseScreen {
 			// erster Key in diesem Launcher: den letzten Stand aus dem alten Launcher holen
 			var saved = fresh ? Backup.list() : java.util.List.<Backup.Saved>of();
 			if (saved.isEmpty()) {
-				client.setScreen(new MenuScreen());
+				client.setScreen(MenuScreen.root());
 				return;
 			}
 			msg = Lang.t("Aktiviert! Deine Einstellungen werden geholt von:") + " " + Backup.launcher(saved.get(0).from());
 			msgCol = 0xFF9CFFB0;
 			Backup.restore(saved.get(0), true, true, ok -> {
-				if (client.currentScreen == this) client.setScreen(new MenuScreen());
+				if (client.currentScreen == this) client.setScreen(MenuScreen.root());
 			});
 		} else {
 			msg = "Ungültiger Key für den Account " + License.accountName() + ".";

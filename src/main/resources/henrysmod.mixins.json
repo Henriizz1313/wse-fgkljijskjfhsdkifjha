@@ -12,6 +12,7 @@
 		"HandledScreenAccessor",
 		"DrawContextMixin",
 		"BreakProgressAccessor",
+		"CameraMixin",
 		"HeldItemRendererMixin",
 		"ItemEntityRendererMixin",
 		"EndCrystalRendererMixin",

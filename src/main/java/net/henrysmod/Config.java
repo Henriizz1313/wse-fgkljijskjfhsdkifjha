@@ -254,6 +254,28 @@ public class Config {
 	public String lastInvSee = "";
 	public boolean autoUpdate = true;
 	/** Holo-TV: letzte Seite, gemerkte Seiten, Bildformat (HoloWeb.SIZES), Platz (Holo.MODES), Maße in Blöcken, Fenster als Anteil am Bildschirm. */
+	/** Handy-Modus: das Menü ist ein Handy, Module sind Apps. */
+	public boolean phone;
+	/** Reihenfolge der Apps auf dem Handy (nur was verschoben wurde). */
+	public List<String> phOrder = new ArrayList<>();
+
+	/** Gespeicherter Befehl in der App „Commands“. */
+	public static class Cmd {
+		public String name = "", cmd = "";
+
+		public Cmd() {
+		}
+
+		public Cmd(String name, String cmd) {
+			this.name = name;
+			this.cmd = cmd;
+		}
+	}
+
+	public List<Cmd> cmds = new ArrayList<>();
+	/** Nachrichten: Ton, Lautstärke, Seite (0 = links, 1 = rechts), Sekunden. */
+	public int msgTone = 0, msgSide = 1;
+	public float msgVolume = 0.7f, msgTime = 7;
 	public String hoUrl = "";
 	public List<String> hoFavs = new ArrayList<>();
 	public int hoFormat = 0, hoMode = 0, hoColor = 0x5CE1FF;
@@ -360,6 +382,9 @@ public class Config {
 		instance.gcCart.removeIf(l -> l == null || l.key == null);
 		if (instance.gcCmd == null || !instance.gcCmd.contains("%s")) instance.gcCmd = "ah %s";
 		if (instance.gcName == null) instance.gcName = "";
+		if (instance.phOrder == null) instance.phOrder = new ArrayList<>();
+		if (instance.cmds == null) instance.cmds = new ArrayList<>();
+		instance.cmds.removeIf(c -> c == null || c.cmd == null || c.name == null);
 		if (instance.hoUrl == null) instance.hoUrl = "";
 		if (instance.hoFavs == null) instance.hoFavs = new ArrayList<>();
 		instance.hoFavs.removeIf(java.util.Objects::isNull);

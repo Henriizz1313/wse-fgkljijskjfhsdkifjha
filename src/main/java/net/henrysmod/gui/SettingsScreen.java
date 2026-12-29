@@ -11,7 +11,7 @@ public class SettingsScreen extends BaseScreen {
 
 	public SettingsScreen(Screen parent) {
 		super("Einstellungen", parent);
-		ph = 382;
+		ph = 414;
 	}
 
 	@Override
@@ -45,8 +45,13 @@ public class SettingsScreen extends BaseScreen {
 			cfg.autoUpdate = !cfg.autoUpdate;
 			Config.save();
 		});
+		toggle(c, px + 30, py + 322, pw - 60, 24, "Handy-Modus (das Menü wird zum Handy)", cfg.phone, () -> {
+			cfg.phone = !cfg.phone;
+			Config.save();
+			client.setScreen(new SettingsScreen(MenuScreen.root()));
+		});
 		String up = Lang.t("Version") + " " + Updater.version() + (cfg.autoUpdate && !Updater.status().isEmpty() ? "  ·  " + Lang.t(Updater.status()) : "");
-		centeredFit(c, up, px + pw / 2, py + 324, pw - 60, 0xFFA0A0B4);
+		centeredFit(c, up, px + pw / 2, py + 356, pw - 60, 0xFFA0A0B4);
 		if (dragId == null && Math.abs(cfg.uiScale - applied) > 0.001f) {
 			Config.save();
 			client.setScreen(new SettingsScreen(parent));

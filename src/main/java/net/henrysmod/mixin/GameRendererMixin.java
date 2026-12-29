@@ -25,6 +25,13 @@ public class GameRendererMixin {
 		}
 	}
 
+	/** Handy-Kamera: Zoom und Weitwinkel. */
+	@Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
+	private void henrys$zoom(net.minecraft.client.render.Camera camera, float td, boolean changing, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Float> ci) {
+		float f = changing ? net.henrysmod.PhoneCam.fov() : 0;
+		if (f > 0) ci.setReturnValue(f);
+	}
+
 	/** Andere Mod versteckt den Ladebildschirm: unseren über das fertige Bild legen. */
 	@Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/hud/InGameHud;renderDeferredSubtitles()V", shift = At.Shift.AFTER))
 	private void henrys$loading(net.minecraft.client.render.RenderTickCounter t, boolean tick, CallbackInfo ci, @com.llamalad7.mixinextras.sugar.Local net.minecraft.client.gui.DrawContext c) {

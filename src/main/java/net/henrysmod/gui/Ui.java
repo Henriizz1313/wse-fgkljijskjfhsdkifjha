@@ -18,7 +18,7 @@ public final class Ui {
 	static boolean solid;
 
 	public static boolean glass() {
-		return !solid && Config.get().glassMode;
+		return !solid && Config.get().glassMode && !Config.get().phone;
 	}
 
 	/** Deckkraft im Glas-Modus: kaum klar … ganz klar. */
@@ -69,7 +69,8 @@ public final class Ui {
 	}
 	/** Cremiger Klick-Sound (oder der im Sound Mixer gewählte). */
 	public static void click() {
-		SoundMixer.menuClick();
+		if (Config.get().phone) net.henrysmod.PhoneSound.tap();
+		else SoundMixer.menuClick();
 	}
 
 	public static int alpha(int color, int a) {
@@ -191,6 +192,12 @@ public final class Ui {
 			pane(c, x, y, w, h, r, lerp(0xFF181824, a, hover * 0.75f), lerp(0xFFB8B8D0, a, 0.25f + 0.75f * hover), Math.round(glassA(0xB0, 0x30) + hover * 0x38));
 			return;
 		}
+		if (!solid && Config.get().phone) {
+			// Handy: flache, weiche Karten ohne harten Rand
+			rrad(c, x, y, w, h, Math.min(h / 2f, r + 2), lerpA(0x30FFFFFF, alpha(a, 0x70), hover));
+			rgrad(c, x + 1, y + 1, w - 2, h - 2, Math.min(h / 2f - 1, r + 1), lerpA(0xC0343442, alpha(lerp(0xFF40404E, a, 0.35f), 0xE0), hover), lerpA(0xC0262632, alpha(lerp(0xFF2C2C38, a, 0.25f), 0xE0), hover));
+			return;
+		}
 		shadow(c, x, y + 1, w, h, 7, alpha(lerp(0xFF000000, a, hover * 0.8f), Math.round(0x50 + hover * 0x40)));
 		rgrad(c, x - 1, y - 1, w + 2, h + 2, r + 1, lerpA(0x38FFFFFF, alpha(a, 0xF0), hover), lerpA(0x12FFFFFF, alpha(a, 0x70), hover));
 		rgrad(c, x, y, w, h, r, lerpA(0xF2232331, lerp(0xFF2B2B3D, a, 0.22f), hover), lerpA(0xF214141C, lerp(0xFF181824, a, 0.08f), hover));
@@ -199,6 +206,7 @@ public final class Ui {
 	/** An/Aus-Schalter, k = 0 (aus) bis 1 (an). */
 	public static void sw(DrawContext c, int x, int y, int w, int h, float k) {
 		int a = accent();
+		if (!solid && Config.get().phone) a = 0xFF34C759;
 		if (k > 0.05f) shadow(c, x + 1, y + 1, w - 2, h - 2, 5, alpha(a, Math.round(0x70 * k)));
 		rgrad(c, x, y, w, h, h / 2f, lerp(0xFF2A2A36, a, k), lerp(0xFF3A3A48, lerp(a, 0xFFFFFFFF, 0.25f), k));
 		int d = h - 2, cx = x + h / 2 + Math.round(k * (w - h));

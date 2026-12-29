@@ -16,7 +16,7 @@ public class HoloSettingsScreen extends BaseScreen {
 
 	@Override
 	protected void setup() {
-		if (Holo.shown && client.world != null) px = 8;
+		if (Holo.shown && client.world != null && !cfg.phone) px = 8;
 	}
 
 	@Override

@@ -50,10 +50,7 @@ public class StylesScreen extends BaseScreen {
 		pw = 640;
 		ph = 370;
 		super.init();
-		px = 6;
-		py = 6;
-		pw = vw - 12;
-		ph = vh - 12;
+		fill();
 		wipeAt = Util.getMeasuringTimeMs();
 		search = makeField(px + pw - 180, py + 47, 160, 16, "Suchen ... (z.B. Winter)");
 		search.setText(query);

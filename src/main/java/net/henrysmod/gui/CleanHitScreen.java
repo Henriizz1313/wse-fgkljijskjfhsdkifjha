@@ -114,6 +114,7 @@ public class CleanHitScreen extends BaseScreen {
 	}
 
 	private void stage(DrawContext c, int x, int y, int w, int h) {
+		lens = new int[]{x, y, w, h};
 		Ui.shadow(c, x, y, w, h, 8, Ui.alpha(cfg.accent(), 0x50));
 		Ui.rrad(c, x - 1, y - 1, w + 2, h + 2, 11, Ui.alpha(cfg.accent(), 0x90));
 		c.enableScissor(x, y, x + w, y + h);

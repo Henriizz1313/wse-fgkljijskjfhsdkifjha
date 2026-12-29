@@ -47,17 +47,36 @@ public abstract class BaseScreen extends Screen {
 
 	@Override
 	protected void init() {
-		s = Math.min(cfg.uiScale, Math.min(width / (pw + 16f), height / (ph + 16f)));
+		if (cfg.phone) s = Math.min(cfg.uiScale, Math.min(width / (float) (pw + Phone.SIDE), height / (ph + 58f)));
+		else s = Math.min(cfg.uiScale, Math.min(width / (pw + 16f), height / (ph + 16f)));
 		vw = Math.round(width / s);
 		vh = Math.round(height / s);
 		px = (vw - pw) / 2;
-		py = (vh - ph) / 2;
+		py = (vh - ph) / 2 + (cfg.phone ? 2 : 0);
 		field = null;
 		setup();
 	}
 
 	protected void setup() {
 	}
+
+	/** Panel so groß wie der Bildschirm, im Handy-Modus so groß wie ein Handy im Querformat. */
+	protected void fill() {
+		boolean p = cfg.phone;
+		px = p ? Phone.SIDE / 2 : 6;
+		py = p ? 27 : 6;
+		pw = vw - 2 * px;
+		ph = vh - (p ? 52 : 12);
+	}
+
+	/** Handy: eigene Kopfzeile, Inhalt füllt das ganze Display. */
+	protected boolean bare;
+	/** Handy: das Display ist ein Loch, dahinter läuft das Spiel (Kamera). */
+	protected boolean hole;
+	/** Handy: Vorschau, die wie ein Live-Bild von der Handykamera aussieht {x, y, w, h}. */
+	protected int[] lens;
+	private float[] from;
+	protected float openP = 1;
 
 	public void setParent(Screen p) {
 		this.parent = p;
@@ -107,7 +126,15 @@ public abstract class BaseScreen extends Screen {
 		c.getMatrices().pushMatrix();
 		c.getMatrices().scale(s, s);
 		// Design-Effekt über den ganzen Bildschirm (hinter dem Menü)
-		if (cfg.themeFx) ThemeFx.draw(c, 0, 0, vw, vh, th, cfg.themeAmount, false, glass ? 0.8f : 1f);
+		if (cfg.themeFx && !(cfg.phone && hole)) ThemeFx.draw(c, 0, 0, vw, vh, th, cfg.themeAmount, false, glass ? 0.8f : 1f);
+		if (cfg.phone) {
+			phone(c, th, ms, delta);
+			c.getMatrices().popMatrix();
+			if (!opening) afterDraw(c, mouseX, mouseY, delta);
+			if (tooltipStack != null) c.drawItemTooltip(textRenderer, tooltipStack, mouseX, mouseY);
+			tooltipStack = null;
+			return;
+		}
 		// Menü ploppt beim Öffnen weich auf
 		if (openMs == 0) openMs = ms;
 		float op = Math.min(1f, (ms - openMs) / 190f);
@@ -162,6 +189,65 @@ public abstract class BaseScreen extends Screen {
 			c.drawItemTooltip(textRenderer, tooltipStack, mouseX, mouseY);
 			tooltipStack = null;
 		}
+	}
+
+	/** Handy-Modus: Display wächst vom letzten Menü zum neuen, der Inhalt wächst mit. */
+	private void phone(DrawContext c, Themes.Theme th, long ms, float delta) {
+		float[] to = {px, py - Phone.TOP, pw, ph + Phone.TOP + Phone.BOTTOM};
+		if (openMs == 0) {
+			openMs = ms;
+			from = Phone.from();
+			if (from != null) for (int i = 0; i < 4; i++) from[i] /= s;
+		}
+		openP = Math.min(1f, (ms - openMs) / 300f);
+		opening = openP < 1f;
+		float e = 1f - (float) Math.pow(1 - openP, 3), k = from == null ? e : 1;
+		float[] r = new float[4];
+		for (int i = 0; i < 4; i++) r[i] = from == null ? to[i] : from[i] + (to[i] - from[i]) * e;
+		// aus der Tasche: Handy kommt von unten hoch
+		if (from == null) r[1] += (1 - e) * (vh * 0.8f);
+		Phone.last = new float[]{r[0] * s, r[1] * s, r[2] * s, r[3] * s};
+		Phone.lastMs = ms;
+		if (!hole) c.fill(0, 0, vw, vh, Math.round(0x70 * k) << 24);
+		Phone.body(c, r, th, hole, k);
+		c.getMatrices().pushMatrix();
+		c.getMatrices().translate(r[0], r[1]);
+		c.getMatrices().scale(r[2] / to[2], r[3] / to[3]);
+		c.getMatrices().translate(-to[0], -to[1]);
+		if (!bare) {
+			c.fill(px + 8, py + headH, px + pw - 8, py + headH + 1, 0x24FFFFFF);
+			// Strich unten: zurück zum Startbildschirm
+			addQuiet(px + pw / 3, py + ph - 1, pw / 3, 11, () -> {
+				net.henrysmod.PhoneSound.back();
+				client.setScreen(new PhoneScreen());
+			});
+		}
+		lens = null;
+		draw(c, delta);
+		if (lens != null) {
+			int lx = lens[0], ly = lens[1], lw = lens[2], lh = lens[3];
+			Phone.ring(c, lx, ly, lw, lh, 4, 10, 0xFFF2F2F8);
+			Phone.ring(c, lx, ly, lw, lh, 1, 10, 0xFF101016);
+			Ui.rrad(c, lx + lw - 38, ly + lh - 19, 31, 12, 6, 0xB0000000);
+			Ui.dot(c, lx + lw - 31, ly + lh - 13, 5, ms % 1200 < 800 ? 0xFFFF3B30 : 0x60FF3B30);
+			c.getMatrices().pushMatrix();
+			c.getMatrices().translate(lx + lw - 26, ly + lh - 15.5f);
+			c.getMatrices().scale(0.7f, 0.7f);
+			c.drawText(textRenderer, "LIVE", 0, 0, 0xFFFFFFFF, false);
+			c.getMatrices().popMatrix();
+		}
+		for (int i = rects.size() - 1; i >= 0; i--) {
+			int[] q = rects.get(i);
+			if (mx >= q[0] && mx < q[0] + q[2] && my >= q[1] && my < q[1] + q[3]) {
+				if (q.length < 5) Ui.glow(c, q[0], q[1], q[2], q[3], th.accent());
+				break;
+			}
+		}
+		c.getMatrices().popMatrix();
+		if (hole) Phone.frame(c, r);
+		if (from != null) Phone.splash(c, r, openP);
+		Phone.status(c, r);
+		Phone.thumbs(c, r, k);
 	}
 
 	/** Glas-Modus: getönte Scheibe mit Lichtkante und zwei schrägen Spiegelungen. */
@@ -284,10 +370,12 @@ public abstract class BaseScreen extends Screen {
 	@Override
 	public void removed() {
 		Config.save();
+		if (cfg.phone) openMs = 0;
 	}
 
 	@Override
 	public void close() {
+		if (cfg.phone && parent != null) net.henrysmod.PhoneSound.back();
 		client.setScreen(parent);
 	}
 
@@ -606,7 +694,7 @@ public abstract class BaseScreen extends Screen {
 
 	/** Zurück links, Schließen rechts. */
 	protected void navButtons(DrawContext c) {
-		btn(c, px + 10, py + 8, 62, 17, "‹ Zurück", this::close);
+		btn(c, px + 10, py + 8, pw < 260 ? 20 : 62, 17, pw < 260 ? "‹" : "‹ Zurück", this::close);
 		btn(c, px + pw - 28, py + 8, 18, 17, "×", () -> client.setScreen(null));
 	}
 

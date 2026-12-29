@@ -18,14 +18,16 @@ import java.util.function.Supplier;
 
 /** Hauptmenü: drei Module nebeneinander, zwei Reihen auf einmal, der Rest kommt beim Scrollen. Mit Suche und Ordnern zum Reinziehen. */
 public class MenuScreen extends BaseScreen {
-	private record Mod(String id, String name, String info, Item icon, int kind, Supplier<Screen> open) {}
+	record Mod(String id, String name, String info, Item icon, int kind, Supplier<Screen> open) {}
 
-	private final List<Mod> mods = List.of(new Mod[]{
+	static final List<Mod> MODS = List.of(new Mod[]{
 		new Mod("textures", "Styles", "Neue Texturen für Crystals, Schwerter, Totems und mehr", Items.AMETHYST_CLUSTER, 0, () -> new StylesScreen(null)),
 		new Mod("cosmetics", "Cosmetics", "Capes, Flügel, Hüte, Pets und Auren", Items.ELYTRA, 0, () -> new CosmeticsScreen(null)),
 		new Mod("auction", "Auktion", "Spieler bieten mit /pay, die höchste Summe gewinnt", Items.GOLD_INGOT, 0, () -> new AuctionScreen(null)),
 		new Mod("giveaway", "Giveaways", "Teilnehmer sammeln und den Gewinner auslosen", null, 1, () -> new GiveawayScreen(null)),
 		new Mod("holo", "Holo-TV", "Twitch, YouTube und TikTok als Hologramm im Spiel", Items.ENDER_EYE, 0, () -> new HoloBrowserScreen(null)),
+		new Mod("msg", "Nachrichten", "MSG-Nachrichten ploppen auf, mit Ton und kleinem Chat", Items.PAPER, 0, () -> new MessagesScreen(null)),
+		new Mod("cmds", "Commands", "Deine Befehle auf Knopfdruck", Items.COMMAND_BLOCK, 0, () -> new CommandsScreen(null)),
 		new Mod("calc", "Geld-Rechner", "Preise von /ah ausrechnen und bezahlen", Items.GOLD_NUGGET, 0, () -> new CalcScreen(null)),
 		new Mod("clean", "Clean Hit", "Sauberer Schlag nach vorne statt Schwung-Animation", Items.IRON_SWORD, 0, () -> new CleanHitScreen(null)),
 		new Mod("effects", "Effects", "24 Effekte für Schlag, Mace, Kill und Totem-Pop", Items.NETHER_STAR, 0, () -> new EffectsScreen(null)),
@@ -57,12 +59,18 @@ public class MenuScreen extends BaseScreen {
 		new Mod("rounded", "Rounded UI", "Runde Knöpfe und Slots in ganz Minecraft", Items.PAINTING, 0, () -> new RoundedScreen(null)),
 		new Mod("font", "Schriftart", "Eigene Schrift im ganzen Spiel", Items.WRITABLE_BOOK, 0, () -> new GameFontScreen(null))
 	});
+	private final List<Mod> mods = MODS;
 	private static final int COLS = 3, VIS = 2, CW = 176, CH = 108, GAP = 10;
 	/** Bleibt gemerkt, damit du nach „Zurück“ an derselben Stelle bist. */
 	private static int row;
 	private float anim = row;
 	private final float[] on = new float[mods.size()];
 	private long born;
+
+	/** Hauptmenü, je nach Einstellung normal oder als Handy. */
+	public static Screen root() {
+		return Config.get().phone ? new PhoneScreen() : new MenuScreen();
+	}
 
 	public MenuScreen() {
 		super("Henriizz Mod", null);
@@ -125,7 +133,7 @@ public class MenuScreen extends BaseScreen {
 	}
 
 	/** Groß/klein, Leerzeichen, Striche und Umlaut-Punkte sind beim Suchen egal. */
-	private static String plain(String s) {
+	static String plain(String s) {
 		return java.text.Normalizer.normalize(s.toLowerCase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD).replaceAll("[\\p{M}\\s-]", "");
 	}
 
@@ -506,7 +514,7 @@ public class MenuScreen extends BaseScreen {
 	}
 
 	/** Symbol eines Moduls um den Punkt (x, y); size 1 = 16 Pixel. */
-	private static void icon(DrawContext c, Mod m, float x, float y, float size, float turn) {
+	static void icon(DrawContext c, Mod m, float x, float y, float size, float turn) {
 		c.getMatrices().pushMatrix();
 		c.getMatrices().translate(x, y);
 		c.getMatrices().rotate(turn);

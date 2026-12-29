@@ -592,6 +592,19 @@ final class SynthBoard {
 				hold(s, 1.3, 0.35, 0.4, 1, p -> 980 + 200 * Math.signum(Math.sin(p * 90)));
 				return s.noise(1.7, 1900, 2300, 0.4, 0.5, 0.8, 0.02, 0.6, false);
 			}
+			case "ph_tap": return new Synth(0.09).tone(0, 1450, 900, 0.006, 0.42, 0.0006, 0.010, 0).noise(0, 5200, 3000, 0.004, 0.5, 0.16, 0.0004, 0.004, false);
+			case "ph_open": return new Synth(0.3).tone(0, 420, 980, 0.05, 0.32, 0.004, 0.05, 0).tone(0.05, 840, 1480, 0.05, 0.16, 0.004, 0.06, 0);
+			case "ph_back": return new Synth(0.25).tone(0, 900, 430, 0.05, 0.32, 0.004, 0.045, 0);
+			case "t_glass": return new Synth(1.3).bell(0, 1568, 0.45, 0.35, 1, 2.76, 5.4).bell(0.13, 2093, 0.4, 0.4, 1, 2.76, 5.4).room(0.2, 0.7);
+			case "t_marimba": return new Synth(1.1).bell(0, 659, 0.6, 0.12, 1, 3.9).bell(0.11, 784, 0.6, 0.12, 1, 3.9).bell(0.22, 1047, 0.6, 0.2, 1, 3.9).room(0.15, 0.5);
+			case "t_drop": return new Synth(0.7).tone(0, 480, 1500, 0.045, 0.55, 0.003, 0.07, 0).tone(0.16, 620, 1900, 0.04, 0.45, 0.003, 0.07, 0).room(0.25, 0.6);
+			case "t_crystal": return new Synth(1.6).bell(0, 2093, 0.3, 0.3, 1, 2.1).bell(0.08, 2637, 0.3, 0.35, 1, 2.1).bell(0.16, 3136, 0.3, 0.45, 1, 2.1).room(0.35, 1);
+			case "t_retro": return bits(0.4, 0.06, 988, 1319, 988, 1568);
+			case "t_soft": return new Synth(1.4).tone(0, 523, 523, 1, 0.35, 0.05, 0.3, 0).tone(0.18, 784, 784, 1, 0.35, 0.05, 0.4, 0).room(0.3, 0.9);
+			case "t_ping": return new Synth(1.1).fm(0, 1397, 2, 0.8, 0.55, 0.3).room(0.2, 0.7);
+			case "t_harp": return Synth.pluck(1.4, 0.07, 523, 659, 784, 1047, 1319).room(0.25, 0.8);
+			case "t_buzz": return new Synth(0.65).tone(0, 172, 172, 1, 0.5, 0.01, 0.16, 1).tone(0.3, 172, 172, 1, 0.5, 0.01, 0.16, 1);
+			case "t_star": return new Synth(1.3).fm(0, 1760, 1, 0.4, 0.3, 0.12).fm(0.07, 2217, 1, 0.4, 0.3, 0.12).fm(0.14, 2637, 1, 0.4, 0.3, 0.12).fm(0.21, 3520, 1, 0.4, 0.3, 0.3).room(0.3, 0.9);
 			case "camera": return new Synth(0.5).noise(0, 5200, 3400, 0.01, 0.5, 1, 0.0004, 0.007, false).noise(0.07, 3600, 2200, 0.02, 0.5, 0.9, 0.0008, 0.018, false).noise(0.16, 1800, 2600, 0.05, 0.4, 0.35, 0.03, 0.05, false);
 			case "notify": return new Synth(0.9).fm(0, 1175, 1, 0.6, 0.5, 0.14).fm(0.11, 1760, 1, 0.6, 0.5, 0.24).room(0.2, 0.6);
 			case "msg": return new Synth(0.5).tone(0, 520, 1050, 0.03, 0.6, 0.003, 0.05, 0).tone(0.09, 1050, 1400, 0.03, 0.5, 0.003, 0.08, 0);

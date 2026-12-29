@@ -53,10 +53,7 @@ public class CosmeticsScreen extends BaseScreen {
 		pw = 600;
 		ph = 352;
 		super.init();
-		px = 6;
-		py = 6;
-		pw = vw - 12;
-		ph = vh - 12;
+		fill();
 		search = makeField(px + pw - 190, py + 9, 150, 16, "Suchen ... (z.B. Drache)");
 		search.setText(query);
 		search.setChangedListener(t -> {
@@ -152,6 +149,11 @@ public class CosmeticsScreen extends BaseScreen {
 		live.clear();
 		tabLive.clear();
 		loadBudget = 1;
+		if (cfg.phone) {
+			phone(c, delta);
+			return;
+		}
+		bob = 0;
 		// ---- Kopfzeile ----
 		btn(c, px + 10, py + 8, 54, 18, "‹ Zurück", this::close);
 		c.getMatrices().pushMatrix();
@@ -227,29 +229,7 @@ public class CosmeticsScreen extends BaseScreen {
 				Cosmetics.Item it = secs.get(g).items().get(i);
 				int x = gx + (i % cols) * (cw + GAP), y = gy + top[g] + HEAD_H + (i / cols) * (CH + GAP) - off;
 				if (y + CH < gy || y > gy + gh) continue;
-				boolean sel = worn(tab, it.id());
-				boolean hv = hit(x, y, cw, CH) && my >= gy && my < gy + gh;
-				int col = it.color() | 0xFF000000;
-				Ui.card(c, x, y, cw, CH, 9, sel ? 0f : hover(x, y, cw, CH));
-				if (sel) {
-					Ui.rgrad(c, x - 1, y - 1, cw + 2, CH + 2, 10, 0xFF5EE6B4, 0xFF2A9A78);
-					Ui.rgrad(c, x, y, cw, CH, 9, 0xFF1C3A34, 0xFF101A1C);
-				}
-				// Bühne: farbiges Licht hinter dem Teil
-				Ui.glowDot(c, x + cw / 2, y + (CH - 20) / 2, Math.min(cw, CH - 20) + 14, Ui.alpha(col, hv || sel ? 0x58 : 0x34));
-				icon(c, it, x + cw / 2, y + (CH - 20) / 2, x, y, cw);
-				Ui.hline(c, x + 8, y + CH - 20, cw - 16, col, col, 0x90);
-				centeredFit(c, it.name(), x + cw / 2, y + CH - 14, cw - 8, sel ? 0xFF5EE6B4 : 0xFFFFFFFF);
-				if (tab == 3 && "3d".equals(it.tex())) {
-					Ui.rrad(c, x + 5, y + 5, 18, 10, 4, Ui.alpha(acc, 0xDD));
-					c.drawTextWithShadow(textRenderer, "3D", x + 8, y + 6, 0xFFFFFFFF);
-				}
-				if (sel) {
-					Ui.rrad(c, x + cw - 14, y + 4, 10, 10, 5, 0xFF5EE6B4);
-					c.drawCenteredTextWithShadow(textRenderer, "✔", x + cw - 9, y + 5, 0xFF103020);
-				}
-				int ay = Math.max(y, gy), ah = Math.min(y + CH, gy + gh) - ay;
-				if (ah > 0) add(x, ay, cw, ah, () -> setOf(tab, tab == 6 ? Cosmetics.toggleAccessory(cfg.cosAcc, it.id()) : sel ? "" : it.id()));
+				card(c, it, x, y, cw, gy, gh);
 			}
 			c.disableScissor();
 		}
@@ -261,17 +241,7 @@ public class CosmeticsScreen extends BaseScreen {
 
 		// ---- Fußzeile ----
 		int fy = py + ph - 30;
-		btn(c, px + 10, fy, 130, 20, "Alles ausziehen", () -> {
-			Cosmetics.Profile keep = Cosmetics.Profile.of(cfg);
-			new Cosmetics.Profile().apply(cfg);
-			cfg.cosAuraColor = keep.cosAuraColor;
-			cfg.cosAuraSize = keep.cosAuraSize;
-			cfg.cosPetColor = keep.cosPetColor;
-			cfg.cosPetSize = keep.cosPetSize;
-			cfg.cosOvSpeed = keep.cosOvSpeed;
-			cfg.cosOvStrength = keep.cosOvStrength;
-			Config.save();
-		});
+		btn(c, px + 10, fy, 130, 20, "Alles ausziehen", this::undress);
 		btn(c, px + 146, fy, 130, 20, "Als Avatar speichern", () -> saveAvatar(Cosmetics.Profile.of(cfg)));
 		textFit(c, "Andere Spieler mit der Mod sehen deine Cosmetics, wenn Online an ist.", px + 286, fy + 6, pw - 300, 0xFF9999AA);
 
@@ -361,7 +331,144 @@ public class CosmeticsScreen extends BaseScreen {
 		c.drawTextWithShadow(textRenderer, cnt, x + w - 8 - textRenderer.getWidth(cnt), y + 6, 0xFFD8D8E4);
 	}
 
+	private void card(DrawContext c, Cosmetics.Item it, int x, int y, int cw, int gy, int gh) {
+		int acc = cfg.accent();
+		boolean sel = worn(tab, it.id());
+		boolean hv = hit(x, y, cw, CH) && my >= gy && my < gy + gh;
+		int col = it.color() | 0xFF000000;
+		Ui.card(c, x, y, cw, CH, 9, sel ? 0f : hover(x, y, cw, CH));
+		if (sel) {
+			Ui.rgrad(c, x - 1, y - 1, cw + 2, CH + 2, 10, 0xFF5EE6B4, 0xFF2A9A78);
+			Ui.rgrad(c, x, y, cw, CH, 9, 0xFF1C3A34, 0xFF101A1C);
+		}
+		// Bühne: farbiges Licht hinter dem Teil
+		Ui.glowDot(c, x + cw / 2, y + (CH - 20) / 2, Math.min(cw, CH - 20) + 14, Ui.alpha(col, hv || sel ? 0x58 : 0x34));
+		icon(c, it, x + cw / 2, y + (CH - 20) / 2, x, y, cw);
+		Ui.hline(c, x + 8, y + CH - 20, cw - 16, col, col, 0x90);
+		centeredFit(c, it.name(), x + cw / 2, y + CH - 14, cw - 8, sel ? 0xFF5EE6B4 : 0xFFFFFFFF);
+		if (tab == 3 && "3d".equals(it.tex())) {
+			Ui.rrad(c, x + 5, y + 5, 18, 10, 4, Ui.alpha(acc, 0xDD));
+			c.drawTextWithShadow(textRenderer, "3D", x + 8, y + 6, 0xFFFFFFFF);
+		}
+		if (sel) {
+			Ui.rrad(c, x + cw - 14, y + 4, 10, 10, 5, 0xFF5EE6B4);
+			c.drawCenteredTextWithShadow(textRenderer, "✔", x + cw - 9, y + 5, 0xFF103020);
+		}
+		int ay = Math.max(y, gy), ah = Math.min(y + CH, gy + gh) - ay;
+		if (ah > 0) add(x, ay, cw, ah, () -> setOf(tab, tab == 6 ? Cosmetics.toggleAccessory(cfg.cosAcc, it.id()) : sel ? "" : it.id()));
+	}
+
+	/** Handy: rechts die Einstellungen statt der Karten. */
+	private static boolean panel;
+	private int bob;
+
+	/** Handy-Modus: dein Skin schwebt in der Mitte, die Cosmetics liegen links und rechts, unten die Kategorien. */
+	private void phone(DrawContext c, float delta) {
+		int acc = cfg.accent(), stage = 180;
+		double t = net.minecraft.util.Util.getMeasuringTimeMs() / 1000.0;
+		btn(c, px + 10, py + 7, 24, 18, "‹", this::close);
+		c.getMatrices().pushMatrix();
+		c.getMatrices().translate(px + 42, py + 10);
+		c.getMatrices().scale(1.4f, 1.4f);
+		c.drawTextWithShadow(textRenderer, tx(TABS[tab]), 0, 0, 0xFFFFFFFF);
+		c.getMatrices().popMatrix();
+		search.render(c, mx, my, delta);
+		btn(c, px + pw - 28, py + 8, 18, 18, "×", () -> client.setScreen(null));
+		int gy = py + 58, gh = ph - 58 - 52, side = (pw - stage - 32) / 2;
+		bw = stage;
+		bx = tab == 7 ? px + pw - stage - 10 : px + (pw - stage) / 2;
+		by = py + 36;
+		bh = ph - 36 - 52;
+		bob = (int) Math.round(Math.sin(t * 1.5) * 5);
+		// Bühne: Lichtkranz, leuchtende Scheibe am Boden, Skin schwebt darüber
+		int sh = stageH(), mx0 = bx + bw / 2, rs = sh * 6 / 5;
+		c.getMatrices().pushMatrix();
+		c.getMatrices().translate(mx0, by + sh * 0.5f);
+		c.getMatrices().rotate((float) (t / 9));
+		Ui.tex(c, Ui.RAYS, -rs / 2, -rs / 2, rs, rs, 256, 256, Ui.alpha(acc, 0x34));
+		c.getMatrices().popMatrix();
+		Ui.glowDot(c, mx0, by + sh / 2, sh, Ui.alpha(acc, 0x50));
+		c.getMatrices().pushMatrix();
+		c.getMatrices().translate(mx0, by + sh - 12);
+		c.getMatrices().scale(1, 0.24f);
+		for (int i = 0; i < 3; i++) {
+			int d = 118 - i * 30 - bob;
+			Ui.glowDot(c, 0, 0, d + 26, Ui.alpha(acc, 0x58));
+			Ui.dot(c, 0, 0, d, Ui.alpha(Ui.lerp(acc, 0xFFFFFFFF, 0.25f * i), 0x30));
+		}
+		c.getMatrices().popMatrix();
+		if (client.player == null) GlintPreview.drawSkin(c, mx0 - 40, by + 24 + bob, 80, 160);
+		if (hit(bx, by, bw, sh) && HenrysMod.leftDown(client)) rot = (rot + (mx - lastMx) * 1.5f) % 360f;
+		lastMx = mx;
+		int ky = by + sh + 4, kw = (bw - 12) / 3;
+		btn(c, bx + 2, ky, kw, 18, "Ausziehen", this::undress);
+		btn(c, bx + 6 + kw, ky, kw, 18, "Speichern", () -> saveAvatar(Cosmetics.Profile.of(cfg)));
+		if (tab != 7) btn(c, bx + 10 + 2 * kw, ky, kw, 18, panel ? "Karten" : "Optionen", () -> panel = !panel);
+		if (tab == 7) avatars(c, px + 12, py + 38, pw - stage - 34, gh + 20);
+		else {
+			java.util.List<net.henrysmod.CosGroups.Section> secs = net.henrysmod.CosGroups.sections(tab, list());
+			java.util.List<Cosmetics.Item> items = new java.util.ArrayList<>();
+			int cols = Math.max(1, (side + GAP) / (CW + GAP)), cw = (side - (cols - 1) * GAP) / cols, per = panel ? cols : cols * 2;
+			int[] top = new int[secs.size() + 1];
+			for (int i = 0; i < secs.size(); i++) {
+				top[i] = items.size() / per * (CH + GAP);
+				items.addAll(secs.get(i).items());
+			}
+			chips(c, secs, top, px + 12, py + 32, side);
+			maxScroll = Math.max(0, (items.size() + per - 1) / per * (CH + GAP) - GAP - gh);
+			scroll = Math.max(0, Math.min(maxScroll, scroll));
+			scrollAnim = glide(scrollAnim, scroll);
+			if (items.isEmpty()) text(c, "Nichts gefunden für \"" + query + "\".", px + 14, gy + 6, 0xFFAAAABB);
+			c.enableScissor(px + 4, gy - 2, px + pw - 4, gy + gh);
+			for (int i = 0; i < items.size(); i++) {
+				int k = i % per, y = gy + i / per * (CH + GAP) - Math.round(scrollAnim);
+				if (y + CH < gy || y > gy + gh) continue;
+				int x = k < cols ? px + 12 + k * (cw + GAP) : bx + bw + 8 + (k - cols) * (cw + GAP);
+				card(c, items.get(i), x, y, cw, gy, gh);
+			}
+			c.disableScissor();
+			if (panel) {
+				Ui.card(c, bx + bw + 8, gy, side - 4, gh, 10, 0);
+				settings(c, bx + bw + 18, gy + 10, side - 24, gy + gh - 8);
+			}
+			scrollbar(c, px + pw - 8, gy, gh, scrollAnim, maxScroll);
+		}
+		// Kategorien wie das Dock vom Handy
+		int n = TABS.length, step = 46, dx = px + (pw - n * step) / 2, dy = py + ph - 46;
+		Ui.rrad(c, dx - 8, dy, n * step + 16, 42, 14, 0x40FFFFFF);
+		for (int i = 0; i < n; i++) {
+			int k = i, x = dx + i * step + 4;
+			boolean sel = tab == i;
+			float hv = hover(x, dy + 2, 38, 38);
+			Ui.rgrad(c, x + 2, dy + 3, 34, 28, 9, sel ? Ui.lerp(acc, 0xFFFFFFFF, 0.25f) : Ui.lerpA(0x40FFFFFF, 0x70FFFFFF, hv), sel ? acc : 0x22FFFFFF);
+			tabIcon(c, i, x + 3, dy + 4, 32, 26);
+			if (i < 7 && !currentOf(i).isEmpty()) Ui.dot(c, x + 35, dy + 5, 6, 0xFF34C759);
+			c.getMatrices().pushMatrix();
+			c.getMatrices().translate(x + 19, dy + 33);
+			c.getMatrices().scale(0.62f, 0.62f);
+			c.drawCenteredTextWithShadow(textRenderer, fit(TABS[i], 70), 0, 0, 0xFFFFFFFF);
+			c.getMatrices().popMatrix();
+			add(x - 2, dy, 42, 42, () -> {
+				tab = k;
+				scroll = 0;
+			});
+		}
+	}
+
+	private void undress() {
+		Cosmetics.Profile keep = Cosmetics.Profile.of(cfg);
+		new Cosmetics.Profile().apply(cfg);
+		cfg.cosAuraColor = keep.cosAuraColor;
+		cfg.cosAuraSize = keep.cosAuraSize;
+		cfg.cosPetColor = keep.cosPetColor;
+		cfg.cosPetSize = keep.cosPetSize;
+		cfg.cosOvSpeed = keep.cosOvSpeed;
+		cfg.cosOvStrength = keep.cosOvStrength;
+		Config.save();
+	}
+
 	private int stageH() {
+		if (cfg.phone) return bh - 26;
 		return Math.min(210, bh - (tab == 3 ? 142 : 118));
 	}
 
@@ -563,10 +670,10 @@ public class CosmeticsScreen extends BaseScreen {
 		partScale = s;
 		drawLive(c, t);
 		int stageH = stageH();
-		int x1 = real(bx), y1 = real(by + 6), x2 = real(bx + bw), y2 = real(by + stageH - 4);
+		int x1 = real(bx), y1 = real(by + 6 + bob), x2 = real(bx + bw), y2 = real(by + stageH - 4 + bob);
 		Cosmetics.Item aura = Config.on("cosmetics") ? Cosmetics.find(Cosmetics.AURA, cfg.cosAura) : null;
 		if (aura != null && "3d".equals(aura.tex())) aura = null; // 3D-Auren zeichnet die Figur selbst
-		int size = Math.round(Math.min(78, stageH * 0.37f) * s);
+		int size = Math.round(Math.min(cfg.phone ? 100 : 78, stageH * 0.37f) * s);
 		float cx = (x1 + x2) / 2f, feet = (y1 + y2) / 2f + size * 0.9f, height = size * 1.9f, radius = size * 0.6f * Math.max(0.5f, cfg.cosAuraSize);
 		if (aura != null) auraPreview(c, aura, cx, feet, height, radius, false);
 		drawSpinning(c, x1, y1, x2, y2, size, rot, client.player);
@@ -674,7 +781,8 @@ public class CosmeticsScreen extends BaseScreen {
 	/** Karten mit deinem Skin: Overlays, Auren, Bandanas, Halos und Mini-Me. */
 	private void drawLive(DrawContext c, double t) {
 		int gy = py + 58 + CHIP_H, gh = ph - 58 - 40 - CHIP_H;
-		c.enableScissor(real(gridX()), real(gy), real(gridX() + gridW()), real(gy + gh));
+		if (cfg.phone) c.enableScissor(real(px + 4), real(py + 56), real(px + pw - 4), real(py + ph - 52));
+		else c.enableScissor(real(gridX()), real(gy), real(gridX() + gridW()), real(gy + gh));
 		float keep = rot;
 		for (Live l : live) drawOne(c, l, t);
 		c.disableScissor();
