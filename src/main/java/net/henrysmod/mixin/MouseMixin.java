@@ -12,12 +12,25 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Creamy Keys: auf Wunsch auch ein Ton für die Maustasten. */
 @Mixin(Mouse.class)
 public class MouseMixin {
-	@Inject(method = "onMouseButton", at = @At("HEAD"))
+	@Inject(method = "onMouseButton", at = @At("HEAD"), cancellable = true)
 	private void henrys$button(long window, MouseInput input, int action, CallbackInfo ci) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (window == mc.getWindow().getHandle()) {
 			CreamyKeys.event(CreamyKeys.MOUSE + input.button(), action);
 			net.henrysmod.Soundboard.event(CreamyKeys.MOUSE + input.button(), action, input.modifiers());
+			if (action == 1 && input.button() == 2 && mc.getOverlay() == null && net.henrysmod.Holo.scrolling()) {
+				net.henrysmod.HoloWeb.like();
+				ci.cancel();
+			}
 		}
+	}
+
+	/** Holo-TV: im Scroll-Modus geht das Mausrad an die Seite, laufen und umsehen bleiben normal. */
+	@Inject(method = "onMouseScroll", at = @At("HEAD"), cancellable = true)
+	private void henrys$scroll(long window, double h, double v, CallbackInfo ci) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (window != mc.getWindow().getHandle() || mc.getOverlay() != null || !net.henrysmod.Holo.scrolling()) return;
+		net.henrysmod.Holo.wheel(v);
+		ci.cancel();
 	}
 }

@@ -37,7 +37,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class HenrysMod implements ClientModInitializer {
-	public static KeyBinding openKey, trickKey, filterUp, filterDown, calcKey, boardKey, tvKey, holoKey, holoShowKey, holoPauseKey;
+	public static KeyBinding openKey, trickKey, filterUp, filterDown, calcKey, boardKey, tvKey, holoKey, holoShowKey, holoPauseKey, holoScrollKey, holoLikeKey, holoAutoKey, holoFullKey;
+
+	/** Alle Tasten von Holo-TV, die beim Spielen wirken. */
+	public static java.util.List<KeyBinding> holoKeys() {
+		return java.util.List.of(holoScrollKey, holoLikeKey, holoAutoKey, holoPauseKey, holoFullKey, holoKey, holoShowKey);
+	}
 	public static String pendingInvSee;
 	public static String pendingKind = "invsee";
 	public static long pendingMs;
@@ -91,6 +96,11 @@ public class HenrysMod implements ClientModInitializer {
 		holoKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.holo", GLFW.GLFW_KEY_H, cat));
 		holoShowKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.holo_show", GLFW.GLFW_KEY_UNKNOWN, cat));
 		holoPauseKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.holo_pause", GLFW.GLFW_KEY_UNKNOWN, cat));
+		holoScrollKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.holo_scroll", GLFW.GLFW_KEY_Z, cat));
+		holoLikeKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.holo_like", GLFW.GLFW_KEY_UNKNOWN, cat));
+		holoAutoKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.holo_auto", GLFW.GLFW_KEY_UNKNOWN, cat));
+		holoFullKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.holo_full", GLFW.GLFW_KEY_UNKNOWN, cat));
+		ClientTickEvents.START_CLIENT_TICK.register(mc -> Holo.claimKeys());
 		net.fabricmc.fabric.api.resource.ResourceManagerHelper.get(net.minecraft.resource.ResourceType.CLIENT_RESOURCES).registerReloadListener(new net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener() {
 			@Override
 			public Identifier getFabricId() {
@@ -120,6 +130,7 @@ public class HenrysMod implements ClientModInitializer {
 			while (holoKey.wasPressed()) if (mc.currentScreen == null && Holo.shown && Config.on("holo")) mc.setScreen(new net.henrysmod.gui.HoloScreen());
 			while (holoShowKey.wasPressed()) if (mc.currentScreen == null && Config.on("holo")) Holo.show(!Holo.shown);
 			while (holoPauseKey.wasPressed()) if (mc.currentScreen == null && Config.on("holo")) HoloWeb.pause();
+			while (holoFullKey.wasPressed()) if (mc.currentScreen == null && Holo.shown && Config.on("holo")) mc.setScreen(new net.henrysmod.gui.HoloFullScreen(null));
 			Holo.tick();
 			HoloWeb.tick();
 			Prices.tick(mc);

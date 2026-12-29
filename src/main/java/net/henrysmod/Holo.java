@@ -44,7 +44,85 @@ public final class Holo {
 
 	private static boolean active() {
 		MinecraftClient mc = MinecraftClient.getInstance();
-		return shown && mc.world != null && mc.player != null && Config.on("holo") && !(mc.currentScreen instanceof HoloBrowserScreen);
+		return shown && mc.world != null && mc.player != null && Config.on("holo") && !(mc.currentScreen instanceof HoloBrowserScreen) && !(mc.currentScreen instanceof net.henrysmod.gui.HoloFullScreen);
+	}
+
+	// ------------------------------------------------------------ Scrollen beim Laufen
+
+	private static boolean scroll;
+	private static long scrollMs, sayMs;
+	private static volatile String say = "";
+
+	/** Mausrad geht gerade an die Seite statt an die Hotbar. */
+	public static boolean scrolling() {
+		return scroll && active() && MinecraftClient.getInstance().currentScreen == null;
+	}
+
+	/** Fadenkreuz ausblenden, solange das Hologramm zu sehen ist. */
+	public static boolean noCross() {
+		return shown && Config.get().hoNoCross && active();
+	}
+
+	/** Kurze Meldung über der Hotbar. */
+	public static void say(String s) {
+		say = s;
+		sayMs = Util.getMeasuringTimeMs();
+	}
+
+	public static void auto() {
+		Config c = Config.get();
+		c.hoAuto = !c.hoAuto;
+		Config.save();
+		say(c.hoAuto ? "Autoscroller an" : "Autoscroller aus");
+	}
+
+	private static float[] aim() {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		float[] p = pick(mc.getWindow().getScaledWidth() / 2.0, mc.getWindow().getScaledHeight() / 2.0);
+		return p == null || p[1] < 0 ? new float[]{0.5f, 0.5f} : p;
+	}
+
+	public static void wheel(double amount) {
+		float[] p = aim();
+		HoloWeb.scroll(p[0], p[1], amount);
+	}
+
+	/** Vor Minecraft: liegt eine Holo-Taste auf einer Minecraft-Taste (z. B. Q), wirft sie bei offenem Hologramm nichts weg. */
+	public static void claimKeys() {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (mc.currentScreen != null || !active()) return;
+		var mine = HenrysMod.holoKeys();
+		for (var k : mc.options.allKeys) {
+			if (mine.contains(k)) continue;
+			for (var m : mine) if (!m.isUnbound() && m.equals(k)) while (k.wasPressed()) ;
+		}
+	}
+
+	private static void keys() {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		boolean on = active() && mc.currentScreen == null, was = scroll;
+		if (Config.get().hoHold) {
+			while (HenrysMod.holoScrollKey.wasPressed()) ;
+			scroll = on && HenrysMod.holoScrollKey.isPressed();
+		} else while (HenrysMod.holoScrollKey.wasPressed()) if (on) scroll = !scroll;
+		if (!active()) scroll = false;
+		if (scroll != was) scrollMs = Util.getMeasuringTimeMs();
+		while (HenrysMod.holoLikeKey.wasPressed()) if (on) HoloWeb.like();
+		while (HenrysMod.holoAutoKey.wasPressed()) if (on) auto();
+	}
+
+	/** Anzeige: Scrollen an, Like, Autoscroller. */
+	public static void message(DrawContext c) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		long now = Util.getMeasuringTimeMs();
+		boolean fresh = now - sayMs < 1900 && !say.isEmpty();
+		if (!fresh && !scrolling()) return;
+		String t = fresh ? say : now - scrollMs < 4500 ? HoloWeb.feed() ? "Mausrad = nächstes Video  ·  Mausrad drücken = Like" : "Mausrad = Seite scrollen  ·  Mausrad drücken = Like" : "Scrollen an";
+		var txt = net.henrysmod.gui.BaseScreen.styled(Lang.t(t), Config.get().font);
+		int tw = mc.textRenderer.getWidth(txt) + 18, x = (c.getScaledWindowWidth() - tw) / 2, y = c.getScaledWindowHeight() - 88;
+		Ui.rrad(c, x - 1, y - 1, tw + 2, 18, 9, Ui.alpha(Config.get().hoColor, 0xB0));
+		Ui.rrad(c, x, y, tw, 16, 8, 0xE610121C);
+		c.drawCenteredTextWithShadow(mc.textRenderer, txt, x + tw / 2, y + 4, 0xFFFFFFFF);
 	}
 
 	public static void show(boolean on) {
@@ -55,6 +133,7 @@ public final class Holo {
 
 	/** Browser hat sich nach langer Pause selbst beendet: wieder anwerfen, sobald das Hologramm zu sehen ist. */
 	public static void tick() {
+		keys();
 		if (active() && HoloWeb.state == HoloWeb.State.OFF && !Config.get().hoUrl.isEmpty()) HoloWeb.open(Config.get().hoUrl);
 	}
 
@@ -202,10 +281,26 @@ public final class Holo {
 			quad(ctx, 4, RenderLayers.text(WHITE), false, -hw, y0, hw, y1, 0.003f, bar, bar);
 			float s = hh * BAR * 0.12f, cy = (y0 + y1) / 2;
 			for (int i = -2; i <= 2; i++) quad(ctx, 5, flat, false, i * s * 5 - s, cy - s, i * s * 5 + s, cy + s, 0.006f, 0xFFFFFFFF, 0xFFFFFFFF);
+			// Ränder zum Verschieben, Ecken zum Größerziehen
+			float e = side();
+			int rim = rgb(col, 0.25f + 0.35f * grip), dot = corner ? 0xFFFFFFFF : rgb(HitFx.mix(col & 0xFFFFFF, 0xFFFFFF, 0.5f), 0.95f);
+			quad(ctx, 4, flat, false, -hw - e, -hh, -hw - b, hh, 0.002f, rim, rim);
+			quad(ctx, 4, flat, false, hw + b, -hh, hw + e, hh, 0.002f, rim, rim);
+			quad(ctx, 4, flat, false, -hw, -hh - e, hw, -hh - b, 0.002f, rim, rim);
+			for (int i = 0; i < 4; i++) {
+				float cx = (i & 1) == 0 ? -hw - e / 2 : hw + e / 2, y = i < 2 ? -hh - e / 2 : hh + e / 2;
+				quad(ctx, 5, flat, false, cx - e / 2, y - e / 2, cx + e / 2, y + e / 2, 0.007f, dot, dot);
+			}
 		}
 	}
 
+	/** Breite der Ränder zum Anfassen. */
+	private static float side() {
+		return hh * BAR * 0.7f;
+	}
+
 	public static void hud(DrawContext c) {
+		message(c);
 		Config cfg = Config.get();
 		if (!active() || cfg.hoMode != WINDOW) return;
 		int sw = c.getScaledWindowWidth(), sh = c.getScaledWindowHeight();
@@ -229,6 +324,11 @@ public final class Holo {
 			int by = bar();
 			Ui.rrad(c, x, by, w, 9, 4, Ui.alpha(Ui.lerp(0xFF101826, 0xFF000000 | cfg.hoColor, 0.25f + 0.35f * grip), 0xEC));
 			for (int i = -2; i <= 2; i++) c.fill(x + w / 2 + i * 5 - 1, by + 4, x + w / 2 + i * 5 + 1, by + 6, 0xFFFFFFFF);
+			int rim = Ui.alpha(cfg.hoColor, Math.round(0x50 + 0x60 * grip));
+			c.fill(x - 5, y + 4, x - 1, y + h - 4, rim);
+			c.fill(x + w + 1, y + 4, x + w + 5, y + h - 4, rim);
+			c.fill(x + 4, y + h + 1, x + w - 4, y + h + 5, rim);
+			for (int i = 0; i < 4; i++) Ui.dot(c, (i & 1) == 0 ? x : x + w, i < 2 ? y : y + h, 9, corner ? 0xFFFFFFFF : 0xFF000000 | Ui.lerp(0xFF000000 | cfg.hoColor, 0xFFFFFFFF, 0.5f));
 		}
 	}
 
@@ -250,22 +350,65 @@ public final class Holo {
 		return new Vector3f((float) (ax[6] + ax[0] * x + ax[3] * y), (float) (ax[7] + ax[1] * x + ax[4] * y), (float) (ax[8] + ax[2] * x + ax[5] * y));
 	}
 
-	/** Stelle auf der Seite unter der Maus (0 bis 1), v = -1 auf der Griffleiste, null = daneben. */
+	/** Stelle auf der Seite unter der Maus (0 bis 1), v = -1 auf Griffleiste oder Rand (verschieben), v = -2 auf einer Ecke (Größe), null = daneben. */
 	public static float[] pick(double mx, double my) {
 		if (!active()) return null;
 		if (Config.get().hoMode == WINDOW) {
-			if (mx < wx || mx >= wx + ww) return null;
-			if (my >= bar() && my < bar() + 9) return new float[]{0, -1};
-			return my < wy || my >= wy + wh ? null : new float[]{(float) (mx - wx) / ww, (float) (my - wy) / wh};
+			if (Math.min(Math.abs(mx - wx), Math.abs(mx - wx - ww)) < 6 && Math.min(Math.abs(my - wy), Math.abs(my - wy - wh)) < 6) return new float[]{0, -2};
+			boolean in = mx >= wx && mx < wx + ww && my >= wy && my < wy + wh;
+			if (!in && (mx >= wx && mx < wx + ww && my >= bar() && my < bar() + 9 || mx >= wx - 7 && mx < wx + ww + 7 && my >= wy && my < wy + wh + 7)) return new float[]{0, -1};
+			return !in ? null : new float[]{(float) (mx - wx) / ww, (float) (my - wy) / wh};
 		}
+		Vector3f d = plane(mx, my);
+		if (d == null) return null;
+		float x = d.dot(right) / hw, y = d.dot(up) / hh, ey = side() / hh, ex = side() / hw;
+		if (Math.abs(x) > 1 + ex || y < -1 - ey || y > 1.04f + BAR) return null;
+		if (Math.abs(x) > 1 - ex * 0.3f && Math.abs(y) > 1 - ey * 0.3f && Math.abs(y) < 1 + ey) return new float[]{0, -2};
+		if (Math.abs(x) > 1 || y < -1) return new float[]{0, -1};
+		return new float[]{(x + 1) / 2, y > 1 ? -1 : (1 - y) / 2};
+	}
+
+	/** Punkt unter der Maus auf der Bildebene, von der Mitte aus. */
+	private static Vector3f plane(double mx, double my) {
 		if (last == 0) return null;
 		Vector3f d = ray(mx, my);
 		float dn = d.dot(out);
-		if (dn > -1e-4f) return null;
-		d.mul(mid.dot(out) / dn).sub(mid);
-		float x = d.dot(right) / hw, y = d.dot(up) / hh;
-		if (Math.abs(x) > 1 || y < -1 || y > 1.04f + BAR) return null;
-		return new float[]{(x + 1) / 2, y > 1 ? -1 : (1 - y) / 2};
+		return dn > -1e-4f ? null : d.mul(mid.dot(out) / dn).sub(mid);
+	}
+
+	/** Maus auf einer Ecke. */
+	public static boolean corner;
+	private static float size0, len0, ax, ay;
+
+	/** Ecke angefasst: die gegenüberliegende Ecke (Fenster) oder die Mitte (Hologramm) bleibt stehen. */
+	public static void sizeStart(double mx, double my) {
+		if (Config.get().hoMode == WINDOW) {
+			ax = mx > wx + ww / 2 ? wx : wx + ww;
+			ay = my > wy + wh / 2 ? wy : wy + wh;
+			return;
+		}
+		Vector3f d = plane(mx, my);
+		len0 = d == null ? 0 : d.length();
+		size0 = Config.get().hoSize;
+	}
+
+	public static void sizeTo(double mx, double my) {
+		Config cfg = Config.get();
+		if (cfg.hoMode == WINDOW) {
+			var win = MinecraftClient.getInstance().getWindow();
+			int sw = win.getScaledWidth(), sh = win.getScaledHeight();
+			float r = HoloWeb.ratio(), f = sw * (float) Math.sqrt(r / (16f / 9f));
+			boolean l = mx < ax, t = my < ay;
+			double max = Math.min(l ? ax : sw - ax, (t ? ay : sh - ay) * r);
+			double n = Math.max(60, Math.min(Math.min(max, (sh - 12) * r), Math.max(Math.abs(mx - ax), Math.abs(my - ay) * r)));
+			cfg.hoWin = clamp(n / f, 0.12, 0.95);
+			n = Math.max(60, cfg.hoWin * f);
+			cfg.hoX = clamp((l ? ax - n : ax) / Math.max(1, sw - n), 0, 1);
+			cfg.hoY = clamp((t ? ay - n / r : ay) / Math.max(1, sh - n / r), 0, 1);
+			return;
+		}
+		Vector3f d = plane(mx, my);
+		if (d != null && len0 > 0.01f) cfg.hoSize = clamp(size0 * d.length() / len0, 0.4, 8);
 	}
 
 	private static double gx, gy;

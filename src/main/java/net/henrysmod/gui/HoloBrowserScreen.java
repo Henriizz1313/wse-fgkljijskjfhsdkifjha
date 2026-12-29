@@ -192,10 +192,14 @@ public class HoloBrowserScreen extends BaseScreen {
 			HoloWeb.login();
 		});
 		btn(c, x + 398, y, 84, 18, "Einstellungen", () -> client.setScreen(new HoloSettingsScreen(this)));
+		btn(c, x + 486, y, 60, 18, "Vollbild", () -> {
+			if (!live()) return;
+			client.setScreen(new HoloFullScreen(this));
+		});
 		if (client.world == null) {
-			Ui.rrad(c, x + 488, y, 152, 18, 8, 0x60202030);
-			centeredFit(c, "Pop-out nur in einer Welt", x + 564, y + 5, 144, 0xFF9C9CB0);
-		} else primary(c, x + 488, y, 152, 18, Holo.shown ? "Zum Hologramm" : "Als Hologramm", () -> {
+			Ui.rrad(c, x + 550, y, 90, 18, 8, 0x60202030);
+			centeredFit(c, "Pop-out nur in einer Welt", x + 595, y + 5, 84, 0xFF9C9CB0);
+		} else primary(c, x + 550, y, 90, 18, Holo.shown ? "Zum Hologramm" : "Als Hologramm", () -> {
 			Holo.show(true);
 			client.setScreen(new HoloScreen());
 		});

@@ -65,7 +65,20 @@ public final class HoloWeb {
 		full(){const old=document.querySelectorAll('[data-holo]');if(old.length){old.forEach(e=>e.removeAttribute('data-holo'));return}
 		const b=h.big()||(window===top?[...document.querySelectorAll('iframe')].sort((a,b)=>b.offsetWidth*b.offsetHeight-a.offsetWidth*a.offsetHeight)[0]:null);if(!b)return;
 		if(!h.css){h.css=new CSSStyleSheet();h.css.replaceSync('html:has([data-holo]){overflow:hidden!important}[data-holo=u]>:not([data-holo]){visibility:hidden!important}[data-holo]{transform:none!important;filter:none!important;backdrop-filter:none!important;perspective:none!important;contain:none!important;container-type:normal!important;will-change:auto!important;clip-path:none!important;overflow:visible!important;opacity:1!important;z-index:2147483647!important}[data-holo=v]{position:fixed!important;inset:0!important;margin:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;object-fit:contain!important;background:#000!important}');document.adoptedStyleSheets=[...document.adoptedStyleSheets,h.css]}
-		for(let e=b;e&&e!==document.documentElement;e=e.parentElement)e.setAttribute('data-holo',e===b?'v':'u')}};
+		for(let e=b;e&&e!==document.documentElement;e=e.parentElement)e.setAttribute('data-holo',e===b?'v':'u')},
+		id(){const b=h.big();return location.pathname+'|'+(b?b.currentSrc:'')},
+		typing(){const a=document.activeElement;return !!a&&(a.isContentEditable||/^(INPUT|TEXTAREA)$/.test(a.tagName))},
+		pre(){if(h.typing())document.activeElement.blur();if(document.querySelector('[data-holo]')){h.f=true;h.full()}h.end=false;h.idle=0;return h.id()},
+		post(){if(h.f){h.f=false;h.full()}},
+		seen(q){const m=innerHeight/2;return [...document.querySelectorAll(q)].map(e=>[e,e.getBoundingClientRect()]).filter(([e,r])=>r.width>0&&r.height>0&&r.top<innerHeight&&r.bottom>0&&r.left<innerWidth).sort((a,b)=>Math.abs(a[1].top-m)-Math.abs(b[1].top-m)).map(x=>x[0])[0]},
+		heart(){const e=h.seen('[data-e2e=like-icon],[data-e2e=browse-like-icon],like-button-view-model button,#like-button button');return e&&(e.closest('button,[role=button]')||e)},
+		liked(){const e=h.heart();return e?String(e.getAttribute('aria-pressed')):''},
+		like(){const e=h.heart();if(!e)return 'kein';const o=h.liked();e.click();return o},
+		press(d){const y=document.querySelector(d>0?'#navigation-button-down button':'#navigation-button-up button');const t=[...document.querySelectorAll('button.action-item')].slice(-2);const e=y||(t.length===2?t[d>0?1:0]:null);if(e&&!e.disabled)e.click()},
+		next(){const n=Date.now();if(n-(h.a||0)>2000){h.end=false;h.idle=0}h.a=n;if(h.idle>=15){h.idle=0;h.end=true}const r=h.end&&!h.typing();if(r)h.end=false;return r?'1':''}};
+		document.addEventListener('ended',e=>{if(e.target===h.big())h.end=true},true);
+		document.addEventListener('timeupdate',e=>{const m=e.target,c=m.currentTime,d=m.duration;if(m.loop&&d>2&&m.__ls===m.currentSrc&&m.__lt>d-1&&c<1&&m===h.big())h.end=true;m.__ls=m.currentSrc;m.__lt=c},true);
+		setInterval(()=>{const b=h.big();if(h.off||b&&isFinite(b.duration)||Date.now()-(h.a||0)>2000)h.idle=0;else h.idle=(h.idle||0)+1},1000);
 		document.addEventListener('play',e=>{h.apply();if(h.off)e.target.pause()},true);
 		setInterval(()=>{h.apply();const d=Date.now()-h.t;if(d>25000)h.sleep();if(d>90000&&window===top)location.href='about:blank'},1000);
 		document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[target]');if(a&&a.target!=='_self'&&a.target!=='_top')a.target='_top'},true);
@@ -99,6 +112,8 @@ public final class HoloWeb {
 	private static boolean asleep, hasPic;
 	private static volatile boolean fresh;
 	private static int w = 1280, h = 720;
+	/** Vollbild: die Seite bekommt genau die Form des Monitors. */
+	private static boolean full;
 
 	private HoloWeb() {
 	}
@@ -512,7 +527,19 @@ public final class HoloWeb {
 		return s[0] / (float) s[1];
 	}
 
+	/** Vollbild an oder aus. */
+	public static void full(boolean on) {
+		full = on;
+		resize();
+	}
+
 	private static int[] size() {
+		if (full) {
+			var win = MinecraftClient.getInstance().getWindow();
+			int fw = Math.max(1, win.getFramebufferWidth()), fh = Math.max(1, win.getFramebufferHeight());
+			int y = Config.get().hoFormat == 1 ? 720 : Math.max(720, Math.min(1080, fh));
+			return new int[]{Math.max(320, Math.min(2560, Math.round(y * fw / (float) fh))) / 2 * 2, y};
+		}
 		return SIZES[Math.floorMod(Config.get().hoFormat, SIZES.length)];
 	}
 
@@ -584,6 +611,89 @@ public final class HoloWeb {
 
 	public static void wheel(float u, float v, double dx, double dy) {
 		send("Input.dispatchMouseEvent", obj("type", "mouseWheel", "x", u * w, "y", v * h, "deltaX", -dx * 110, "deltaY", -dy * 110));
+	}
+
+	// ------------------------------------------------------------ Weiterscrollen, Liken, Autoscroller
+
+	private static long stepMs, pollMs;
+	private static int stepNo;
+	private static boolean asking;
+
+	/** Seiten, auf denen ein Video nach dem anderen kommt: TikTok und YouTube Shorts. */
+	public static boolean feed() {
+		String u = url.replaceFirst("[?#].*$", "").replaceFirst("^https?://(www\\.|m\\.)?", "");
+		return u.startsWith("youtube.com/shorts") || u.matches("tiktok\\.com(/[a-z]{2}(-[A-Za-z]+)?)?(/(foryou|following|friends))?/?") || u.matches("tiktok\\.com/@[^/]+/(video|photo)/.*");
+	}
+
+	private static CompletableFuture<String> ask(String code) {
+		return send("Runtime.evaluate", obj("expression", code, "returnByValue", true, "userGesture", true)).thenApply(HoloWeb::value);
+	}
+
+	private static void later(int ms, Runnable r) {
+		CompletableFuture.delayedExecutor(ms, TimeUnit.MILLISECONDS).execute(r);
+	}
+
+	private static void tap(int key) {
+		key(true, key, 0, 0);
+		key(false, key, 0, 0);
+	}
+
+	/** Mausrad beim Laufen: auf TikTok und Shorts genau ein Video weiter, sonst normal scrollen. */
+	public static void scroll(float u, float v, double amount) {
+		if (state != State.ON || amount == 0) return;
+		if (feed()) step(amount < 0 ? 1 : -1);
+		else wheel(u, v, 0, amount);
+	}
+
+	/** Nächstes (1) oder voriges (-1) Video. Klappt die Pfeiltaste nicht, dann der Knopf der Seite, dann das Mausrad. */
+	public static void step(int dir) {
+		long now = Util.getMeasuringTimeMs();
+		if (state != State.ON || now - stepMs < 450) return;
+		stepMs = now;
+		int me = ++stepNo;
+		ask("__holo.pre()").thenAccept(old -> {
+			tap(dir > 0 ? 264 : 265);
+			later(900, () -> check(me, old, () -> {
+				js("__holo.press(" + dir + ")");
+				later(900, () -> check(me, old, () -> {
+					wheel(0.5f, 0.5f, 0, -6 * dir);
+					later(900, () -> {
+						if (me == stepNo) js("__holo.post()");
+					});
+				}));
+			}));
+		});
+	}
+
+	private static void check(int me, String old, Runnable still) {
+		if (me != stepNo || state != State.ON) return;
+		ask("__holo.id()").thenAccept(id -> {
+			if (me != stepNo) return;
+			if (id.equals(old)) still.run();
+			else js("__holo.post()");
+		});
+	}
+
+	/** Herz drücken; noch mal = wieder wegnehmen. */
+	public static void like() {
+		if (state != State.ON) return;
+		ask("__holo.like()").thenAccept(old -> {
+			if (old.equals("kein") || old.isEmpty()) {
+				Holo.say("Hier gibt es kein Herz");
+				return;
+			}
+			later(900, () -> ask("__holo.liked()").thenAccept(v -> Holo.say(v.equals("true") ? "♥ Geliked" : old.equals("true") ? "Like weggenommen" : "Zum Liken musst du dort angemeldet sein")));
+		});
+	}
+
+	private static void auto(long now) {
+		if (!Config.get().hoAuto || asleep || asking || now - pollMs < 250 || !feed()) return;
+		pollMs = now;
+		asking = true;
+		ask("__holo.next()").orTimeout(3, TimeUnit.SECONDS).whenComplete((r, e) -> {
+			asking = false;
+			if ("1".equals(r)) step(1);
+		});
 	}
 
 	/** GLFW: Umschalt 1, Strg 2, Alt 4 -> Browser: Alt 1, Strg 2, Umschalt 8. */
@@ -669,6 +779,7 @@ public final class HoloWeb {
 			js(hide ? "__holo.sleep()" : "__holo.wake()");
 			cast(!hide);
 		}
+		auto(now);
 		if (now - beat > 3000) {
 			beat = now;
 			js("__holo.t=Date.now()");

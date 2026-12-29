@@ -9,5 +9,9 @@
 	"key.henrysmod.holo": "Holo-TV bedienen",
 	"key.henrysmod.holo_show": "Holo-TV an/aus",
 	"key.henrysmod.holo_pause": "Holo-TV Play/Pause",
+	"key.henrysmod.holo_scroll": "Holo-TV: Scrollen beim Laufen",
+	"key.henrysmod.holo_like": "Holo-TV: Like",
+	"key.henrysmod.holo_auto": "Holo-TV: Autoscroller",
+	"key.henrysmod.holo_full": "Holo-TV: Vollbild",
 	"key.category.henrysmod.main": "Henriizz Mod"
 }
