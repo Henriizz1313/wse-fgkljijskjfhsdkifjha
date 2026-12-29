@@ -58,7 +58,11 @@ public final class Backgrounds {
 	private Backgrounds() {
 	}
 
-	private static int index(String name) {
+	static List<String> scenes() {
+		return List.of(SCENES);
+	}
+
+	static int index(String name) {
 		for (int i = 0; i < SCENES.length; i++) if (SCENES[i].equals(name)) return i;
 		return 0;
 	}
@@ -92,7 +96,7 @@ public final class Backgrounds {
 
 	// ---------- Texturen ----------
 
-	private static NativeImage toNative(BufferedImage img) {
+	static NativeImage toNative(BufferedImage img) {
 		int w = img.getWidth(), h = img.getHeight();
 		int[] px = img.getRGB(0, 0, w, h, null, 0, w);
 		NativeImage ni = new NativeImage(w, h, false);
@@ -124,7 +128,7 @@ public final class Backgrounds {
 	}
 
 	/** Standbild, auf das Rechteck zugeschnitten. */
-	private static void still(DrawContext c, int i, int x, int y, int w, int h) {
+	static void still(DrawContext c, int i, int x, int y, int w, int h) {
 		float cw = Math.min(1f, w / (float) h * 9f / 16f), ch = Math.min(1f, h / (float) w * 16f / 9f);
 		int tw = 3200, th = 1800;
 		c.drawTexture(RenderPipelines.GUI_TEXTURED, Identifier.of("henrysmod", "textures/gui/scene/" + i + ".png"), x, y,
@@ -438,7 +442,7 @@ public final class Backgrounds {
 		return out;
 	}
 
-	private static BufferedImage cover(BufferedImage src, int tw, int th) {
+	static BufferedImage cover(BufferedImage src, int tw, int th) {
 		BufferedImage out = new BufferedImage(tw, th, BufferedImage.TYPE_INT_ARGB);
 		Graphics2D g = out.createGraphics();
 		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);

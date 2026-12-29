@@ -3,12 +3,9 @@ package net.henrysmod.gui;
 import net.henrysmod.Config;
 import net.henrysmod.Themes;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.util.DefaultSkinHelper;
-import net.minecraft.entity.player.PlayerSkinType;
 import net.minecraft.entity.player.SkinTextures;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 
 import java.time.LocalTime;
@@ -50,69 +47,12 @@ public final class Phone {
 		return mc.player != null ? mc.player.getSkin() : DefaultSkinHelper.getSkinTextures(mc.getSession().getUuidOrNull());
 	}
 
-	// ------------------------------------------------------------ Hände
-
-	private static void skinPart(DrawContext c, Identifier id, float x, float y, int w, int h, int u, int v, int rw, int rh, int col) {
-		c.getMatrices().pushMatrix();
-		c.getMatrices().translate(x, y);
-		c.drawTexture(RenderPipelines.GUI_TEXTURED, id, 0, 0, u, v, w, h, rw, rh, 64, 64, col);
-		c.getMatrices().popMatrix();
-	}
-
-	/** Arm hinter dem Handy: Blockarm mit heller Vorderseite und dunkler Seite, kommt schräg von unten außen. */
-	static void arms(DrawContext c, float[] r, float k, boolean hole) {
-		SkinTextures st = skin();
-		Identifier id = st.body().texturePath();
-		int aw = st.model() == PlayerSkinType.SLIM ? 3 : 4;
-		float breath = (float) Math.sin(Util.getMeasuringTimeMs() / 900.0) * 1.2f;
-		for (int side = -1; side <= 1; side += 2) {
-			boolean right = side > 0;
-			// Kamera: durch das Display darf man die Arme nicht sehen
-			if (hole) c.enableScissor(right ? Math.round(r[0] + r[2]) + 2 : -200, -200, right ? Math.round(r[0] + r[2]) + 400 : Math.round(r[0]) - 2, 4000);
-			c.getMatrices().pushMatrix();
-			c.getMatrices().translate((right ? r[0] + r[2] + BEZEL : r[0] - BEZEL) + side * 9, r[1] + r[3] * 0.56f + breath + (1 - k) * 160);
-			c.getMatrices().rotate((float) Math.toRadians(-side * 17));
-			int w = aw * 11, l = 190;
-			int u = right ? 44 : 36, v = right ? 20 : 52, su = right ? 40 : 36 + aw, ou = right ? 44 : 52, ov = right ? 36 : 52;
-			float x = -w / 2f;
-			// Außenseite des Blocks, dunkler
-			skinPart(c, id, right ? x + w : x - 17, 0, 17, l, su, v + 12, 4, -12, 0xFF9A9A9A);
-			skinPart(c, id, x, 0, w, l, u, v + 12, aw, -12, 0xFFFFFFFF);
-			skinPart(c, id, x - 1, 0, w + 2, l, ou, ov + 12, aw, -12, 0xFFFFFFFF);
-			// Hand oben etwas dunkler, dort liegt das Handy darauf
-			c.fillGradient(right ? Math.round(x) : Math.round(x - 17), 0, right ? Math.round(x + w + 17) : Math.round(x + w), 46, 0x66000000, 0x00000000);
-			c.getMatrices().popMatrix();
-			if (hole) c.disableScissor();
-		}
-	}
-
-	/** Daumen, die vorn auf dem Rahmen liegen. */
-	static void thumbs(DrawContext c, float[] r, float k) {
-		SkinTextures st = skin();
-		Identifier id = st.body().texturePath();
-		float breath = (float) Math.sin(Util.getMeasuringTimeMs() / 900.0) * 1.2f;
-		for (int side = -1; side <= 1; side += 2) {
-			boolean right = side > 0;
-			c.getMatrices().pushMatrix();
-			c.getMatrices().translate((right ? r[0] + r[2] + BEZEL : r[0] - BEZEL) + side * 13, r[1] + r[3] * 0.60f + breath + (1 - k) * 160);
-			c.getMatrices().rotate((float) Math.toRadians(-side * 24));
-			int u = right ? 44 : 36, v = right ? 30 : 62;
-			Ui.rrad(c, -8, -30, 17, 44, 3, 0x50000000);
-			skinPart(c, id, -7, -32, 14, 44, u + 1, v + 2, 1, -2, 0xFFFFFFFF);
-			skinPart(c, id, right ? 4 : -7, -32, 3, 44, u + 1, v + 2, 1, -2, 0xFFB4B4B4);
-			c.fill(-7, -32, 7, -30, 0x38FFFFFF);
-			// Daumennagel
-			c.fill(-4, -29, 4, -22, 0x2EFFFFFF);
-			c.getMatrices().popMatrix();
-		}
-	}
-
 	// ------------------------------------------------------------ Gehäuse
 
 	/** Alles hinter dem Inhalt; hole = in der Mitte bleibt das Spiel zu sehen (Kamera). */
-	static void body(DrawContext c, float[] r, Themes.Theme th, boolean hole, float k) {
+	static void body(DrawContext c, float[] r, Themes.Theme th, boolean hole, float k, float[] to, float px, boolean home) {
 		int x = Math.round(r[0]), y = Math.round(r[1]), w = Math.round(r[2]), h = Math.round(r[3]), b = BEZEL;
-		arms(c, r, k, hole);
+		Hands.draw(c, r, k, hole);
 		boolean wide = w > h;
 		if (!hole) {
 			Ui.shadow(c, x - b, y - b + 6, w + 2 * b, h + 2 * b, 26, 0xB0000000);
@@ -129,6 +69,11 @@ public final class Phone {
 			Ui.rgrad(c, x - b, y - b, w + 2 * b, h + 2 * b, 21, 0xFF55555F, 0xFF2A2A32);
 			Ui.rrad(c, x - b + 2, y - b + 2, w + 2 * b - 4, h + 2 * b - 4, 19, 0xFF050507);
 			int a = th.accent(), a2 = th.accent2();
+			if (PhoneWall.draw(c, x, y, w, h, Math.round(to[2]), Math.round(to[3]), px, home)) {
+				// runde Ecken: der schwarze Rand liegt über dem Bild
+				ring(c, x, y, w, h, 7, 13, 0xFF050507);
+				return;
+			}
 			Ui.rgrad(c, x, y, w, h, 13, Ui.lerp(Ui.lerp(th.bg(), 0xFF15151F, 0.5f), a, 0.16f), Ui.lerp(0xFF08080D, a2, 0.09f));
 			c.enableScissor(x + 2, y + 2, x + w - 2, y + h - 2);
 			double t = Util.getMeasuringTimeMs() / 5200.0;

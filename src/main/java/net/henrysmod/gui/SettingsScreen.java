@@ -50,8 +50,9 @@ public class SettingsScreen extends BaseScreen {
 			Config.save();
 			client.setScreen(new SettingsScreen(MenuScreen.root()));
 		});
+		btn(c, px + 30, py + 354, pw - 60, 24, "Handy-Hintergrund", () -> client.setScreen(new WallpaperScreen(this)));
 		String up = Lang.t("Version") + " " + Updater.version() + (cfg.autoUpdate && !Updater.status().isEmpty() ? "  ·  " + Lang.t(Updater.status()) : "");
-		centeredFit(c, up, px + pw / 2, py + 356, pw - 60, 0xFFA0A0B4);
+		centeredFit(c, up, px + pw / 2, py + 390, pw - 60, 0xFFA0A0B4);
 		if (dragId == null && Math.abs(cfg.uiScale - applied) > 0.001f) {
 			Config.save();
 			client.setScreen(new SettingsScreen(parent));

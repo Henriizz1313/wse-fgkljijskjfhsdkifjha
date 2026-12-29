@@ -25,6 +25,7 @@ public class PhoneScreen extends BaseScreen {
 
 	/** Was nur auf dem Handy eine App ist. */
 	private static final MenuScreen.Mod CAMERA = app("@camera", "Kamera", Items.SPYGLASS, () -> new PhoneCameraScreen(null)), PHOTOS = app("@photos", "Fotos", Items.PAINTING, () -> new PhotosScreen(null)),
+		WALL = app("@wall", "Hintergrund", Items.GLOW_ITEM_FRAME, () -> new WallpaperScreen(null)),
 		SETTINGS = app("@settings", "Einstellungen", Items.COMPARATOR, () -> new SettingsScreen(null));
 
 	private static MenuScreen.Mod app(String id, String name, Item icon, Supplier<Screen> open) {
@@ -71,6 +72,7 @@ public class PhoneScreen extends BaseScreen {
 		if (m == CAMERA) return 0xFF5C5C68;
 		if (m == SETTINGS) return 0xFF7A7A86;
 		if (m == PHOTOS) return 0xFFFF7AA8;
+		if (m == WALL) return 0xFF32ADE6;
 		if (m.id().equals("msg")) return 0xFF34C759;
 		if (m.id().equals("cmds")) return 0xFF2C2C3A;
 		return 0xFF000000 | COLORS[Math.floorMod(MenuScreen.MODS.indexOf(m) * 5 + 3, COLORS.length)];
@@ -100,6 +102,7 @@ public class PhoneScreen extends BaseScreen {
 
 	private static MenuScreen.Mod mod(String id) {
 		if (id.equals(PHOTOS.id())) return PHOTOS;
+		if (id.equals(WALL.id())) return WALL;
 		for (MenuScreen.Mod m : MenuScreen.MODS) if (m.id().equals(id)) return m;
 		return null;
 	}
@@ -114,6 +117,7 @@ public class PhoneScreen extends BaseScreen {
 	private List<MenuScreen.Mod> loose() {
 		List<MenuScreen.Mod> l = new ArrayList<>(MenuScreen.MODS);
 		l.add(PHOTOS);
+		l.add(WALL);
 		l.removeIf(m -> DOCK.contains(m) || cfg.folders.stream().anyMatch(f -> f.mods.contains(m.id())));
 		l.sort(java.util.Comparator.comparingInt(m -> {
 			int i = cfg.phOrder.indexOf(m.id());
@@ -126,6 +130,7 @@ public class PhoneScreen extends BaseScreen {
 		if (!query.isBlank()) {
 			String q = MenuScreen.plain(query);
 			List<Object> l = new ArrayList<>();
+			for (MenuScreen.Mod m : List.of(PHOTOS, WALL)) if (MenuScreen.plain(m.name()).contains(q)) l.add(m);
 			for (MenuScreen.Mod m : MenuScreen.MODS) if (MenuScreen.plain(m.name() + "\n" + Lang.t(m.name())).contains(q)) l.add(m);
 			for (MenuScreen.Mod m : MenuScreen.MODS) if (!l.contains(m) && MenuScreen.plain(m.info() + "\n" + Lang.t(m.info())).contains(q)) l.add(m);
 			return l;
@@ -433,6 +438,8 @@ public class PhoneScreen extends BaseScreen {
 			}
 			return true;
 		}
+		// Rechtsklick auf eine freie Stelle: Hintergrund aussuchen
+		if (click.button() == 1 && open == null && hit(px, py, pw, ph)) start(WALL, mx, my);
 		if (click.button() != 0) return true;
 		if (sp != null) {
 			if (renaming) name();
@@ -548,6 +555,11 @@ public class PhoneScreen extends BaseScreen {
 		int i = next == null ? o.size() : o.indexOf(next.id()) + (after ? 1 : 0);
 		o.add(Math.max(0, Math.min(o.size(), i)), m.id());
 		cfg.phOrder = o;
+	}
+
+	@Override
+	protected void filesDropped(List<java.nio.file.Path> paths) {
+		say(PhoneWall.drop(paths));
 	}
 
 	@Override

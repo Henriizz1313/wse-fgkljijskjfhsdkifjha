@@ -32,6 +32,7 @@ public class PhotosScreen extends BaseScreen {
 	private List<Path> all = List.of();
 	private Path view;
 	private boolean sure;
+	private Path used;
 	private float scroll;
 	private int target;
 
@@ -131,7 +132,7 @@ public class PhotosScreen extends BaseScreen {
 		int x = px + 10, w = pw - 20, y0 = py + 40, h = ph - 40 - 34;
 		if (view != null) {
 			Pic p = pic(view, 1024);
-			int iw = pw - 8, ih = Math.min(h - 40, Math.round(iw * p.h / (float) p.w)), iy = y0 + (h - 40 - ih) / 2;
+			int iw = pw - 8, ih = Math.min(h - 62, Math.round(iw * p.h / (float) p.w)), iy = y0 + (h - 62 - ih) / 2;
 			iw = Math.round(ih * p.w / (float) p.h);
 			int ix = px + (pw - iw) / 2;
 			c.fill(ix, iy, ix + iw, iy + ih, 0xFF101016);
@@ -139,6 +140,9 @@ public class PhotosScreen extends BaseScreen {
 			else centered(c, "Lädt ...", px + pw / 2, iy + ih / 2 - 4, 0xFFB0B0C0);
 			centeredFit(c, view.getFileName().toString(), px + pw / 2, iy + ih + 8, w, 0xFFB0B0C0);
 			int by = y0 + h - 22, bw = (w - 8) / 3;
+			btn(c, x, by - 22, w, 19, view.equals(used) ? "Ist jetzt dein Hintergrund" : "Als Handy-Hintergrund", () -> {
+				if (PhoneWall.use(view)) used = view;
+			});
 			btn(c, x, by, bw, 19, "‹", () -> step(-1));
 			btn(c, x + bw + 4, by, bw, 19, "Alle", () -> {
 				view = null;

@@ -584,6 +584,31 @@ public final class HoloWeb {
 		js("__holo.toggle()");
 	}
 
+	/** Im Video vor- oder zurückspulen. */
+	public static void seek(int sec) {
+		if (state != State.ON) return;
+		ask("(()=>{const v=[...document.querySelectorAll('video')].sort((a,b)=>b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight)[0];if(!v||!isFinite(v.duration))return 'kein';v.currentTime=Math.max(0,Math.min(v.duration-.1,v.currentTime+" + sec + "));return 'ok'})()")
+			.thenAccept(r -> {
+				if (!r.equals("ok")) Holo.say("Hier läuft kein Video zum Spulen");
+			});
+	}
+
+	/** Nächstes oder voriges Video; ohne Endlos-Liste der Weiter-Knopf der Seite oder eine Seite zurück. */
+	public static void skip(int dir) {
+		if (state != State.ON) return;
+		if (feed()) step(dir);
+		else if (dir < 0) back();
+		else ask("(()=>{const e=document.querySelector('.ytp-next-button');if(!e||!e.offsetParent)return 'kein';e.click();return 'ok'})()").thenAccept(r -> {
+			if (!r.equals("ok")) Holo.say("Hier gibt es kein nächstes Video");
+		});
+	}
+
+	/** Steht der Cursor auf der Seite gerade in einem Textfeld? */
+	public static void typing(java.util.function.Consumer<Boolean> then) {
+		if (state != State.ON) return;
+		ask("(()=>{let e=document.activeElement;while(e&&e.shadowRoot&&e.shadowRoot.activeElement)e=e.shadowRoot.activeElement;return String(!!e&&(e.isContentEditable||/^(INPUT|TEXTAREA|SELECT|IFRAME)$/.test(e.tagName)))})()").thenAccept(r -> then.accept(r.equals("true")));
+	}
+
 	/** Nur das Video zeigen, noch mal = wieder die ganze Seite. */
 	public static void onlyVideo() {
 		js("__holo.full()");

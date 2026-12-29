@@ -209,7 +209,7 @@ public abstract class BaseScreen extends Screen {
 		Phone.last = new float[]{r[0] * s, r[1] * s, r[2] * s, r[3] * s};
 		Phone.lastMs = ms;
 		if (!hole) c.fill(0, 0, vw, vh, Math.round(0x70 * k) << 24);
-		Phone.body(c, r, th, hole, k);
+		Phone.body(c, r, th, hole, k, to, s * client.getWindow().getScaleFactor(), this instanceof PhoneScreen);
 		c.getMatrices().pushMatrix();
 		c.getMatrices().translate(r[0], r[1]);
 		c.getMatrices().scale(r[2] / to[2], r[3] / to[3]);
@@ -247,7 +247,6 @@ public abstract class BaseScreen extends Screen {
 		if (hole) Phone.frame(c, r);
 		if (from != null) Phone.splash(c, r, openP);
 		Phone.status(c, r);
-		Phone.thumbs(c, r, k);
 	}
 
 	/** Glas-Modus: getönte Scheibe mit Lichtkante und zwei schrägen Spiegelungen. */

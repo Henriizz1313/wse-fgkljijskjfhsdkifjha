@@ -91,6 +91,12 @@ public final class Holo {
 	public static void claimKeys() {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.currentScreen != null || !active()) return;
+		// Inventar-Taste: Steuerung vom Hologramm statt Inventar
+		if (Config.get().hoInv && mc.options.inventoryKey.wasPressed()) {
+			while (mc.options.inventoryKey.wasPressed()) ;
+			mc.setScreen(new net.henrysmod.gui.HoloScreen());
+			return;
+		}
 		var mine = HenrysMod.holoKeys();
 		for (var k : mc.options.allKeys) {
 			if (mine.contains(k)) continue;

@@ -11,7 +11,7 @@ public class HoloSettingsScreen extends BaseScreen {
 	public HoloSettingsScreen(Screen parent) {
 		super("Holo-TV", parent);
 		pw = 372;
-		ph = 410;
+		ph = 414;
 	}
 
 	@Override
@@ -63,7 +63,11 @@ public class HoloSettingsScreen extends BaseScreen {
 			cfg.hoFx = !cfg.hoFx;
 			Config.save();
 		});
-		toggle(c, x, sy + 110, w, 20, "Crosshair ausblenden, solange das Hologramm offen ist", cfg.hoNoCross, () -> {
+		toggle(c, r, sy + 110, sw, 20, "Inventar-Taste = Steuerung", cfg.hoInv, () -> {
+			cfg.hoInv = !cfg.hoInv;
+			Config.save();
+		});
+		toggle(c, x, sy + 110, sw, 20, "Crosshair ausblenden", cfg.hoNoCross, () -> {
 			cfg.hoNoCross = !cfg.hoNoCross;
 			Config.save();
 		});

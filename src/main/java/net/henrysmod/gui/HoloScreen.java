@@ -22,6 +22,8 @@ public class HoloScreen extends Screen {
 	protected final Config cfg = Config.get();
 	private boolean moving, sizing, volume;
 	private int held = -1;
+	/** Auf der Seite ist ein Textfeld aktiv: dann schreibt die Inventar-Taste, statt zu schließen. */
+	private volatile boolean typing;
 	protected int volX = -999, volW;
 	protected double mx, my;
 	private double lx, ly;
@@ -29,6 +31,7 @@ public class HoloScreen extends Screen {
 
 	public HoloScreen() {
 		super(Text.literal("Holo-TV"));
+		HoloWeb.typing(b -> typing = b);
 	}
 
 	@Override
@@ -95,21 +98,27 @@ public class HoloScreen extends Screen {
 		Holo.grip = moving || sizing || p != null && p[1] < 0 ? 1 : 0;
 		hoverPage(moving || sizing ? null : p);
 		knobs.clear();
-		int w = 502, h = 47;
+		int w = 502, h = 68;
 		k = Math.min(1, (width - 8f) / w);
 		int x = Math.round((width / k - w) / 2), y = Math.round(height / k) - h - 6;
 		c.getMatrices().pushMatrix();
 		c.getMatrices().scale(k, k);
 		shell(c, x, y, w, h);
-		int bx = x + 4, by = y + 4;
+		int bx = x + 4, by = y + 25;
 		// oben alles fürs Video, unten alles fürs Hologramm
 		knob(c, bx, by, 18, "‹", HoloWeb::back);
-		knob(c, bx + 21, by, 74, "Play / Pause", HoloWeb::pause);
-		knob(c, bx + 98, by, 60, "Nur Video", HoloWeb::onlyVideo);
-		knob(c, bx + 161, by, 50, "♥ Like", HoloWeb::like);
-		knob(c, bx + 214, by, 100, cfg.hoAuto ? "Autoscroller: an" : "Autoscroller: aus", Holo::auto);
+		knob(c, bx + 21, by, 90, "Nur Video", HoloWeb::onlyVideo);
+		knob(c, bx + 114, by, 70, "♥ Like", HoloWeb::like);
+		knob(c, bx + 187, by, 127, cfg.hoAuto ? "Autoscroller: an" : "Autoscroller: aus", Holo::auto);
 		volume(c, bx + 326, by);
 		knob(c, bx + 408, by, 86, "Vollbild", () -> client.setScreen(new HoloFullScreen(this)));
+		// ganz oben das Wichtigste; erst nach dem Lautstärke-Regler, der sich nach der ersten Taste richtet
+		int ty = y + 4;
+		knob(c, bx, ty, 100, "« Voriges", () -> HoloWeb.skip(-1));
+		knob(c, bx + 103, ty, 70, "− 10 Sek.", () -> HoloWeb.seek(-10));
+		knob(c, bx + 176, ty, 142, "Play / Pause", HoloWeb::pause);
+		knob(c, bx + 321, ty, 70, "+ 10 Sek.", () -> HoloWeb.seek(10));
+		knob(c, bx + 394, ty, 100, "Nächstes »", () -> HoloWeb.skip(1));
 		by += 21;
 		knob(c, bx, by, 18, "−", () -> Holo.grow(1 / 1.12f));
 		knob(c, bx + 21, by, 18, "+", () -> Holo.grow(1.12f));
@@ -121,7 +130,7 @@ public class HoloScreen extends Screen {
 			Holo.show(false);
 			close();
 		});
-		String hint = HoloWeb.state == HoloWeb.State.FAILED && !HoloWeb.note.isEmpty() ? HoloWeb.note : moving ? "Mausrad = näher oder weiter weg" : "Rand anfassen = verschieben  ·  Ecke ziehen = Größe  ·  Esc = weiterspielen";
+		String hint = HoloWeb.state == HoloWeb.State.FAILED && !HoloWeb.note.isEmpty() ? HoloWeb.note : moving ? "Mausrad = näher oder weiter weg" : "Rand ziehen = verschieben  ·  Ecke ziehen = Größe  ·  Esc = weiterspielen";
 		c.drawCenteredTextWithShadow(textRenderer, BaseScreen.styled(Lang.t(hint), cfg.font), x + w / 2, y - 13, 0xFFFFFFFF);
 		c.getMatrices().popMatrix();
 	}
@@ -166,6 +175,7 @@ public class HoloScreen extends Screen {
 			float[] p = pick(click.x(), click.y());
 			// außerhalb losgelassen: an den Rand, damit nichts gedrückt bleibt
 			HoloWeb.mouse("mouseReleased", p == null ? 0 : p[0], p == null ? 0 : Math.max(0, p[1]), click.button(), 1, click.modifiers());
+			HoloWeb.typing(b -> typing = b);
 		}
 		return true;
 	}
@@ -183,6 +193,10 @@ public class HoloScreen extends Screen {
 	@Override
 	public boolean keyPressed(KeyInput in) {
 		if (in.key() == 256) return super.keyPressed(in);
+		if (cfg.hoInv && !typing && client.options.inventoryKey.matchesKey(in)) {
+			close();
+			return true;
+		}
 		HoloWeb.key(true, in.key(), in.scancode(), in.modifiers());
 		return true;
 	}
