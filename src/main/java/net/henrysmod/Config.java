@@ -100,7 +100,6 @@ public class Config {
 	public int ipY = 40;
 	public float ipScale = 1.0f;
 	public boolean ipOpen = true;
-	public String trackerName = "";
 	public float uiScale = 1.0f;
 	public String stylesBg = "Sonnenuntergang am Meer";
 	// Custom Backgrounds (Hauptmenü & Serverliste): "" = normales Minecraft-Panorama

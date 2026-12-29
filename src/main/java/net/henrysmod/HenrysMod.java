@@ -15,7 +15,6 @@ import net.henrysmod.gui.GiveawayHud;
 import net.henrysmod.gui.GiveawayRunScreen;
 import net.henrysmod.gui.MenuScreen;
 import net.henrysmod.gui.PositionScreen;
-import net.henrysmod.gui.TrackerScreen;
 import net.henrysmod.gui.Ui;
 import net.henrysmod.mixin.HandledScreenAccessor;
 import net.minecraft.client.MinecraftClient;
@@ -189,7 +188,7 @@ public class HenrysMod implements ClientModInitializer {
 				if (Config.isLocked(inv.getStack(i))) Ui.lockScaled(ctx, w / 2 - 81 + i * 20, h - 20, cfg.lockScale * 0.8f);
 			}
 		});
-		// /invsee Name und /ecsee Name direkt im Chat: Fenster und Vorschau automatisch öffnen
+		// /invsee Name direkt im Chat: Fenster und Vorschau automatisch öffnen
 		ClientSendMessageEvents.COMMAND.register(command -> {
 			String[] p = command.trim().split("\\s+");
 			if (p.length < 2) return;
@@ -199,7 +198,9 @@ public class HenrysMod implements ClientModInitializer {
 				if (silentMs != 0 && p[1].equalsIgnoreCase(silentWho)) return;
 				pendingKind = "invsee";
 			} else if (cmd.equals("ecsee")) {
-				pendingKind = "ec";
+				// nur das Fenster vom Server, die Mod macht hier nichts; ein altes /invsee zählt nicht mehr
+				pendingInvSee = null;
+				return;
 			} else return;
 			pendingInvSee = p[1];
 			pendingMs = Util.getMeasuringTimeMs();
@@ -210,13 +211,11 @@ public class HenrysMod implements ClientModInitializer {
 			String t = message.getString();
 			Pay.onMessage(t);
 			Prices.message(t);
-			Tracker.onMessage(t);
 		});
 		ClientReceiveMessageEvents.CHAT.register((message, signed, sender, params, ts) -> {
 			String t = message.getString();
 			Pay.onMessage(t);
 			Prices.message(t);
-			Tracker.onMessage(t);
 		});
 
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
@@ -342,14 +341,11 @@ public class HenrysMod implements ClientModInitializer {
 					int n = counter[0]++;
 					if (kind.equals("refresh")) {
 						if (n == 4) {
-							captureInvSee(client, hs2, who, "invsee");
+							captureInvSee(client, hs2, who);
 							client.execute(() -> client.setScreen(null));
 						}
-					} else if (n % 10 == 1) captureInvSee(client, hs2, who, kind);
+					} else if (n % 10 == 1) captureInvSee(client, hs2, who);
 				});
-				if (kind.equals("ec")) {
-					ScreenEvents.remove(screen).register(s -> client.execute(() -> client.setScreen(new TrackerScreen(null))));
-				}
 				pendingKind = "invsee";
 			}
 		});
@@ -461,17 +457,12 @@ public class HenrysMod implements ClientModInitializer {
 		pvShown = true;
 	}
 
-	private static void captureInvSee(MinecraftClient client, HandledScreen<?> hs, String who, String kind) {
+	private static void captureInvSee(MinecraftClient client, HandledScreen<?> hs, String who) {
 		if (client.player == null) return;
 		PlayerInventory own = client.player.getInventory();
 		List<Slot> list = new ArrayList<>();
 		for (Slot s : hs.getScreenHandler().slots) if (s.inventory != own) list.add(s);
 		if (list.isEmpty()) return;
-		if (kind.equals("ec")) {
-			Tracker.ec = Snap.fromSlots(list, "EC: " + who);
-			Tracker.ecName = who;
-			return;
-		}
 		Snap snap = Snap.fromSlots(list, "InvSee: " + who);
 		Config cfg = Config.get();
 		int idx = -1;

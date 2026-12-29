@@ -15,60 +15,96 @@ import net.minecraft.item.Items;
 import net.minecraft.util.Util;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Geld-Rechner: links Items suchen und anklicken, rechts die Liste mit Summe und der Knopf für /pay. */
+/** Geld-Rechner, ein Weg von oben nach unten: Item eintippen oder anklicken, Liste prüfen, bezahlen. */
 public class CalcScreen extends BaseScreen {
-	private static final Item[] START = {Items.END_CRYSTAL, Items.GOLDEN_APPLE, Items.COBWEB, Items.TOTEM_OF_UNDYING, Items.OBSIDIAN, Items.ENDER_PEARL, Items.EXPERIENCE_BOTTLE, Items.RESPAWN_ANCHOR, Items.GLOWSTONE, Items.ENCHANTED_GOLDEN_APPLE,
-		Items.NETHERITE_INGOT, Items.DIAMOND, Items.EMERALD, Items.GOLD_INGOT, Items.IRON_INGOT, Items.SHULKER_BOX, Items.ELYTRA, Items.FIREWORK_ROCKET, Items.TNT, Items.GUNPOWDER, Items.WIND_CHARGE, Items.MACE, Items.SHIELD, Items.SPAWNER};
+	/** Schnellwahl, zwei Reihen. */
+	private static final Item[] QUICK = {Items.END_CRYSTAL, Items.OBSIDIAN, Items.GOLDEN_APPLE, Items.ENCHANTED_GOLDEN_APPLE, Items.TOTEM_OF_UNDYING, Items.COBWEB, Items.ENDER_PEARL, Items.EXPERIENCE_BOTTLE, Items.RESPAWN_ANCHOR, Items.GLOWSTONE, Items.WIND_CHARGE, Items.FIREWORK_ROCKET,
+		Items.NETHERITE_INGOT, Items.DIAMOND, Items.EMERALD, Items.GOLD_INGOT, Items.IRON_INGOT, Items.SHULKER_BOX, Items.ELYTRA, Items.MACE, Items.SHIELD, Items.TNT, Items.GUNPOWDER, Items.SPAWNER};
 	private static final Map<Item, String> ALIAS = Map.of(Items.GOLDEN_APPLE, "gapple goldapfel", Items.ENCHANTED_GOLDEN_APPLE, "egapple notch op apfel", Items.EXPERIENCE_BOTTLE, "xp flasche bottle", Items.COBWEB, "web netz spinnennetz", Items.END_CRYSTAL, "kristall ender crystal", Items.RESPAWN_ANCHOR, "anker");
-	private static final Pattern COUNT = Pattern.compile("^\\s*(\\d{1,6})\\s*(?:-?\\s*mal|x|×)?\\s+(.*)$|^\\s*(\\d{1,6})(?:-?mal|x|×)\\s*(.*)$");
-	private static final int CW = 66, CH = 62, GAP = 5, COLS = 4, LW = COLS * (CW + GAP) - GAP, RH = 32, FH = 118;
-	private static final int GREEN = 0xFF7CF29A, GREY = 0xFF9C9CB0, WARN = 0xFFFFC04A;
-	private static String query = "", sum = "";
-	private static boolean ownSum;
+	/** "64 obsidian", "64x obsidian", "3 mal crystal" */
+	private static final Pattern COUNT = Pattern.compile("^(\\d{1,6})(?:\\s*-?\\s*(?:mal|x|×)(?=\\s|$)|(?=\\s|$))\\s*(.*)$");
+	private static final int W = 420, COLS = 12, SLOT = 32, STEP = 35, ROW = 34, RSTEP = 37, HIT = 28, HSTEP = 30, FOOT = 72;
+	private static final int WHITE = 0xFFFFFFFF, GREEN = 0xFF7CF29A, GREY = 0xFF9C9CB0, WARN = 0xFFFFC04A, PAY = 0xFF2FA85A;
+	private static final int MAX = 999_999;
 
 	private TextFieldWidget search, name, amount, edit;
-	private int editRow = -1;
-	private boolean editPrice, filling;
-	private List<String> shown = new ArrayList<>();
-	private String word = "", status = "", detail = "";
-	private int many = 1;
-	private float scroll, anim, cscroll, canim;
+	private final List<String> hits = new ArrayList<>();
+	private int many = 1, pick;
+	private boolean options, ownSum, filling;
+	/** Zeile, deren Anzahl oder Preis gerade getippt wird. */
+	private Prices.Line editing;
+	private boolean editPrice;
+	private List<Prices.Line> cleared = List.of();
+	private String info = "", sent = "";
+	private float scroll, anim;
 
 	public CalcScreen(Screen parent) {
 		super("Geld-Rechner", parent);
-		pw = 650;
-		ph = 390;
+		pw = W + 28;
+		ph = 409;
+	}
+
+	// ------------------------------------------------------------ Aufbau
+
+	private int left() {
+		return px + 14;
+	}
+
+	private int footY() {
+		return py + ph - 12 - FOOT;
+	}
+
+	private int listY() {
+		return py + 172;
+	}
+
+	private int listH() {
+		return footY() - 8 - listY();
+	}
+
+	private int hitsY() {
+		return py + 86;
+	}
+
+	private int hitsH() {
+		return footY() - 8 - hitsY();
+	}
+
+	private boolean searching() {
+		return !search.getText().isBlank();
+	}
+
+	private float maxScroll() {
+		return Math.max(0, searching() ? hits.size() * HSTEP - 2 - hitsH() : cfg.gcCart.size() * RSTEP - 3 - listH());
 	}
 
 	@Override
 	protected void setup() {
-		int rx = px + 14 + LW + 16, rw = px + pw - 14 - rx, by = payY();
-		search = makeField(px + 14, py + 41, LW - 90, 18, Lang.t("Suchen, z. B. 3x Crystal"));
-		search.setText(query);
-		search.setChangedListener(t -> {
-			query = t;
-			filter();
-		});
-		name = makeField(rx + 10, by, 146, 18, Lang.t("Spielername"));
+		String q = search == null ? "" : search.getText(), sum = ownSum ? amount.getText() : "";
+		int x = left(), fy = footY() + 44;
+		search = makeField(x, py + 41, W, 22, Lang.t("Item eintippen, z. B. 64 Obsidian"));
+		search.setText(q);
+		search.setChangedListener(t -> find());
+		name = makeField(x + 10, fy, 126, 20, Lang.t("Spielername"));
 		name.setText(cfg.gcName);
 		name.setChangedListener(t -> cfg.gcName = t.strip());
-		amount = makeField(rx + 162, by, rw - 172, 18, Lang.t("Summe"));
+		amount = makeField(x + 142, fy, 104, 20, Lang.t("Betrag"));
+		amount.setText(sum);
 		amount.setChangedListener(t -> {
-			if (filling) return;
-			sum = t;
-			ownSum = !t.isBlank();
+			if (!filling) ownSum = !t.isBlank();
 		});
-		edit = makeField(-200, -200, 52, 14, "");
+		edit = makeField(-300, -300, 60, 16, "");
 		field = null;
-		stopEdit();
-		focus(null);
-		filter();
+		editing = null;
+		find();
+		focus(search);
 	}
 
 	private void focus(TextFieldWidget f) {
@@ -76,127 +112,37 @@ public class CalcScreen extends BaseScreen {
 		setFocused(f);
 	}
 
-	private static String norm(String w) {
-		return w.length() > 3 && w.endsWith("s") ? w.substring(0, w.length() - 1) : w;
-	}
+	// ------------------------------------------------------------ Suche
 
-	private void filter() {
-		scroll = 0;
-		shown = new ArrayList<>();
-		String q = query.strip().toLowerCase(Locale.ROOT);
+	private void find() {
+		hits.clear();
+		scroll = anim = 0;
+		pick = 0;
 		many = 1;
+		String q = search.getText().strip().toLowerCase(Locale.ROOT);
 		Matcher m = COUNT.matcher(q);
 		if (m.matches()) {
-			many = Math.max(1, Integer.parseInt(m.group(1) != null ? m.group(1) : m.group(3)));
-			q = (m.group(1) != null ? m.group(2) : m.group(4)).strip();
+			many = Math.max(1, Integer.parseInt(m.group(1)));
+			q = m.group(2).strip();
 		}
-		word = q;
-		List<Item> start = List.of(START);
-		if (q.isEmpty()) {
-			for (Item i : start) shown.add(ItemPickerScreen.idOf(i));
-			return;
-		}
-		List<Item> hits = new ArrayList<>();
-		String[] ws = q.split("[\\s_-]+");
-		for (Item it : ItemPickerScreen.all()) {
-			String hay = it.getName().getString().toLowerCase(Locale.ROOT) + " " + ItemPickerScreen.idOf(it).replace("minecraft:", "").replace('_', ' ') + " " + ALIAS.getOrDefault(it, "");
-			boolean ok = true;
-			for (String w : ws) ok &= hay.contains(norm(w));
-			if (ok) hits.add(it);
-		}
-		// Häufiges zuerst, dann kurze Namen
-		hits.sort(java.util.Comparator.comparingInt((Item i) -> start.contains(i) ? start.indexOf(i) : 100 + ItemPickerScreen.idOf(i).length()));
-		for (Item i : hits) shown.add(ItemPickerScreen.idOf(i));
-		if (q.length() >= 2 && q.length() <= 32) shown.add(Math.min(1, shown.size()), "q:" + q.replaceAll("[^\\p{L}\\p{N} _+-]", ""));
-	}
-
-	private void put(String key, int n) {
-		stopEdit();
-		Prices.Line line = null;
-		for (Prices.Line l : cfg.gcCart) if (l.key.equals(key)) line = l;
-		if (line == null) cfg.gcCart.add(new Prices.Line(key, n));
-		else line.count = Math.min(999_999, line.count + n);
-		cscroll = cmax();
-		Prices.fetch(key, false);
-		Config.save();
-	}
-
-	private int listY() {
-		return py + 80;
-	}
-
-	private int listH() {
-		return py + ph - 12 - listY();
-	}
-
-	private int cartY() {
-		return py + 76;
-	}
-
-	private int footY() {
-		return py + ph - 12 - FH;
-	}
-
-	private int cartH() {
-		return footY() - 8 - cartY();
-	}
-
-	/** Zeile mit Spielername und Betrag. */
-	private int payY() {
-		return footY() + 70;
-	}
-
-	private float max() {
-		return Math.max(0, (shown.size() + COLS - 1) / COLS * (CH + GAP) - GAP - listH());
-	}
-
-	private float cmax() {
-		return Math.max(0, cfg.gcCart.size() * (RH + 4) - 4 - cartH());
-	}
-
-	@Override
-	protected void onScroll(double v) {
-		if (mx < px + 14 + LW + 8) scroll = Math.max(0, Math.min(max(), scroll - (float) v * (CH + GAP)));
+		if (search.getText().isBlank()) return;
+		List<Item> quick = List.of(QUICK), found = new ArrayList<>();
+		if (q.isEmpty()) found.addAll(quick);
 		else {
-			stopEdit();
-			cscroll = Math.max(0, Math.min(cmax(), cscroll - (float) v * (RH + 4)));
+			String[] words = q.split("[\\s_-]+");
+			for (Item it : ItemPickerScreen.all()) {
+				String all = it.getName().getString().toLowerCase(Locale.ROOT) + " " + ItemPickerScreen.idOf(it).replace("minecraft:", "").replace('_', ' ') + " " + ALIAS.getOrDefault(it, "");
+				boolean ok = true;
+				// "crystals" findet auch "crystal"
+				for (String w : words) ok &= all.contains(w.length() > 3 && w.endsWith("s") ? w.substring(0, w.length() - 1) : w);
+				if (ok) found.add(it);
+			}
+			found.sort(Comparator.comparingInt((Item i) -> quick.contains(i) ? quick.indexOf(i) : 100 + ItemPickerScreen.idOf(i).length()));
 		}
-	}
-
-	@Override
-	protected void draw(DrawContext c, float delta) {
-		header(c, "Geld-Rechner");
-		int x = px + 14, rx = x + LW + 16, rw = px + pw - 14 - rx;
-		search.render(c, mx, my, delta);
-		boolean srch = cfg.gcCmd.equals("ah search %s");
-		btn(c, x + LW - 84, py + 41, 84, 18, Lang.t("Befehl:") + (srch ? " /ah search" : " /ah"), () -> cfg.gcCmd = srch ? "ah %s" : "ah search %s");
-
-		String hint = shown.isEmpty() ? "Nichts gefunden" : many > 1 ? Lang.t("Klick fügt hinzu:") + " " + many + "x" : "Klick = 1 dazu, Rechtsklick = 64 dazu";
-		textFit(c, hint, x + 2, py + 66, LW - 4, GREY);
-		anim = glide(anim, Math.min(scroll, max()));
-		int ly = listY(), lh = listH();
-		boolean in = hit(x - 3, ly, LW + 6, lh);
-		c.enableScissor(x - 4, ly - 3, x + LW + 4, ly + lh + 2);
-		for (int i = 0; i < shown.size(); i++) {
-			int bx = x + i % COLS * (CW + GAP), by = ly + i / COLS * (CH + GAP) - Math.round(anim);
-			if (by + CH >= ly && by <= ly + lh) card(c, shown.get(i), bx, by, in);
-		}
-		c.disableScissor();
-		scrollbar(c, x + LW + 4, ly, lh, anim, max());
-
-		cart(c, rx, rw);
-		footer(c, rx, rw, delta);
-	}
-
-	private String price(String key) {
-		if (Prices.loading(key)) return Lang.t("suche") + ".".repeat(1 + (int) (Util.getMeasuringTimeMs() / 300 % 3));
-		double u = Prices.unit(key);
-		return u > 0 ? money(u) : "–";
-	}
-
-	/** Unter 100 mit Nachkommastellen, weil einzelne Items oft nur ein paar Cent kosten. */
-	private static String money(double v) {
-		return v < 100 && Math.abs(v - Math.round(v)) > 0.004 ? "$" + String.format(Locale.GERMANY, "%.2f", v) : Pay.full(v);
+		for (Item i : found) hits.add(ItemPickerScreen.idOf(i));
+		// freie Suche für alles, was kein eigenes Item ist (Tränke, Bücher, Server-Items)
+		String free = q.replaceAll("[^\\p{L}\\p{N} _+-]", "").strip();
+		if (free.length() >= 2 && free.length() <= 32) hits.add(Math.min(4, hits.size()), "q:" + free);
 	}
 
 	private Prices.Line line(String key) {
@@ -204,162 +150,270 @@ public class CalcScreen extends BaseScreen {
 		return null;
 	}
 
-	private void right(DrawContext c, String t, int r, int y, int max, int col) {
-		int w = Math.min(max, textRenderer.getWidth(tx(t)));
-		textFit(c, t, r - w, y, max, col);
+	private void put(String key, int n) {
+		stopEdit();
+		options = false;
+		cleared = List.of();
+		Prices.Line l = line(key);
+		if (l == null) cfg.gcCart.add(new Prices.Line(key, n));
+		else l.count = Math.min(MAX, l.count + n);
+		search.setText("");
+		focus(search);
+		// Zeile zeigen, die sich geändert hat
+		int at = cfg.gcCart.indexOf(line(key));
+		scroll = Math.max(0, Math.min(maxScroll(), at * RSTEP - listH() / 2f + ROW / 2f));
+		Prices.fetch(key, false);
+		Config.save();
 	}
 
-	private void icon(DrawContext c, String key, float x, float y, float k) {
+	// ------------------------------------------------------------ Zeichnen
+
+	@Override
+	protected void onScroll(double v) {
+		if (options && !searching()) return;
+		stopEdit();
+		scroll = Math.max(0, Math.min(maxScroll(), scroll - (float) v * (searching() ? HSTEP : RSTEP)));
+	}
+
+	@Override
+	protected void draw(DrawContext c, float delta) {
+		header(c, "Geld-Rechner");
+		search.render(c, mx, my, delta);
+		scroll = Math.min(scroll, maxScroll());
+		anim = glide(anim, scroll);
+		if (searching()) results(c);
+		else {
+			quick(c);
+			listHead(c);
+			if (options) options(c);
+			else if (cfg.gcCart.isEmpty()) empty(c);
+			else list(c);
+		}
+		footer(c, delta);
+	}
+
+	private static String money(double v) {
+		// kleine Beträge mit Nachkommastellen, weil einzelne Items oft nur ein paar Cent kosten
+		return v < 100 && Math.abs(v - Math.round(v)) > 0.004 ? "$" + String.format(Locale.GERMANY, "%.2f", v) : Pay.full(v);
+	}
+
+	private static String num(long v) {
+		return String.format(Locale.GERMANY, "%,d", v);
+	}
+
+	private static String dots() {
+		return ".".repeat(1 + (int) (Util.getMeasuringTimeMs() / 300 % 3));
+	}
+
+	private void right(DrawContext c, String t, int r, int y, int max, int col) {
+		textFit(c, t, r - Math.min(max, textRenderer.getWidth(tx(t))), y, max, col);
+	}
+
+	private void big(DrawContext c, String t, float x, float y, float k, int col) {
 		c.getMatrices().pushMatrix();
 		c.getMatrices().translate(x, y);
+		c.getMatrices().scale(k, k);
+		text(c, t, 0, 0, col);
+		c.getMatrices().popMatrix();
+	}
+
+	private void icon(DrawContext c, String key, float cx, float cy, float k) {
+		c.getMatrices().pushMatrix();
+		c.getMatrices().translate(cx - 8 * k, cy - 8 * k);
 		c.getMatrices().scale(k, k);
 		c.drawItem(new ItemStack(Prices.item(key)), 0, 0);
 		c.getMatrices().popMatrix();
 	}
 
-	/** Ein sehr langes Wort trennen, am liebsten vor einem bekannten Wortteil. */
-	private static String split(String n) {
-		String low = n.toLowerCase(Locale.ROOT);
-		for (String p : new String[]{"fläschchen", "kristall", "barren", "schablone", "rüstung", "schwert", "spitzhacke", "block", "ziegel", "treppe", "stufe", "platte", "kiste", "apfel"}) {
-			int i = low.lastIndexOf(p);
-			if (i > 2) return n.substring(0, i) + "- " + n.substring(i);
-		}
-		int i = n.length() / 2 + 1;
-		return n.substring(0, i) + "- " + n.substring(i);
-	}
-
-	/** Kachel: Item groß, Name, Preis; was schon in der Liste ist, leuchtet und zeigt die Anzahl. */
-	private void card(DrawContext c, String key, int x, int y, boolean in) {
-		Prices.Line has = line(key);
-		float hv = in ? hover(x, y, CW, CH) : 0;
-		if (has != null) Ui.shadow(c, x, y, CW, CH, 5, Ui.alpha(cfg.accent(), 0x80));
-		Ui.card(c, x, y, CW, CH, 9, has != null ? 1f : hv);
-		float k = 1.35f + 0.12f * hv;
-		icon(c, key, x + CW / 2f - 8 * k, y + 15 - 8 * k, k);
-		String n = key.startsWith("q:") ? Lang.t("Suche") + " " + Prices.name(key) : Prices.name(key);
-		int max = CW - 6;
-		if (n.indexOf(' ') < 0 && textRenderer.getWidth(tx(n)) > max * 1.25f) n = split(n);
-		int cut = n.indexOf(' ');
-		if (cut > 0 && textRenderer.getWidth(tx(n)) > max * 1.15f) {
-			// lange Namen in zwei Zeilen statt winzig
-			for (int i = cut; i > 0; i = n.indexOf(' ', i + 1)) if (textRenderer.getWidth(tx(n.substring(0, i))) <= max * 1.15f) cut = i;
-			centeredFit(c, n.substring(0, cut), x + CW / 2, y + 28, max, 0xFFFFFFFF);
-			centeredFit(c, n.substring(cut + 1), x + CW / 2, y + 38, max, 0xFFFFFFFF);
-		} else centeredFit(c, n, x + CW / 2, y + 33, max, 0xFFFFFFFF);
-		double u = Prices.unit(key);
-		centeredFit(c, many > 1 && u > 0 && !Prices.loading(key) ? money(u * many) : price(key), x + CW / 2, y + 50, max, u > 0 ? GREEN : GREY);
-		if (has != null) {
-			String b = has.count + "x";
-			int bw = Math.min(40, textRenderer.getWidth(tx(b)) + 8);
-			Ui.rrad(c, x + CW - bw - 2, y + 2, bw, 12, 6, Ui.lerp(cfg.accent(), 0xFF000000, 0.35f));
-			centeredFit(c, b, x + CW - 2 - bw / 2, y + 4, bw - 5, 0xFFFFFFFF);
-		}
-		if (!in) return;
-		addSelf(x, y, CW, CH, () -> put(key, many));
-		addR(x, y, CW, CH, () -> put(key, 64));
-	}
-
-	private void cart(DrawContext c, int x, int w) {
-		List<Prices.Line> l = cfg.gcCart;
-		text(c, "Deine Liste", x + 2, py + 46, 0xFFFFFFFF);
-		if (!l.isEmpty()) {
-			btn(c, x + w - 58, py + 41, 58, 17, "Leeren", () -> {
-				stopEdit();
-				cfg.gcCart.clear();
-				ownSum = false;
-				Config.save();
-			});
-			btn(c, x + w - 156, py + 41, 94, 17, "Preise neu holen", () -> {
-				for (Prices.Line r : cfg.gcCart) Prices.fetch(r.key, true);
-			});
-		}
-		int y = cartY(), h = cartH();
-		if (l.isEmpty()) {
-			Ui.softOutline(c, x, y - 12, w, h + 12, 0x40FFFFFF);
-			icon(c, "minecraft:gold_ingot", x + w / 2f - 16, y + h / 2f - 46, 2);
-			centeredFit(c, "Klick links auf ein Item", x + w / 2, y + h / 2 - 2, w - 20, 0xFFFFFFFF);
-			centeredFit(c, "Der Preis kommt dann von /ah auf deinem Server", x + w / 2, y + h / 2 + 12, w - 20, GREY);
+	/** Treffer der Suche als einfache Liste; ein Klick legt das Item in die Liste. */
+	private void results(DrawContext c) {
+		int x = left(), y = hitsY(), h = hitsH(), w = W - (maxScroll() > 0 ? 9 : 0);
+		if (hits.isEmpty()) {
+			centeredFit(c, "Nichts gefunden", x + W / 2, y + 40, W, GREY);
 			return;
 		}
-		cscroll = Math.min(cscroll, cmax());
-		canim = glide(canim, cscroll);
-		boolean in = hit(x - 2, y, w + 4, h);
-		int rw = w - (cmax() > 0 ? 7 : 0);
-		detail = "";
-		c.enableScissor(x - 3, y - 2, x + w + 3, y + h + 2);
-		for (int i = 0; i < l.size(); i++) {
-			int by = y + i * (RH + 4) - Math.round(canim);
-			if (by + RH >= y && by <= y + h) row(c, i, x, by, rw, in);
+		text(c, many > 1 ? num(many) + "x " + Lang.t("hinzufügen:") : "Was soll in die Liste?", x + 2, y - 15, GREY);
+		right(c, "Enter = markiertes Item", x + W - 2, y - 15, 200, 0xFF6E6E84);
+		boolean in = hit(x, y, W, h);
+		c.enableScissor(x - 3, y - 2, x + W + 3, y + h + 2);
+		for (int i = 0; i < hits.size(); i++) {
+			int by = y + i * HSTEP - Math.round(anim);
+			if (by + HIT < y || by > y + h) continue;
+			String key = hits.get(i);
+			boolean free = key.startsWith("q:");
+			float k = in ? hover(x, by, w, HIT) : 0;
+			Ui.card(c, x, by, w, HIT, 8, Math.max(k, i == pick ? 0.8f : 0));
+			icon(c, key, x + 18, by + HIT / 2f, 1.15f);
+			textFit(c, free ? Lang.t("Auf /ah suchen nach") + " " + Prices.name(key) : Prices.name(key), x + 36, by + 10, w - 170, free ? 0xFFC9C9DA : WHITE);
+			Prices.Line has = line(key);
+			double u = Prices.unit(key);
+			if (has != null) right(c, num(has.count) + "x " + Lang.t("in der Liste"), x + w - 90, by + 10, 80, cfg.accent());
+			if (u > 0) right(c, money(u * many), x + w - 10, by + 10, 72, GREEN);
+			if (in) {
+				addSelf(x, Math.max(y, by), w, HIT, () -> put(key, many));
+				addR(x, Math.max(y, by), w, HIT, () -> put(key, 64));
+			}
 		}
 		c.disableScissor();
-		scrollbar(c, x + w - 4, y, h, canim, cmax());
-		// Spaltennamen; über einer Zeile stehen dort die Einzelheiten zum Preis
-		if (!detail.isEmpty()) textFit(c, detail, x + 4, py + 63, w - 8, 0xFFD6D6E2);
-		else {
-			text(c, "Preis je Stück", x + 30, py + 63, 0xFF7E7E94);
-			centered(c, "Anzahl", x + rw - 152, py + 63, 0xFF7E7E94);
-			right(c, "Gesamt", x + rw - 20, py + 63, 66, 0xFF7E7E94);
+		scrollbar(c, x + W - 4, y, h, anim, maxScroll());
+	}
+
+	/** Die häufigsten Items nur als Bild; was es ist und kostet, steht in der Zeile darunter. */
+	private void quick(DrawContext c) {
+		int x = left(), y = py + 70;
+		info = "";
+		for (int i = 0; i < QUICK.length; i++) {
+			int bx = x + i % COLS * STEP + (W - (COLS - 1) * STEP - SLOT) / 2, by = y + i / COLS * STEP;
+			String key = ItemPickerScreen.idOf(QUICK[i]);
+			Prices.Line has = line(key);
+			float k = hover(bx, by, SLOT, SLOT);
+			Ui.card(c, bx, by, SLOT, SLOT, 8, has != null ? Math.max(0.7f, k) : k);
+			icon(c, key, bx + SLOT / 2f, by + SLOT / 2f, 1.25f + 0.2f * k);
+			addSelf(bx, by, SLOT, SLOT, () -> put(key, 1));
+			addR(bx, by, SLOT, SLOT, () -> put(key, 64));
+			if (hit(bx, by, SLOT, SLOT)) {
+				double u = Prices.unit(key);
+				info = Prices.name(key) + (u > 0 ? "  " + money(u) : "") + "  ·  " + Lang.t("Klick +1, Rechtsklick +64");
+			}
 		}
 	}
 
-	private void row(DrawContext c, int i, int x, int y, int w, boolean in) {
-		Prices.Line l = cfg.gcCart.get(i);
-		String key = l.key, note = Prices.note(key);
-		int r = x + w, nw = w - 224;
-		boolean ep = editRow == i && editPrice, ec = editRow == i && !editPrice, load = Prices.loading(key);
-		Prices.Entry e = cfg.gcPrices.get(key);
-		double u = Prices.unit(key);
-		Ui.card(c, x, y, w, RH, 8, 0);
-		Ui.rrad(c, x + 4, y + 4, 24, 24, 6, 0x38000000);
-		c.drawItem(new ItemStack(Prices.item(key)), x + 8, y + 8);
-		textFit(c, Prices.name(key), x + 32, y + 6, nw, 0xFFFFFFFF);
-		// Preis je Stück, anklicken zum Selbst-Eintragen
-		if (ep) place(c, x + 31, y + 16, 84);
-		else {
-			float k = in ? hover(x + 30, y + 16, nw + 2, 14) : 0;
-			if (k > 0) Ui.rrad(c, x + 30, y + 16, nw + 2, 14, 4, Ui.alpha(0xFFFFFF, Math.round(0x22 * k)));
-			textFit(c, load ? price(key) : u > 0 ? money(u) + (e != null && e.own > 0 ? " · " + Lang.t("eigener") : "") : "Preis eintragen", x + 32, y + 19, nw - 2, load ? GREY : !note.isEmpty() || u <= 0 ? WARN : GREEN);
-			if (in) addSelf(x + 30, y + 16, nw + 2, 14, () -> startEdit(i, true));
+	private void listHead(DrawContext c) {
+		int x = left(), y = listY() - 21, n = cfg.gcCart.size();
+		if (!cfg.gcCart.isEmpty() && !options) btn(c, x + W - 126, y, 56, 16, "Leeren", () -> {
+			stopEdit();
+			cleared = List.copyOf(cfg.gcCart);
+			cfg.gcCart.clear();
+			ownSum = false;
+			Config.save();
+		});
+		btn(c, x + W - 66, y, 66, 16, options ? "Fertig" : "Optionen", () -> {
+			stopEdit();
+			options = !options;
+		});
+		// beim Zeigen auf ein Item oder eine Zeile steht hier, was es damit auf sich hat
+		if (!options) for (int i = 0; i < n && info.isEmpty(); i++) {
+			int by = listY() + i * RSTEP - Math.round(anim);
+			if (hit(left(), listY(), W, listH()) && hit(left(), by, W, ROW)) info = about(cfg.gcCart.get(i).key);
 		}
-		if (in && hit(x, y, w, RH)) detail = load ? price(key) : !note.isEmpty() ? Lang.t(note) : u <= 0 ? Lang.t("Noch kein Preis, klick zum Eintragen") : e.own > 0 ? Lang.t("Eigener Preis, klick zum Ändern")
-			: e.offers + " " + Lang.t(e.offers == 1 ? "Angebot" : "Angebote") + " · " + age(e.time) + " · " + Lang.t("Klick auf den Preis zum Ändern");
-		// Anzahl: ein Feld mit Minus und Plus
-		Ui.rrad(c, r - 189, y + 8, 74, 16, 6, 0x50000000);
-		small(c, r - 189, y + 8, 16, "−", in, () -> count(l, -1));
-		small(c, r - 131, y + 8, 16, "+", in, () -> count(l, 1));
-		small(c, r - 112, y + 8, 25, "+64", in, () -> count(l, 64));
-		if (ec) place(c, r - 172, y + 9, 40);
-		else {
-			float k = in ? hover(r - 172, y + 8, 40, 16) : 0;
-			if (k > 0) Ui.rrad(c, r - 172, y + 8, 40, 16, 4, Ui.alpha(0xFFFFFF, Math.round(0x22 * k)));
-			centeredFit(c, String.valueOf(l.count), r - 152, y + 12, 38, 0xFFFFFFFF);
-			if (in) addSelf(r - 172, y + 8, 40, 16, () -> startEdit(i, false));
+		if (!info.isEmpty()) textFit(c, info, x + 2, y + 4, W - 136, 0xFFD6D6E2);
+		else text(c, options ? "Optionen" : "Deine Liste", x + 2, y + 4, WHITE);
+	}
+
+	private static String about(String key) {
+		if (Prices.loading(key)) return Lang.t("Preis wird auf /ah gesucht");
+		String note = Prices.note(key);
+		if (!note.isEmpty()) return Lang.t(note);
+		Prices.Entry e = cfgPrice(key);
+		if (e == null || Prices.unit(key) <= 0) return Lang.t("Noch kein Preis");
+		if (e.own > 0) return Lang.t("Dein eigener Preis");
+		long min = Math.max(0, System.currentTimeMillis() - e.time) / 60_000;
+		String age = min < 1 ? Lang.t("gerade eben") : Lang.t("vor") + " " + (min < 60 ? min + " min" : min < 1440 ? min / 60 + " h" : min / 1440 + " " + Lang.t("Tagen"));
+		return e.offers + " " + Lang.t(e.offers == 1 ? "Angebot auf /ah" : "Angebote auf /ah") + ", " + age;
+	}
+
+	private static Prices.Entry cfgPrice(String key) {
+		return Config.get().gcPrices.get(key);
+	}
+
+	private void empty(DrawContext c) {
+		int x = left(), y = listY(), h = listH(), cx = x + W / 2;
+		Ui.softOutline(c, x, y, W, h, 0x38FFFFFF);
+		centeredFit(c, "Noch leer", cx, y + h / 2 - 22, W - 20, WHITE);
+		centeredFit(c, "Oben ein Item anklicken oder eintippen, der Preis kommt von /ah", cx, y + h / 2 - 8, W - 30, GREY);
+		if (!cleared.isEmpty()) btn(c, cx - 60, y + h / 2 + 10, 120, 18, "Liste zurückholen", () -> {
+			cfg.gcCart.addAll(cleared);
+			cleared = List.of();
+			Config.save();
+		});
+	}
+
+	private void list(DrawContext c) {
+		int x = left(), y = listY(), h = listH(), w = W - (maxScroll() > 0 ? 9 : 0);
+		boolean in = hit(x, y, W, h);
+		c.enableScissor(x - 3, y - 2, x + W + 3, y + h + 2);
+		for (int i = 0; i < cfg.gcCart.size(); i++) {
+			int by = y + i * RSTEP - Math.round(anim);
+			if (by + ROW >= y && by <= y + h) row(c, cfg.gcCart.get(i), x, by, w, in);
 		}
-		right(c, u > 0 ? money(u * l.count) : "–", r - 20, y + 12, 64, u > 0 ? 0xFFFFFFFF : GREY);
-		float k = in ? hover(r - 17, y + 8, 14, 16) : 0;
-		centered(c, "×", r - 10, y + 12, Ui.lerp(0xFF77778C, 0xFFFF6B6B, k));
-		if (in) addSelf(r - 17, y + 8, 14, 16, () -> {
+		c.disableScissor();
+		scrollbar(c, x + W - 4, y, h, anim, maxScroll());
+	}
+
+	/** Bild, Name und Stückpreis | Anzahl | Gesamt | entfernen. */
+	private void row(DrawContext c, Prices.Line l, int x, int y, int w, boolean in) {
+		int r = x + w, nw = 142;
+		double u = Prices.unit(l.key);
+		boolean load = Prices.loading(l.key), bad = !Prices.note(l.key).isEmpty();
+		Ui.card(c, x, y, w, ROW, 9, 0);
+		icon(c, l.key, x + 19, y + ROW / 2f, 1.35f);
+		textFit(c, Prices.name(l.key), x + 38, y + 6, nw, WHITE);
+		if (editing == l && editPrice) place(c, x + 37, y + 16, 90);
+		else {
+			String t = load ? Lang.t("Preis wird gesucht") + dots() : u > 0 ? money(u) + " " + Lang.t("pro Stück") : Lang.t("Preis eintragen");
+			int tw = Math.min(nw, textRenderer.getWidth(tx(t))) + 8;
+			float k = in ? hover(x + 34, y + 17, tw, 14) : 0;
+			if (!load && (u <= 0 || k > 0)) Ui.rrad(c, x + 34, y + 17, tw, 14, 5, u <= 0 ? Ui.alpha(WARN, 0x30 + Math.round(0x30 * k)) : Ui.alpha(0xFFFFFF, Math.round(0x28 * k)));
+			textFit(c, t, x + 38, y + 20, nw, load ? GREY : u <= 0 || bad ? WARN : GREY);
+			if (in) addSelf(x + 34, y + 17, tw, 14, () -> startEdit(l, true));
+		}
+		// Anzahl: − 64 + und daneben ein ganzer Stack
+		int sx = r - 222, sy = y + 8;
+		Ui.rrad(c, sx, sy, 84, 18, 7, 0x58000000);
+		step(c, sx, sy, 18, "−", in, () -> count(l, l.count - 1));
+		step(c, sx + 66, sy, 18, "+", in, () -> count(l, l.count + 1));
+		// von 1 auf genau einen Stack, nicht auf 65
+		step(c, sx + 88, sy, 28, "+64", in, () -> count(l, l.count == 1 ? 64 : l.count + 64));
+		if (editing == l && !editPrice) place(c, sx + 19, sy + 1, 46);
+		else {
+			float k = in ? hover(sx + 19, sy, 46, 18) : 0;
+			if (k > 0) Ui.rrad(c, sx + 19, sy, 46, 18, 5, Ui.alpha(0xFFFFFF, Math.round(0x28 * k)));
+			centeredFit(c, num(l.count), sx + 42, sy + 5, 42, WHITE);
+			if (in) addSelf(sx + 19, sy, 46, 18, () -> startEdit(l, false));
+		}
+		right(c, u > 0 ? money(u * l.count) : "–", r - 24, y + 13, 78, u > 0 ? GREEN : GREY);
+		float k = in ? hover(r - 20, sy, 16, 18) : 0;
+		centered(c, "×", r - 12, y + 13, Ui.lerp(0xFF77778C, 0xFFFF6B6B, k));
+		if (in) addSelf(r - 20, sy, 16, 18, () -> {
 			stopEdit();
 			cfg.gcCart.remove(l);
 			Config.save();
 		});
 	}
 
-	private void small(DrawContext c, int x, int y, int w, String t, boolean in, Runnable run) {
-		Ui.card(c, x, y, w, 16, 6, in ? hover(x, y, w, 16) : 0);
-		centeredFit(c, t, x + w / 2, y + 4, w - 4, 0xFFFFFFFF);
-		if (in) addSelf(x, y, w, 16, run);
+	private void step(DrawContext c, int x, int y, int w, String t, boolean in, Runnable run) {
+		Ui.card(c, x, y, w, 18, 7, in ? hover(x, y, w, 18) : 0);
+		centeredFit(c, t, x + w / 2, y + 5, w - 4, WHITE);
+		if (in) addSelf(x, y, w, 18, run);
 	}
 
-	private void count(Prices.Line l, int d) {
+	/** Alles, was man selten braucht. */
+	private void options(DrawContext c) {
+		int x = left(), y = listY(), l = x + 14, r = x + W - 14;
+		panel(c, x, y, W, listH(), null);
+		text(c, "Welcher Preis zählt?", l, y + 16, WHITE);
+		choice(c, r, y + 12, new String[]{"Günstigster", "Mittlerer", "Schnitt"}, cfg.gcMode, i -> cfg.gcMode = i);
+		text(c, "Befehl für die Suche", l, y + 46, WHITE);
+		choice(c, r, y + 42, new String[]{"/ah", "/ah search"}, cfg.gcCmd.equals("ah search %s") ? 1 : 0, i -> cfg.gcCmd = i == 1 ? "ah search %s" : "ah %s");
+		text(c, "Preise in der Liste", l, y + 76, WHITE);
+		btn(c, r - 130, y + 71, 130, 18, "Alle neu von /ah holen", () -> {
+			for (Prices.Line e : cfg.gcCart) Prices.fetch(e.key, true);
+			options = false;
+		});
+		textFit(c, "Eigene Preise werden dabei ersetzt.", l, y + 98, W - 28, GREY);
+	}
+
+	private void choice(DrawContext c, int r, int y, String[] names, int sel, java.util.function.IntConsumer set) {
+		int w = 0;
+		for (String n : names) w += textRenderer.getWidth(tx(n)) + tabPad;
+		tabs(c, r - w, y, 17, names, sel, set);
+	}
+
+	// ------------------------------------------------------------ Anzahl und Preis tippen
+
+	private void count(Prices.Line l, int n) {
 		stopEdit();
-		// von 1 mit +64 auf genau einen Stack, nicht auf 65
-		l.count = Math.max(1, Math.min(999_999, l.count == 1 && d == 64 ? 64 : l.count + d));
-	}
-
-	private static String age(long ms) {
-		long min = Math.max(0, System.currentTimeMillis() - ms) / 60_000;
-		return min < 1 ? Lang.t("gerade eben") : min < 60 ? Lang.t("vor") + " " + min + " min" : min < 1440 ? Lang.t("vor") + " " + min / 60 + " h" : Lang.t("vor") + " " + min / 1440 + " " + Lang.t("Tagen");
+		l.count = Math.max(1, Math.min(MAX, n));
 	}
 
 	private void place(DrawContext c, int x, int y, int w) {
@@ -369,13 +423,12 @@ public class CalcScreen extends BaseScreen {
 		edit.render(c, mx, my, 0);
 	}
 
-	private void startEdit(int row, boolean price) {
+	private void startEdit(Prices.Line l, boolean price) {
 		stopEdit();
-		Prices.Line l = cfg.gcCart.get(row);
 		double u = Prices.unit(l.key);
-		editRow = row;
+		editing = l;
 		editPrice = price;
-		edit.setText(price ? u > 0 ? String.format(Locale.GERMANY, u == Math.rint(u) ? "%.0f" : "%.2f", u) : "" : String.valueOf(l.count));
+		edit.setText(!price ? String.valueOf(l.count) : u > 0 ? String.format(Locale.GERMANY, u == Math.rint(u) ? "%.0f" : "%.2f", u) : "");
 		edit.setCursorToEnd(false);
 		edit.setSelectionEnd(0);
 		focus(edit);
@@ -383,66 +436,64 @@ public class CalcScreen extends BaseScreen {
 
 	/** Eingabe übernehmen; leerer oder ungültiger Text ändert nichts. */
 	private void stopEdit() {
-		if (editRow >= 0 && editRow < cfg.gcCart.size()) {
-			Prices.Line l = cfg.gcCart.get(editRow);
-			double v = Prices.typed(edit.getText());
-			if (v > 0) {
-				if (!editPrice) l.count = (int) Math.max(1, Math.min(999_999, v));
-				else if (Math.abs(v - Prices.unit(l.key)) > 0.006) Prices.own(l.key, v);
-			}
-			focus(null);
+		if (editing == null) return;
+		Prices.Line l = editing;
+		editing = null;
+		double v = Prices.typed(edit.getText());
+		if (v > 0) {
+			if (!editPrice) l.count = (int) Math.max(1, Math.min(MAX, v));
+			else if (Math.abs(v - Prices.unit(l.key)) > 0.006) Prices.own(l.key, v);
 		}
-		editRow = -1;
-		if (edit != null) edit.setPosition(-200, -200);
+		edit.setPosition(-300, -300);
+		focus(search);
 	}
 
-	private void footer(DrawContext c, int x, int w, float delta) {
-		int y = footY(), by = payY();
-		panel(c, x, y, w, FH, null);
-		double total = Prices.total();
-		int items = cfg.gcCart.size(), open = (int) cfg.gcCart.stream().filter(l -> Prices.unit(l.key) <= 0).count();
-		long pieces = cfg.gcCart.stream().mapToLong(l -> l.count).sum();
-		text(c, "Gesamt", x + 10, y + 10, 0xFFFFFFFF);
-		textFit(c, open > 0 ? open + " " + Lang.t(open == 1 ? "Preis fehlt noch" : "Preise fehlen noch") : items == 0 ? Lang.t("Noch nichts in der Liste") : items + " " + Lang.t(items == 1 ? "Item" : "Items") + ", " + String.format(Locale.GERMANY, "%,d", pieces) + " " + Lang.t("Stück"), x + 10, y + 22, 130, open > 0 ? WARN : GREY);
-		String t = money(total);
-		float k = Math.min(2.2f, 165f / Math.max(1, textRenderer.getWidth(tx(t))));
-		c.getMatrices().pushMatrix();
-		c.getMatrices().translate(x + w - 11 - textRenderer.getWidth(tx(t)) * k, y + 20 - 4 * k);
-		c.getMatrices().scale(k, k);
-		text(c, t, 0, 0, total > 0 ? GREEN : GREY);
-		c.getMatrices().popMatrix();
-		text(c, "Preis nehmen", x + 10, y + 45, GREY);
-		String[] modes = {"Günstigster", "Mittlerer", "Schnitt"};
-		int mw = 0;
-		for (String m : modes) mw += textRenderer.getWidth(tx(m)) + tabPad;
-		tabs(c, x + w - 11 - mw, y + 41, 16, modes, cfg.gcMode, i -> cfg.gcMode = i);
-		Ui.hline(c, x + 10, y + 63, w - 20, 0xFFFFFFFF, 0xFFFFFFFF, 0x28);
+	// ------------------------------------------------------------ Summe und Bezahlen
 
-		// Summe folgt der Liste, solange man nichts Eigenes eintippt
-		long auto = (long) Math.ceil(total - 1e-6);
-		String want = ownSum ? sum : auto > 0 ? String.valueOf(auto) : "";
-		if (!amount.getText().equals(want)) {
-			filling = true;
-			amount.setText(want);
-			filling = false;
+	private void footer(DrawContext c, float delta) {
+		int x = left(), y = footY(), fy = y + 44;
+		panel(c, x, y, W, FOOT, null);
+		double total = Prices.total();
+		long open = cfg.gcCart.stream().filter(l -> Prices.unit(l.key) <= 0).count();
+		text(c, "Gesamt", x + 12, y + 11, WHITE);
+		String sub = open > 0 ? open + " " + Lang.t(open == 1 ? "Preis fehlt noch" : "Preise fehlen noch") : num(cfg.gcCart.stream().mapToLong(l -> l.count).sum()) + " " + Lang.t("Stück");
+		textFit(c, sub, x + 12, y + 24, 130, open > 0 ? WARN : GREY);
+		String t = money(total);
+		int tw = Math.max(1, textRenderer.getWidth(tx(t)));
+		float k = Math.min(2.6f, 250f / tw);
+		big(c, t, x + W - 12 - tw * k, y + 22 - 4 * k, k, total > 0 ? GREEN : GREY);
+
+		// Betrag folgt der Liste, solange man nichts Eigenes eintippt
+		if (!ownSum) {
+			long auto = (long) Math.ceil(total - 1e-6);
+			String want = auto > 0 ? String.valueOf(auto) : "";
+			if (!amount.getText().equals(want)) {
+				filling = true;
+				amount.setText(want);
+				filling = false;
+			}
 		}
 		name.render(c, mx, my, delta);
 		amount.render(c, mx, my, delta);
+		payButton(c, x + 252, fy, W - 262);
+		if (name.isFocused()) names(c, x + 10, fy - 2);
+	}
+
+	private void payButton(DrawContext c, int x, int y, int w) {
 		String who = cfg.gcName;
-		long pay = (long) Math.ceil(Prices.typed(amount.getText()) - 1e-6);
-		boolean me = client.player != null && who.equalsIgnoreCase(client.player.getName().getString());
-		boolean ok = client.player != null && Prices.nameOk(who) && pay > 0 && !me;
-		String lab = !Prices.payReady() ? status : ok ? "/pay " + who + " " + Pay.full(pay) + " " + Lang.t("abschicken") : client.player == null ? "Geht nur auf einem Server" : me ? "Das bist du selbst" : !Prices.nameOk(who) ? "Spielername eintragen" : "Summe eintragen";
-		if (ok && Prices.payReady()) primary(c, x + 10, by + 23, w - 20, 20, lab, 0xFF2FA85A, () -> {
-			stopEdit();
-			if (Prices.pay(who, pay)) status = Lang.t("Gesendet:") + " /pay " + who + " " + pay;
-			Config.save();
-		});
-		else {
-			Ui.rrad(c, x + 10, by + 23, w - 20, 20, 8, Prices.payReady() ? 0x60202030 : 0x802FA85A);
-			centeredFit(c, lab, x + w / 2, by + 29, w - 30, Prices.payReady() ? 0xFF9C9CB0 : 0xFFFFFFFF);
+		long sum = (long) Math.ceil(Prices.typed(amount.getText()) - 1e-6);
+		String stop = client.player == null ? "Geht nur auf einem Server" : sum <= 0 ? "Betrag fehlt" : !Prices.nameOk(who) ? "Spielername fehlt" : who.equalsIgnoreCase(client.player.getName().getString()) ? "Das bist du selbst" : "";
+		boolean ready = Prices.payReady();
+		if (ready && stop.isEmpty()) {
+			primary(c, x, y, w, 20, Pay.full(sum) + " " + Lang.t("bezahlen"), PAY, () -> {
+				stopEdit();
+				if (Prices.pay(who, sum)) sent = Lang.t("Gesendet an") + " " + who;
+				Config.save();
+			});
+			return;
 		}
-		if (name.isFocused()) names(c, x + 10, by - 1);
+		Ui.rrad(c, x, y, w, 20, 8, ready ? 0x60202030 : Ui.alpha(PAY, 0x80));
+		centeredFit(c, ready ? stop : sent, x + w / 2, y + 6, w - 10, ready ? GREY : WHITE);
 	}
 
 	/** Spieler vom Server, die zum Getippten passen. */
@@ -451,24 +502,26 @@ public class CalcScreen extends BaseScreen {
 		String q = cfg.gcName.toLowerCase(Locale.ROOT), me = client.player == null ? "" : client.player.getName().getString();
 		List<String> l = client.getNetworkHandler().getListedPlayerListEntries().stream().map(e -> e.getProfile().name())
 			.filter(n -> Prices.nameOk(n) && !n.equalsIgnoreCase(me) && !n.equalsIgnoreCase(q) && n.toLowerCase(Locale.ROOT).contains(q))
-			.sorted(java.util.Comparator.comparing((String n) -> !n.toLowerCase(Locale.ROOT).startsWith(q)).thenComparing(String::compareToIgnoreCase)).limit(6).toList();
+			.sorted(Comparator.comparing((String n) -> !n.toLowerCase(Locale.ROOT).startsWith(q)).thenComparing(String::compareToIgnoreCase)).limit(6).toList();
 		if (l.isEmpty()) return;
-		int h = l.size() * 15 + 6, y = bottom - h;
-		Ui.shadow(c, x, y, 118, h, 8, 0xC0000000);
-		Ui.rrad(c, x - 1, y - 1, 120, h + 2, 8, Ui.alpha(cfg.accent(), 0xB0));
-		Ui.rrad(c, x, y, 118, h, 7, 0xFF14141E);
+		int w = 126, h = l.size() * 16 + 6, y = bottom - h;
+		Ui.shadow(c, x, y, w, h, 8, 0xC0000000);
+		Ui.rrad(c, x - 1, y - 1, w + 2, h + 2, 8, Ui.alpha(cfg.accent(), 0xB0));
+		Ui.rrad(c, x, y, w, h, 7, 0xFF14141E);
 		for (int i = 0; i < l.size(); i++) {
 			String n = l.get(i);
-			int ey = y + 3 + i * 15;
-			float k = hover(x + 3, ey, 112, 15);
-			if (k > 0) Ui.rrad(c, x + 3, ey, 112, 15, 5, Ui.alpha(cfg.accent(), Math.round(0x80 * k)));
-			c.drawTextWithShadow(textRenderer, n, x + 9, ey + 4, 0xFFFFFFFF);
-			addSelf(x + 3, ey, 112, 15, () -> {
+			int ey = y + 3 + i * 16;
+			float k = hover(x + 3, ey, w - 6, 16);
+			if (k > 0) Ui.rrad(c, x + 3, ey, w - 6, 16, 5, Ui.alpha(cfg.accent(), Math.round(0x80 * k)));
+			c.drawTextWithShadow(textRenderer, n, x + 9, ey + 4, WHITE);
+			addSelf(x + 3, ey, w - 6, 16, () -> {
 				name.setText(n);
 				focus(null);
 			});
 		}
 	}
+
+	// ------------------------------------------------------------ Maus und Tasten
 
 	private boolean over(TextFieldWidget f) {
 		return hit(f.getX(), f.getY(), f.getWidth(), f.getHeight());
@@ -476,37 +529,45 @@ public class CalcScreen extends BaseScreen {
 
 	@Override
 	public boolean mouseClicked(Click click, boolean doubled) {
-		if (click.button() == 0) {
-			if (editRow >= 0 && over(edit)) return true;
-			// Vorschläge liegen über der Liste und schließen sich erst nach dem Klick
-			TextFieldWidget f = over(search) ? search : over(name) ? name : over(amount) ? amount : null;
-			if (f != null) {
-				stopEdit();
-				focus(f);
-				return true;
-			}
-			boolean typing = editRow >= 0;
-			super.mouseClicked(click, doubled);
-			if (typing && getFocused() == edit && editRow < 0) focus(null);
-			else if (getFocused() != edit) focus(null);
+		if (click.button() != 0) return super.mouseClicked(click, doubled);
+		if (editing != null && over(edit)) return true;
+		for (TextFieldWidget f : new TextFieldWidget[]{search, name, amount}) {
+			if (!over(f)) continue;
+			stopEdit();
+			focus(f);
 			return true;
 		}
-		return super.mouseClicked(click, doubled);
+		// Namensvorschläge schließen sich erst nach dem Klick, sonst träfe er ins Leere
+		TextFieldWidget had = search.isFocused() ? search : name.isFocused() ? name : amount.isFocused() ? amount : null;
+		Prices.Line was = editing;
+		super.mouseClicked(click, doubled);
+		if (editing != null && editing == was) stopEdit();
+		else if (editing == null && had != null && had != search && had.isFocused()) focus(null);
+		return true;
 	}
 
 	@Override
 	public boolean keyPressed(KeyInput in) {
-		if (in.key() == 257 || in.key() == 335) {
-			if (editRow >= 0) stopEdit();
-			else if (search.isFocused() && !shown.isEmpty() && !word.isEmpty()) {
-				put(shown.get(0), many);
-				search.setText("");
-			}
+		int key = in.key();
+		if (key == 257 || key == 335) {
+			if (editing != null) stopEdit();
+			else if (search.isFocused() && pick < hits.size()) put(hits.get(pick), many);
+			else focus(null);
 			return true;
 		}
-		if (in.key() == 256 && editRow >= 0) {
+		if (key == 256 && editing != null) {
 			edit.setText("");
 			stopEdit();
+			return true;
+		}
+		if (key == 256 && searching()) {
+			search.setText("");
+			return true;
+		}
+		if ((key == 264 || key == 265) && searching() && !hits.isEmpty()) {
+			pick = Math.max(0, Math.min(hits.size() - 1, pick + (key == 264 ? 1 : -1)));
+			scroll = Math.max(pick * HSTEP + HIT - hitsH(), Math.min(scroll, pick * HSTEP));
+			scroll = Math.max(0, Math.min(maxScroll(), scroll));
 			return true;
 		}
 		return super.keyPressed(in);
