@@ -97,8 +97,13 @@ public class HoloScreen extends Screen {
 		float[] p = Holo.pick(mx, my);
 		Holo.corner = sizing || !moving && p != null && p[1] < -1.5f;
 		Holo.grip = moving || sizing || p != null && p[1] < 0 ? 1 : 0;
-		hoverPage(moving || sizing ? null : p);
+		hoverPage(moving || sizing || Holo.tel ? null : p);
 		knobs.clear();
+		if (Holo.tel) {
+			volX = -999;
+			tel(c);
+			return;
+		}
 		if (Together.guest()) {
 			if (Together.spot() != null) Holo.grip = -1;
 			guest(c);
@@ -139,6 +144,30 @@ public class HoloScreen extends Screen {
 		});
 		String hint = HoloWeb.state == HoloWeb.State.FAILED && !HoloWeb.note.isEmpty() ? HoloWeb.note : moving ? "Mausrad = näher oder weiter weg" : "Rand ziehen = verschieben  ·  Ecke ziehen = Größe  ·  Esc = weiterspielen";
 		c.drawCenteredTextWithShadow(textRenderer, BaseScreen.styled(Lang.t(hint), cfg.font), x + w / 2, y - 13, 0xFFFFFFFF);
+		c.getMatrices().popMatrix();
+	}
+
+	/** Bildschirmübertragung aus dem Anruf: nur ansehen, verschieben und schließen. */
+	private void tel(DrawContext c) {
+		int w = 424, h = 26;
+		k = Math.min(1, (width - 8f) / w);
+		int x = Math.round((width / k - w) / 2), y = Math.round(height / k) - h - 6;
+		c.getMatrices().pushMatrix();
+		c.getMatrices().scale(k, k);
+		shell(c, x, y, w, h);
+		knob(c, x + 4, y + 4, 18, "−", () -> Holo.grow(1 / 1.12f));
+		knob(c, x + 25, y + 4, 18, "+", () -> Holo.grow(1.12f));
+		knob(c, x + 46, y + 4, 100, Holo.MODES[Math.floorMod(cfg.hoMode, 4)], this::mode);
+		knob(c, x + 149, y + 4, 50, "Groß", () -> client.setScreen(new TelViewScreen(null)));
+		knob(c, x + 202, y + 4, 98, "Kleines Fenster", () -> {
+			net.henrysmod.TelShare.show(net.henrysmod.TelShare.View.PIP);
+			close();
+		});
+		knob(c, x + 303, y + 4, 117, "Schließen", () -> {
+			net.henrysmod.TelShare.close();
+			close();
+		});
+		c.drawCenteredTextWithShadow(textRenderer, BaseScreen.styled(net.henrysmod.TelShare.who + "  ·  " + Lang.t("Rand ziehen = verschieben, Ecke ziehen = Größe"), cfg.font), x + w / 2, y - 13, 0xFFFFFFFF);
 		c.getMatrices().popMatrix();
 	}
 
@@ -187,6 +216,7 @@ public class HoloScreen extends Screen {
 			Holo.grab(click.x(), click.y());
 			return true;
 		}
+		if (Holo.tel) return true;
 		held = click.button();
 		HoloWeb.mouse("mousePressed", p[0], p[1], held, doubled ? 2 : 1, click.modifiers());
 		return true;
@@ -212,30 +242,31 @@ public class HoloScreen extends Screen {
 		if (moving || p != null && p[1] < 0) {
 			Holo.move(v > 0 ? 1.1f : 1 / 1.1f);
 			if (moving) Holo.grab(x, y);
-		} else if (p != null) HoloWeb.wheel(p[0], p[1], h, v);
+		} else if (p != null && !Holo.tel) HoloWeb.wheel(p[0], p[1], h, v);
 		return true;
 	}
 
 	@Override
 	public boolean keyPressed(KeyInput in) {
 		if (in.key() == 256) return super.keyPressed(in);
-		if (!typing && client.options.inventoryKey.matchesKey(in)) {
+		if ((Holo.tel || !typing) && client.options.inventoryKey.matchesKey(in)) {
 			close();
 			return true;
 		}
+		if (Holo.tel) return super.keyPressed(in);
 		HoloWeb.key(true, in.key(), in.scancode(), in.modifiers());
 		return true;
 	}
 
 	@Override
 	public boolean keyReleased(KeyInput in) {
-		HoloWeb.key(false, in.key(), in.scancode(), in.modifiers());
+		if (!Holo.tel) HoloWeb.key(false, in.key(), in.scancode(), in.modifiers());
 		return true;
 	}
 
 	@Override
 	public boolean charTyped(CharInput in) {
-		HoloWeb.type(in.asString());
+		if (!Holo.tel) HoloWeb.type(in.asString());
 		return true;
 	}
 

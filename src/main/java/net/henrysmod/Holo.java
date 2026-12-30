@@ -42,9 +42,33 @@ public final class Holo {
 	private Holo() {
 	}
 
+	/** Statt Holo-TV die Bildschirmübertragung aus dem Anruf zeigen. */
+	public static boolean tel;
+	private static boolean before;
+
+	static void tel(boolean on) {
+		if (on == tel) return;
+		if (on) before = shown;
+		tel = on;
+		shown = on || before;
+		last = 0;
+	}
+
+	private static Identifier texture() {
+		return tel ? TelShare.texture() : HoloWeb.texture();
+	}
+
+	private static float ratio() {
+		return tel ? TelShare.ratio() : HoloWeb.ratio();
+	}
+
+	private static Vec3d spot() {
+		return tel ? null : Together.spot();
+	}
+
 	private static boolean active() {
 		MinecraftClient mc = MinecraftClient.getInstance();
-		return shown && mc.world != null && mc.player != null && Config.on("holo") && !(mc.currentScreen instanceof HoloBrowserScreen) && !(mc.currentScreen instanceof net.henrysmod.gui.HoloFullScreen);
+		return shown && mc.world != null && mc.player != null && Config.on(tel ? "tel" : "holo") && !(mc.currentScreen instanceof net.henrysmod.gui.TelViewScreen) && !(mc.currentScreen instanceof HoloBrowserScreen) && !(mc.currentScreen instanceof net.henrysmod.gui.HoloFullScreen);
 	}
 
 	// ------------------------------------------------------------ Scrollen beim Laufen
@@ -55,7 +79,7 @@ public final class Holo {
 
 	/** Mausrad geht gerade an die Seite statt an die Hotbar. */
 	public static boolean scrolling() {
-		return scroll && active() && MinecraftClient.getInstance().currentScreen == null;
+		return scroll && !tel && active() && MinecraftClient.getInstance().currentScreen == null;
 	}
 
 	/** Fadenkreuz ausblenden, aber nur, wenn das Bild gerade wirklich darüber liegt. */
@@ -110,7 +134,7 @@ public final class Holo {
 	/** Vor Minecraft: liegt eine Holo-Taste auf einer Minecraft-Taste (z. B. Q), wirft sie bei offenem Hologramm nichts weg. */
 	public static void claimKeys() {
 		MinecraftClient mc = MinecraftClient.getInstance();
-		if (mc.currentScreen != null || !active()) return;
+		if (mc.currentScreen != null || tel || !active()) return;
 		// Inventar-Taste: Steuerung vom Hologramm statt Inventar
 		if (Config.get().hoInv && mc.options.inventoryKey.wasPressed()) {
 			while (mc.options.inventoryKey.wasPressed()) ;
@@ -126,7 +150,7 @@ public final class Holo {
 
 	private static void keys() {
 		MinecraftClient mc = MinecraftClient.getInstance();
-		boolean on = active() && mc.currentScreen == null, was = scroll;
+		boolean on = active() && !tel && mc.currentScreen == null, was = scroll;
 		if (Config.get().hoHold) {
 			while (HenrysMod.holoScrollKey.wasPressed()) ;
 			scroll = on && HenrysMod.holoScrollKey.isPressed();
@@ -152,6 +176,12 @@ public final class Holo {
 	}
 
 	public static void show(boolean on) {
+		if (tel) {
+			// Holo-TV übernimmt oder alles aus: die Übertragung bleibt als kleines Fenster
+			before = on;
+			TelShare.show(TelShare.View.PIP);
+			if (!on) return;
+		}
 		shown = on;
 		last = 0;
 		if (on && !Together.guest() && HoloWeb.state == HoloWeb.State.OFF && !Config.get().hoUrl.isEmpty()) HoloWeb.open(Config.get().hoUrl);
@@ -160,12 +190,12 @@ public final class Holo {
 	/** Browser hat sich nach langer Pause selbst beendet: wieder anwerfen, sobald das Hologramm zu sehen ist. */
 	public static void tick() {
 		keys();
-		if (active() && !Together.guest() && HoloWeb.state == HoloWeb.State.OFF && !Config.get().hoUrl.isEmpty()) HoloWeb.open(Config.get().hoUrl);
+		if (active() && !tel && !Together.guest() && HoloWeb.state == HoloWeb.State.OFF && !Config.get().hoUrl.isEmpty()) HoloWeb.open(Config.get().hoUrl);
 	}
 
 	/** Beim Zuschauer steht das Hologramm fest beim Besitzer, sonst gilt die eigene Einstellung. */
 	private static int mode() {
-		return Together.spot() != null ? FIXED : Config.get().hoMode;
+		return spot() != null ? FIXED : Config.get().hoMode;
 	}
 
 	/** Mitte vom fest stehenden Hologramm oder null. */
@@ -205,8 +235,8 @@ public final class Holo {
 		var cam = mc.gameRenderer.getCamera();
 		Vec3d cp = cam.getCameraPos();
 		long now = Util.getMeasuringTimeMs();
-		float r = HoloWeb.ratio();
-		Vec3d spot = Together.spot();
+		float r = ratio();
+		Vec3d spot = spot();
 		hw = (spot != null ? Together.size() : cfg.hoSize) * (float) Math.sqrt(r / (16f / 9f)) / 2;
 		hh = hw / r;
 		// kurz hinterherziehen, das wirkt schwebend statt festgeklebt
@@ -282,7 +312,7 @@ public final class Holo {
 			MinecraftClient.getInstance().getTextureManager().registerTexture(WHITE, new NativeImageBackedTexture(() -> "henrysmod holo", n));
 			white = true;
 		}
-		Identifier id = HoloWeb.texture();
+		Identifier id = texture();
 		// vor der Nase soll keine Wand das Bild verdecken, am festen Platz schon
 		boolean through = mode() != FIXED;
 		RenderLayer flat = through ? RenderLayers.textSeeThrough(WHITE) : RenderLayers.text(WHITE);
@@ -346,7 +376,7 @@ public final class Holo {
 		Config cfg = Config.get();
 		if (!active() || mode() != WINDOW) return;
 		int sw = c.getScaledWindowWidth(), sh = c.getScaledWindowHeight();
-		float r = HoloWeb.ratio();
+		float r = ratio();
 		ww = Math.max(60, sw * cfg.hoWin * (float) Math.sqrt(r / (16f / 9f)));
 		wh = ww / r;
 		if (wh > sh - 12) {
@@ -358,7 +388,7 @@ public final class Holo {
 		int x = (int) wx, y = (int) wy, w = Math.round(ww), h = Math.round(wh);
 		if (cfg.hoFx) Ui.shadow(c, x, y, w, h, 8, Ui.alpha(cfg.hoColor, 0x90));
 		Ui.outline(c, x - 1, y - 1, w + 2, h + 2, Ui.alpha(cfg.hoColor, 0xC0));
-		Identifier id = HoloWeb.texture();
+		Identifier id = texture();
 		int a = Math.round(255 * Math.max(0.15f, cfg.hoAlpha));
 		if (id == null) c.fill(x, y, x + w, y + h, a << 24 | 0x0E1826);
 		else c.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, id, x, y, 0f, 0f, w, h, w, h, a << 24 | 0xFFFFFF);
@@ -395,7 +425,7 @@ public final class Holo {
 	/** Wie find; das Hologramm vom Besitzer kann ein Zuschauer nicht verschieben oder größer ziehen. */
 	public static float[] pick(double mx, double my) {
 		float[] p = find(mx, my);
-		return p != null && p[1] < 0 && Together.spot() != null ? null : p;
+		return p != null && p[1] < 0 && spot() != null ? null : p;
 	}
 
 	/** Stelle auf der Seite unter der Maus (0 bis 1), v = -1 auf Griffleiste oder Rand (verschieben), v = -2 auf einer Ecke (Größe), null = daneben. */
@@ -445,7 +475,7 @@ public final class Holo {
 		if (mode() == WINDOW) {
 			var win = MinecraftClient.getInstance().getWindow();
 			int sw = win.getScaledWidth(), sh = win.getScaledHeight();
-			float r = HoloWeb.ratio(), f = sw * (float) Math.sqrt(r / (16f / 9f));
+			float r = ratio(), f = sw * (float) Math.sqrt(r / (16f / 9f));
 			boolean l = mx < ax, t = my < ay;
 			double max = Math.min(l ? ax : sw - ax, (t ? ay : sh - ay) * r);
 			double n = Math.max(60, Math.min(Math.min(max, (sh - 12) * r), Math.max(Math.abs(mx - ax), Math.abs(my - ay) * r)));

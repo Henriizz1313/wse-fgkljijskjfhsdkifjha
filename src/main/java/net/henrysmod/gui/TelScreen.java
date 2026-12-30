@@ -4,6 +4,7 @@ import net.henrysmod.Config;
 import net.henrysmod.Lang;
 import net.henrysmod.Skins;
 import net.henrysmod.Tel;
+import net.henrysmod.TelShare;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
@@ -18,6 +19,8 @@ public class TelScreen extends BaseScreen {
 	private static final int GREEN = 0xFF34C759, RED = 0xFFFF3B30, GREY = 0xFFA0A0B4;
 	private static int tab;
 	private static String dial = "";
+	private static boolean groups;
+	private static Tel.Group open;
 	private int scroll;
 	private TextFieldWidget name, num;
 	private long copied;
@@ -36,9 +39,16 @@ public class TelScreen extends BaseScreen {
 			setFocused(null);
 			return;
 		}
-		num = makeField(px + 14, py + 120, pw - 28, 18, Lang.t("Nummer, 555 …"));
+		if (groups) {
+			if (open != null) return;
+			name = makeField(px + 14, py + 120, pw - 28, 18, Lang.t("Name der Gruppe"));
+			name.setMaxLength(18);
+			name.setText(a);
+			return;
+		}
+		num = makeField(px + 14, py + 142, pw - 28, 18, Lang.t("Nummer, 555 …"));
 		num.setText(b);
-		name = makeField(px + 14, py + 98, pw - 28, 18, Lang.t("Name"));
+		name = makeField(px + 14, py + 120, pw - 28, 18, Lang.t("Name"));
 		name.setMaxLength(16);
 		name.setText(a);
 	}
@@ -82,7 +92,19 @@ public class TelScreen extends BaseScreen {
 		});
 		switch (tab) {
 			case 0 -> keys(c, cx);
-			case 1 -> contacts(c);
+			case 1 -> {
+				int w = (pw - 34) / 2;
+				if (groups) {
+					btn(c, px + 14, py + 99, w, 16, "Kontakte", () -> sub(false));
+					primary(c, px + 20 + w, py + 99, w, 16, "Gruppen", GREEN, () -> sub(true));
+					if (open == null) groups(c);
+					else group(c, open);
+				} else {
+					primary(c, px + 14, py + 99, w, 16, "Kontakte", GREEN, () -> sub(false));
+					btn(c, px + 20 + w, py + 99, w, 16, "Gruppen", () -> sub(true));
+					contacts(c);
+				}
+			}
 			case 2 -> past(c);
 			default -> options(c);
 		}
@@ -107,6 +129,7 @@ public class TelScreen extends BaseScreen {
 		primary(c, cx - 56, y, 112, 22, "Anrufen", GREEN, () -> Tel.dial(dial));
 		if (who.isEmpty() && dial.length() == 10) btn(c, cx - 56, y + 26, 112, 16, "Als Kontakt speichern", () -> {
 			tab = 1;
+			groups = false;
 			num = null;
 			clearAndInit();
 		});
@@ -131,7 +154,7 @@ public class TelScreen extends BaseScreen {
 		name.render(c, mx, my, 0);
 		num.render(c, mx, my, 0);
 		String nr = Tel.digits(num.getText()), nm = name.getText().strip();
-		primary(c, px + 14, py + 142, pw - 28, 18, "Kontakt speichern", () -> {
+		primary(c, px + 14, py + 164, pw - 28, 18, "Kontakt speichern", () -> {
 			if (nr.length() != 10 || nm.isEmpty()) return;
 			Tel.Contact o = Tel.contact(nr);
 			if (o == null) cfg.telContacts.add(o = new Tel.Contact());
@@ -145,19 +168,90 @@ public class TelScreen extends BaseScreen {
 		});
 		List<Tel.Contact> l = cfg.telContacts;
 		if (l.isEmpty()) {
-			centeredFit(c, "Noch keine Kontakte", px + pw / 2, py + 210, pw - 30, 0xFFFFFFFF);
-			centeredFit(c, "Speichert euch gegenseitig, dann klingelt es.", px + pw / 2, py + 224, pw - 30, GREY);
+			centeredFit(c, "Noch keine Kontakte", px + pw / 2, py + 226, pw - 30, 0xFFFFFFFF);
+			centeredFit(c, "Speichert euch gegenseitig, dann klingelt es.", px + pw / 2, py + 240, pw - 30, GREY);
 		}
-		int max = Math.max(0, l.size() - 6);
+		int max = Math.max(0, l.size() - 5);
 		scroll = Math.max(0, Math.min(max, scroll));
-		for (int i = 0; i < Math.min(6, l.size()); i++) {
+		for (int i = 0; i < Math.min(5, l.size()); i++) {
 			Tel.Contact o = l.get(i + scroll);
-			row(c, py + 168 + i * 34, o.name, o.number, Tel.pretty(o.number), GREY, "Anrufen", () -> Tel.dial(o.number), "×", () -> {
+			row(c, py + 188 + i * 34, o.name, o.number, Tel.pretty(o.number), GREY, "Anrufen", () -> Tel.dial(o.number), "×", () -> {
 				cfg.telContacts.remove(o);
 				Config.save();
 			});
 		}
-		if (max > 0) scrollbar(c, px + pw - 9, py + 168, 200, scroll, max);
+		if (max > 0) scrollbar(c, px + pw - 9, py + 188, 166, scroll, max);
+	}
+
+	private void sub(boolean g) {
+		groups = g;
+		open = null;
+		scroll = 0;
+		name = num = null;
+		clearAndInit();
+	}
+
+	private void groups(DrawContext c) {
+		name.render(c, mx, my, 0);
+		primary(c, px + 14, py + 142, pw - 28, 18, "Neue Gruppe", () -> {
+			String n = name.getText().strip();
+			if (n.isEmpty()) return;
+			Tel.Group g = new Tel.Group();
+			g.name = n;
+			cfg.telGroups.add(g);
+			Config.save();
+			name = null;
+			open = g;
+			scroll = 0;
+			clearAndInit();
+		});
+		List<Tel.Group> l = cfg.telGroups;
+		if (l.isEmpty()) centeredFit(c, "Noch keine Gruppen", px + pw / 2, py + 210, pw - 30, GREY);
+		int max = Math.max(0, l.size() - 5), x = px + 12, w = pw - 24;
+		scroll = Math.max(0, Math.min(max, scroll));
+		for (int i = 0; i < Math.min(5, l.size()); i++) {
+			Tel.Group g = l.get(i + scroll);
+			int y = py + 170 + i * 34;
+			long n = g.numbers.stream().filter(k -> Tel.contact(k) != null).count();
+			Ui.card(c, x, y, w, 30, 8, hover(x, y, w, 30) * 0.5f);
+			textFit(c, g.name, x + 8, y + 5, w - 70, 0xFFFFFFFF);
+			textFit(c, n + " " + Lang.t(n == 1 ? "Person" : "Personen"), x + 8, y + 17, w - 70, GREY);
+			addSelf(x, y, w - 56, 30, () -> {
+				open = g;
+				scroll = 0;
+				clearAndInit();
+			});
+			primary(c, x + w - 54, y + 7, 48, 16, "Anrufen", GREEN, () -> Tel.dial(g));
+		}
+		if (max > 0) scrollbar(c, px + pw - 9, py + 170, 166, scroll, max);
+	}
+
+	private void group(DrawContext c, Tel.Group g) {
+		int cx = px + pw / 2;
+		btn(c, px + 14, py + 120, 20, 16, "‹", () -> sub(true));
+		centeredFit(c, g.name, cx, py + 124, pw - 130, 0xFFFFFFFF);
+		btn(c, px + pw - 74, py + 120, 60, 16, "Löschen", () -> {
+			cfg.telGroups.remove(g);
+			Config.save();
+			sub(true);
+		});
+		List<Tel.Contact> l = cfg.telContacts.stream().filter(k -> g.numbers.contains(k.number)).toList();
+		if (l.isEmpty()) centeredFit(c, "In der Gruppe ist noch niemand", cx, py + 200, pw - 30, GREY);
+		int max = Math.max(0, l.size() - 5);
+		scroll = Math.max(0, Math.min(max, scroll));
+		for (int i = 0; i < Math.min(5, l.size()); i++) {
+			Tel.Contact o = l.get(i + scroll);
+			row(c, py + 142 + i * 33, o.name, o.number, Tel.pretty(o.number), GREY, "Anrufen", () -> Tel.dial(o.number), "×", () -> {
+				g.numbers.remove(o.number);
+				Config.save();
+			});
+		}
+		if (max > 0) scrollbar(c, px + pw - 9, py + 142, 160, scroll, max);
+		btn(c, px + 14, py + 312, (pw - 34) / 2, 22, "+ Hinzufügen", () -> client.setScreen(new TelPickScreen(this, () -> cfg.telContacts.stream().filter(k -> !g.numbers.contains(k.number)).toList(), a -> {
+			for (Tel.Contact k : a) if (g.numbers.size() < Tel.MAX - 1) g.numbers.add(k.number);
+			Config.save();
+		})));
+		primary(c, px + 20 + (pw - 34) / 2, py + 312, (pw - 34) / 2, 22, "Alle anrufen", GREEN, () -> Tel.dial(g));
 	}
 
 	private void past(DrawContext c) {
@@ -178,6 +272,7 @@ public class TelScreen extends BaseScreen {
 				}
 				dial = p.number;
 				tab = 1;
+				groups = false;
 				num = null;
 				clearAndInit();
 			});
@@ -223,39 +318,85 @@ public class TelScreen extends BaseScreen {
 			cfg.telAll = !cfg.telAll;
 			Config.save();
 		});
+		toggle(c, x, y + 160, w, 20, "Hintergrundgeräusche aus", cfg.telNoise, Tel::noise);
 		String[] t = {"Keiner sieht die IP-Adresse des anderen:", "Der Ton geht über einen Zwischen-Server", "und ist verschlüsselt."};
-		for (int i = 0; i < t.length; i++) centeredFit(c, t[i], px + pw / 2, y + 176 + i * 12, w, i == 0 ? GREEN : GREY);
-		centeredFit(c, "Das Mikrofon ist nur im Gespräch an.", px + pw / 2, y + 220, w, GREY);
+		for (int i = 0; i < t.length; i++) centeredFit(c, t[i], px + pw / 2, y + 190 + i * 12, w, i == 0 ? GREEN : GREY);
+		centeredFit(c, "Das Mikrofon ist nur im Gespräch an.", px + pw / 2, y + 230, w, GREY);
 	}
 
 	private void call(DrawContext c) {
 		int cx = px + pw / 2;
-		boolean in = Tel.state == Tel.State.INCOMING;
-		if (Tel.known()) Skins.head(c, Tel.name(), cx - 32, py + 60, 64);
-		else {
-			Ui.dot(c, cx, py + 92, 64, 0xFF3A3A48);
-			bigCentered(c, "?", cx, py + 80, 3, 0xFFFFFFFF);
+		boolean in = Tel.state == Tel.State.INCOMING, talk = Tel.state == Tel.State.TALK, live = talk && TelShare.live();
+		List<Tel.Person> all = Tel.people();
+		if (talk) {
+			textFit(c, Tel.name() + "  " + Tel.info(), px + 14, py + 39, pw - 110, GREEN);
+			btn(c, px + pw - 88, py + 34, 76, 16, "+ Hinzufügen", () -> client.setScreen(new TelPickScreen(this, Tel::free, Tel::add)));
 		}
-		bigCentered(c, Tel.name(), cx, py + 136, 1.6f, 0xFFFFFFFF);
-		centered(c, Tel.pretty(Tel.callNumber()), cx, py + 156, GREY);
-		centeredFit(c, Tel.info(), cx, py + 172, pw - 30, GREEN);
+		if (live && !TelShare.closed) {
+			int w = pw - 28, h = w * 9 / 16;
+			TelShare.draw(c, px + 14, py + 54, w, h);
+			c.fill(px + 14, py + 54 + h - 14, px + 14 + w, py + 54 + h, 0xB0000000);
+			centeredFit(c, Lang.t("Groß ansehen") + "  ·  " + TelShare.who, cx, py + 54 + h - 11, w - 6, 0xFFFFFFFF);
+			addSelf(px + 14, py + 54, w, h, () -> client.setScreen(new TelViewScreen(this)));
+		} else if (Tel.multi() && !in) {
+			int n = all.size(), cols = Math.min(4, Math.max(1, n)), cw = 48, x0 = cx - cols * cw / 2;
+			for (int i = 0; i < n; i++) {
+				Tel.Person p = all.get(i);
+				int x = x0 + i % 4 * cw, y = py + 62 + i / 4 * 54;
+				Skins.head(c, p.name(), x + 10, y, 28);
+				if (!p.here()) c.fill(x + 10, y, x + 38, y + 28, 0xA0101018);
+				centeredFit(c, p.name(), x + cw / 2, y + 31, cw - 2, p.here() ? 0xFFFFFFFF : GREY);
+				if (!p.here()) centeredFit(c, "klingelt", x + cw / 2, y + 41, cw - 2, GREY);
+			}
+			if (!talk) {
+				bigCentered(c, Tel.name(), cx, py + 38, 1.4f, 0xFFFFFFFF);
+				centeredFit(c, Tel.info(), cx, py + 172, pw - 30, GREEN);
+			}
+		} else {
+			if (Tel.known()) Skins.head(c, Tel.name(), cx - 32, py + 60, 64);
+			else {
+				Ui.dot(c, cx, py + 92, 64, 0xFF3A3A48);
+				bigCentered(c, "?", cx, py + 80, 3, 0xFFFFFFFF);
+			}
+			bigCentered(c, Tel.name(), cx, py + 136, 1.6f, 0xFFFFFFFF);
+			centered(c, Tel.pretty(Tel.callNumber()), cx, py + 156, GREY);
+			if (!talk) centeredFit(c, Tel.info(), cx, py + 172, pw - 30, GREEN);
+		}
 		if (in) {
 			if (!Tel.known()) centeredFit(c, "Unbekannte Nummer, Name nicht geprüft", cx, py + 190, pw - 24, 0xFFFFC04A);
 			primary(c, px + 18, py + ph - 90, 88, 26, "Ablehnen", RED, Tel::hang);
 			primary(c, px + pw - 106, py + ph - 90, 88, 26, "Annehmen", GREEN, Tel::accept);
 			return;
 		}
-		toggle(c, px + 14, py + 192, (pw - 34) / 2, 20, "Stumm", Tel.muted, Tel::mute);
-		toggle(c, px + 20 + (pw - 34) / 2, py + 192, (pw - 34) / 2, 20, "Laut", Tel.loud, () -> {
+		int half = (pw - 34) / 2;
+		toggle(c, px + 14, py + 192, half, 20, "Stumm", Tel.muted, Tel::mute);
+		toggle(c, px + 20 + half, py + 192, half, 20, "Laut", Tel.loud, () -> {
 			Tel.loud = !Tel.loud;
 			Tel.volume();
 		});
-		vol(c, py + 222);
-		if (Tel.state == Tel.State.TALK) {
-			if (Tel.devices == null) btn(c, px + 14, py + 254, pw - 28, 18, "Kopfhörer wechseln", Tel::findDevices);
-			else device(c, py + 252, "Kopfhörer / Lautsprecher", false);
+		toggle(c, px + 14, py + 215, pw - 28, 18, "Hintergrundgeräusche aus", cfg.telNoise, Tel::noise);
+		vol(c, py + 239);
+		if (talk) {
+			if (Tel.devices == null) btn(c, px + 14, py + 263, pw - 28, 17, "Kopfhörer wechseln", Tel::findDevices);
+			else device(c, py + 260, "Kopfhörer / Lautsprecher", false);
+			if (TelShare.sharing()) primary(c, px + 14, py + 293, pw - 28, 18, "Teilen beenden", RED, TelShare::stop);
+			else if (live && TelShare.closed) btn(c, px + 14, py + 293, pw - 28, 18, "Übertragung öffnen", () -> client.setScreen(new TelViewScreen(this)));
+			else if (!live) btn(c, px + 14, py + 293, pw - 28, 18, "Bildschirm teilen", () -> client.setScreen(new ShareScreen(this)));
 		}
-		primary(c, cx - 56, py + ph - 90, 112, 26, "Auflegen", RED, Tel::hang);
+		String said = Tel.said();
+		if (talk && !said.isEmpty()) centeredFit(c, said, cx, py + 178, pw - 24, 0xFFFFD46B);
+		primary(c, cx - 56, py + ph - 87, 112, 22, "Auflegen", RED, Tel::hang);
+	}
+
+	/** Mit laufender Übertragung wird beim Rausgehen gefragt, ob sie sichtbar bleibt. */
+	@Override
+	public void close() {
+		if (!TelShare.ask()) super.close();
+	}
+
+	@Override
+	protected void leave() {
+		if (!TelShare.ask()) super.leave();
 	}
 
 	@Override

@@ -694,7 +694,12 @@ public abstract class BaseScreen extends Screen {
 	/** Zurück links, Schließen rechts. */
 	protected void navButtons(DrawContext c) {
 		btn(c, px + 10, py + 8, pw < 260 ? 20 : 62, 17, pw < 260 ? "‹" : "‹ Zurück", this::close);
-		btn(c, px + pw - 28, py + 8, 18, 17, "×", () -> client.setScreen(null));
+		btn(c, px + pw - 28, py + 8, 18, 17, "×", this::leave);
+	}
+
+	/** Ganz raus aus dem Menü. */
+	protected void leave() {
+		client.setScreen(null);
 	}
 
 	protected static String pct(float v) {

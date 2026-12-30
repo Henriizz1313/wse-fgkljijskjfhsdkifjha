@@ -25,6 +25,7 @@ import java.security.Signature;
 import java.security.spec.NamedParameterSpec;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
@@ -48,6 +49,15 @@ public final class Tel {
 		public boolean mine, missed;
 	}
 
+	/** Eigene Gruppe aus Kontakten, nur bei dir gespeichert. */
+	public static final class Group {
+		public String name = "";
+		public List<String> numbers = new ArrayList<>();
+	}
+
+	/** Jemand im laufenden Anruf; here = schon drin, sonst klingelt es noch. */
+	public record Person(String name, String number, boolean here) {}
+
 	public enum State {IDLE, CALLING, RINGING, INCOMING, CONNECTING, TALK}
 
 	private static final String[] MEET = {"wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"};
@@ -68,6 +78,7 @@ public final class Tel {
 		private byte[] hello;
 		private JsonObject reply;
 		private int sent, got;
+		private boolean rung, in, asked;
 		private final boolean mine;
 		private final long since = Util.getMeasuringTimeMs();
 
@@ -78,7 +89,14 @@ public final class Tel {
 
 	private static final Map<String, Link> LINKS = new HashMap<>();
 	public static State state = State.IDLE;
+	/** Erster Gesprächspartner und alle, mit denen ich direkt verbunden bin. */
 	private static Link call;
+	private static final List<Link> LEGS = new ArrayList<>();
+	/** Mehr als zwei Leute: der Raum steht dann schon vor dem Klingeln fest. */
+	private static boolean multi;
+	private static String group = "";
+	private static List<Person> people = List.of();
+	public static final int MAX = 8;
 	private static long stateMs, talkMs, soundMs, infoMs, helloMs;
 	public static boolean muted, loud;
 	private static String room = "", secret = "";
@@ -306,7 +324,9 @@ public final class Tel {
 		l.pub = b64(pub);
 		l.hello = h;
 		l.key = shared(l.eph, e2, e, e2);
-		send(l, "ring", "p", b64(me.getPublic().getEncoded()), "name", account, "s", b64(sign(me, utf("HZRING|"), h)));
+		String p = b64(me.getPublic().getEncoded()), s = b64(sign(me, utf("HZRING|"), h));
+		if (multi) send(l, "ring", "p", p, "name", account, "s", s, "room", room, "key", secret, "host", String.valueOf(hostNo), "grp", group);
+		else send(l, "ring", "p", p, "name", account, "s", s);
 	}
 
 	private static void message(Link l, JsonObject m) throws Exception {
@@ -339,43 +359,111 @@ public final class Tel {
 				return;
 			}
 			if (c != null) c.pub = l.pub;
+			room = "";
+			multi = false;
+			if (m.has("room")) {
+				if (!room(m)) {
+					forget(l);
+					return;
+				}
+				multi = true;
+				String g = m.has("grp") ? m.get("grp").getAsString().replaceAll("[^\\p{L}\\p{N} _-]", "") : "";
+				group = g.substring(0, Math.min(18, g.length()));
+			}
+			LEGS.clear();
+			LEGS.add(l);
 			call = l;
 			go(State.INCOMING);
 			send(l, "ringing");
 			return;
 		}
-		if (l != call) return;
+		if (!LEGS.contains(l)) return;
 		switch (t) {
 			case "ringing" -> {
+				l.rung = true;
 				if (state == State.CALLING) go(State.RINGING);
 			}
-			case "no" -> end(switch (m.has("why") ? m.get("why").getAsString() : "") {
-				case "busy" -> "Besetzt";
-				case "contact" -> "Nimmt nur Anrufe von Kontakten an";
-				default -> "Abgelehnt";
-			}, false);
+			case "no" -> {
+				if (l.mine && !l.in) drop(l, switch (m.has("why") ? m.get("why").getAsString() : "") {
+					case "busy" -> "Besetzt";
+					case "contact" -> "Nimmt nur Anrufe von Kontakten an";
+					default -> "Abgelehnt";
+				});
+			}
 			case "ok" -> {
-				// Raum und Schlüssel bestimmt immer der Angerufene
-				if (!l.mine || state == State.INCOMING || state == State.IDLE) return;
-				String r = m.get("room").getAsString(), k = m.get("key").getAsString();
-				int h = m.get("host").getAsInt();
-				if (!r.matches("hz[0-9a-f]{32}") || b64(k.replace('+', '-').replace('/', '_').replace("=", "")).length != 32 || h < 0 || h >= HOSTS.length) return;
-				Contact c = contact(l.number);
-				if (c != null) c.pub = l.pub;
-				room = r;
-				secret = k;
-				hostNo = h;
+				if (state == State.INCOMING || state == State.IDLE) return;
+				if (multi) {
+					String was = room;
+					int h = hostNo;
+					if (!m.get("room").getAsString().equals(was)) {
+						// alte Mod: macht immer einen eigenen Raum auf
+						send(l, "bye");
+						drop(l, "Braucht die neue Mod-Version");
+						return;
+					}
+					if (l.mine) {
+						if (l.in) return;
+						l.in = true;
+						pin(l);
+						// falls wir inzwischen auf dem Ersatz-Server sind
+						if (m.get("host").getAsInt() != h) send(l, "ok", "room", room, "key", secret, "host", String.valueOf(h));
+						if (state == State.CALLING || state == State.RINGING) join();
+					} else if (state == State.CONNECTING && room(m) && hostNo != h) join();
+					return;
+				}
+				// zu zweit bestimmt immer der Angerufene Raum und Schlüssel
+				if (!l.mine || !room(m)) return;
+				l.in = true;
+				pin(l);
 				join();
 			}
 			case "fail" -> {
 				// haben es beide gemerkt, ist der Ersatz schon ausgesucht
-				if (!l.mine && m.get("host").getAsInt() == hostNo) next();
+				if (l.mine == multi && m.get("host").getAsInt() == hostNo) next();
 			}
 			case "da" -> aliveMs = Util.getMeasuringTimeMs();
-			case "bye" -> end("Aufgelegt", false);
+			case "bye" -> {
+				if (!multi || state == State.INCOMING) end("Aufgelegt", false);
+				else drop(l, "Aufgelegt");
+			}
 			default -> {
 			}
 		}
+	}
+
+	/** Raum aus einer Nachricht übernehmen, wenn alles daran stimmt. */
+	private static boolean room(JsonObject m) {
+		String r = m.get("room").getAsString(), k = m.get("key").getAsString();
+		int h = m.get("host").getAsInt();
+		if (!r.matches("hz[0-9a-f]{32}") || b64(k.replace('+', '-').replace('/', '_').replace("=", "")).length != 32 || h < 0 || h >= HOSTS.length) return false;
+		room = r;
+		secret = k;
+		hostNo = h;
+		return true;
+	}
+
+	private static void newRoom() {
+		room = "hz" + java.util.HexFormat.of().formatHex(random(16));
+		secret = Base64.getEncoder().encodeToString(random(32));
+		hostNo = 0;
+	}
+
+	private static void pin(Link l) {
+		Contact c = contact(l.number);
+		if (c != null) c.pub = l.pub;
+	}
+
+	/** Einer ist raus. Der Anruf endet erst, wenn niemand mehr da ist. */
+	private static void drop(Link l, String why) {
+		String n = l.name.isEmpty() ? pretty(l.number) : l.name;
+		if (LEGS.size() == 1 && (state == State.CALLING || state == State.RINGING)) {
+			end(why, false);
+			return;
+		}
+		LEGS.remove(l);
+		forget(l);
+		if (!multi) end(why, false);
+		else say(n + ": " + Lang.t(why));
 	}
 
 	// ------------------------------------------------------------ Anrufen
@@ -401,7 +489,7 @@ public final class Tel {
 	}
 
 	/** Kurze Meldung für App und Spiel. */
-	private static void say(String s) {
+	static void say(String s) {
 		say = s;
 		sayMs = Util.getMeasuringTimeMs();
 	}
@@ -417,21 +505,83 @@ public final class Tel {
 		else if (n.equals(number)) say("Das ist deine eigene Nummer");
 		else if (!online()) say("Keine Verbindung zum Telefonnetz");
 		else try {
-			Link l = new Link(true);
-			l.number = n;
-			l.name = who(n);
-			l.eph = once();
-			l.nonce = b64(random(16));
-			l.listen = "hztel1/" + l.nonce + "/a";
-			l.talk = "hztel1/" + l.nonce + "/b";
-			listen(l);
-			call = l;
+			multi = false;
+			group = room = "";
+			LEGS.clear();
+			call = leg(n);
 			muted = false;
 			go(State.CALLING);
-			ask(l);
 		} catch (Exception e) {
 			say("Anruf geht gerade nicht");
 		}
+	}
+
+	private static Link leg(String n) throws Exception {
+		Link l = new Link(true);
+		l.number = n;
+		l.name = who(n);
+		l.eph = once();
+		l.nonce = b64(random(16));
+		l.listen = "hztel1/" + l.nonce + "/a";
+		l.talk = "hztel1/" + l.nonce + "/b";
+		listen(l);
+		LEGS.add(l);
+		ask(l);
+		return l;
+	}
+
+	/** Alle aus einer Gruppe anrufen; es geht los, sobald der Erste annimmt. */
+	public static void dial(Group g) {
+		List<String> l = g.numbers.stream().filter(n -> contact(n) != null && !n.equals(number)).distinct().limit(MAX - 1).toList();
+		if (state != State.IDLE) return;
+		if (l.isEmpty()) say("In der Gruppe ist noch niemand");
+		else if (!online()) say("Keine Verbindung zum Telefonnetz");
+		else try {
+			newRoom();
+			multi = true;
+			group = g.name;
+			LEGS.clear();
+			for (String n : l) leg(n);
+			call = LEGS.get(0);
+			muted = false;
+			go(State.CALLING);
+		} catch (Exception e) {
+			say("Anruf geht gerade nicht");
+		}
+	}
+
+	/** Kontakte, die noch nicht im Anruf sind. */
+	public static List<Contact> free() {
+		List<Person> in = people();
+		return Config.get().telContacts.stream().filter(c -> !c.number.equals(number) && in.stream().noneMatch(p -> p.number.equals(c.number))).toList();
+	}
+
+	/** Leute in den laufenden Anruf holen. */
+	public static void add(List<Contact> l) {
+		if (state != State.TALK) return;
+		for (Contact c : l) {
+			if (people().size() >= MAX - 1) {
+				say("Mehr als 8 Leute gehen nicht");
+				return;
+			}
+			if (free().contains(c)) try {
+				multi = true;
+				leg(c.number);
+			} catch (Exception e) {
+				say("Anruf geht gerade nicht");
+			}
+		}
+	}
+
+	/** Alle anderen im Anruf, auch die, bei denen es noch klingelt. */
+	public static List<Person> people() {
+		List<Person> l = new ArrayList<>(people);
+		for (Link k : LEGS) if (l.stream().noneMatch(p -> p.number.equals(k.number))) l.add(new Person(k.name.isEmpty() ? pretty(k.number) : k.name, k.number, k.in && state == State.TALK && !multi));
+		return l;
+	}
+
+	public static boolean multi() {
+		return multi;
 	}
 
 	private static void ask(Link l) {
@@ -444,11 +594,10 @@ public final class Tel {
 
 	public static void accept() {
 		if (state != State.INCOMING) return;
-		room = "hz" + java.util.HexFormat.of().formatHex(random(16));
-		secret = Base64.getEncoder().encodeToString(random(32));
-		hostNo = 0;
+		if (!multi) newRoom();
 		muted = false;
-		send(call, "ok", "room", room, "key", secret, "host", "0");
+		call.in = true;
+		send(call, "ok", "room", room, "key", secret, "host", String.valueOf(hostNo));
 		join();
 	}
 
@@ -456,15 +605,24 @@ public final class Tel {
 		had = false;
 		aloneMs = 0;
 		go(State.CONNECTING);
-		TelWeb.start(HOSTS[hostNo], room, secret, Tel::broken);
+		int h = hostNo;
+		String r = room;
+		JsonObject o = new JsonObject();
+		o.addProperty("name", account);
+		o.addProperty("nr", number);
+		aliveMs = stateMs;
+		TelWeb.start(HOSTS[hostNo], room, secret, o.toString(), w -> broken(w, h, r));
 	}
 
 	/** Dieser Server geht gerade nicht: der Angerufene sucht den nächsten aus. */
-	private static void broken(String why) {
+	private static void broken(String why, int host, String in) {
+		// verspätete Meldung von einem Server, den wir schon verlassen haben
+		if (host != hostNo || !in.equals(room)) return;
 		if (state != State.CONNECTING && state != State.TALK) return;
 		if (why.startsWith("Kein Chrome")) end(why, true);
-		else if (call.mine) send(call, "fail", "host", String.valueOf(hostNo));
-		else next();
+		else if (call.mine == multi) next();
+		else if (LEGS.contains(call)) send(call, "fail", "host", String.valueOf(hostNo));
+		else end("Der Anruf-Server ist nicht erreichbar", true);
 	}
 
 	private static void next() {
@@ -473,7 +631,7 @@ public final class Tel {
 			end("Der Anruf-Server ist nicht erreichbar", true);
 			return;
 		}
-		send(call, "ok", "room", room, "key", secret, "host", String.valueOf(hostNo));
+		for (Link l : LEGS) if (l.in) send(l, "ok", "room", room, "key", secret, "host", String.valueOf(hostNo));
 		join();
 	}
 
@@ -487,15 +645,20 @@ public final class Tel {
 		Link l = call;
 		State was = state;
 		if (l == null) return;
-		if (tell && l.key != null) send(l, was == State.INCOMING ? "no" : "bye");
-		past(l, l.mine, !l.mine && was == State.INCOMING);
+		if (tell) for (Link k : LEGS) if (k.key != null) send(k, was == State.INCOMING ? "no" : "bye");
+		if (!LEGS.contains(l)) past(l, l.mine, false);
+		for (Link k : LEGS) past(k, k.mine, !k.mine && was == State.INCOMING);
+		TelShare.end();
 		if (was == State.CONNECTING || was == State.TALK) TelWeb.stop();
 		call = null;
 		loud = false;
 		go(State.IDLE);
 		say(why);
-		// die letzte Nachricht soll noch rausgehen
-		forget(l);
+		LEGS.forEach(Tel::forget);
+		LEGS.clear();
+		people = List.of();
+		multi = false;
+		group = room = "";
 	}
 
 	private static void past(Link l, boolean mine, boolean missed) {
@@ -512,7 +675,7 @@ public final class Tel {
 	}
 
 	public static String name() {
-		return call == null ? "" : call.name.isEmpty() ? pretty(call.number) : call.name;
+		return call == null ? "" : multi && state != State.INCOMING ? group.isEmpty() ? Lang.t("Gruppenanruf") : group : call.name.isEmpty() ? pretty(call.number) : call.name;
 	}
 
 	public static String callNumber() {
@@ -528,7 +691,7 @@ public final class Tel {
 		return switch (state) {
 			case CALLING -> "Wählt";
 			case RINGING -> "Klingelt";
-			case INCOMING -> "Ruft dich an";
+			case INCOMING -> !multi ? "Ruft dich an" : group.isEmpty() ? "Gruppenanruf" : Lang.t("Gruppenanruf") + ": " + group;
 			case CONNECTING -> "Verbindet";
 			case TALK -> {
 				long t = (Util.getMeasuringTimeMs() - talkMs) / 1000;
@@ -541,6 +704,13 @@ public final class Tel {
 	public static void mute() {
 		muted = !muted;
 		TelWeb.mute(muted);
+	}
+
+	/** Hintergrundgeräusche vom eigenen Mikrofon unterdrücken. */
+	public static void noise() {
+		Config.get().telNoise = !Config.get().telNoise;
+		Config.save();
+		TelWeb.noise(Config.get().telNoise);
 	}
 
 	/** Lautstärke 0 bis 1, mit „Laut“ doppelt so viel. */
@@ -610,7 +780,7 @@ public final class Tel {
 				subscribe(topic(number));
 			}
 		} else for (Mqtt m : net) m.tick(now);
-		LINKS.values().removeIf(l -> l != call && now - l.since > 20_000);
+		LINKS.values().removeIf(l -> !LEGS.contains(l) && now - l.since > 20_000);
 		if (state == State.IDLE) {
 			if (TelWeb.running() && devices != null && now - devMs > 20_000 && !(mc.currentScreen instanceof net.henrysmod.gui.TelScreen)) {
 				devices = null;
@@ -619,20 +789,26 @@ public final class Tel {
 			return;
 		}
 		long age = now - stateMs;
-		switch (state) {
-			case CALLING -> {
-				if (age > 12_000) end("Nicht erreichbar", false);
-				else if (call.key == null && age > 3000 && soundMs == 0) {
-					soundMs = now;
-					ask(call);
-				}
+		for (Link l : List.copyOf(LEGS)) {
+			if (!l.mine || l.in) continue;
+			long a1 = now - l.since;
+			if (l.key == null && a1 > 3000 && !l.asked) {
+				l.asked = true;
+				ask(l);
 			}
+			if (l.rung ? a1 > 40_000 : a1 > 12_000) {
+				if (l.key != null) send(l, "bye");
+				drop(l, l.rung ? "Geht nicht ran" : "Nicht erreichbar");
+				if (state == State.IDLE) return;
+			}
+		}
+		switch (state) {
 			case RINGING, INCOMING -> {
 				if (now - soundMs > (state == State.INCOMING ? 1900 : 3000)) {
 					soundMs = now;
 					PhoneSound.ring(state == State.RINGING);
 				}
-				if (age > 40_000) end(state == State.RINGING ? "Geht nicht ran" : "Verpasster Anruf", state == State.RINGING);
+				if (state == State.INCOMING && age > 42_000) end("Verpasster Anruf", false);
 			}
 			case CONNECTING, TALK -> talk(now, age);
 			default -> {
@@ -648,9 +824,10 @@ public final class Tel {
 		// Lebenszeichen: wer stumm ist, schickt keinen Ton und ist trotzdem noch da
 		if (now - beatMs > 5000) {
 			beatMs = now;
-			send(call, "da");
+			for (Link l : LEGS) if (l.in) send(l, "da");
 		}
-		if (state == State.TALK && now - aliveMs > 18_000) {
+		boolean two = !multi || people.size() == 1 && LEGS.stream().anyMatch(k -> k.in && k.number.equals(people.get(0).number));
+		if (two && state == State.TALK && now - aliveMs > 18_000) {
 			end("Der andere ist weg", true);
 			return;
 		}
@@ -668,24 +845,45 @@ public final class Tel {
 			if (st.equals("fehler")) {
 				LoggerHolder.LOG.warn("Telefon: {}", o.get("err").getAsString());
 				if (state == State.TALK) end("Verbindung verloren", true);
-				else broken("Der Ton startet nicht");
+				else broken("Der Ton startet nicht", h, room);
 				return;
 			}
+			List<Person> in = new ArrayList<>();
+			for (var e1 : o.getAsJsonArray("leute")) in.add(person(e1.getAsString()));
+			people = in;
+			// kam über jemand anderen noch wer dazu, ist es ein Gruppenanruf
+			if (others > 1) multi = true;
 			int n = o.get("entschluesselt").getAsInt();
 			if (n != packets) aliveMs = Util.getMeasuringTimeMs();
 			packets = n;
-			if (state == State.CONNECTING && st.equals("ton") && o.get("entschluesselt").getAsInt() > 0) {
+			if (state == State.CONNECTING && others > 0 && st.equals("ton") && (n > 0 || o.get("falsch").getAsInt() == 0 && now - stateMs > 8000)) {
 				talkMs = Util.getMeasuringTimeMs();
 				had = true;
 				go(State.TALK);
 				TelWeb.mute(muted);
 				volume();
+				if (!o.get("filter").getAsBoolean()) say("Geräuschfilter geht gerade nicht");
 			}
+			if (state == State.TALK) TelShare.live(o.get("bild").getAsBoolean(), person(o.get("bildvon").getAsString()).name);
 			// der andere ist ohne „Auflegen“ verschwunden (Spiel aus, Internet weg)
 			if (!had || others > 0) aloneMs = 0;
 			else if (aloneMs == 0) aloneMs = now;
-			else if (now - aloneMs > 6000) end("Der andere ist weg", true);
+			else if (now - aloneMs > (multi ? 2500 : 6000) && LEGS.stream().noneMatch(k -> !k.in)) end(multi ? "Alle haben aufgelegt" : "Der andere ist weg", true);
 		}));
+	}
+
+	/** Wer im Raum ist, sagt jeder selbst (verschlüsselt); steht die Nummer in den Kontakten, gilt mein eigener Name dafür. */
+	private static Person person(String s) {
+		String nr = "", n = "";
+		try {
+			JsonObject o = JsonParser.parseString(s).getAsJsonObject();
+			nr = digits(o.get("nr").getAsString());
+			n = o.get("name").getAsString();
+		} catch (Exception ignored) {
+			// ältere Mod
+		}
+		String c = who(nr);
+		return new Person(!c.isEmpty() ? c : n.matches("\\w{1,16}") ? n : !multi && call != null ? call.name : Lang.t("Jemand"), nr, true);
 	}
 
 	private static final class LoggerHolder {
@@ -693,14 +891,15 @@ public final class Tel {
 	}
 
 	public static void shutdown() {
-		if (state != State.IDLE && call.key != null) send(call, "bye");
+		for (Link l : LEGS) if (l.key != null) send(l, "bye");
+		TelShare.end();
 		TelWeb.shutdown();
 	}
 
 	// ------------------------------------------------------------ Anzeige im Spiel
 
 	private static final int W = 196, H = 46;
-	private static int cx, cy;
+	private static int cx, cy, shareW, lookW;
 
 	private static Text tx(String s) {
 		return BaseScreen.styled(Lang.t(s), Config.get().font);
@@ -709,7 +908,8 @@ public final class Tel {
 	/** Klingelnder Anruf oben in der Mitte, im Gespräch nur eine kleine Pille. Liegt über jedem Menü. */
 	public static void card(DrawContext c) {
 		MinecraftClient mc = MinecraftClient.getInstance();
-		if (mc.currentScreen instanceof net.henrysmod.gui.TelScreen) return;
+		shareW = lookW = 0;
+		if (mc.currentScreen instanceof net.henrysmod.gui.TelScreen || mc.currentScreen instanceof net.henrysmod.gui.ShareScreen) return;
 		var tr = mc.textRenderer;
 		int sw = c.getScaledWindowWidth();
 		if (state == State.INCOMING) {
@@ -721,7 +921,7 @@ public final class Tel {
 			Ui.rrad(c, cx, cy, W, H, 12, 0xF420202A);
 			if (known()) Skins.head(c, name(), cx + 9, cy + 7, 16);
 			c.drawTextWithShadow(tr, tr.trimToWidth(name(), W - 40), cx + 32, cy + 6, 0xFFFFFFFF);
-			c.drawTextWithShadow(tr, tx(known() ? "Ruft dich an" : "Unbekannte Nummer, Name nicht geprüft"), cx + 32, cy + 16, 0xFF9C9CB0);
+			c.drawTextWithShadow(tr, tx(known() ? info() : "Unbekannte Nummer, Name nicht geprüft"), cx + 32, cy + 16, 0xFF9C9CB0);
 			int half = (W - 20) / 2;
 			Ui.rrad(c, cx + 8, cy + 28, half, 14, 7, 0xFF34C759);
 			Ui.rrad(c, cx + 12 + half, cy + 28, half, 14, 7, 0xFFFF3B30);
@@ -729,7 +929,24 @@ public final class Tel {
 			c.drawCenteredTextWithShadow(tr, tx("Ablehnen"), cx + 12 + half + half / 2, cy + 31, 0xFFFFFFFF);
 			return;
 		}
-		String s = state != State.IDLE ? name() + "  " + Lang.t(info()) + (muted ? "  ·  " + Lang.t("stumm") : "") : Lang.t(said());
+		// wer teilt, sieht das immer, auch über jedem Menü
+		if (TelShare.sharing()) {
+			Text a = Text.literal("").append(tx("Du teilst gerade")).append(": " + tr.trimToWidth(TelShare.title(), 110) + "   [").append(tx("Stopp")).append("]");
+			shareW = tr.getWidth(a) + 24;
+			int x = (sw - shareW) / 2;
+			Ui.rrad(c, x, 22, shareW, 15, 7, 0xF0C4261D);
+			Ui.dot(c, x + 9, 29, 6, 0xFFFFFFFF);
+			c.drawTextWithShadow(tr, a, x + 16, 26, 0xFFFFFFFF);
+		} else if (TelShare.live() && TelShare.view == TelShare.View.NONE && !TelShare.closed && !(mc.currentScreen instanceof net.henrysmod.gui.TelViewScreen) && !(mc.currentScreen instanceof net.henrysmod.gui.TelLeaveScreen)) {
+			Text a = Text.literal(TelShare.who + " ").append(tx("teilt den Bildschirm")).append("   [" + HenrysMod.holoKey.getBoundKeyLocalizedText().getString() + "] ").append(tx("Ansehen"));
+			lookW = tr.getWidth(a) + 16;
+			int x = (sw - lookW) / 2;
+			Ui.rrad(c, x, 22, lookW, 15, 7, 0xF0207A3C);
+			c.drawTextWithShadow(tr, a, x + 8, 26, 0xFFFFFFFF);
+		}
+		// im Handy steht das schon auf dem Display
+		if (mc.currentScreen instanceof net.henrysmod.gui.TelViewScreen || mc.currentScreen instanceof net.henrysmod.gui.TelLeaveScreen || mc.currentScreen instanceof net.henrysmod.gui.TelPickScreen) return;
+		String s = state != State.IDLE && said().isEmpty() ? name() + "  " + Lang.t(info()) + (muted ? "  ·  " + Lang.t("stumm") : "") : Lang.t(said());
 		if (s.isEmpty()) return;
 		Text t = tx(s);
 		int w = tr.getWidth(t) + 24, x = (sw - w) / 2;
@@ -739,6 +956,15 @@ public final class Tel {
 	}
 
 	public static boolean click(double mx, double my) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		double off = Math.abs(mx - mc.getWindow().getScaledWidth() / 2.0);
+		if (my >= 22 && my < 37 && (shareW > 0 && off < shareW / 2.0 || lookW > 0 && off < lookW / 2.0)) {
+			Ui.click();
+			if (shareW > 0) TelShare.stop();
+			else mc.setScreen(new net.henrysmod.gui.TelViewScreen(null));
+			return true;
+		}
+		if (TelShare.click(mx, my)) return true;
 		if (state != State.INCOMING || MinecraftClient.getInstance().currentScreen instanceof net.henrysmod.gui.TelScreen || mx < cx || mx >= cx + W || my < cy || my >= cy + H) return false;
 		if (my >= cy + 26) {
 			Ui.click();

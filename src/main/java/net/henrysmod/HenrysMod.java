@@ -132,10 +132,11 @@ public class HenrysMod implements ClientModInitializer {
 			// ohne Hologramm öffnet die Taste nichts, damit sie beim Spielen nie stört
 			while (holoKey.wasPressed()) if (mc.currentScreen == null && Tel.state == Tel.State.INCOMING) Tel.accept();
 			else if (mc.currentScreen == null && !Together.inviter().isEmpty()) Together.accept();
-			else if (mc.currentScreen == null && Holo.shown && Config.on("holo")) mc.setScreen(new net.henrysmod.gui.HoloScreen());
+			else if (mc.currentScreen == null && Holo.shown && (Holo.tel || Config.on("holo"))) mc.setScreen(new net.henrysmod.gui.HoloScreen());
+			else if (mc.currentScreen == null && TelShare.live() && TelShare.view == TelShare.View.NONE) mc.setScreen(new net.henrysmod.gui.TelViewScreen(null));
 			while (holoShowKey.wasPressed()) if (mc.currentScreen == null && Config.on("holo")) Holo.show(!Holo.shown);
 			while (holoPauseKey.wasPressed()) if (mc.currentScreen == null && Config.on("holo")) HoloWeb.pause();
-			while (holoFullKey.wasPressed()) if (mc.currentScreen == null && Holo.shown && Config.on("holo")) mc.setScreen(new net.henrysmod.gui.HoloFullScreen(null));
+			while (holoFullKey.wasPressed()) if (mc.currentScreen == null && Holo.shown && !Holo.tel && Config.on("holo")) mc.setScreen(new net.henrysmod.gui.HoloFullScreen(null));
 			Holo.tick();
 			Together.tick();
 			Tel.tick(mc);
@@ -225,6 +226,7 @@ public class HenrysMod implements ClientModInitializer {
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "msg"), (ctx, tick) -> {
 			if (MinecraftClient.getInstance().currentScreen == null) {
 				Messages.render(ctx);
+				TelShare.render(ctx);
 				Tel.card(ctx);
 			}
 		});
@@ -280,8 +282,10 @@ public class HenrysMod implements ClientModInitializer {
 			// Nachrichten liegen über jedem Menü und lassen sich anklicken
 			ScreenEvents.afterRender(screen).register((scr, ctx, mx, my, td) -> {
 				Messages.render(ctx);
+				TelShare.render(ctx);
 				Tel.card(ctx);
 			});
+			ScreenMouseEvents.allowMouseRelease(screen).register((scr, ev) -> !TelShare.release());
 			ScreenMouseEvents.allowMouseClick(screen).register((scr, ev) -> ev.button() != 0 || !Tel.click(client.mouse.getScaledX(client.getWindow()), client.mouse.getScaledY(client.getWindow())));
 			ScreenMouseEvents.allowMouseClick(screen).register((scr, ev) -> ev.button() != 0 || !Messages.click(client.mouse.getScaledX(client.getWindow()), client.mouse.getScaledY(client.getWindow())));
 			// Chat offen und aufs Hologramm geklickt: Steuerung öffnen

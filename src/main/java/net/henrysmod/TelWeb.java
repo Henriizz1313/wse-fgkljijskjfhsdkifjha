@@ -161,13 +161,13 @@ final class TelWeb {
 		return new com.google.gson.JsonPrimitive(s).toString();
 	}
 
-	static void start(String h, String room, String key, Consumer<String> fail) {
+	static void start(String h, String room, String key, String me, Consumer<String> fail) {
 		Config c = Config.get();
 		WORK.execute(() -> {
 			try {
 				if (host.equals(h)) host = "";
 				ready(h);
-				eval("__tel.start(" + quote(room) + "," + quote(key) + "," + quote(c.telMic) + "," + quote(c.telOut) + "," + String.format(Locale.ROOT, "%.2f", c.telVol) + ")").get(25, TimeUnit.SECONDS);
+				eval("__tel.start(" + quote(room) + "," + quote(key) + "," + quote(c.telMic) + "," + quote(c.telOut) + "," + String.format(Locale.ROOT, "%.2f", c.telVol) + "," + quote(me) + "," + c.telNoise + ")").get(25, TimeUnit.SECONDS);
 			} catch (Exception e) {
 				LoggerFactory.getLogger("henrysmod").warn("Telefon: Ton startet nicht: {}", e.toString());
 				MinecraftClient.getInstance().execute(() -> fail.accept(e.getMessage() != null && e.getMessage().startsWith("Kein Chrome") ? e.getMessage() : "Der Ton startet nicht"));
@@ -180,8 +180,30 @@ final class TelWeb {
 		return ws == null ? CompletableFuture.completedFuture("") : eval("__tel.t=Date.now(),__tel.info()").exceptionally(e -> "");
 	}
 
+	static CompletableFuture<String> share() {
+		return eval("__tel.share()");
+	}
+
+	static void unshare() {
+		if (ws != null) eval("__tel.unshare()");
+	}
+
+	/** Nächstes Bild vom eigenen Bildschirm (JPEG als Base64). */
+	static CompletableFuture<String> frame(String jpg) {
+		return eval("__tel.frame('" + jpg + "')");
+	}
+
+	/** Neuestes Bild vom anderen: „Nummer,JPEG“, „=“ ohne Neues. */
+	static CompletableFuture<String> view(int w, int last) {
+		return eval("__tel.view(" + w + "," + last + ")");
+	}
+
 	static void mute(boolean on) {
 		if (ws != null) eval("__tel.mute(" + on + ")");
+	}
+
+	static void noise(boolean on) {
+		if (ws != null) eval("__tel.noise(" + on + ")");
 	}
 
 	static void volume(float v) {

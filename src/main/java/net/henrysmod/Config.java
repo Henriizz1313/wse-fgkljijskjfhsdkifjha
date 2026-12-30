@@ -308,10 +308,13 @@ public class Config {
 	public String gaRegex = "Du hast \\$?(?<amount>[\\d.,]+\\s*[kKmMbB]?) von (?<name>\\w{3,16}) erhalten";
 
 	// Telefon
-	public boolean telOn = true, telAll;
+	public boolean telOn = true, telAll, telNoise = true;
 	public String telMic = "", telOut = "";
 	public float telVol = 1;
 	public List<Tel.Contact> telContacts = new ArrayList<>();
+	public List<Tel.Group> telGroups = new ArrayList<>();
+	/** Kleines Fenster der Übertragung: Platz und Breite als Anteil am Bildschirm. */
+	public float telPipX = 0.98f, telPipY = 0.12f, telPipW = 0.3f;
 	public List<Tel.Past> telPast = new ArrayList<>();
 	public List<String> telBlocked = new ArrayList<>();
 
@@ -421,6 +424,8 @@ public class Config {
 		if (instance.telContacts == null) instance.telContacts = new ArrayList<>();
 		if (instance.telPast == null) instance.telPast = new ArrayList<>();
 		if (instance.telBlocked == null) instance.telBlocked = new ArrayList<>();
+		if (instance.telGroups == null) instance.telGroups = new ArrayList<>();
+		instance.telGroups.removeIf(x -> x == null || x.name == null || x.numbers == null);
 		instance.telContacts.removeIf(x -> x == null || x.name == null || x.number == null);
 		instance.telPast.removeIf(x -> x == null || x.name == null || x.number == null);
 		if (instance.telMic == null) instance.telMic = "";

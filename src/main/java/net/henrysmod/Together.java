@@ -251,7 +251,7 @@ public final class Together {
 			p = new Vec3d(now.x, now.y, now.z);
 			size = now.size;
 		}
-		now = new Stand(v, sec, paused, rate, Holo.shown, fixed, p.x, p.y, p.z, size, HoloCode.dim(mc.world.getRegistryKey().getValue().toString()), Util.getMeasuringTimeMs());
+		now = new Stand(v, sec, paused, rate, Holo.shown && !Holo.tel, fixed, p.x, p.y, p.z, size, HoloCode.dim(mc.world.getRegistryKey().getValue().toString()), Util.getMeasuringTimeMs());
 	}
 
 	/** Braucht dieser Zuschauer eine neue Nachricht? */
@@ -310,7 +310,7 @@ public final class Together {
 		if (n.isEmpty()) return;
 		inviter = "";
 		if (!guest()) {
-			wasShown = Holo.shown;
+			wasShown = Holo.shown && !Holo.tel;
 			wasUrl = HoloWeb.state == HoloWeb.State.OFF ? "" : HoloWeb.url;
 		}
 		stopSharing();
