@@ -307,6 +307,14 @@ public class Config {
 	public boolean gaHud = true;
 	public String gaRegex = "Du hast \\$?(?<amount>[\\d.,]+\\s*[kKmMbB]?) von (?<name>\\w{3,16}) erhalten";
 
+	// Telefon
+	public boolean telOn = true, telAll;
+	public String telMic = "", telOut = "";
+	public float telVol = 1;
+	public List<Tel.Contact> telContacts = new ArrayList<>();
+	public List<Tel.Past> telPast = new ArrayList<>();
+	public List<String> telBlocked = new ArrayList<>();
+
 	// Auktion
 	/** Server für Geld-Nachrichten (Pay.IDS), leer = noch nicht gewählt. */
 	public String auServer = "";
@@ -410,6 +418,13 @@ public class Config {
 		instance.avatars.removeIf(java.util.Objects::isNull);
 		if (instance.cosEyes == null) instance.cosEyes = "";
 		if (instance.licenseKey == null) instance.licenseKey = "";
+		if (instance.telContacts == null) instance.telContacts = new ArrayList<>();
+		if (instance.telPast == null) instance.telPast = new ArrayList<>();
+		if (instance.telBlocked == null) instance.telBlocked = new ArrayList<>();
+		instance.telContacts.removeIf(x -> x == null || x.name == null || x.number == null);
+		instance.telPast.removeIf(x -> x == null || x.name == null || x.number == null);
+		if (instance.telMic == null) instance.telMic = "";
+		if (instance.telOut == null) instance.telOut = "";
 		if (instance.auServer == null) instance.auServer = "";
 		if (instance.auItem == null) instance.auItem = "";
 		if (instance.auJson == null) instance.auJson = "";

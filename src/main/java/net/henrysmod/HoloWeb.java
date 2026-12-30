@@ -156,7 +156,7 @@ public final class HoloWeb {
 	}
 
 	/** Am liebsten Google Chrome; fehlt es, Edge (bei Windows immer dabei) oder ein anderer mit derselben Technik. */
-	private static String exe() {
+	static String exe() {
 		List<String> all = new ArrayList<>();
 		for (String env : new String[]{"ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"}) {
 			String d = System.getenv(env);
@@ -260,7 +260,7 @@ public final class HoloWeb {
 	}
 
 	/** Reste vom letzten Mal (Spiel abgestürzt) freundlich schließen, sonst ist das Profil gesperrt. */
-	private static void closeOld(Path port) {
+	static void closeOld(Path port) {
 		try {
 			if (!Files.exists(port)) return;
 			List<String> l = Files.readAllLines(port);
@@ -304,7 +304,7 @@ public final class HoloWeb {
 		if (p != null) end(p);
 	}
 
-	private static void end(Process p) {
+	static void end(Process p) {
 		if (!p.isAlive()) return;
 		p.descendants().forEach(ProcessHandle::destroyForcibly);
 		p.destroyForcibly();

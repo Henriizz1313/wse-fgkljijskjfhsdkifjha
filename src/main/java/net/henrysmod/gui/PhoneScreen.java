@@ -73,7 +73,7 @@ public class PhoneScreen extends BaseScreen {
 		if (m == SETTINGS) return 0xFF7A7A86;
 		if (m == PHOTOS) return 0xFFFF7AA8;
 		if (m == WALL) return 0xFF32ADE6;
-		if (m.id().equals("msg")) return 0xFF34C759;
+		if (m.id().equals("msg") || m.id().equals("tel")) return 0xFF34C759;
 		if (m.id().equals("cmds")) return 0xFF2C2C3A;
 		return 0xFF000000 | COLORS[Math.floorMod(MenuScreen.MODS.indexOf(m) * 5 + 3, COLORS.length)];
 	}

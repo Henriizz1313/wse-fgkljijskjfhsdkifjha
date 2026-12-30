@@ -29,6 +29,11 @@ public final class PhoneSound {
 		play("camera", 0.8f, 1);
 	}
 
+	/** Klingeln bei einem Anruf, leiser Freiton beim Anrufen. */
+	public static void ring(boolean mine) {
+		play(mine ? "t_soft" : "t_marimba", mine ? 0.35f : Math.max(0.3f, Config.get().msgVolume), 1);
+	}
+
 	public static void tone() {
 		Config c = Config.get();
 		play(TONES[Math.floorMod(c.msgTone, TONES.length)][0], c.msgVolume, 1);

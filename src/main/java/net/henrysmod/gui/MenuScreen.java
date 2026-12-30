@@ -27,6 +27,7 @@ public class MenuScreen extends BaseScreen {
 		new Mod("giveaway", "Giveaways", "Teilnehmer sammeln und den Gewinner auslosen", null, 1, () -> new GiveawayScreen(null)),
 		new Mod("holo", "Holo-TV", "Twitch, YouTube und TikTok als Hologramm im Spiel", Items.ENDER_EYE, 0, () -> new HoloBrowserScreen(null)),
 		new Mod("msg", "Nachrichten", "MSG-Nachrichten ploppen auf, mit Ton und kleinem Chat", Items.PAPER, 0, () -> new MessagesScreen(null)),
+		new Mod("tel", "Telefon", "Eigene Nummer, andere Mod-Nutzer anrufen und reden", null, 4, () -> new TelScreen(null)),
 		new Mod("cmds", "Commands", "Deine Befehle auf Knopfdruck", Items.COMMAND_BLOCK, 0, () -> new CommandsScreen(null)),
 		new Mod("calc", "Geld-Rechner", "Preise von /ah ausrechnen und bezahlen", Items.GOLD_NUGGET, 0, () -> new CalcScreen(null)),
 		new Mod("clean", "Clean Hit", "Sauberer Schlag nach vorne statt Schwung-Animation", Items.IRON_SWORD, 0, () -> new CleanHitScreen(null)),
@@ -527,6 +528,7 @@ public class MenuScreen extends BaseScreen {
 			if (m.kind() == 1) Ui.gift(c, -8, -8);
 			else if (m.kind() == 2) CreamyKeysScreen.icon(c);
 			else if (m.kind() == 3) CrosshairScreen.icon(c);
+			else if (m.kind() == 4) TelScreen.icon(c);
 			else Ui.lock(c, -4, -6);
 		}
 		c.getMatrices().popMatrix();
