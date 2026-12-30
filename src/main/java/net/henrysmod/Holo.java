@@ -55,7 +55,7 @@ public final class Holo {
 	}
 
 	private static Identifier texture() {
-		return tel ? TelShare.texture() : HoloWeb.texture();
+		return tel ? TelShare.texture(1920) : HoloWeb.texture();
 	}
 
 	private static float ratio() {

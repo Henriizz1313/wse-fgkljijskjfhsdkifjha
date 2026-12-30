@@ -308,7 +308,13 @@ public class Config {
 	public String gaRegex = "Du hast \\$?(?<amount>[\\d.,]+\\s*[kKmMbB]?) von (?<name>\\w{3,16}) erhalten";
 
 	// Telefon
-	public boolean telOn = true, telAll, telNoise = true;
+	public boolean telOn = true, telAll, telNoise = true, telScreen = true, telShareSound = true;
+	/** Übertragung: 720, 1080, 1440 oder 2160 Zeilen. */
+	public int telQuality = 1080;
+	public int telRing = 0, telHang = 0;
+	public float telRingVol = 0.7f;
+	/** Eigene Lautstärke für einzelne Leute: Nummer und Wert. */
+	public java.util.Map<String, Float> telVols = new java.util.HashMap<>();
 	public String telMic = "", telOut = "";
 	public float telVol = 1;
 	public List<Tel.Contact> telContacts = new ArrayList<>();
@@ -424,6 +430,7 @@ public class Config {
 		if (instance.telContacts == null) instance.telContacts = new ArrayList<>();
 		if (instance.telPast == null) instance.telPast = new ArrayList<>();
 		if (instance.telBlocked == null) instance.telBlocked = new ArrayList<>();
+		if (instance.telVols == null) instance.telVols = new java.util.HashMap<>();
 		if (instance.telGroups == null) instance.telGroups = new ArrayList<>();
 		instance.telGroups.removeIf(x -> x == null || x.name == null || x.numbers == null);
 		instance.telContacts.removeIf(x -> x == null || x.name == null || x.number == null);

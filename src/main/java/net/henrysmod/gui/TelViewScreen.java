@@ -22,13 +22,14 @@ public class TelViewScreen extends BaseScreen {
 			close();
 			return;
 		}
-		header(c, TelShare.who);
+		header(c, TelShare.who + "  ·  " + TelShare.sharp);
 		TelShare.draw(c, px + 8, py + 30, pw - 16, ph - 60);
 		String[] t = {"Als Hologramm anzeigen", "Kleines Fenster", "Schließen"};
-		int gap = 6, w = Math.min(130, (pw - 24 - 2 * gap) / 3), x = px + (pw - 3 * w - 2 * gap) / 2, y = py + ph - 25;
+		int gap = 6, w = Math.min(130, (pw - 24 - 3 * gap) / 4), x = px + (pw - 4 * w - 3 * gap) / 2, y = py + ph - 25;
 		primary(c, x, y, w, 18, t[0], 0xFF34C759, () -> out(TelShare.View.HOLO));
 		btn(c, x + w + gap, y, w, 18, t[1], () -> out(TelShare.View.PIP));
-		btn(c, x + 2 * (w + gap), y, w, 18, t[2], () -> {
+		toggle(c, x + 2 * (w + gap), y, w, 18, "Ton vom Bildschirm", cfg.telScreen, net.henrysmod.Tel::screenSound);
+		btn(c, x + 3 * (w + gap), y, w, 18, t[2], () -> {
 			TelShare.close();
 			close();
 		});

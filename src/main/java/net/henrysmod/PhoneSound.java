@@ -29,9 +29,23 @@ public final class PhoneSound {
 		play("camera", 0.8f, 1);
 	}
 
+	/** Klingeltöne und Töne beim Auflegen: Kennung im Synth und Name. */
+	public static final String[][] RINGS = {{"t_marimba", "Marimba"}, {"r_classic", "Klassisch"}, {"r_melody", "Melodie"}, {"r_retro", "Retro"}, {"r_calm", "Ruhig"}, {"r_beat", "Beat"}, {"t_harp", "Harfe"}, {"t_crystal", "Kristall"}, {"t_star", "Sternchen"}, {"t_buzz", "Vibration"}};
+	public static final String[][] HANGS = {{"h_beeps", "Drei Töne"}, {"h_down", "Runter"}, {"h_click", "Klack"}, {"h_soft", "Sanft"}, {"h_game", "Spiel vorbei"}, {"", "Kein Ton"}};
+
+	private static String id(String[][] l, int i) {
+		return l[Math.floorMod(i, l.length)][0];
+	}
+
 	/** Klingeln bei einem Anruf, leiser Freiton beim Anrufen. */
 	public static void ring(boolean mine) {
-		play(mine ? "t_soft" : "t_marimba", mine ? 0.35f : Math.max(0.3f, Config.get().msgVolume), 1);
+		Config c = Config.get();
+		play(mine ? "t_soft" : id(RINGS, c.telRing), mine ? 0.35f : c.telRingVol, 1);
+	}
+
+	public static void hang() {
+		Config c = Config.get();
+		if (!id(HANGS, c.telHang).isEmpty()) play(id(HANGS, c.telHang), c.telRingVol * 0.8f, 1);
 	}
 
 	public static void tone() {

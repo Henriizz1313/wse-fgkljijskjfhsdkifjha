@@ -12,12 +12,9 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
-import org.lwjgl.stb.STBImage;
-import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
-import java.util.Base64;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -83,27 +80,151 @@ public final class TelShare {
 		});
 	}
 
+	/** Auflösung ändern, auch mitten im Teilen. */
+	public static void quality(int q) {
+		Config.get().telQuality = q;
+		Config.save();
+		if (source != null) TelWeb.share(q);
+	}
+
+	/** Ton vom eigenen Bildschirm mitschicken oder nicht. */
+	public static void sound() {
+		Config.get().telShareSound = !Config.get().telShareSound;
+		Config.save();
+	}
+
 	private static void send() throws Exception {
-		if (!TelWeb.share().get(15, TimeUnit.SECONDS).equals("1")) {
+		if (!TelWeb.share(Config.get().telQuality).get(15, TimeUnit.SECONDS).equals("1")) {
 			fail("Teilen geht gerade nicht");
 			return;
 		}
-		String last = null;
+		Thread snd = new Thread(TelShare::hear, "HenriizzMod-Bildschirmton");
+		snd.setDaemon(true);
+		snd.start();
+		byte[] buf = null;
+		int bw = 0, bh = 0;
 		Shot.Source of = null;
-		for (Shot.Source s; (s = source) != null; ) {
-			long t = System.nanoTime();
-			if (!Shot.alive(s)) {
-				fail("Das geteilte Fenster ist zu");
-				return;
+		WinCom.Picture grab = null;
+		long sentAt = 0, due = 0;
+		try {
+			for (Shot.Source s; (s = source) != null; ) {
+				if (!Shot.alive(s)) {
+					fail("Das geteilte Fenster ist zu");
+					return;
+				}
+				if (s != of) {
+					if (grab != null) grab.close();
+					grab = grab(s);
+					buf = null;
+					of = s;
+				}
+				TelLink link = TelWeb.link();
+				if (link == null) {
+					Thread.sleep(50);
+					continue;
+				}
+				// Der Browser meldet, wann er das nächste Bild haben will, so staut sich nie etwas an
+				if (!link.ready(400) && System.nanoTime() - sentAt < 1_000_000_000L) continue;
+				long rest = due - System.nanoTime();
+				if (rest > 1_000_000) Thread.sleep(rest / 1_000_000);
+				int q = Config.get().telQuality, maxW = q * 16 / 9;
+				boolean fresh = false;
+				for (long end = System.nanoTime() + 90_000_000L; !fresh; ) {
+					if (grab != null) {
+						WinCom.Raw r = grab.next();
+						if (r != null) {
+							int[] z = TelFrame.fit(r.w(), r.h(), maxW, q);
+							buf = room(buf, z);
+							bw = z[0];
+							bh = z[1];
+							TelFrame.i420(com.sun.jna.Pointer.nativeValue(r.bgra()), r.pitch(), r.w(), r.h(), buf, 8, bw, bh);
+							fresh = true;
+						}
+					} else {
+						Shot.Img i = Shot.take(s, maxW, q);
+						if (i != null) {
+							int[] z = {i.w() / 2 * 2, i.h() / 2 * 2};
+							buf = room(buf, z);
+							bw = z[0];
+							bh = z[1];
+							TelFrame.i420(i.rgb(), i.w(), i.h(), buf, 8, bw, bh);
+						}
+						fresh = true;
+					}
+					// nichts bewegt sich: ab und zu das letzte Bild nochmal, damit es beim anderen stehen bleibt
+					if (!fresh) {
+						if (System.nanoTime() > end) break;
+						Thread.sleep(2);
+					}
+				}
+				sentAt = System.nanoTime();
+				due = Math.max(due, sentAt - 20_000_000L) + 1_000_000_000L / link.fps;
+				if (buf == null) {
+					// noch gar kein Bild (minimiert): gleich nochmal
+					Thread.sleep(60);
+					sentAt = 0;
+					continue;
+				}
+				TelLink.head(buf, 1, bw, bh);
+				if (source == s) link.send(buf, 8 + bw * bh * 3 / 2);
 			}
-			if (s != of) last = null;
-			of = s;
-			Shot.Img i = Shot.take(s, 1280, 720);
-			// minimiert: das letzte Bild bleibt stehen
-			if (i != null) last = Base64.getEncoder().encodeToString(Shot.jpeg(i, 0.82f));
-			if (last != null && source == s) TelWeb.frame(last).get(15, TimeUnit.SECONDS);
-			long rest = 62 - (System.nanoTime() - t) / 1_000_000;
-			Thread.sleep(Math.max(5, rest));
+		} finally {
+			if (grab != null) grab.close();
+		}
+	}
+
+	private static byte[] room(byte[] b, int[] z) {
+		int n = 8 + z[0] * z[1] * 3 / 2;
+		return b != null && b.length == n ? b : new byte[n];
+	}
+
+	/** Schnelle Aufnahme über die Grafikkarte; null, wenn Windows das nicht kann (dann geht es langsamer). */
+	private static WinCom.Picture grab(Shot.Source s) {
+		try {
+			return Shot.fast(s) ? new WinCom.Picture(s.hwnd(), s.hwnd() == 0 ? Shot.monitor(s) : 0) : null;
+		} catch (Throwable e) {
+			org.slf4j.LoggerFactory.getLogger("henrysmod").warn("Bildschirm: schnelle Aufnahme geht nicht: {}", e.toString());
+			return null;
+		}
+	}
+
+	/** Ton vom geteilten Fenster; beim ganzen Monitor alles außer den Stimmen aus dem Anruf. */
+	private static void hear() {
+		Shot.Source of = null;
+		WinCom.Sound s = null;
+		boolean on = false;
+		try {
+			for (Shot.Source q; (q = source) != null; Thread.sleep(15)) {
+				boolean want = Config.get().telShareSound && Shot.fast(q);
+				if (s != null && (!want || q != of)) {
+					s.close();
+					s = null;
+				}
+				if (want && q != of) {
+					long call = TelWeb.pid();
+					try {
+						if (q.hwnd() != 0) s = new WinCom.Sound(q.pid(), false);
+						else if (call > 0) s = new WinCom.Sound((int) call, true);
+					} catch (RuntimeException | LinkageError e) {
+						org.slf4j.LoggerFactory.getLogger("henrysmod").warn("Bildschirm: Ton geht nicht: {}", e.toString());
+						MinecraftClient.getInstance().execute(() -> Tel.say("Der Ton vom Bildschirm geht hier nicht"));
+					}
+				}
+				of = want ? q : null;
+				if (on != (s != null)) TelWeb.sound(on = s != null);
+				if (s == null) continue;
+				byte[] b = s.read();
+				TelLink link = TelWeb.link();
+				if (b.length == 0 || link == null) continue;
+				byte[] d = new byte[8 + b.length];
+				d[0] = 2;
+				System.arraycopy(b, 0, d, 8, b.length);
+				link.send(d, d.length);
+			}
+		} catch (InterruptedException ignored) {
+			// fertig
+		} finally {
+			if (s != null) s.close();
 		}
 	}
 
@@ -114,29 +235,34 @@ public final class TelShare {
 	private static final AtomicReference<Pic> READY = new AtomicReference<>();
 	private static SmoothTexture tex;
 	private static boolean live, has;
-	private static volatile boolean asking;
-	private static volatile int nr;
+	private static int need;
+	/** Bestellt und noch nicht da. */
 	private static volatile long askMs;
 	private static volatile int epoch;
 	public static View view = View.NONE;
 	/** Übertragung wurde bewusst geschlossen: nicht nochmal fragen. */
 	public static boolean closed;
-	public static String who = "";
+	public static String who = "", from = "";
+	/** Was gerade ankommt, zum Beispiel „1080p · 60“. */
+	public static String sharp = "";
 
 	public static boolean live() {
 		return live;
 	}
 
 	/** Bekommt jede Sekunde vom Anruf gesagt, ob gerade jemand teilt. */
-	static void live(boolean on, String name) {
-		if (on) who = name;
+	static void live(boolean on, String name, String number) {
+		if (on) {
+			who = name;
+			from = number;
+		}
 		if (on == live) return;
 		live = on;
 		closed = false;
 		if (on) return;
 		has = false;
 		epoch++;
-		nr = 0;
+		askMs = 0;
 		show(View.NONE);
 	}
 
@@ -157,27 +283,25 @@ public final class TelShare {
 		return true;
 	}
 
-	/** Aktuelles Bild oder null. Nur aufrufen, wenn es zu sehen ist, denn das holt auch das nächste. */
-	public static Identifier texture() {
+	/** Der Browser hat ein Bild geschickt (eigener Thread). */
+	static void got(byte[] d, int fmt, int w, int h) {
+		int e = epoch;
+		ByteBuffer px = TelFrame.rgba(d, 8, fmt, w, h);
+		Pic old = READY.getAndSet(e == epoch && live ? new Pic(px, w, h) : null);
+		if (e != epoch || !live) MemoryUtil.memFree(px);
+		if (old != null) MemoryUtil.memFree(old.px);
+		askMs = 0;
+	}
+
+	/** Aktuelles Bild oder null, so breit wie es zu sehen ist (in echten Bildpunkten). Nur aufrufen, wenn es zu sehen ist, denn das holt auch das nächste. */
+	public static Identifier texture(int wide) {
 		if (!live) return null;
 		long now = Util.getMeasuringTimeMs();
-		if (!asking && now - askMs >= 25) {
-			asking = true;
+		need = Math.max(320, Math.min(3840, (wide + 159) / 160 * 160));
+		TelLink link = TelWeb.link();
+		if (link != null && (askMs == 0 || now - askMs > 1500)) {
 			askMs = now;
-			int e = epoch;
-			TelWeb.view(1280, nr).whenCompleteAsync((r, x) -> {
-				try {
-					int c = r == null ? -1 : r.indexOf(',');
-					if (c > 0 && e == epoch) {
-						nr = Integer.parseInt(r.substring(0, c));
-						decode(Base64.getDecoder().decode(r.substring(c + 1)));
-					}
-				} catch (Exception ignored) {
-					// ein Bild weniger
-				} finally {
-					asking = false;
-				}
-			});
+			link.want(need);
 		}
 		Pic p = READY.getAndSet(null);
 		if (p != null) {
@@ -187,23 +311,10 @@ public final class TelShare {
 			}
 			MemoryUtil.memCopy(MemoryUtil.memAddress(p.px), tex.getImage().imageId(), (long) p.w * p.h * 4);
 			tex.upload();
-			STBImage.stbi_image_free(p.px);
+			MemoryUtil.memFree(p.px);
 			has = true;
 		}
 		return has ? TEX : null;
-	}
-
-	private static void decode(byte[] jpg) {
-		ByteBuffer in = MemoryUtil.memAlloc(jpg.length).put(jpg).flip();
-		try (MemoryStack st = MemoryStack.stackPush()) {
-			var w = st.mallocInt(1);
-			var h = st.mallocInt(1);
-			ByteBuffer px = STBImage.stbi_load_from_memory(in, w, h, st.mallocInt(1), 4);
-			Pic old = px == null ? null : READY.getAndSet(new Pic(px, w.get(0), h.get(0)));
-			if (old != null) STBImage.stbi_image_free(old.px);
-		} finally {
-			MemoryUtil.memFree(in);
-		}
 	}
 
 	public static float ratio() {
@@ -213,7 +324,7 @@ public final class TelShare {
 	/** Bild eingepasst in einen Kasten, der Rest ist schwarz. */
 	public static void draw(DrawContext c, int x, int y, int w, int h) {
 		c.fill(x, y, x + w, y + h, 0xFF08080C);
-		Identifier id = texture();
+		Identifier id = texture((int) (w * c.getMatrices().m00() * MinecraftClient.getInstance().getWindow().getScaleFactor()));
 		if (id == null) {
 			var tr = MinecraftClient.getInstance().textRenderer;
 			c.drawCenteredTextWithShadow(tr, BaseScreen.styled(Lang.t("Bild kommt"), Config.get().font), x + w / 2, y + h / 2 - 4, 0xFFB8B8CC);
@@ -314,6 +425,6 @@ public final class TelShare {
 
 	static void end() {
 		stop();
-		live(false, "");
+		live(false, "", "");
 	}
 }

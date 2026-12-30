@@ -5,12 +5,6 @@ import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.win32.StdCallLibrary;
 
-import javax.imageio.IIOImage;
-import javax.imageio.ImageIO;
-import javax.imageio.ImageWriteParam;
-import java.awt.image.BufferedImage;
-import java.awt.image.DataBufferInt;
-import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -137,6 +131,21 @@ public final class Shot {
 		return l;
 	}
 
+	/** Testläufe nehmen nie den echten Bildschirm und nie echten Ton auf. */
+	static boolean fast(Source s) {
+		return !TEST && ready();
+	}
+
+	/** Windows-Kennung vom Monitor, der an dieser Stelle liegt; 0, wenn er weg ist. */
+	static long monitor(Source s) {
+		long[] f = {0};
+		if (ready()) user.EnumDisplayMonitors(null, null, (m, dc, r, x) -> {
+			if (r.getInt(0) == s.x && r.getInt(4) == s.y) f[0] = Pointer.nativeValue(m);
+			return true;
+		}, null);
+		return f[0];
+	}
+
 	/** Gibt es das Fenster noch? Windows vergibt Nummern neu, darum muss auch das Programm stimmen. */
 	public static boolean alive(Source s) {
 		if (s.hwnd == 0) return true;
@@ -208,22 +217,5 @@ public final class Shot {
 			i.setInt(0, 24);
 			if (user.GetCursorInfo(i) && i.getInt(4) == 1) user.DrawIconEx(dc, i.getInt(16) - x, i.getInt(20) - y, i.getPointer(8), 0, 0, 0, null, 3);
 		}
-	}
-
-	public static byte[] jpeg(Img i, float quality) throws java.io.IOException {
-		BufferedImage b = new BufferedImage(i.w, i.h, BufferedImage.TYPE_INT_RGB);
-		System.arraycopy(i.rgb, 0, ((DataBufferInt) b.getRaster().getDataBuffer()).getData(), 0, i.rgb.length);
-		var w = ImageIO.getImageWritersByFormatName("jpeg").next();
-		ByteArrayOutputStream o = new ByteArrayOutputStream(120_000);
-		try (var s = new javax.imageio.stream.MemoryCacheImageOutputStream(o)) {
-			var p = w.getDefaultWriteParam();
-			p.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-			p.setCompressionQuality(quality);
-			w.setOutput(s);
-			w.write(null, new IIOImage(b, null, null), p);
-		} finally {
-			w.dispose();
-		}
-		return o.toByteArray();
 	}
 }

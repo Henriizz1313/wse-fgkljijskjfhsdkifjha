@@ -79,6 +79,9 @@ public final class Tel {
 		private JsonObject reply;
 		private int sent, got;
 		private boolean rung, in, asked;
+		/** Nur zum Fragen, ob der andere gerade spielt; seen = letztes Lebenszeichen. */
+		private boolean peek;
+		private long seen;
 		private final boolean mine;
 		private final long since = Util.getMeasuringTimeMs();
 
@@ -99,6 +102,8 @@ public final class Tel {
 	public static final int MAX = 8;
 	private static long stateMs, talkMs, soundMs, infoMs, helloMs;
 	public static boolean muted, loud;
+	/** Leute, die ich gerade nicht hören will (nur bis zum Auflegen). */
+	static final java.util.Set<String> QUIET = new java.util.HashSet<>();
 	private static String room = "", secret = "";
 	private static int hostNo;
 	private static boolean asking, had;
@@ -285,7 +290,7 @@ public final class Tel {
 	/** Jemand hat meine Nummer gewählt: beweisen, dass sie mir gehört. Wer er ist, sagt er erst danach und verschlüsselt. */
 	private static void hello(JsonObject o) throws Exception {
 		long now = Util.getMeasuringTimeMs();
-		if (!Config.get().telOn || now - helloMs < 400 || LINKS.size() > 8) return;
+		if (!Config.get().telOn || now - helloMs < 400 || LINKS.values().stream().filter(k -> !k.peek).count() > 8) return;
 		helloMs = now;
 		byte[] e = b64(o.get("e").getAsString());
 		String r = o.get("r").getAsString();
@@ -325,6 +330,10 @@ public final class Tel {
 		l.hello = h;
 		l.key = shared(l.eph, e2, e, e2);
 		String p = b64(me.getPublic().getEncoded()), s = b64(sign(me, utf("HZRING|"), h));
+		if (l.peek) {
+			send(l, "on?", "p", p, "s", b64(sign(me, utf("HZON|"), h)));
+			return;
+		}
 		if (multi) send(l, "ring", "p", p, "name", account, "s", s, "room", room, "key", secret, "host", String.valueOf(hostNo), "grp", group);
 		else send(l, "ring", "p", p, "name", account, "s", s);
 	}
@@ -375,6 +384,30 @@ public final class Tel {
 			call = l;
 			go(State.INCOMING);
 			send(l, "ringing");
+			return;
+		}
+		if (t.equals("on?") && !l.mine && l.pub.isEmpty()) {
+			byte[] pub = b64(m.get("p").getAsString());
+			if (!check(pub, b64(m.get("s").getAsString()), utf("HZON|"), l.hello)) return;
+			l.pub = b64(pub);
+			l.number = numberOf(pub);
+			Contact c = contact(l.number);
+			// nur wer selbst in meinen Kontakten steht, erfährt, dass ich online bin
+			if (c == null || Config.get().telBlocked.contains(l.number) || !c.pub.isEmpty() && !c.pub.equals(l.pub)) {
+				forget(l);
+				return;
+			}
+			l.peek = true;
+			send(l, "on");
+			met(l);
+			return;
+		}
+		if (l.peek) {
+			if (t.equals("on")) met(l);
+			else if (t.equals("off")) {
+				PEERS.remove(l.number, l);
+				forget(l);
+			}
 			return;
 		}
 		if (!LEGS.contains(l)) return;
@@ -466,6 +499,64 @@ public final class Tel {
 		else say(n + ": " + Lang.t(why));
 	}
 
+	// ------------------------------------------------------------ Wer spielt gerade?
+
+	/** Kontakte mit offener Verbindung. Beide müssen sich gegenseitig gespeichert haben. */
+	private static final Map<String, Link> PEERS = new HashMap<>();
+	private static final Map<String, Long> PEEKED = new HashMap<>();
+	private static long peekMs, onMs;
+
+	private static void met(Link l) {
+		l.seen = Util.getMeasuringTimeMs();
+		Link old = PEERS.put(l.number, l);
+		if (old != null && old != l) forget(old);
+	}
+
+	/** Ist dieser Kontakt gerade im Spiel? */
+	public static boolean playing(String n) {
+		Link l = PEERS.get(n);
+		return l != null && Util.getMeasuringTimeMs() - l.seen < 65_000 && contact(n) != null;
+	}
+
+	private static void peek(long now) {
+		for (Link l : List.copyOf(LINKS.values())) if (l.peek && (l.seen == 0 ? now - l.since > 10_000 : now - l.seen > 70_000 || contact(l.number) == null)) {
+			PEERS.remove(l.number, l);
+			forget(l);
+		}
+		if (now - onMs > 25_000) {
+			onMs = now;
+			for (Link l : PEERS.values()) send(l, "on");
+		}
+		if (now - peekMs < 700) return;
+		peekMs = now;
+		// noch keine Antwort: einmal nachklopfen, falls der andere gerade beschäftigt war
+		for (Link l : LINKS.values()) if (l.peek && l.mine && l.key == null && !l.asked && now - l.since > 3000) {
+			l.asked = true;
+			ask(l);
+			return;
+		}
+		for (Contact c : Config.get().telContacts) {
+			if (c.number.equals(number) || PEERS.containsKey(c.number) || Config.get().telBlocked.contains(c.number) || now - PEEKED.getOrDefault(c.number, -200_000L) < 90_000) continue;
+			PEEKED.put(c.number, now);
+			try {
+				Link l = link(c.number);
+				l.peek = true;
+				ask(l);
+			} catch (Exception e) {
+				// beim nächsten Mal
+			}
+			return;
+		}
+	}
+
+	/** Allen Bescheid sagen, dass ich weg bin. */
+	private static void gone() {
+		for (Link l : PEERS.values()) if (net != null) send(l, "off");
+		for (Link l : List.copyOf(LINKS.values())) if (l.peek) forget(l);
+		PEERS.clear();
+		PEEKED.clear();
+	}
+
 	// ------------------------------------------------------------ Anrufen
 
 	public static Contact contact(String n) {
@@ -517,6 +608,13 @@ public final class Tel {
 	}
 
 	private static Link leg(String n) throws Exception {
+		Link l = link(n);
+		LEGS.add(l);
+		ask(l);
+		return l;
+	}
+
+	private static Link link(String n) throws Exception {
 		Link l = new Link(true);
 		l.number = n;
 		l.name = who(n);
@@ -525,8 +623,6 @@ public final class Tel {
 		l.listen = "hztel1/" + l.nonce + "/a";
 		l.talk = "hztel1/" + l.nonce + "/b";
 		listen(l);
-		LEGS.add(l);
-		ask(l);
 		return l;
 	}
 
@@ -650,7 +746,9 @@ public final class Tel {
 		for (Link k : LEGS) past(k, k.mine, !k.mine && was == State.INCOMING);
 		TelShare.end();
 		if (was == State.CONNECTING || was == State.TALK) TelWeb.stop();
+		if (was != State.INCOMING) PhoneSound.hang();
 		call = null;
+		QUIET.clear();
 		loud = false;
 		go(State.IDLE);
 		say(why);
@@ -718,6 +816,33 @@ public final class Tel {
 		TelWeb.volume(Config.get().telVol * (loud ? 2 : 1));
 	}
 
+	/** Eigene Lautstärke für eine Person: 1 = normal, 2 = doppelt. */
+	public static float volume(String n) {
+		return Config.get().telVols.getOrDefault(n, 1f);
+	}
+
+	public static void volume(String n, float v) {
+		if (v > 0.97f && v < 1.03f) Config.get().telVols.remove(n);
+		else Config.get().telVols.put(n, v);
+		TelWeb.people();
+	}
+
+	public static boolean quiet(String n) {
+		return QUIET.contains(n);
+	}
+
+	public static void hush(String n) {
+		if (!QUIET.remove(n)) QUIET.add(n);
+		TelWeb.people();
+	}
+
+	/** Ton vom fremden Bildschirm an oder aus. */
+	public static void screenSound() {
+		Config.get().telScreen = !Config.get().telScreen;
+		Config.save();
+		TelWeb.people();
+	}
+
 	// ------------------------------------------------------------ Geräte
 
 	/** null = wird gerade gesucht. */
@@ -754,6 +879,7 @@ public final class Tel {
 		String a = License.accountName();
 		if (!on || !a.equals(account)) {
 			if (state != State.IDLE) hang();
+			gone();
 			if (net != null) for (Mqtt m : net) m.close();
 			net = null;
 			me = null;
@@ -776,11 +902,15 @@ public final class Tel {
 		boolean want = Config.get().telOn && mc.world != null || state != State.IDLE || mc.currentScreen instanceof net.henrysmod.gui.TelScreen;
 		if (!want) {
 			if (online()) {
+				gone();
 				for (Mqtt m : net) m.close();
 				subscribe(topic(number));
 			}
-		} else for (Mqtt m : net) m.tick(now);
-		LINKS.values().removeIf(l -> !LEGS.contains(l) && now - l.since > 20_000);
+		} else {
+			for (Mqtt m : net) m.tick(now);
+			if (online() && Config.get().telOn && mc.world != null) peek(now);
+		}
+		LINKS.values().removeIf(l -> !l.peek && !LEGS.contains(l) && now - l.since > 20_000);
 		if (state == State.IDLE) {
 			if (TelWeb.running() && devices != null && now - devMs > 20_000 && !(mc.currentScreen instanceof net.henrysmod.gui.TelScreen)) {
 				devices = null;
@@ -864,7 +994,11 @@ public final class Tel {
 				volume();
 				if (!o.get("filter").getAsBoolean()) say("Geräuschfilter geht gerade nicht");
 			}
-			if (state == State.TALK) TelShare.live(o.get("bild").getAsBoolean(), person(o.get("bildvon").getAsString()).name);
+			if (state == State.TALK) {
+				Person p = person(o.get("bildvon").getAsString());
+				TelShare.live(o.get("bild").getAsBoolean(), p.name, p.number);
+				TelShare.sharp = o.get("hoehe").getAsInt() + "p  ·  " + o.get("fps").getAsInt() + " FPS";
+			}
 			// der andere ist ohne „Auflegen“ verschwunden (Spiel aus, Internet weg)
 			if (!had || others > 0) aloneMs = 0;
 			else if (aloneMs == 0) aloneMs = now;
@@ -891,6 +1025,7 @@ public final class Tel {
 	}
 
 	public static void shutdown() {
+		gone();
 		for (Link l : LEGS) if (l.key != null) send(l, "bye");
 		TelShare.end();
 		TelWeb.shutdown();

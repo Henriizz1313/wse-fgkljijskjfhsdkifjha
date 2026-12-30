@@ -45,6 +45,7 @@ public class TelPickScreen extends BaseScreen {
 			int y = py + 56 + i * 33;
 			Ui.card(c, x, y, w, 29, 8, on ? 1 : hover(x, y, w, 29) * 0.5f);
 			Skins.head(c, o.name, x + 6, y + 6, 16);
+			TelScreen.online(c, o.number, x + 21, y + 21);
 			textFit(c, o.name, x + 28, y + 5, w - 56, 0xFFFFFFFF);
 			textFit(c, Tel.pretty(o.number), x + 28, y + 16, w - 56, 0xFFA0A0B4);
 			Ui.dot(c, x + w - 15, y + 14, 13, on ? 0xFF34C759 : 0xFF4A4A5A);

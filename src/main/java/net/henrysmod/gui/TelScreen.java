@@ -144,6 +144,7 @@ public class TelScreen extends BaseScreen {
 		int x = px + 12, w = pw - 24;
 		Ui.card(c, x, y, w, 30, 8, 0);
 		if (!n.isEmpty()) Skins.head(c, n, x + 6, y + 7, 16);
+		online(c, number, x + 21, y + 22);
 		textFit(c, n.isEmpty() ? Tel.pretty(number) : n, x + 27, y + 5, w - 108, 0xFFFFFFFF);
 		textFit(c, info, x + 27, y + 17, w - 108, col);
 		primary(c, x + w - 76, y + 7, 46, 16, b1, GREEN, r1);
@@ -321,7 +322,8 @@ public class TelScreen extends BaseScreen {
 		toggle(c, x, y + 160, w, 20, "Hintergrundgeräusche aus", cfg.telNoise, Tel::noise);
 		String[] t = {"Keiner sieht die IP-Adresse des anderen:", "Der Ton geht über einen Zwischen-Server", "und ist verschlüsselt."};
 		for (int i = 0; i < t.length; i++) centeredFit(c, t[i], px + pw / 2, y + 190 + i * 12, w, i == 0 ? GREEN : GREY);
-		centeredFit(c, "Das Mikrofon ist nur im Gespräch an.", px + pw / 2, y + 230, w, GREY);
+		centeredFit(c, "Das Mikrofon ist nur im Gespräch an.", px + pw / 2, y + 228, w, GREY);
+		btn(c, x, y + 244, w, 20, "Klingelton und Auflegen", () -> client.setScreen(new TelToneScreen(this)));
 	}
 
 	private void call(DrawContext c) {
@@ -332,18 +334,29 @@ public class TelScreen extends BaseScreen {
 			textFit(c, Tel.name() + "  " + Tel.info(), px + 14, py + 39, pw - 110, GREEN);
 			btn(c, px + pw - 88, py + 34, 76, 16, "+ Hinzufügen", () -> client.setScreen(new TelPickScreen(this, Tel::free, Tel::add)));
 		}
-		if (live && !TelShare.closed) {
-			int w = pw - 28, h = w * 9 / 16;
-			TelShare.draw(c, px + 14, py + 54, w, h);
-			c.fill(px + 14, py + 54 + h - 14, px + 14 + w, py + 54 + h, 0xB0000000);
-			centeredFit(c, Lang.t("Groß ansehen") + "  ·  " + TelShare.who, cx, py + 54 + h - 11, w - 6, 0xFFFFFFFF);
-			addSelf(px + 14, py + 54, w, h, () -> client.setScreen(new TelViewScreen(this)));
+		if (live) {
+			// wer teilt, steht oben, sein Bildschirm direkt darunter
+			int w = pw - 28, h = w * 9 / 16, y = py + 74, hx = px + pw - 14;
+			for (Tel.Person p : all) {
+				if (p.number().equals(TelShare.from) || hx < px + 130) continue;
+				hx -= 18;
+				face(c, p, hx, py + 56, 15);
+				if (!p.here()) c.fill(hx, py + 56, hx + 15, py + 71, 0xA0101018);
+			}
+			face(c, new Tel.Person(TelShare.who, TelShare.from, true), px + 14, py + 56, 15);
+			textFit(c, TelShare.who, px + 34, py + 60, hx - px - 38, 0xFFFFFFFF);
+			TelShare.draw(c, px + 14, y, w, h);
+			if (hit(px + 14, y, w, h)) {
+				c.fill(px + 14, y + h - 13, px + 14 + w, y + h, 0xB0000000);
+				centeredFit(c, Lang.t("Groß ansehen") + "  ·  " + TelShare.sharp, cx, y + h - 10, w - 6, 0xFFFFFFFF);
+			}
+			addSelf(px + 14, y, w, h, () -> client.setScreen(new TelViewScreen(this)));
 		} else if (Tel.multi() && !in) {
 			int n = all.size(), cols = Math.min(4, Math.max(1, n)), cw = 48, x0 = cx - cols * cw / 2;
 			for (int i = 0; i < n; i++) {
 				Tel.Person p = all.get(i);
 				int x = x0 + i % 4 * cw, y = py + 62 + i / 4 * 54;
-				Skins.head(c, p.name(), x + 10, y, 28);
+				face(c, p, x + 10, y, 28);
 				if (!p.here()) c.fill(x + 10, y, x + 38, y + 28, 0xA0101018);
 				centeredFit(c, p.name(), x + cw / 2, y + 31, cw - 2, p.here() ? 0xFFFFFFFF : GREY);
 				if (!p.here()) centeredFit(c, "klingelt", x + cw / 2, y + 41, cw - 2, GREY);
@@ -353,14 +366,17 @@ public class TelScreen extends BaseScreen {
 				centeredFit(c, Tel.info(), cx, py + 172, pw - 30, GREEN);
 			}
 		} else {
-			if (Tel.known()) Skins.head(c, Tel.name(), cx - 32, py + 60, 64);
-			else {
+			if (Tel.known()) {
+				if (talk) face(c, new Tel.Person(Tel.name(), Tel.callNumber(), true), cx - 32, py + 60, 64);
+				else Skins.head(c, Tel.name(), cx - 32, py + 60, 64);
+			} else {
 				Ui.dot(c, cx, py + 92, 64, 0xFF3A3A48);
 				bigCentered(c, "?", cx, py + 80, 3, 0xFFFFFFFF);
+				if (talk) addR(cx - 32, py + 60, 64, 64, () -> pop = new Tel.Person(Tel.name(), Tel.callNumber(), true));
 			}
 			bigCentered(c, Tel.name(), cx, py + 136, 1.6f, 0xFFFFFFFF);
 			centered(c, Tel.pretty(Tel.callNumber()), cx, py + 156, GREY);
-			if (!talk) centeredFit(c, Tel.info(), cx, py + 172, pw - 30, GREEN);
+			centeredFit(c, talk ? "Rechtsklick auf den Kopf: Lautstärke" : Tel.info(), cx, py + 172, pw - 30, talk ? 0xFF7C7C90 : GREEN);
 		}
 		if (in) {
 			if (!Tel.known()) centeredFit(c, "Unbekannte Nummer, Name nicht geprüft", cx, py + 190, pw - 24, 0xFFFFC04A);
@@ -379,13 +395,52 @@ public class TelScreen extends BaseScreen {
 		if (talk) {
 			if (Tel.devices == null) btn(c, px + 14, py + 263, pw - 28, 17, "Kopfhörer wechseln", Tel::findDevices);
 			else device(c, py + 260, "Kopfhörer / Lautsprecher", false);
-			if (TelShare.sharing()) primary(c, px + 14, py + 293, pw - 28, 18, "Teilen beenden", RED, TelShare::stop);
-			else if (live && TelShare.closed) btn(c, px + 14, py + 293, pw - 28, 18, "Übertragung öffnen", () -> client.setScreen(new TelViewScreen(this)));
-			else if (!live) btn(c, px + 14, py + 293, pw - 28, 18, "Bildschirm teilen", () -> client.setScreen(new ShareScreen(this)));
+			if (TelShare.sharing()) {
+				primary(c, px + 14, py + 293, half, 18, "Teilen beenden", RED, TelShare::stop);
+				btn(c, px + 20 + half, py + 293, half, 18, Lang.t("Schärfe") + ": " + ShareScreen.sharpness(), () -> ShareScreen.next());
+			} else if (live) toggle(c, px + 14, py + 293, pw - 28, 18, "Ton vom Bildschirm", cfg.telScreen, Tel::screenSound);
+			else btn(c, px + 14, py + 293, pw - 28, 18, "Bildschirm teilen", () -> client.setScreen(new ShareScreen(this)));
 		}
 		String said = Tel.said();
-		if (talk && !said.isEmpty()) centeredFit(c, said, cx, py + 178, pw - 24, 0xFFFFD46B);
+		if (talk && !said.isEmpty()) centeredFit(c, said, cx, live ? py + 184 : py + 180, pw - 24, 0xFFFFD46B);
 		primary(c, cx - 56, py + ph - 87, 112, 22, "Auflegen", RED, Tel::hang);
+		if (talk && pop != null) pop(c);
+	}
+
+	/** Für wen das Lautstärke-Menü offen ist (Rechtsklick auf den Kopf). */
+	private Tel.Person pop;
+
+	private void face(DrawContext c, Tel.Person p, int x, int y, int size) {
+		Skins.head(c, p.name(), x, y, size);
+		if (Tel.quiet(p.number())) {
+			c.fill(x, y, x + size, y + size, 0x80FF3B30);
+			centered(c, "×", x + size / 2 + 1, y + size / 2 - 4, 0xFFFFFFFF);
+		}
+		if (!p.number().isEmpty()) addR(x, y, size, size, () -> pop = p);
+	}
+
+	private void pop(DrawContext c) {
+		int w = pw - 28, h = 92, x = px + 14, y = py + 88;
+		c.createNewRootLayer();
+		addSelf(px, py, pw, ph, () -> pop = null);
+		addSelf(x, y, w, h, () -> {
+		});
+		Ui.shadow(c, x, y, w, h, 10, 0xA0000000);
+		Ui.rrad(c, x - 1, y - 1, w + 2, h + 2, 11, 0x90FFFFFF);
+		Ui.rrad(c, x, y, w, h, 10, 0xFF1C1C26);
+		Skins.head(c, pop.name(), x + 8, y + 7, 14);
+		textFit(c, pop.name(), x + 28, y + 10, w - 52, 0xFFFFFFFF);
+		btn(c, x + w - 22, y + 6, 16, 16, "×", () -> pop = null);
+		String n = pop.number();
+		slider(c, "pvol", x + 10, y + 30, w - 20, "Lautstärke", 0, 2, Tel.volume(n), v -> Tel.volume(n, v), BaseScreen::pct);
+		toggle(c, x + 8, y + 62, w - 16, 20, "Für mich stumm", Tel.quiet(n), () -> Tel.hush(n));
+	}
+
+	/** Grüner Punkt am Kopf: dieser Kontakt spielt gerade Minecraft. */
+	static void online(DrawContext c, String number, int x, int y) {
+		if (!Tel.playing(number)) return;
+		Ui.dot(c, x, y, 9, 0xFF14141C);
+		Ui.dot(c, x, y, 7, GREEN);
 	}
 
 	/** Mit laufender Übertragung wird beim Rausgehen gefragt, ob sie sichtbar bleibt. */

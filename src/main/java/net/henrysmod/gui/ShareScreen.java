@@ -19,6 +19,8 @@ public class ShareScreen extends BaseScreen {
 	private record Item(Shot.Source src, Shot.Img img) {}
 
 	private static int tab;
+	private static final String[] NAMES = {"HD", "1K", "2K", "4K"};
+	private static final int[] LINES = {720, 1080, 1440, 2160};
 	private List<Item> items;
 	private final List<Identifier> tex = new ArrayList<>();
 	private Shot.Source sure;
@@ -30,6 +32,19 @@ public class ShareScreen extends BaseScreen {
 		super("Bildschirm teilen", parent);
 		pw = 224;
 		ph = 404;
+	}
+
+	private static int level() {
+		int q = net.henrysmod.Config.get().telQuality;
+		return q >= 2160 ? 3 : q >= 1440 ? 2 : q >= 1080 ? 1 : 0;
+	}
+
+	static String sharpness() {
+		return NAMES[level()];
+	}
+
+	static void next() {
+		TelShare.quality(LINES[(level() + 1) % 4]);
 	}
 
 	private void load() {
@@ -123,7 +138,14 @@ public class ShareScreen extends BaseScreen {
 				else go(it.src);
 			});
 		}
-		if (max > 0) scrollbar(c, px + pw - 9, py + 80, ph - 124, scroll, max);
+		if (max > 0) scrollbar(c, px + pw - 9, py + 80, ph - 140, scroll, max);
+		int q = level(), bw = (pw - 28 - 12) / 4;
+		for (int i = 0; i < 4; i++) {
+			int n = LINES[i], x = px + 14 + i * (bw + 4);
+			if (i == q) primary(c, x, py + 350, bw, 16, NAMES[i], 0xFF34C759, () -> TelShare.quality(n));
+			else btn(c, x, py + 350, bw, 16, NAMES[i], () -> TelShare.quality(n));
+		}
+		toggle(c, px + 14, py + 369, pw - 28, 16, "Ton mitschicken", cfg.telShareSound, TelShare::sound);
 	}
 
 	private void pick(int i) {
