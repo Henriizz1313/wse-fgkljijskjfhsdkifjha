@@ -8,10 +8,10 @@ import net.minecraft.client.gui.screen.Screen;
 import java.nio.file.Path;
 import java.util.List;
 
-/** Custom Skies: vorgefertigte Himmel oder eigenes Bild als echte Skybox rundherum. */
+/** Custom Sky: vorgefertigte Himmel oder eigenes Bild als echte Skybox rundherum. */
 public class SkyScreen extends PickerScreen {
 	public SkyScreen(Screen parent) {
-		super("Custom Skies", parent);
+		super("Custom Sky", parent);
 		pw = 600;
 		ph = 352;
 		glass = true;
@@ -21,7 +21,7 @@ public class SkyScreen extends PickerScreen {
 	protected void draw(DrawContext c, float delta) {
 		// halb durchsichtig: im Spiel sieht man den neuen Himmel direkt dahinter
 		Ui.rrad(c, px, py, pw, ph, 10, 0x9A0A0A12);
-		header(c, "Custom Skies");
+		header(c, "Custom Sky");
 		int bw = 128;
 		toggle(c, px + 16, py + 36, bw, 16, "Tag & Nacht", cfg.skyDayNight, () -> {
 			cfg.skyDayNight = !cfg.skyDayNight;

@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Custom Skies: statt des blauen Himmels eine echte Skybox (6 Seiten rundherum). */
+/** Custom Sky: statt des blauen Himmels eine echte Skybox (6 Seiten rundherum). */
 @Mixin(SkyRendering.class)
 public abstract class SkyRenderingMixin {
 	@Inject(method = "renderTopSky", at = @At("HEAD"), cancellable = true)

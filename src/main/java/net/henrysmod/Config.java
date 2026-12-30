@@ -105,7 +105,7 @@ public class Config {
 	// Custom Backgrounds (Hauptmenü & Serverliste): "" = normales Minecraft-Panorama
 	public String menuBg = "";
 	public boolean menuBgBlur = false;
-	// Custom Skies: "" = normaler Himmel
+	// Custom Sky: "" = normaler Himmel
 	public String sky = "";
 	public boolean skySunMoon = true;
 	public boolean skyDayNight = true;

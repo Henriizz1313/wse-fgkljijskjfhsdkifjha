@@ -56,7 +56,7 @@ public class MenuScreen extends BaseScreen {
 		new Mod("swap", "Wechsel-Animation", "Hotbar, Chat und Listen gleiten weich", Items.FEATHER, 0, () -> new SwapScreen(null)),
 		new Mod("loading", "Ladebildschirm", "Eigenes Bild und Animation beim Laden", Items.CLOCK, 0, () -> new LoadingScreen(null)),
 		new Mod("menubg", "Backgrounds", "Bewegte Hintergründe für das Hauptmenü", Items.ITEM_FRAME, 0, () -> new MenuBgScreen(null)),
-		new Mod("sky", "Custom Skies", "Eigener Himmel im Spiel", Items.SUNFLOWER, 0, () -> new SkyScreen(null)),
+		new Mod("sky", "Custom Sky", "Eigener Himmel im Spiel", Items.SUNFLOWER, 0, () -> new SkyScreen(null)),
 		new Mod("rounded", "Rounded UI", "Runde Knöpfe und Slots in ganz Minecraft", Items.PAINTING, 0, () -> new RoundedScreen(null)),
 		new Mod("font", "Schriftart", "Eigene Schrift im ganzen Spiel", Items.WRITABLE_BOOK, 0, () -> new GameFontScreen(null))
 	});

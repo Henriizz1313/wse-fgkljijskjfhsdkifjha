@@ -43,7 +43,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Custom Skies: eine echte Skybox aus 6 Würfelseiten rund um die Kamera.
+ * Custom Sky: eine echte Skybox aus 6 Würfelseiten rund um die Kamera.
  * Vorgefertigte Himmel oder eigene Bilder (Panorama, Würfel-Kreuz oder normales Foto) aus config/henrysmod/skies.
  */
 public final class SkyBox {
