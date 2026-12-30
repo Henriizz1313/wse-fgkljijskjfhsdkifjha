@@ -70,6 +70,7 @@ public final class Lang {
 		a("Totem-Pop durch einen Spieler mit Schwert, Axt oder Faust", "Totem pop from a player with sword, axe or fist", "Totem activé par un joueur (épée, hache, poing)", "Tótem activado por un jugador (espada, hacha, puño)");
 		a("Totem-Pop durch einen Mace-Schlag", "Totem pop from a mace smash", "Totem activé par un coup de masse", "Tótem activado por un golpe de maza");
 		a("Alles andere: Anker, TNT, Pfeile, Sturz, Feuer", "Everything else: anchors, TNT, arrows, falls, fire", "Tout le reste : ancres, TNT, flèches, chutes, feu", "Todo lo demás: anclas, TNT, flechas, caídas, fuego");
+		a("Klicken = Hologramm steuern", "Click = control hologram", "Clic = contrôler l'hologramme", "Clic = controlar el holograma");
 		a("Mace-Schlag", "Mace hit", "Coup de masse", "Golpe de maza");
 		a("Schlag (Hand/Schwert)", "Hit (hand/sword)", "Coup (main/épée)", "Golpe (mano/espada)");
 		a("Effekt zeigen", "Show effect", "Montrer l'effet", "Mostrar efecto");

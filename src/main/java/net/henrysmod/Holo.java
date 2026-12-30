@@ -58,9 +58,29 @@ public final class Holo {
 		return scroll && active() && MinecraftClient.getInstance().currentScreen == null;
 	}
 
-	/** Fadenkreuz ausblenden, solange das Hologramm zu sehen ist. */
+	/** Fadenkreuz ausblenden, aber nur, wenn das Bild gerade wirklich darüber liegt. */
 	public static boolean noCross() {
-		return shown && Config.get().hoNoCross && active();
+		if (!shown || !Config.get().hoNoCross || !active()) return false;
+		MinecraftClient mc = MinecraftClient.getInstance();
+		double x = mc.getWindow().getScaledWidth() / 2.0, y = mc.getWindow().getScaledHeight() / 2.0;
+		boolean over = false;
+		for (int i = 0; i < 5 && !over; i++) {
+			float[] p = pick(x + (i == 1 ? 6 : i == 2 ? -6 : 0), y + (i == 3 ? 6 : i == 4 ? -6 : 0));
+			over = p != null && p[1] >= 0;
+		}
+		if (!over || Config.get().hoMode != FIXED) return over;
+		// am festen Platz kann eine Wand davor stehen
+		Vector3f d = plane(x, y);
+		if (d == null) return true;
+		d.add(mid);
+		Vec3d from = mc.gameRenderer.getCamera().getCameraPos(), to = from.add(d.x, d.y, d.z);
+		var hit = mc.world.raycast(new net.minecraft.world.RaycastContext(from, to, net.minecraft.world.RaycastContext.ShapeType.VISUAL, net.minecraft.world.RaycastContext.FluidHandling.NONE, mc.player));
+		return hit.getType() == net.minecraft.util.hit.HitResult.Type.MISS;
+	}
+
+	/** Im offenen Chat: liegt die Maus auf dem Hologramm (nicht auf der Schreibzeile)? */
+	public static boolean chatOver(double mx, double my) {
+		return my < MinecraftClient.getInstance().getWindow().getScaledHeight() - 14 && pick(mx, my) != null;
 	}
 
 	/** Kurze Meldung über der Hotbar. */

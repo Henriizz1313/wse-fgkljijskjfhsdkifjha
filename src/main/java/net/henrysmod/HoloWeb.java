@@ -51,7 +51,8 @@ public final class HoloWeb {
 	private static final long SEEN = 1500, IDLE = 10 * 60_000L;
 
 	/**
-	 * Läuft in jeder Seite mit: Lautstärke, Pause, Links im selben Fenster. Meldet sich das Spiel nicht mehr (Absturz),
+	 * Läuft in jeder Seite mit: Lautstärke, Pause, Links im selben Fenster. Der unsichtbare Browser kann kein echtes Vollbild,
+	 * darum füllt der Vollbild-Knopf der Seite hier das ganze Hologramm (auch bei eingebetteten Playern). Meldet sich das Spiel nicht mehr (Absturz),
 	 * hält die Seite von selbst an, damit kein unsichtbarer Browser weiterspielt.
 	 */
 	private static final String SCRIPT = """
@@ -62,13 +63,18 @@ public final class HoloWeb {
 		toggle(){const p=all().filter(m=>!m.paused);if(p.length)p.forEach(m=>m.pause());else{const b=h.big()||all()[0];if(b)b.play()}},
 		sleep(){if(h.off)return;h.off=true;h.held=all().filter(m=>!m.paused);h.held.forEach(m=>m.pause())},
 		wake(){if(!h.off)return;h.off=false;h.held.forEach(m=>{if(m.isConnected)m.play()});h.held=[]},
-		full(){const old=document.querySelectorAll('[data-holo]');if(old.length){old.forEach(e=>e.removeAttribute('data-holo'));return}
-		const b=h.big()||(window===top?[...document.querySelectorAll('iframe')].sort((a,b)=>b.offsetWidth*b.offsetHeight-a.offsetWidth*a.offsetHeight)[0]:null);if(!b)return;
-		if(!h.css){h.css=new CSSStyleSheet();h.css.replaceSync('html:has([data-holo]){overflow:hidden!important}[data-holo=u]>:not([data-holo]){visibility:hidden!important}[data-holo]{transform:none!important;filter:none!important;backdrop-filter:none!important;perspective:none!important;contain:none!important;container-type:normal!important;will-change:auto!important;clip-path:none!important;overflow:visible!important;opacity:1!important;z-index:2147483647!important}[data-holo=v]{position:fixed!important;inset:0!important;margin:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;object-fit:contain!important;background:#000!important}');document.adoptedStyleSheets=[...document.adoptedStyleSheets,h.css]}
-		for(let e=b;e&&e!==document.documentElement;e=e.parentElement)e.setAttribute('data-holo',e===b?'v':'u')},
+		clear(){const o=(h.marked||[]).length;(h.marked||[]).forEach(e=>e.removeAttribute('data-holo'));h.marked=[];return o>0},
+		full(){if(h.fs){h.exit();return}if(h.clear())return;
+		const b=h.big()||(window===top?[...document.querySelectorAll('iframe')].sort((a,b)=>b.offsetWidth*b.offsetHeight-a.offsetWidth*a.offsetHeight)[0]:null);if(b)h.fill(b)},
+		fill(b){if(b===document.documentElement)return;
+		if(!h.css){h.css=new CSSStyleSheet();h.css.replaceSync('html:has([data-holo]){overflow:hidden!important}[data-holo=u]>:not([data-holo]){visibility:hidden!important}[data-holo]{transform:none!important;filter:none!important;backdrop-filter:none!important;perspective:none!important;contain:none!important;container-type:normal!important;will-change:auto!important;clip-path:none!important;overflow:visible!important;opacity:1!important;z-index:2147483647!important}[data-holo=v]{position:fixed!important;inset:0!important;margin:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;object-fit:contain!important;background:#000!important}');}
+		h.marked=[];for(let e=b;e&&e!==document.documentElement;e=e.parentElement||e.getRootNode().host){const q=e.getRootNode();if(q.adoptedStyleSheets&&!q.adoptedStyleSheets.includes(h.css))q.adoptedStyleSheets=[...q.adoptedStyleSheets,h.css];e.setAttribute('data-holo',e===b?'v':'u');h.marked.push(e)}},
+		tell(e){setTimeout(()=>{for(const n of ['fullscreenchange','webkitfullscreenchange'])(e.isConnected?e:document).dispatchEvent(new Event(n,{bubbles:true,composed:true}));dispatchEvent(new Event('resize'))},0)},
+		enter(e){if(h.fs===e)return;h.clear();h.fs=e;h.fill(e);if(window!==top)parent.postMessage('__holo_an','*');h.tell(e)},
+		exit(){const e=h.fs;if(!e)return;h.fs=null;h.clear();if(e.tagName==='IFRAME')e.contentWindow.postMessage('__holo_ende','*');if(window!==top)parent.postMessage('__holo_aus','*');h.tell(e)},
 		id(){const b=h.big();return location.pathname+'|'+(b?b.currentSrc:'')},
 		typing(){const a=document.activeElement;return !!a&&(a.isContentEditable||/^(INPUT|TEXTAREA)$/.test(a.tagName))},
-		pre(){if(h.typing())document.activeElement.blur();if(document.querySelector('[data-holo]')){h.f=true;h.full()}h.end=false;h.idle=0;return h.id()},
+		pre(){if(h.typing())document.activeElement.blur();if(h.fs||(h.marked||[]).length){h.f=true;h.full()}h.end=false;h.idle=0;return h.id()},
 		post(){if(h.f){h.f=false;h.full()}},
 		seen(q){const m=innerHeight/2;return [...document.querySelectorAll(q)].map(e=>[e,e.getBoundingClientRect()]).filter(([e,r])=>r.width>0&&r.height>0&&r.top<innerHeight&&r.bottom>0&&r.left<innerWidth).sort((a,b)=>Math.abs(a[1].top-m)-Math.abs(b[1].top-m)).map(x=>x[0])[0]},
 		heart(){const e=h.seen('[data-e2e=like-icon],[data-e2e=browse-like-icon],like-button-view-model button,#like-button button');return e&&(e.closest('button,[role=button]')||e)},
@@ -82,6 +88,13 @@ public final class HoloWeb {
 		document.addEventListener('play',e=>{h.apply();if(h.off)e.target.pause()},true);
 		setInterval(()=>{h.apply();const d=Date.now()-h.t;if(d>25000)h.sleep();if(d>90000&&window===top)location.href='about:blank'},1000);
 		document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[target]');if(a&&a.target!=='_self'&&a.target!=='_top')a.target='_top'},true);
+		const E=Element.prototype,D=Document.prototype,V=HTMLVideoElement.prototype,get=(o,n,f)=>Object.defineProperty(o,n,{get:f,configurable:true}),fn=(o,n,f)=>n.forEach(x=>Object.defineProperty(o,x,{value:f,writable:true,configurable:true}));
+		fn(E,['requestFullscreen','webkitRequestFullscreen','webkitRequestFullScreen'],function(){h.enter(this);return Promise.resolve()});fn(V,['webkitEnterFullscreen','webkitEnterFullScreen'],function(){h.enter(this)});
+		fn(D,['exitFullscreen','webkitExitFullscreen','webkitCancelFullScreen'],()=>{h.exit();return Promise.resolve()});fn(V,['webkitExitFullscreen','webkitExitFullScreen'],()=>h.exit());
+		['fullscreenElement','webkitFullscreenElement','webkitCurrentFullScreenElement'].forEach(n=>get(D,n,()=>h.fs||null));['fullscreenEnabled','webkitFullscreenEnabled'].forEach(n=>get(D,n,()=>true));['fullscreen','webkitIsFullScreen'].forEach(n=>get(D,n,()=>!!h.fs));get(V,'webkitDisplayingFullscreen',function(){return h.fs===this});
+		const M=E.matches;fn(E,['matches'],function(q){return /^:(fullscreen|-webkit-full-screen)$/.test(q)?this===h.fs:M.call(this,q)});
+		addEventListener('message',e=>{if(e.data==='__holo_ende')h.exit();else if(e.data==='__holo_an'||e.data==='__holo_aus'){const f=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow===e.source);if(!f)return;if(e.data==='__holo_an')h.enter(f);else if(h.fs===f)h.exit()}});
+		setInterval(()=>{if(h.fs&&!h.fs.isConnected)h.exit()},1000);
 		window.open=u=>{if(u)setTimeout(()=>{location.href=u},0);return null}})()""";
 
 	public static volatile State state = State.OFF;

@@ -261,6 +261,23 @@ public class HenrysMod implements ClientModInitializer {
 			// Nachrichten liegen über jedem Menü und lassen sich anklicken
 			ScreenEvents.afterRender(screen).register((scr, ctx, mx, my, td) -> Messages.render(ctx));
 			ScreenMouseEvents.allowMouseClick(screen).register((scr, ev) -> ev.button() != 0 || !Messages.click(client.mouse.getScaledX(client.getWindow()), client.mouse.getScaledY(client.getWindow())));
+			// Chat offen und aufs Hologramm geklickt: Steuerung öffnen
+			if (screen instanceof net.minecraft.client.gui.screen.ChatScreen) {
+				ScreenMouseEvents.allowMouseClick(screen).register((scr, ev) -> {
+					if (ev.button() != 0 || !Holo.chatOver(ev.x(), ev.y())) return true;
+					Ui.click();
+					client.setScreen(new net.henrysmod.gui.HoloScreen());
+					return false;
+				});
+				ScreenEvents.afterRender(screen).register((scr, ctx, mx, my, td) -> {
+					if (!Holo.chatOver(mx, my)) return;
+					Text hint = net.henrysmod.gui.BaseScreen.styled(Lang.t("Klicken = Hologramm steuern"), Config.get().font);
+					int hw = client.textRenderer.getWidth(hint) + 14, hx = Math.max(2, Math.min(mx + 10, ctx.getScaledWindowWidth() - hw - 2)), hy = Math.max(2, my - 20);
+					Ui.rrad(ctx, hx - 1, hy - 1, hw + 2, 18, 8, Ui.alpha(Config.get().hoColor, 0xB0));
+					Ui.rrad(ctx, hx, hy, hw, 16, 7, 0xF010121C);
+					ctx.drawTextWithShadow(client.textRenderer, hint, hx + 7, hy + 4, 0xFFFFFFFF);
+				});
+			}
 			// Custom Backgrounds: Knopf im Hauptmenü, um den Hintergrund direkt dort zu wechseln
 			if (screen instanceof net.minecraft.client.gui.screen.TitleScreen && Config.on("menubg")) {
 				net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).add(new net.henrysmod.gui.MenuBgButton(screen, w / 2 - 88, 1));

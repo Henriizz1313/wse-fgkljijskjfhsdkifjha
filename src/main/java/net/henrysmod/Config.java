@@ -283,7 +283,7 @@ public class Config {
 	public List<String> hoFavs = new ArrayList<>();
 	public int hoFormat = 0, hoMode = 0, hoColor = 0x5CE1FF;
 	public float hoVolume = 0.6f, hoSize = 1.7f, hoDist = 1.5f, hoSide = 0, hoUp = 0.05f, hoAlpha = 1, hoX = 0.98f, hoY = 0.06f, hoWin = 0.32f;
-	public boolean hoFx = true, hoMine, hoAuto, hoHold, hoNoCross = true, hoInv = true;
+	public boolean hoFx = true, hoMine, hoAuto, hoHold, hoNoCross = true, hoInv;
 	public List<Snap> snaps = new ArrayList<>();
 	public int activeSnap = -1;
 	public boolean showPreview = true;
@@ -447,6 +447,11 @@ public class Config {
 			// der Totem-Effekt ist jetzt je Ursache einstellbar; war er aus, bleibt er überall aus
 			if (fxTotem == 0) fxPopCrystal = fxPopSword = fxPopMace = 0;
 			version = 4;
+		}
+		if (version < 5) {
+			// die Inventar-Taste öffnet wieder das Inventar; ins Hologramm kommt man per Klick aus dem Chat
+			hoInv = false;
+			version = 5;
 		}
 	}
 

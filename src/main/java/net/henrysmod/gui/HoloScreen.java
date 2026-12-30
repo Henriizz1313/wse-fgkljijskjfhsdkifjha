@@ -193,7 +193,7 @@ public class HoloScreen extends Screen {
 	@Override
 	public boolean keyPressed(KeyInput in) {
 		if (in.key() == 256) return super.keyPressed(in);
-		if (cfg.hoInv && !typing && client.options.inventoryKey.matchesKey(in)) {
+		if (!typing && client.options.inventoryKey.matchesKey(in)) {
 			close();
 			return true;
 		}
