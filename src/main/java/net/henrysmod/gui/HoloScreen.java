@@ -129,13 +129,11 @@ public class HoloScreen extends Screen {
 		knob(c, bx, by, 18, "−", () -> Holo.grow(1 / 1.12f));
 		knob(c, bx + 21, by, 18, "+", () -> Holo.grow(1.12f));
 		knob(c, bx + 42, by, 96, Holo.MODES[Math.floorMod(cfg.hoMode, 4)], this::mode);
-		boolean tog = Together.there();
-		int t = tog ? 112 : 0;
-		if (tog) knob(c, bx + 141, by, 109, Together.sharing() ? Lang.t("Zusammen:") + " " + Together.GUESTS.values().stream().filter(v -> v == Together.Status.WATCHING).count() : "Zusammen gucken", () -> client.setScreen(new TogetherScreen(this)));
-		knob(c, bx + 141 + t, by, tog ? 56 : 80, "Browser", () -> client.setScreen(new HoloBrowserScreen(null)));
-		knob(c, bx + (tog ? 312 : 224), by, tog ? 60 : 80, "Optionen", () -> client.setScreen(new HoloSettingsScreen(this)));
-		knob(c, bx + (tog ? 375 : 307), by, tog ? 48 : 98, "Tasten", () -> client.setScreen(new HoloKeysScreen(this)));
-		knob(c, bx + (tog ? 426 : 408), by, tog ? 68 : 86, "Weg", () -> {
+		knob(c, bx + 141, by, 109, Together.sharing() ? Lang.t("Zusammen:") + " " + Together.watching() : "Zusammen gucken", () -> client.setScreen(new TogetherScreen(this)));
+		knob(c, bx + 253, by, 56, "Browser", () -> client.setScreen(new HoloBrowserScreen(null)));
+		knob(c, bx + 312, by, 60, "Optionen", () -> client.setScreen(new HoloSettingsScreen(this)));
+		knob(c, bx + 375, by, 48, "Tasten", () -> client.setScreen(new HoloKeysScreen(this)));
+		knob(c, bx + 426, by, 68, "Weg", () -> {
 			Holo.show(false);
 			close();
 		});

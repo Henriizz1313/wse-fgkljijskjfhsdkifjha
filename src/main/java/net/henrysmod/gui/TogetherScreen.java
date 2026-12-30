@@ -53,17 +53,16 @@ public class TogetherScreen extends BaseScreen {
 		centeredFit(c, "Sie sehen nur das YouTube-Video, nie deine Seite, dein Konto oder E-Mails.", cx, py + 54, w, 0xFF9FE8B8);
 		field.render(c, mx, my, delta);
 		String q = field.getText().strip().toLowerCase();
-		List<String> names = new ArrayList<>(Together.GUESTS.keySet());
+		List<String> names = new ArrayList<>(Together.guests());
 		if (client.getNetworkHandler() != null) client.getNetworkHandler().getPlayerList().stream().map(PlayerListEntry::getProfile).map(p -> p.name())
 			.filter(n -> n.matches("\\w{2,16}") && !n.equalsIgnoreCase(client.getSession().getUsername()) && !names.contains(n)).sorted(String.CASE_INSENSITIVE_ORDER).forEach(names::add);
 		names.removeIf(n -> !n.toLowerCase().contains(q));
 		int max = Math.max(0, names.size() - ROWS), y = py + 104;
 		scroll = Math.max(0, Math.min(max, scroll));
-		if (!Together.online()) centeredFit(c, Together.problem().isEmpty() ? "Verbinde" : Together.problem(), cx, y + 60, w, 0xFFFFC04A);
-		else if (names.isEmpty()) centeredFit(c, "Hier ist gerade niemand zum Einladen.", cx, y + 60, w, 0xFFA0A0B4);
+		if (names.isEmpty()) centeredFit(c, "Hier ist gerade niemand zum Einladen.", cx, y + 60, w, 0xFFA0A0B4);
 		else for (int i = 0; i < Math.min(ROWS, names.size()); i++) {
 			String n = names.get(i + scroll);
-			Together.Status st = Together.GUESTS.get(n);
+			Together.Status st = Together.status(n);
 			int ry = y + i * ROW;
 			Ui.card(c, x, ry, w - 8, ROW - 3, 7, st == Together.Status.WATCHING ? 1 : 0);
 			Skins.head(c, n, x + 5, ry + 4, 13);
@@ -81,6 +80,6 @@ public class TogetherScreen extends BaseScreen {
 			Config.save();
 		});
 		btn(c, x + w / 2 + 4, by, w / 2 - 4, 20, "Für alle beenden", Together::stopSharing);
-		centeredFit(c, "Die anderen brauchen auch die Mod. Es geht mit YouTube.", cx, py + ph - 18, w, 0xFF8C8CA2);
+		centeredFit(c, "Bis zu 3 Leute mit der Mod, auf demselben Server. Läuft über /msg.", cx, py + ph - 18, w, 0xFF8C8CA2);
 	}
 }

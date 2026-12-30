@@ -1,7 +1,5 @@
 package net.henrysmod;
 
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import net.henrysmod.gui.BaseScreen;
 import net.henrysmod.gui.Ui;
 import net.minecraft.client.MinecraftClient;
@@ -11,69 +9,75 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.Vec3d;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.WebSocket;
-import java.time.Duration;
+import java.security.SecureRandom;
+import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
+import java.util.regex.Matcher;
 
 /**
  * Holo-TV zusammen gucken. Der Besitzer lädt ein und steuert allein; die anderen öffnen dasselbe YouTube-Video in ihrem eigenen Browser.
- * Über den Server gehen nur Video-Nummer, Zeit, Pause und der Platz vom Hologramm, nie ein Bild der Seite, eine Adresse oder ein Konto.
+ * Die Mods reden über /msg auf dem Minecraft-Server miteinander und blenden diese Zeilen im Chat aus, darum so selten wie möglich.
+ * Es gehen nur Video-Nummer, Zeit, Pause und der Platz vom Hologramm raus, nie ein Bild der Seite, eine Adresse oder ein Konto.
  */
 public final class Together {
-	/** Adresse vom eigenen Server; leer = noch nicht eingerichtet, dann ist die Funktion nirgends zu sehen. */
-	private static final String SERVER = "";
-	private static final String URL = System.getProperty("henrysmod.zusammen", SERVER);
 	private static final long INVITE_MS = 60_000;
+	/** Abstand zwischen zwei /msg, damit kein Server das für Spam hält. */
+	private static final long GAP = 2000;
+	/** Jeder Zuschauer kostet eigene Nachrichten. */
+	public static final int MAX = 3;
 	/** So nah muss das Hologramm vom Besitzer sein, damit es dort schwebt. */
 	private static final double NEAR = 64;
 
 	public enum Status {INVITED, WATCHING}
 
 	/** Stand vom Besitzer. */
-	private record Stand(String v, double sec, boolean paused, double rate, boolean on, boolean fixed, double x, double y, double z, float size, String dim, long at) {
+	private record Stand(String v, double sec, boolean paused, double rate, boolean on, boolean fixed, double x, double y, double z, float size, int dim, long at) {
 		double now() {
 			return paused ? sec : sec + (Util.getMeasuringTimeMs() - at) / 1000.0 * rate;
 		}
 	}
 
+	private static final class Guest {
+		private final byte[] secret = new byte[6];
+		private Status status = Status.INVITED;
+		private long since = Util.getMeasuringTimeMs(), seen = since;
+		/** Zuletzt geschickter Stand und wie oft er schon wiederholt wurde. */
+		private Stand sent;
+		private int repeats;
+	}
+
 	/** Meine Gäste. */
-	public static final Map<String, Status> GUESTS = new LinkedHashMap<>();
+	private static final Map<String, Guest> GUESTS = new LinkedHashMap<>();
 	private static String host = "";
+	private static byte[] secret = new byte[6];
+	private static long hostSeen;
 	private static Stand stand;
 	private static String inviter = "";
+	private static byte[] inviteSecret;
 	private static long inviteMs;
 	private static final Map<String, Long> MUTED = new HashMap<>();
-
-	private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
-	private static WebSocket ws;
-	private static boolean ready, connecting;
-	private static int run;
-	private static long retryMs, pingMs, heardMs;
-	private static int fails;
-	private static String account = "", problem = "";
-	private static CompletableFuture<?> queue = CompletableFuture.completedFuture(null);
+	private static final SecureRandom RANDOM = new SecureRandom();
+	private static final ArrayDeque<String> OUT = new ArrayDeque<>();
+	private static long sentMs;
 
 	private Together() {
 	}
 
-	/** Ist der Server eingerichtet? */
-	public static boolean there() {
-		return !URL.isEmpty();
+	/** null = nicht eingeladen. */
+	public static Status status(String n) {
+		Guest g = GUESTS.get(n);
+		return g == null ? null : g.status;
 	}
 
-	public static boolean online() {
-		return ready;
+	public static java.util.Set<String> guests() {
+		return GUESTS.keySet();
 	}
 
-	public static String problem() {
-		return problem;
+	public static long watching() {
+		return GUESTS.values().stream().filter(g -> g.status == Status.WATCHING).count();
 	}
 
 	/** Ich gucke gerade bei jemandem mit. */
@@ -86,7 +90,7 @@ public final class Together {
 	}
 
 	public static boolean sharing() {
-		return GUESTS.containsValue(Status.WATCHING);
+		return watching() > 0;
 	}
 
 	/** Nur der Besitzer steuert: meldet das und gibt true zurück, wenn ich Zuschauer bin. */
@@ -106,183 +110,101 @@ public final class Together {
 		return guest() && !page.equals("ok") && !page.equals("klick") && !page.equals("werbung");
 	}
 
-	// ------------------------------------------------------------ Verbindung
+	// ------------------------------------------------------------ Nachrichten
 
-	private static JsonObject msg(String t, String n) {
-		JsonObject o = new JsonObject();
-		o.addProperty("t", t);
-		if (n != null) o.addProperty("n", n);
-		return o;
+	private static boolean here(String n) {
+		var nh = MinecraftClient.getInstance().getNetworkHandler();
+		return nh != null && nh.getPlayerList().stream().anyMatch(p -> p.getProfile().name().equalsIgnoreCase(n));
 	}
 
-	private static void send(String text) {
-		WebSocket s = ws;
-		if (s != null) queue = queue.handle((x, e) -> null).thenCompose(x -> s.sendText(text, true));
+	private static void send(String to, String text) {
+		OUT.add("msg " + to + " " + text);
 	}
 
-	private static void send(JsonObject o) {
-		if (ready) send(o.toString());
+	private static void send(String to, byte[] secret, int type) {
+		send(to, HoloCode.write(secret, RANDOM.nextInt(256), HoloCode.Data.of(type)));
 	}
 
-	private static void connect(long now) {
-		connecting = true;
-		account = License.accountName();
-		int me = ++run;
-		HTTP.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(8)).header("x-hz-name", account).header("x-hz-key", License.keyFor(account).trim())
-			.buildAsync(URI.create(URL), new Ears(me)).whenComplete((s, e) -> MinecraftClient.getInstance().execute(() -> {
-				if (me != run) {
-					if (s != null) s.abort();
-					return;
-				}
-				connecting = false;
-				if (e != null) {
-					problem = String.valueOf(e).contains("Handshake") ? "Der Server hat deinen Key nicht angenommen" : "Der Server ist nicht erreichbar";
-					later();
-					return;
-				}
-				ws = s;
-				queue = CompletableFuture.completedFuture(null);
-				pingMs = heardMs = Util.getMeasuringTimeMs();
-				ready = true;
-				problem = "";
-				fails = 0;
-			}));
-	}
-
-	private static void later() {
-		retryMs = Util.getMeasuringTimeMs() + Math.min(120_000, 5000L << Math.min(5, fails++));
-	}
-
-	private static void drop() {
-		run++;
-		if (ws != null) ws.abort();
-		ws = null;
-		ready = connecting = false;
-		boolean had = !GUESTS.isEmpty();
-		GUESTS.clear();
-		inviter = "";
-		if (guest()) over("Verbindung weg, das gemeinsame Gucken ist vorbei");
-		else if (had) Holo.say("Verbindung weg, das gemeinsame Gucken ist vorbei");
-	}
-
-	private static final class Ears implements WebSocket.Listener {
-		private final StringBuilder buf = new StringBuilder();
-		private final int me;
-
-		Ears(int me) {
-			this.me = me;
-		}
-
-		@Override
-		public CompletionStage<?> onText(WebSocket s, CharSequence d, boolean last) {
-			if (buf.length() + d.length() < 4000) buf.append(d);
-			if (last) {
-				String m = buf.toString();
-				buf.setLength(0);
-				MinecraftClient.getInstance().execute(() -> {
-					if (me != run) return;
-					heardMs = Util.getMeasuringTimeMs();
-					try {
-						if (m.startsWith("{")) message(JsonParser.parseString(m).getAsJsonObject());
-					} catch (Exception ignored) {
-						// kaputte Nachricht: einfach weglassen
-					}
-				});
+	/** Chatzeile: gehört sie zum gemeinsamen Gucken? true = im Chat nicht zeigen. */
+	public static boolean chat(String line, String sender) {
+		Matcher m = line.contains("hztv") ? HoloCode.find(line) : null;
+		if (m == null || !Config.on("holo")) return false;
+		if (m.group(1).equals("0")) return invited(line, m.start(), HoloCode.secret(m.group(2)), sender);
+		String body = m.group(2);
+		if (guest()) {
+			HoloCode.Data d = HoloCode.read(secret, body);
+			if (d != null && d.type() == HoloCode.STATE) stand = new Stand(d.v(), d.sec(), d.paused(), d.rate(), d.on(), d.fixed(), d.x(), d.y(), d.z(), d.size(), d.dim(), Util.getMeasuringTimeMs());
+			else if (d != null && d.type() == HoloCode.END) over("Das gemeinsame Gucken ist vorbei");
+		} else for (var e : GUESTS.entrySet()) {
+			HoloCode.Data d = HoloCode.read(e.getValue().secret, body);
+			if (d == null) continue;
+			String n = e.getKey();
+			if (d.type() == HoloCode.JOIN) {
+				e.getValue().status = Status.WATCHING;
+				e.getValue().sent = null;
+				Holo.say(n + " " + Lang.t("guckt jetzt mit"));
+			} else if (d.type() == HoloCode.NO || d.type() == HoloCode.LEAVE) {
+				GUESTS.remove(n);
+				Holo.say(n + " " + Lang.t(d.type() == HoloCode.NO ? "möchte gerade nicht" : "guckt nicht mehr mit"));
 			}
-			s.request(1);
-			return null;
+			break;
 		}
+		return true;
+	}
 
-		@Override
-		public CompletionStage<?> onClose(WebSocket s, int code, String reason) {
-			gone();
-			return null;
+	private static boolean invited(String line, int at, byte[] sec, String sender) {
+		if (sec == null) return false;
+		// die eigene Einladung, die der Server mir noch mal anzeigt
+		for (Guest g : GUESTS.values()) if (java.util.Arrays.equals(g.secret, sec)) return true;
+		if (!Config.get().hoInvites || !License.ok()) return false;
+		String self = MinecraftClient.getInstance().getSession().getUsername(), n = sender;
+		if (n == null) {
+			String[] p = Messages.parse(line, self, Together::here);
+			if (p != null) {
+				if (!p[0].equals("in")) return true;
+				n = p[1];
+			}
 		}
-
-		@Override
-		public void onError(WebSocket s, Throwable e) {
-			gone();
-		}
-
-		private void gone() {
-			MinecraftClient.getInstance().execute(() -> {
-				if (me != run) return;
-				drop();
-				later();
-			});
-		}
+		// unbekanntes Format: der erste Spielername vor dem Text
+		if (n == null) for (String w : line.substring(0, at).replaceAll("§.", "").split("[^A-Za-z0-9_]+")) if (n == null && w.length() > 2 && !w.equalsIgnoreCase(self) && here(w)) n = w;
+		if (n == null || !n.matches("\\w{2,16}") || n.equalsIgnoreCase(self) || !here(n)) return false;
+		Long mute = MUTED.get(id(n));
+		if (mute != null && Util.getMeasuringTimeMs() < mute) return true;
+		inviter = n;
+		inviteSecret = sec;
+		inviteMs = Util.getMeasuringTimeMs();
+		return true;
 	}
 
 	private static String id(String n) {
 		return n.toLowerCase(Locale.ROOT);
 	}
 
-	private static String known(String n) {
-		for (String g : GUESTS.keySet()) if (g.equalsIgnoreCase(n)) return g;
-		return null;
-	}
-
-	private static void message(JsonObject o) {
-		String t = o.get("t").getAsString(), n = o.has("n") ? o.get("n").getAsString() : "";
-		if (!n.matches("\\w{0,16}")) return;
-		switch (t) {
-			case "invite" -> {
-				Long m = MUTED.get(id(n));
-				if (!Config.get().hoInvites || m != null && Util.getMeasuringTimeMs() < m) {
-					send(msg("no", n));
-					return;
-				}
-				if (n.equalsIgnoreCase(host)) return;
-				inviter = n;
-				inviteMs = Util.getMeasuringTimeMs();
-			}
-			case "joined" -> {
-				String g = known(n);
-				if (g == null) return;
-				GUESTS.put(g, Status.WATCHING);
-				sent = null;
-				Holo.say(n + " " + Lang.t("guckt jetzt mit"));
-			}
-			case "left", "no", "missing", "full" -> {
-				String g = known(n);
-				if (g != null) GUESTS.remove(g);
-				Holo.say(t.equals("full") ? Lang.t("Mehr als 10 Leute gehen nicht") : n + " " + Lang.t(t.equals("left") ? "guckt nicht mehr mit" : t.equals("no") ? "möchte gerade nicht" : "ist gerade nicht erreichbar"));
-			}
-			case "end" -> {
-				if (n.equalsIgnoreCase(inviter)) inviter = "";
-				if (n.equalsIgnoreCase(host)) over("Das gemeinsame Gucken ist vorbei");
-			}
-			case "state" -> {
-				if (!n.equalsIgnoreCase(host)) return;
-				String v = o.get("v").getAsString();
-				if (!v.isEmpty() && !v.matches("[\\w-]{11}")) return;
-				stand = new Stand(v, o.get("sec").getAsDouble(), o.get("p").getAsBoolean(), o.get("r").getAsDouble(), o.get("on").getAsBoolean(), o.get("fx").getAsBoolean(),
-					o.get("x").getAsDouble(), o.get("y").getAsDouble(), o.get("z").getAsDouble(), Math.max(0.4f, Math.min(8, o.get("s").getAsFloat())), o.get("d").getAsString(), Util.getMeasuringTimeMs());
-			}
-			default -> {
-			}
-		}
-	}
-
 	// ------------------------------------------------------------ Besitzer
 
 	public static void invite(String n) {
-		if (!ready || guest()) return;
-		GUESTS.putIfAbsent(n, Status.INVITED);
-		send(msg("invite", n));
+		if (guest() || GUESTS.containsKey(n)) return;
+		if (GUESTS.size() >= MAX) {
+			Holo.say("Mehr als 3 Leute gehen nicht");
+			return;
+		}
+		Guest g = new Guest();
+		RANDOM.nextBytes(g.secret);
+		GUESTS.put(n, g);
+		send(n, "Guck mit mir YouTube! (HenriizzMod Holo-TV) " + HoloCode.invite(g.secret));
 	}
 
 	public static void remove(String n) {
-		GUESTS.remove(n);
-		send(msg("kick", n));
+		Guest g = GUESTS.remove(n);
+		if (g != null) send(n, g.secret, HoloCode.END);
 	}
 
 	public static void stopSharing() {
-		GUESTS.clear();
-		send(msg("stop", null));
+		for (String n : new java.util.ArrayList<>(GUESTS.keySet())) remove(n);
 	}
 
-	private static Stand sent;
+	private static Stand now;
+	private static boolean lastPaused;
 	private static long shareMs;
 	private static boolean asking;
 
@@ -310,32 +232,60 @@ public final class Together {
 		}));
 	}
 
+	/** Aktuellen Stand merken; geschickt wird er erst, wenn sich für einen Zuschauer etwas geändert hat. */
 	private static void publish(String v, double sec, boolean paused, double rate) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.world == null) return;
+		// kurzes Nachladen ist keine Pause: erst beim zweiten Mal glauben
+		boolean flip = paused != lastPaused;
+		lastPaused = paused;
+		if (flip && now != null && now.v.equals(v)) return;
 		Config cfg = Config.get();
 		// der Platz geht nur mit, wenn das Hologramm fest in der Welt steht
 		Vec3d p = Holo.pinned();
 		boolean fixed = cfg.hoMode == Holo.FIXED && p != null;
 		if (!fixed) p = Vec3d.ZERO;
-		Stand s = new Stand(v, sec, paused, rate, Holo.shown, fixed, p.x, p.y, p.z, cfg.hoSize, mc.world.getRegistryKey().getValue().toString(), Util.getMeasuringTimeMs());
-		Stand o = sent;
-		if (o != null && o.v.equals(s.v) && o.paused == s.paused && o.rate == s.rate && o.on == s.on && o.fixed == s.fixed && o.dim.equals(s.dim) && Math.abs(o.size - s.size) < 0.02f
-			&& Math.abs(o.x - s.x) + Math.abs(o.y - s.y) + Math.abs(o.z - s.z) < 0.02 && Math.abs(o.now() - s.sec) < 0.7 && s.at - o.at < 5000) return;
-		sent = s;
-		JsonObject m = msg("state", null);
-		m.addProperty("v", s.v);
-		m.addProperty("sec", s.sec);
-		m.addProperty("p", s.paused);
-		m.addProperty("r", s.rate);
-		m.addProperty("on", s.on);
-		m.addProperty("fx", s.fixed);
-		m.addProperty("x", s.x);
-		m.addProperty("y", s.y);
-		m.addProperty("z", s.z);
-		m.addProperty("s", s.size);
-		m.addProperty("d", s.dim);
-		send(m);
+		float size = cfg.hoSize;
+		// beim Ziehen mit der Maus erst den fertigen Platz schicken
+		if (mc.currentScreen instanceof net.henrysmod.gui.HoloScreen && now != null && now.fixed == fixed) {
+			p = new Vec3d(now.x, now.y, now.z);
+			size = now.size;
+		}
+		now = new Stand(v, sec, paused, rate, Holo.shown, fixed, p.x, p.y, p.z, size, HoloCode.dim(mc.world.getRegistryKey().getValue().toString()), Util.getMeasuringTimeMs());
+	}
+
+	/** Braucht dieser Zuschauer eine neue Nachricht? */
+	private static boolean stale(Guest g, long t) {
+		Stand o = g.sent, s = now;
+		if (o == null) return true;
+		boolean same = o.v.equals(s.v) && o.paused == s.paused && o.rate == s.rate && o.on == s.on && o.fixed == s.fixed && o.dim == s.dim && Math.abs(o.size - s.size) < 0.06f
+			&& Math.abs(o.x - s.x) + Math.abs(o.y - s.y) + Math.abs(o.z - s.z) < 0.15 && (s.v.isEmpty() || Math.abs(o.now() - s.now()) < 1.5);
+		if (!same) {
+			g.repeats = 0;
+			return true;
+		}
+		// falls eine Nachricht verloren ging: einmal bald, danach selten wiederholen
+		return t - o.at > (g.repeats == 0 ? 10_000 : 120_000) && ++g.repeats > 0;
+	}
+
+	private static void flush(long t) {
+		var nh = MinecraftClient.getInstance().getNetworkHandler();
+		if (nh == null || t - sentMs < GAP) return;
+		String cmd = OUT.poll();
+		if (cmd == null && now != null) for (var e : GUESTS.entrySet()) {
+			Guest g = e.getValue();
+			if (g.status != Status.WATCHING || !stale(g, t)) continue;
+			Stand s = now;
+			g.sent = new Stand(s.v, s.now(), s.paused, s.rate, s.on, s.fixed, s.x, s.y, s.z, s.size, s.dim, t);
+			cmd = "msg " + e.getKey() + " " + HoloCode.write(g.secret, RANDOM.nextInt(256), new HoloCode.Data(HoloCode.STATE, s.v, s.now(), s.paused, s.rate, s.on, s.fixed, s.x, s.y, s.z, s.size, s.dim));
+			// reihum, damit keiner leer ausgeht
+			GUESTS.remove(e.getKey());
+			GUESTS.put(e.getKey(), g);
+			break;
+		}
+		if (cmd == null) return;
+		sentMs = t;
+		nh.sendChatCommand(cmd);
 	}
 
 	// ------------------------------------------------------------ Zuschauer
@@ -357,20 +307,23 @@ public final class Together {
 
 	public static void accept() {
 		String n = inviter();
-		if (n.isEmpty() || !ready) return;
+		if (n.isEmpty()) return;
 		inviter = "";
 		if (!guest()) {
 			wasShown = Holo.shown;
 			wasUrl = HoloWeb.state == HoloWeb.State.OFF ? "" : HoloWeb.url;
 		}
-		GUESTS.clear();
+		stopSharing();
+		if (guest()) send(host, secret, HoloCode.LEAVE);
 		host = n;
+		secret = inviteSecret;
+		hostSeen = Util.getMeasuringTimeMs();
 		stand = null;
 		page = "laden";
 		goMs = 0;
 		bad = 0;
 		Holo.show(true);
-		send(msg("join", n));
+		send(n, secret, HoloCode.JOIN);
 	}
 
 	public static void decline() {
@@ -378,12 +331,12 @@ public final class Together {
 		inviter = "";
 		if (n.isEmpty()) return;
 		MUTED.put(id(n), Util.getMeasuringTimeMs() + 120_000);
-		send(msg("no", n));
+		send(n, inviteSecret, HoloCode.NO);
 	}
 
 	public static void leave() {
 		if (!guest()) return;
-		send(msg("leave", null));
+		send(host, secret, HoloCode.LEAVE);
 		over("Du guckst nicht mehr mit");
 	}
 
@@ -420,11 +373,11 @@ public final class Together {
 		if (HoloWeb.state != HoloWeb.State.ON || following || now - followMs < 500) return;
 		followMs = now;
 		following = true;
-		int me = run;
+		String me = host;
 		HoloWeb.ask(String.format(Locale.ROOT, "__holo.follow('%s',%.2f,%b,%.2f)", s.v, s.now(), s.paused, s.rate)).completeOnTimeout("laden", 3, java.util.concurrent.TimeUnit.SECONDS)
 			.whenComplete((r, e) -> MinecraftClient.getInstance().execute(() -> {
 				following = false;
-				if (!guest() || me != run || empty()) return;
+				if (!guest() || !me.equals(host) || empty()) return;
 				page = r == null || r.isEmpty() ? "laden" : r;
 				long t = Util.getMeasuringTimeMs();
 				if (page.equals("ok") || !s.v.equals(badFor)) {
@@ -447,8 +400,7 @@ public final class Together {
 		Stand s = stand;
 		if (!guest() || s == null || mc.world == null || mc.player == null || mc.getNetworkHandler() == null) return null;
 		// nur wenn der Besitzer auf demselben Server und in derselben Welt ist
-		boolean here = mc.getNetworkHandler().getPlayerList().stream().anyMatch(p -> p.getProfile().name().equalsIgnoreCase(host));
-		if (!here || !s.dim.equals(mc.world.getRegistryKey().getValue().toString())) return null;
+		if (!here(host) || s.dim != HoloCode.dim(mc.world.getRegistryKey().getValue().toString())) return null;
 		Vec3d p = null;
 		if (s.fixed) p = new Vec3d(s.x, s.y, s.z);
 		else for (AbstractClientPlayerEntity pl : mc.world.getPlayers())
@@ -482,33 +434,34 @@ public final class Together {
 	// ------------------------------------------------------------ Jeden Tick, Einladung
 
 	public static void tick() {
-		if (!there()) return;
 		MinecraftClient mc = MinecraftClient.getInstance();
-		long now = Util.getMeasuringTimeMs();
-		boolean want = mc.world != null && Config.on("holo") && License.ok() && (Config.get().hoInvites || guest() || !GUESTS.isEmpty() || mc.currentScreen instanceof net.henrysmod.gui.TogetherScreen);
-		if (!want || ready && !account.equals(License.accountName())) {
-			if (ready || connecting) drop();
+		long t = Util.getMeasuringTimeMs();
+		if (mc.world == null || mc.getNetworkHandler() == null || !Config.on("holo")) {
+			OUT.clear();
+			GUESTS.clear();
+			now = null;
+			inviter = "";
+			if (guest()) over("Das gemeinsame Gucken ist vorbei");
 			return;
 		}
-		if (!ready) {
-			if (!connecting && now > retryMs) connect(now);
-			return;
+		if (guest()) {
+			if (here(host)) hostSeen = t;
+			if (t - hostSeen > 15_000) over(host + " " + Lang.t("ist nicht mehr da"));
+			else if (!Holo.shown) leave();
 		}
-		if (now - pingMs > 25_000) {
-			pingMs = now;
-			send("ping");
+		for (var it = GUESTS.entrySet().iterator(); it.hasNext(); ) {
+			var e = it.next();
+			Guest g = e.getValue();
+			if (here(e.getKey())) g.seen = t;
+			boolean late = g.status == Status.INVITED && t - g.since > INVITE_MS + 5000;
+			if (!late && t - g.seen < 15_000) continue;
+			it.remove();
+			Holo.say(e.getKey() + " " + Lang.t(late ? "hat nicht geantwortet" : "ist nicht mehr da"));
 		}
-		if (now - heardMs > 70_000) {
-			drop();
-			later();
-			return;
-		}
-		if (guest() && !Holo.shown) {
-			leave();
-			return;
-		}
-		share(now);
-		follow(now);
+		if (!sharing()) now = null;
+		share(t);
+		follow(t);
+		flush(t);
 	}
 
 	private static int cx, cy, cw;

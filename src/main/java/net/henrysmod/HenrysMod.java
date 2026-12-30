@@ -250,6 +250,12 @@ public class HenrysMod implements ClientModInitializer {
 			pendingMs = Util.getMeasuringTimeMs();
 		});
 
+		// Nachrichten vom gemeinsamen Gucken: lesen und nicht im Chat zeigen
+		ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> overlay || !Together.chat(message.getString(), null));
+		ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signed, sender, params, ts) -> {
+			boolean in = params.type().getKey().orElse(null) == net.minecraft.network.message.MessageType.MSG_COMMAND_INCOMING;
+			return !Together.chat(message.getString(), in ? params.name().getString() : null);
+		});
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
 			KillTracker.message(message, overlay);
 			String t = message.getString();
