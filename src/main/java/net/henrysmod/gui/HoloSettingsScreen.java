@@ -87,7 +87,7 @@ public class HoloSettingsScreen extends BaseScreen {
 			Holo.show(false);
 			HoloWeb.stop();
 		});
-		textFit(c, "Nur du siehst und hörst das. Anmeldungen bleiben auf deinem PC.", x, sy + 274, w, 0xFF8C8CA2);
+		textFit(c, net.henrysmod.Together.there() ? "Andere sehen nur das Video, und nur wenn du sie einlädst." : "Nur du siehst und hörst das. Anmeldungen bleiben auf deinem PC.", x, sy + 274, w, 0xFF8C8CA2);
 	}
 
 	private void center(DrawContext c, int y, String[] n, int sel, java.util.function.IntConsumer pick) {

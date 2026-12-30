@@ -129,11 +129,13 @@ public class HenrysMod implements ClientModInitializer {
 			while (boardKey.wasPressed()) if (mc.currentScreen == null && License.ok() && Config.on("board")) mc.setScreen(new net.henrysmod.gui.BoardScreen(null));
 			while (tvKey.wasPressed()) if (mc.currentScreen == null && License.ok() && Config.on("holo")) mc.setScreen(new net.henrysmod.gui.HoloBrowserScreen(null));
 			// ohne Hologramm öffnet die Taste nichts, damit sie beim Spielen nie stört
-			while (holoKey.wasPressed()) if (mc.currentScreen == null && Holo.shown && Config.on("holo")) mc.setScreen(new net.henrysmod.gui.HoloScreen());
+			while (holoKey.wasPressed()) if (mc.currentScreen == null && !Together.inviter().isEmpty()) Together.accept();
+			else if (mc.currentScreen == null && Holo.shown && Config.on("holo")) mc.setScreen(new net.henrysmod.gui.HoloScreen());
 			while (holoShowKey.wasPressed()) if (mc.currentScreen == null && Config.on("holo")) Holo.show(!Holo.shown);
 			while (holoPauseKey.wasPressed()) if (mc.currentScreen == null && Config.on("holo")) HoloWeb.pause();
 			while (holoFullKey.wasPressed()) if (mc.currentScreen == null && Holo.shown && Config.on("holo")) mc.setScreen(new net.henrysmod.gui.HoloFullScreen(null));
 			Holo.tick();
+			Together.tick();
 			HoloWeb.tick();
 			Prices.tick(mc);
 			Backup.tick();
@@ -213,7 +215,10 @@ public class HenrysMod implements ClientModInitializer {
 			net.henrysmod.gui.AuctionHud.render(ctx, false);
 		});
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "invseeplus"), (ctx, tick) -> InvSeePlus.render(ctx));
-		HudElementRegistry.addLast(Identifier.of("henrysmod", "holo"), (ctx, tick) -> Holo.hud(ctx));
+		HudElementRegistry.addLast(Identifier.of("henrysmod", "holo"), (ctx, tick) -> {
+			Holo.hud(ctx);
+			Together.card(ctx);
+		});
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "msg"), (ctx, tick) -> {
 			if (MinecraftClient.getInstance().currentScreen == null) Messages.render(ctx);
 		});
@@ -266,6 +271,7 @@ public class HenrysMod implements ClientModInitializer {
 			// Chat offen und aufs Hologramm geklickt: Steuerung öffnen
 			if (screen instanceof net.minecraft.client.gui.screen.ChatScreen) {
 				ScreenMouseEvents.allowMouseClick(screen).register((scr, ev) -> {
+					if (ev.button() == 0 && Together.click(ev.x(), ev.y())) return false;
 					if (ev.button() != 0 || !Holo.chatOver(ev.x(), ev.y())) return true;
 					Ui.click();
 					client.setScreen(new net.henrysmod.gui.HoloScreen());

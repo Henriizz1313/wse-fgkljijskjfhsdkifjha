@@ -15,7 +15,7 @@ import net.minecraft.util.Util;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Vector3f;
 
-/** Holo-TV, das Pop-out: als Hologramm in der Welt oder als Fenster auf dem Bildschirm. Nur für dich zu sehen. */
+/** Holo-TV, das Pop-out: als Hologramm in der Welt oder als Fenster auf dem Bildschirm. Nur für dich zu sehen, außer du lädst jemanden ein (Together). */
 public final class Holo {
 	/** Klebt am Blick, schwebt um den Spieler herum mit, steht fest in der Welt, flaches Fenster. */
 	public static final String[] MODES = {"Vor der Nase", "Schwebt mit", "Fester Platz", "Fenster"};
@@ -68,7 +68,7 @@ public final class Holo {
 			float[] p = pick(x + (i == 1 ? 6 : i == 2 ? -6 : 0), y + (i == 3 ? 6 : i == 4 ? -6 : 0));
 			over = p != null && p[1] >= 0;
 		}
-		if (!over || Config.get().hoMode != FIXED) return over;
+		if (!over || mode() != FIXED) return over;
 		// am festen Platz kann eine Wand davor stehen
 		Vector3f d = plane(x, y);
 		if (d == null) return true;
@@ -154,13 +154,23 @@ public final class Holo {
 	public static void show(boolean on) {
 		shown = on;
 		last = 0;
-		if (on && HoloWeb.state == HoloWeb.State.OFF && !Config.get().hoUrl.isEmpty()) HoloWeb.open(Config.get().hoUrl);
+		if (on && !Together.guest() && HoloWeb.state == HoloWeb.State.OFF && !Config.get().hoUrl.isEmpty()) HoloWeb.open(Config.get().hoUrl);
 	}
 
 	/** Browser hat sich nach langer Pause selbst beendet: wieder anwerfen, sobald das Hologramm zu sehen ist. */
 	public static void tick() {
 		keys();
-		if (active() && HoloWeb.state == HoloWeb.State.OFF && !Config.get().hoUrl.isEmpty()) HoloWeb.open(Config.get().hoUrl);
+		if (active() && !Together.guest() && HoloWeb.state == HoloWeb.State.OFF && !Config.get().hoUrl.isEmpty()) HoloWeb.open(Config.get().hoUrl);
+	}
+
+	/** Beim Zuschauer steht das Hologramm fest beim Besitzer, sonst gilt die eigene Einstellung. */
+	private static int mode() {
+		return Together.spot() != null ? FIXED : Config.get().hoMode;
+	}
+
+	/** Mitte vom fest stehenden Hologramm oder null. */
+	static Vec3d pinned() {
+		return pinWorld == MinecraftClient.getInstance().world ? pinned : null;
 	}
 
 	public static void mode(int m) {
@@ -196,16 +206,22 @@ public final class Holo {
 		Vec3d cp = cam.getCameraPos();
 		long now = Util.getMeasuringTimeMs();
 		float r = HoloWeb.ratio();
-		hw = cfg.hoSize * (float) Math.sqrt(r / (16f / 9f)) / 2;
+		Vec3d spot = Together.spot();
+		hw = (spot != null ? Together.size() : cfg.hoSize) * (float) Math.sqrt(r / (16f / 9f)) / 2;
 		hh = hw / r;
 		// kurz hinterherziehen, das wirkt schwebend statt festgeklebt
 		float k = last == 0 ? 1 : 1 - (float) Math.exp(-Math.min(200, now - last) / 1000f * 16);
-		boolean follow = cfg.hoMode == FOLLOW;
+		boolean follow = mode() == FOLLOW;
 		float ty = follow ? mc.player.getYaw(cam.getLastTickProgress()) : cam.getYaw(), tp = follow ? 0 : cam.getPitch();
 		yaw += net.minecraft.util.math.MathHelper.wrapDegrees(ty - yaw) * k;
 		pitch += (tp - pitch) * k;
 		last = now;
-		if (cfg.hoMode == FIXED) {
+		if (spot != null) {
+			mid.set((float) (spot.x - cp.x), (float) (spot.y - cp.y), (float) (spot.z - cp.z));
+			face(new Vector3f(0, mid.y, 0), new Vector3f(0, 1, 0));
+			return;
+		}
+		if (mode() == FIXED) {
 			if (pinned != null && pinWorld == mc.world) {
 				mid.set((float) (pinned.x - cp.x), (float) (pinned.y - cp.y), (float) (pinned.z - cp.z));
 				// dreht sich nur waagerecht zum Spieler, wie ein Fernseher auf einem Ständer
@@ -226,7 +242,7 @@ public final class Holo {
 			mid.add(eye);
 		}
 		face(eye, u);
-		if (cfg.hoMode == FIXED) pin();
+		if (mode() == FIXED) pin();
 	}
 
 	private static Vector3f forward(float yaw, float pitch) {
@@ -258,7 +274,7 @@ public final class Holo {
 
 	public static void render(WorldRenderContext ctx) {
 		Config cfg = Config.get();
-		if (!active() || cfg.hoMode == WINDOW) return;
+		if (!active() || mode() == WINDOW) return;
 		place();
 		if (!white) {
 			NativeImage n = new NativeImage(2, 2, false);
@@ -268,7 +284,7 @@ public final class Holo {
 		}
 		Identifier id = HoloWeb.texture();
 		// vor der Nase soll keine Wand das Bild verdecken, am festen Platz schon
-		boolean through = cfg.hoMode != FIXED;
+		boolean through = mode() != FIXED;
 		RenderLayer flat = through ? RenderLayers.textSeeThrough(WHITE) : RenderLayers.text(WHITE);
 		float t = Util.getMeasuringTimeMs() % 600_000 / 1000f, a = Math.min(1, Math.max(0.15f, cfg.hoAlpha));
 		int col = cfg.hoColor;
@@ -328,7 +344,7 @@ public final class Holo {
 	public static void hud(DrawContext c) {
 		message(c);
 		Config cfg = Config.get();
-		if (!active() || cfg.hoMode != WINDOW) return;
+		if (!active() || mode() != WINDOW) return;
 		int sw = c.getScaledWindowWidth(), sh = c.getScaledWindowHeight();
 		float r = HoloWeb.ratio();
 		ww = Math.max(60, sw * cfg.hoWin * (float) Math.sqrt(r / (16f / 9f)));
@@ -376,10 +392,16 @@ public final class Holo {
 		return new Vector3f((float) (ax[6] + ax[0] * x + ax[3] * y), (float) (ax[7] + ax[1] * x + ax[4] * y), (float) (ax[8] + ax[2] * x + ax[5] * y));
 	}
 
-	/** Stelle auf der Seite unter der Maus (0 bis 1), v = -1 auf Griffleiste oder Rand (verschieben), v = -2 auf einer Ecke (Größe), null = daneben. */
+	/** Wie find; das Hologramm vom Besitzer kann ein Zuschauer nicht verschieben oder größer ziehen. */
 	public static float[] pick(double mx, double my) {
+		float[] p = find(mx, my);
+		return p != null && p[1] < 0 && Together.spot() != null ? null : p;
+	}
+
+	/** Stelle auf der Seite unter der Maus (0 bis 1), v = -1 auf Griffleiste oder Rand (verschieben), v = -2 auf einer Ecke (Größe), null = daneben. */
+	private static float[] find(double mx, double my) {
 		if (!active()) return null;
-		if (Config.get().hoMode == WINDOW) {
+		if (mode() == WINDOW) {
 			if (Math.min(Math.abs(mx - wx), Math.abs(mx - wx - ww)) < 6 && Math.min(Math.abs(my - wy), Math.abs(my - wy - wh)) < 6) return new float[]{0, -2};
 			boolean in = mx >= wx && mx < wx + ww && my >= wy && my < wy + wh;
 			if (!in && (mx >= wx && mx < wx + ww && my >= bar() && my < bar() + 9 || mx >= wx - 7 && mx < wx + ww + 7 && my >= wy && my < wy + wh + 7)) return new float[]{0, -1};
@@ -408,7 +430,7 @@ public final class Holo {
 
 	/** Ecke angefasst: die gegenüberliegende Ecke (Fenster) oder die Mitte (Hologramm) bleibt stehen. */
 	public static void sizeStart(double mx, double my) {
-		if (Config.get().hoMode == WINDOW) {
+		if (mode() == WINDOW) {
 			ax = mx > wx + ww / 2 ? wx : wx + ww;
 			ay = my > wy + wh / 2 ? wy : wy + wh;
 			return;
@@ -420,7 +442,7 @@ public final class Holo {
 
 	public static void sizeTo(double mx, double my) {
 		Config cfg = Config.get();
-		if (cfg.hoMode == WINDOW) {
+		if (mode() == WINDOW) {
 			var win = MinecraftClient.getInstance().getWindow();
 			int sw = win.getScaledWidth(), sh = win.getScaledHeight();
 			float r = HoloWeb.ratio(), f = sw * (float) Math.sqrt(r / (16f / 9f));
@@ -450,10 +472,10 @@ public final class Holo {
 
 	public static void grab(double mx, double my) {
 		Config cfg = Config.get();
-		if (cfg.hoMode == WINDOW) {
+		if (mode() == WINDOW) {
 			gx = mx - wx;
 			gy = my - wy;
-		} else if (cfg.hoMode == FIXED) gv.set(ray(mx, my)).normalize().mul(mid.length()).sub(mid);
+		} else if (mode() == FIXED) gv.set(ray(mx, my)).normalize().mul(mid.length()).sub(mid);
 		else {
 			double[] o = offsets(mx, my);
 			gx = o[0] - cfg.hoSide;
@@ -464,11 +486,11 @@ public final class Holo {
 	public static void drag(double mx, double my) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		Config cfg = Config.get();
-		if (cfg.hoMode == WINDOW) {
+		if (mode() == WINDOW) {
 			int sw = mc.getWindow().getScaledWidth(), sh = mc.getWindow().getScaledHeight();
 			cfg.hoX = clamp((mx - gx) / Math.max(1, sw - ww), 0, 1);
 			cfg.hoY = clamp((my - gy) / Math.max(1, sh - wh), 0, 1);
-		} else if (cfg.hoMode == FIXED) {
+		} else if (mode() == FIXED) {
 			float len = mid.length();
 			Vector3f v = ray(mx, my).normalize().mul(len).sub(gv);
 			pinned = mc.gameRenderer.getCamera().getCameraPos().add(v.x, v.y, v.z);
@@ -487,15 +509,15 @@ public final class Holo {
 	/** Größer oder kleiner. */
 	public static void grow(float f) {
 		Config cfg = Config.get();
-		if (cfg.hoMode == WINDOW) cfg.hoWin = clamp(cfg.hoWin * f, 0.12, 0.95);
+		if (mode() == WINDOW) cfg.hoWin = clamp(cfg.hoWin * f, 0.12, 0.95);
 		else cfg.hoSize = clamp(cfg.hoSize * f, 0.4, 8);
 	}
 
 	/** Näher oder weiter weg. */
 	public static void move(float f) {
 		Config cfg = Config.get();
-		if (cfg.hoMode == WINDOW) grow(1 / f);
-		else if (cfg.hoMode == FIXED) {
+		if (mode() == WINDOW) grow(1 / f);
+		else if (mode() == FIXED) {
 			if (pinned == null) return;
 			Vector3f v = new Vector3f(mid).mul(clamp(mid.length() * f, 0.6, 24) / Math.max(0.01f, mid.length()));
 			pinned = MinecraftClient.getInstance().gameRenderer.getCamera().getCameraPos().add(v.x, v.y, v.z);

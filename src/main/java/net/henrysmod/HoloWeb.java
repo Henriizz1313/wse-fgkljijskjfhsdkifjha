@@ -72,6 +72,16 @@ public final class HoloWeb {
 		tell(e){setTimeout(()=>{for(const n of ['fullscreenchange','webkitfullscreenchange'])(e.isConnected?e:document).dispatchEvent(new Event(n,{bubbles:true,composed:true}));dispatchEvent(new Event('resize'))},0)},
 		enter(e){if(h.fs===e)return;h.clear();h.fs=e;h.fill(e);if(window!==top)parent.postMessage('__holo_an','*');h.tell(e)},
 		exit(){const e=h.fs;if(!e)return;h.fs=null;h.clear();if(e.tagName==='IFRAME')e.contentWindow.postMessage('__holo_ende','*');if(window!==top)parent.postMessage('__holo_aus','*');h.tell(e)},
+		yt(){if(!/^(www\\.|m\\.)?youtube\\.com$/.test(location.hostname))return '';const v=location.pathname==='/watch'?new URLSearchParams(location.search).get('v'):(location.pathname.match(/^\\/(?:shorts|live)\\/([^/]+)/)||[])[1];return /^[\\w-]{11}$/.test(v||'')?v:''},
+		share(){const v=h.yt(),b=h.big();if(!v||!b)return '';const ad=!!document.querySelector('.ad-showing');if(!ad){h.sv=v;h.st=b.currentTime}
+		return [v,(ad?h.sv===v?h.st:0:b.currentTime).toFixed(2),ad||b.paused||b.readyState<3?1:0,b.playbackRate].join('|')},
+		follow(v,t,p,r){const show=e=>{let k=h.tg===e;for(let x=e;k&&x&&x!==document.documentElement;x=x.parentElement||x.getRootNode().host)k=x.getAttribute('data-holo')===(x===e?'v':'u');if(k)return;h.fs=null;h.clear();h.tg=e;if(e)h.fill(e);dispatchEvent(new Event('resize'))};
+		const q=document.querySelector('ytd-consent-bump-v2-lightbox tp-yt-paper-dialog');if(/^consent\\./.test(location.hostname)||q&&q.offsetHeight>0){show(null);return 'klick'}
+		if(h.yt()!==v)return 'laden';const b=h.big()||document.querySelector('video.html5-main-video'),e=document.querySelector('#movie_player .ytp-error');if(e&&e.offsetHeight>0)return 'fehler';if(!b)return 'warten';
+		const pl=b.closest('.html5-video-player'),ad=!!pl&&pl.classList.contains('ad-showing');show(ad?pl:b);
+		if(ad){if(b.paused&&!h.off)b.play();return 'werbung'}if(h.off)return 'ok';if(b.readyState<1)return 'warten';
+		if(isFinite(b.duration)){if(t>=b.duration-.3){if(!b.paused)b.pause();return 'ok'}const d=t-b.currentTime;if(Math.abs(d)>(p?.4:1.5)){b.currentTime=t;b.playbackRate=r}else b.playbackRate=!p&&Math.abs(d)>.25?r*(d>0?1.06:.94):r}
+		if(p&&!b.paused)b.pause();if(!p&&b.paused)b.play();return 'ok'},
 		id(){const b=h.big();return location.pathname+'|'+(b?b.currentSrc:'')},
 		typing(){const a=document.activeElement;return !!a&&(a.isContentEditable||/^(INPUT|TEXTAREA)$/.test(a.tagName))},
 		pre(){if(h.typing())document.activeElement.blur();if(h.fs||(h.marked||[]).length){h.f=true;h.full()}h.end=false;h.idle=0;return h.id()},
@@ -168,6 +178,12 @@ public final class HoloWeb {
 
 	/** Adresse öffnen; startet den Browser, falls er noch aus ist. */
 	public static void open(String address) {
+		if (Together.locked()) return;
+		start(address);
+	}
+
+	/** Wie open, aber auch für das Video beim gemeinsamen Gucken. */
+	static void start(String address) {
 		url = address;
 		seen = Util.getMeasuringTimeMs();
 		if (state == State.ON) {
@@ -334,7 +350,7 @@ public final class HoloWeb {
 				proc = null;
 				if (me != run) return;
 				state = State.OFF;
-				if (!url.isEmpty()) MinecraftClient.getInstance().execute(() -> open(url));
+				if (!url.isEmpty()) MinecraftClient.getInstance().execute(() -> start(url));
 			} catch (Exception e) {
 				note = "Das Fenster ging nicht auf";
 				if (me == run) state = State.FAILED;
@@ -473,7 +489,7 @@ public final class HoloWeb {
 	}
 
 	private static void address(String u) {
-		if (u.startsWith("http")) {
+		if (u.startsWith("http") && !Together.guest()) {
 			url = u;
 			Config.get().hoUrl = u;
 		}
@@ -532,7 +548,7 @@ public final class HoloWeb {
 			count = 0;
 			countMs = now;
 		}
-		return hasPic && state == State.ON ? TEX : null;
+		return hasPic && state == State.ON && !Together.cover() ? TEX : null;
 	}
 
 	public static float ratio() {
@@ -580,25 +596,30 @@ public final class HoloWeb {
 	}
 
 	public static void back() {
+		if (Together.locked()) return;
 		js("history.back()");
 	}
 
 	public static void forward() {
+		if (Together.locked()) return;
 		js("history.forward()");
 	}
 
 	public static void reload() {
+		if (Together.locked()) return;
 		if (state == State.ON) send("Page.reload", null);
 		else open(url);
 	}
 
 	/** Video anhalten oder weiterlaufen lassen. */
 	public static void pause() {
+		if (Together.locked()) return;
 		js("__holo.toggle()");
 	}
 
 	/** Im Video vor- oder zurückspulen. */
 	public static void seek(int sec) {
+		if (Together.locked()) return;
 		if (state != State.ON) return;
 		ask("(()=>{const v=[...document.querySelectorAll('video')].sort((a,b)=>b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight)[0];if(!v||!isFinite(v.duration))return 'kein';v.currentTime=Math.max(0,Math.min(v.duration-.1,v.currentTime+" + sec + "));return 'ok'})()")
 			.thenAccept(r -> {
@@ -608,6 +629,7 @@ public final class HoloWeb {
 
 	/** Nächstes oder voriges Video; ohne Endlos-Liste der Weiter-Knopf der Seite oder eine Seite zurück. */
 	public static void skip(int dir) {
+		if (Together.locked()) return;
 		if (state != State.ON) return;
 		if (feed()) step(dir);
 		else if (dir < 0) back();
@@ -624,7 +646,13 @@ public final class HoloWeb {
 
 	/** Nur das Video zeigen, noch mal = wieder die ganze Seite. */
 	public static void onlyVideo() {
+		if (Together.locked()) return;
 		js("__holo.full()");
+	}
+
+	/** Zeigt Google gerade die Frage „Ich bin kein Roboter“? Das muss der Spieler selbst anklicken. */
+	public static boolean robot() {
+		return url.matches("https://www\\.google\\.[a-z.]+/sorry/.*");
 	}
 
 	/** Text aus dem Adressfeld: Adresse oder Suche. */
@@ -633,13 +661,14 @@ public final class HoloWeb {
 		if (s.isEmpty()) return "";
 		if (s.matches("(?i)https?://\\S+")) return s;
 		if (s.matches("(?i)[a-z0-9-]+(\\.[a-z0-9-]+)+(:\\d+)?([/?#]\\S*)?")) return "https://" + s;
-		return "https://www.bing.com/search?q=" + java.net.URLEncoder.encode(s, StandardCharsets.UTF_8);
+		return "https://www.google.com/search?q=" + java.net.URLEncoder.encode(s, StandardCharsets.UTF_8);
 	}
 
 	private static int buttons;
 
 	/** Maus; u und v von 0 bis 1 auf der Seite. */
 	public static void mouse(String type, float u, float v, int button, int clicks, int mods) {
+		if (Together.blocked()) return;
 		int bit = button == 0 ? 1 : button == 1 ? 2 : 4;
 		if (type.equals("mousePressed")) buttons |= bit;
 		if (type.equals("mouseReleased")) buttons &= ~bit;
@@ -648,6 +677,7 @@ public final class HoloWeb {
 	}
 
 	public static void wheel(float u, float v, double dx, double dy) {
+		if (Together.blocked()) return;
 		send("Input.dispatchMouseEvent", obj("type", "mouseWheel", "x", u * w, "y", v * h, "deltaX", -dx * 110, "deltaY", -dy * 110));
 	}
 
@@ -663,7 +693,7 @@ public final class HoloWeb {
 		return u.startsWith("youtube.com/shorts") || u.matches("tiktok\\.com(/[a-z]{2}(-[A-Za-z]+)?)?(/(foryou|following|friends))?/?") || u.matches("tiktok\\.com/@[^/]+/(video|photo)/.*");
 	}
 
-	private static CompletableFuture<String> ask(String code) {
+	static CompletableFuture<String> ask(String code) {
 		return send("Runtime.evaluate", obj("expression", code, "returnByValue", true, "userGesture", true)).thenApply(HoloWeb::value);
 	}
 
@@ -685,6 +715,7 @@ public final class HoloWeb {
 
 	/** Nächstes (1) oder voriges (-1) Video. Klappt die Pfeiltaste nicht, dann der Knopf der Seite, dann das Mausrad. */
 	public static void step(int dir) {
+		if (Together.locked()) return;
 		long now = Util.getMeasuringTimeMs();
 		if (state != State.ON || now - stepMs < 450) return;
 		stepMs = now;
@@ -714,6 +745,7 @@ public final class HoloWeb {
 
 	/** Herz drücken; noch mal = wieder wegnehmen. */
 	public static void like() {
+		if (Together.locked()) return;
 		if (state != State.ON) return;
 		ask("__holo.like()").thenAccept(old -> {
 			if (old.equals("kein") || old.isEmpty()) {
@@ -725,7 +757,7 @@ public final class HoloWeb {
 	}
 
 	private static void auto(long now) {
-		if (!Config.get().hoAuto || asleep || asking || now - pollMs < 250 || !feed()) return;
+		if (!Config.get().hoAuto || Together.guest() || asleep || asking || now - pollMs < 250 || !feed()) return;
 		pollMs = now;
 		asking = true;
 		ask("__holo.next()").orTimeout(3, TimeUnit.SECONDS).whenComplete((r, e) -> {
@@ -744,6 +776,7 @@ public final class HoloWeb {
 		{266, 33, "PageUp"}, {267, 34, "PageDown"}, {268, 36, "Home"}, {269, 35, "End"}, {32, 32, " "}};
 
 	public static void key(boolean down, int key, int scan, int mods) {
+		if (Together.blocked()) return;
 		boolean ctrl = (mods & 2) != 0 && (mods & 4) == 0;
 		int vk = 0;
 		String name = "";
@@ -791,6 +824,7 @@ public final class HoloWeb {
 	}
 
 	public static void type(String text) {
+		if (Together.blocked()) return;
 		send("Input.dispatchKeyEvent", obj("type", "char", "text", text));
 	}
 

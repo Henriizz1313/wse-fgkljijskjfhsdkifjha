@@ -4,6 +4,7 @@ import net.henrysmod.Config;
 import net.henrysmod.Holo;
 import net.henrysmod.HoloWeb;
 import net.henrysmod.Lang;
+import net.henrysmod.Together;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -98,6 +99,11 @@ public class HoloScreen extends Screen {
 		Holo.grip = moving || sizing || p != null && p[1] < 0 ? 1 : 0;
 		hoverPage(moving || sizing ? null : p);
 		knobs.clear();
+		if (Together.guest()) {
+			if (Together.spot() != null) Holo.grip = -1;
+			guest(c);
+			return;
+		}
 		int w = 502, h = 68;
 		k = Math.min(1, (width - 8f) / w);
 		int x = Math.round((width / k - w) / 2), y = Math.round(height / k) - h - 6;
@@ -123,15 +129,37 @@ public class HoloScreen extends Screen {
 		knob(c, bx, by, 18, "−", () -> Holo.grow(1 / 1.12f));
 		knob(c, bx + 21, by, 18, "+", () -> Holo.grow(1.12f));
 		knob(c, bx + 42, by, 96, Holo.MODES[Math.floorMod(cfg.hoMode, 4)], this::mode);
-		knob(c, bx + 141, by, 80, "Browser", () -> client.setScreen(new HoloBrowserScreen(null)));
-		knob(c, bx + 224, by, 80, "Optionen", () -> client.setScreen(new HoloSettingsScreen(this)));
-		knob(c, bx + 307, by, 98, "Tasten", () -> client.setScreen(new HoloKeysScreen(this)));
-		knob(c, bx + 408, by, 86, "Weg", () -> {
+		boolean tog = Together.there();
+		int t = tog ? 112 : 0;
+		if (tog) knob(c, bx + 141, by, 109, Together.sharing() ? Lang.t("Zusammen:") + " " + Together.GUESTS.values().stream().filter(v -> v == Together.Status.WATCHING).count() : "Zusammen gucken", () -> client.setScreen(new TogetherScreen(this)));
+		knob(c, bx + 141 + t, by, tog ? 56 : 80, "Browser", () -> client.setScreen(new HoloBrowserScreen(null)));
+		knob(c, bx + (tog ? 312 : 224), by, tog ? 60 : 80, "Optionen", () -> client.setScreen(new HoloSettingsScreen(this)));
+		knob(c, bx + (tog ? 375 : 307), by, tog ? 48 : 98, "Tasten", () -> client.setScreen(new HoloKeysScreen(this)));
+		knob(c, bx + (tog ? 426 : 408), by, tog ? 68 : 86, "Weg", () -> {
 			Holo.show(false);
 			close();
 		});
 		String hint = HoloWeb.state == HoloWeb.State.FAILED && !HoloWeb.note.isEmpty() ? HoloWeb.note : moving ? "Mausrad = näher oder weiter weg" : "Rand ziehen = verschieben  ·  Ecke ziehen = Größe  ·  Esc = weiterspielen";
 		c.drawCenteredTextWithShadow(textRenderer, BaseScreen.styled(Lang.t(hint), cfg.font), x + w / 2, y - 13, 0xFFFFFFFF);
+		c.getMatrices().popMatrix();
+	}
+
+	/** Zuschauer: nur eigene Lautstärke, Vollbild und Aufhören. Steuern kann allein der Besitzer. */
+	private void guest(DrawContext c) {
+		int w = 380, h = 26;
+		k = Math.min(1, (width - 8f) / w);
+		int x = Math.round((width / k - w) / 2), y = Math.round(height / k) - h - 6;
+		c.getMatrices().pushMatrix();
+		c.getMatrices().scale(k, k);
+		shell(c, x, y, w, h);
+		knob(c, x + 4, y + 4, 130, "Nicht mehr mitgucken", () -> {
+			Together.leave();
+			close();
+		});
+		knob(c, x + 138, y + 4, 86, "Vollbild", () -> client.setScreen(new HoloFullScreen(this)));
+		c.drawTextWithShadow(textRenderer, BaseScreen.styled(Lang.t("Ton"), cfg.font), x + 236, y + 9, 0xFFFFFFFF);
+		volume(c, x + 284, y + 4);
+		c.drawCenteredTextWithShadow(textRenderer, BaseScreen.styled(Lang.t("Du guckst bei") + " " + Together.host() + "  ·  " + Lang.t(Together.info()), cfg.font), x + w / 2, y - 13, 0xFFFFFFFF);
 		c.getMatrices().popMatrix();
 	}
 

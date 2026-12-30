@@ -4,6 +4,7 @@ import net.henrysmod.Config;
 import net.henrysmod.Holo;
 import net.henrysmod.HoloWeb;
 import net.henrysmod.Lang;
+import net.henrysmod.Together;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -14,7 +15,7 @@ import net.minecraft.util.Util;
 
 /** Holo-TV: der Browser im Menü. Oben die Adresse, in der Mitte die Seite, unten Pause, Lautstärke und Pop-out. */
 public class HoloBrowserScreen extends BaseScreen {
-	private static final String[][] SITES = {{"Twitch", "https://www.twitch.tv/directory/all", "9146FF"}, {"YouTube", "https://www.youtube.com/", "FF2D3D"}, {"TikTok", "https://www.tiktok.com/foryou", "25E0DC"}, {"Suche", "https://www.bing.com/", "FF8A3D"}};
+	private static final String[][] SITES = {{"Twitch", "https://www.twitch.tv/directory/all", "9146FF"}, {"YouTube", "https://www.youtube.com/", "FF2D3D"}, {"TikTok", "https://www.tiktok.com/foryou", "25E0DC"}, {"Google", "https://www.google.com/", "4285F4"}};
 	private final boolean chrome = HoloWeb.chrome();
 	private boolean account;
 	private static final int VW = 640, VH = 360;
@@ -52,12 +53,19 @@ public class HoloBrowserScreen extends BaseScreen {
 	}
 
 	private boolean live() {
-		return !home && HoloWeb.state == HoloWeb.State.ON;
+		return !home && !Together.guest() && HoloWeb.state == HoloWeb.State.ON;
 	}
 
 	@Override
 	protected void draw(DrawContext c, float delta) {
 		header(c, "Holo-TV");
+		if (Together.guest()) {
+			int cx = px + pw / 2, cy = py + ph / 2;
+			centeredFit(c, Lang.t("Du guckst bei") + " " + Together.host(), cx, cy - 40, pw - 40, 0xFFFFFFFF);
+			centeredFit(c, "Solange steuert nur der Besitzer, was läuft.", cx, cy - 24, pw - 40, 0xFFA0A0B4);
+			primary(c, cx - 80, cy, 160, 20, "Nicht mehr mitgucken", Together::leave);
+			return;
+		}
 		int x = px + 12, y = py + 39;
 		btn(c, x, y, 18, 18, "‹", HoloWeb::back);
 		btn(c, x + 21, y, 18, 18, "›", HoloWeb::forward);
@@ -102,6 +110,10 @@ public class HoloBrowserScreen extends BaseScreen {
 				picX = x + (VW - picW) / 2;
 				picY = y + (VH - picH) / 2;
 				c.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, id, picX, picY, 0f, 0f, picW, picH, picW, picH);
+				if (HoloWeb.robot()) {
+					Ui.rrad(c, x + 8, y + VH - 26, VW - 16, 18, 8, 0xE610121C);
+					centeredFit(c, "Google fragt, ob du ein Mensch bist: Häkchen anklicken. „Anmelden“ öffnet ein normales Chrome-Fenster.", cx, y + VH - 21, VW - 30, 0xFFFFD46B);
+				}
 				if ((mx != lastX || my != lastY) && (hit(picX, picY, picW, picH) || held >= 0)) send("mouseMoved", mx, my, 0, 0, 0);
 				lastX = mx;
 				lastY = my;
