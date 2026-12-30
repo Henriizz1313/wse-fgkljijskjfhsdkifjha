@@ -83,7 +83,7 @@ public class GiveawayScreen extends BaseScreen {
 				client.setScreen(new GiveawayRunScreen());
 			});
 		}
-		centeredFit(c, "Zahlungen werden im Chat erkannt: \"Du hast $1 von Name erhalten.\" Anderes Format: 'gaRegex' in config/henrysmod.json.", px + pw / 2, py + ph - 20, pw - 30, 0xFF80809A);
+		centeredFit(c, net.henrysmod.Pay.server() + ": \"" + net.henrysmod.Pay.example(net.henrysmod.Pay.solia() ? 0 : 1) + "\"  ·  Server wechseln: im Auktions-Fenster oben rechts", px + pw / 2, py + ph - 20, pw - 30, 0xFF80809A);
 	}
 
 	private void rays(DrawContext c, int x, int y, int w, int h, int cx, int cy, double t, int a) {

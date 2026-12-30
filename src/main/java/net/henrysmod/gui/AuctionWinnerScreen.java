@@ -56,10 +56,10 @@ public class AuctionWinnerScreen extends BaseScreen {
 		// Betrag zählt hoch
 		float cnt = Math.min(1f, Math.max(0f, (age - 0.25f) / 0.9f));
 		cnt = 1 - (1 - cnt) * (1 - cnt) * (1 - cnt);
-		String v = Pay.full(cnt >= 1 ? sum : Math.floor(sum * cnt));
+		String v = Pay.show(cnt >= 1 ? sum : Math.floor(sum * cnt));
 		panel(c, x, py + 102, w, 48, null);
 		centered(c, "Gebot", cx, py + 108, 0xFFA6A6B8);
-		bigCentered(c, v, cx, py + 122, Math.min(2.2f, (w - 20f) / Math.max(1, textRenderer.getWidth(Pay.full(sum)))), GOLD);
+		bigCentered(c, v, cx, py + 122, Math.min(2.2f, (w - 20f) / Math.max(1, textRenderer.getWidth(Pay.show(sum)))), GOLD);
 
 		// Item
 		panel(c, x, py + 158, w, 44, null);

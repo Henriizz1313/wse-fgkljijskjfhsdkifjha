@@ -16,7 +16,49 @@ public final class Pay {
 	private Pay() {
 	}
 
-	/** Zahlung aus einer Chat-Zeile lesen (Muster: Config.gaRegex) oder null. */
+	/** Server mit eigenem Geldsystem: Name, Kennung in der Config. */
+	public static final String[] SERVERS = {"Solia SMP", "Hugo SMP"};
+	public static final String[] IDS = {"solia", "hugo"};
+
+	/**
+	 * Solia SMP: „GELD » Du hast 10.000 $ von Name bekommen. Kontostand: 44.994.585.513 $“. Vor „Du hast“ darf nur das Zeichen
+	 * vom Server stehen, sonst könnte jemand die Zeile einfach in den Chat schreiben.
+	 */
+	private static final String FRONT = "(?iu)^[^\\p{L}\\p{N}]*(?:(?:GELD|ɢᴇʟᴅ)[^\\p{L}\\p{N}]+)?";
+	private static final String SOLIA = FRONT + "Du hast\\s+\\$?\\s*(?<amount>[\\d.,]+)\\s*\\$?\\s+von\\s+(?:\\S+\\s+){0,2}?(?<name>[.*+]?\\w{2,16})\\s+(?:bekommen|erhalten)\\b";
+	private static final Pattern BALANCE = Pattern.compile(FRONT + "(?:(?:Du|Dein)\\b.*)?Kontostand\\s*:?\\s*\\$?\\s*([\\d.,]+)");
+	private static double balance = -1;
+
+	/** Gewählter Server; ohne Auswahl wie bisher Hugo SMP. */
+	public static boolean solia() {
+		return "solia".equals(Config.get().auServer);
+	}
+
+	public static String server() {
+		return SERVERS[solia() ? 0 : 1];
+	}
+
+	public static void server(int i) {
+		if (!IDS[i].equals(Config.get().auServer)) balance = -1;
+		Config.get().auServer = IDS[i];
+		Config.save();
+	}
+
+	/** So sieht eine Zahlung auf dem gewählten Server aus. */
+	public static String example(int i) {
+		return i == 0 ? "Du hast 1.000 $ von Name bekommen." : "Du hast $1.000 von Name erhalten.";
+	}
+
+	/** Dein Kontostand aus der letzten Geld-Nachricht oder -1, solange keine kam. */
+	public static double balance() {
+		return balance;
+	}
+
+	public static void forget() {
+		balance = -1;
+	}
+
+	/** Zahlung aus einer Chat-Zeile lesen oder null. */
 	public static In parse(String text, String regex) {
 		if (text == null) return null;
 		try {
@@ -41,14 +83,39 @@ public final class Pay {
 		}
 	}
 
+	/** Farbcodes und besondere Leerzeichen entfernen. */
+	private static String clean(String t) {
+		return t == null ? "" : t.replaceAll("(?i)§[0-9a-fk-orx]", "").replaceAll("[\\u00A0\\u2007\\u2009\\u202F]", " ").strip();
+	}
+
 	public static void onMessage(String text) {
+		text = clean(text);
+		if (solia()) {
+			Matcher m = BALANCE.matcher(text);
+			// Punkt am Satzende gehört nicht zur Zahl
+			if (m.find()) balance = Config.parseAmount(m.group(1).replaceAll("[.,]+$", ""));
+		}
 		if (!Giveaway.active && !Auction.live()) return;
-		In in = parse(text, Config.get().gaRegex);
+		In in = parse(text, solia() ? SOLIA : Config.get().gaRegex);
 		if (in == null) return;
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.player != null && in.name().equalsIgnoreCase(mc.player.getName().getString())) return;
 		if (Giveaway.active) Giveaway.onPayment(in.name(), in.amount());
 		if (Auction.live()) Auction.onPayment(in.name(), in.amount());
+	}
+
+	/** Betrag so geschrieben wie auf dem gewählten Server: „1.020.000 $“ oder „$1.020.000“. */
+	public static String show(double v) {
+		return sign(full(v));
+	}
+
+	/** Wie show, aber kurz: „1,02M $“ oder „$1,02M“. */
+	public static String tiny(double v) {
+		return sign(brief(v));
+	}
+
+	private static String sign(String s) {
+		return solia() ? s.substring(1) + " $" : s;
 	}
 
 	/** Voller Betrag: $1.020.000 */

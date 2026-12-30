@@ -22,6 +22,8 @@ public class AuctionScreen extends BaseScreen {
 	private TextFieldWidget min;
 	private int listOff, statOff;
 	private long armCancel, armClear;
+	/** Zuerst den Server aussuchen, außer es läuft schon eine Auktion. */
+	private boolean pick = Auction.state() == Auction.State.NONE;
 
 	public AuctionScreen(Screen parent) {
 		super("Auktion", parent);
@@ -32,7 +34,7 @@ public class AuctionScreen extends BaseScreen {
 	@Override
 	protected void setup() {
 		min = null;
-		if (tab == 0 && Auction.state() == Auction.State.NONE) {
+		if (!pick && tab == 0 && Auction.state() == Auction.State.NONE) {
 			min = makeField(px + 246, py + 154, pw - 272, 18, "Mindestgebot, z.B. 50k (leer = keins)");
 			min.setText(cfg.auMin);
 			min.setChangedListener(t -> cfg.auMin = t);
@@ -85,6 +87,11 @@ public class AuctionScreen extends BaseScreen {
 	@Override
 	protected void draw(DrawContext c, float delta) {
 		navButtons(c);
+		if (pick) {
+			servers(c);
+			return;
+		}
+		btn(c, px + pw - 142, py + 8, 108, 17, "Server: " + Pay.server(), () -> go(() -> pick = true));
 		int tw = 0;
 		for (String t : TABS) tw += textRenderer.getWidth(tx(t)) + 20;
 		tabs(c, px + (pw - tw) / 2, py + 8, 17, TABS, tab, i -> go(() -> tab = i));
@@ -92,6 +99,41 @@ public class AuctionScreen extends BaseScreen {
 		else if (tab == 2) settings(c);
 		else if (Auction.state() == Auction.State.NONE) create(c, delta);
 		else run(c);
+	}
+
+	// ------------------------------------------------------------ Server aussuchen
+	private void servers(DrawContext c) {
+		bigCentered(c, "Auf welchem Server bist du?", px + pw / 2, py + 40, 1.5f, 0xFFFFFFFF);
+		centeredFit(c, "Danach weiß die Mod, wie dort die Geld-Nachrichten aussehen.", px + pw / 2, py + 60, pw - 40, GREY);
+		int w = (pw - 28 - 14) / 2, h = 196, y = py + 80;
+		ItemStack[] icon = {new ItemStack(net.minecraft.item.Items.SUNFLOWER), new ItemStack(net.minecraft.item.Items.EMERALD)};
+		int[] col = {0xFFFFC83A, 0xFF4BE38A};
+		for (int i = 0; i < 2; i++) {
+			final int n = i;
+			int x = px + 14 + i * (w + 14), cx = x + w / 2;
+			boolean last = Pay.IDS[i].equals(cfg.auServer);
+			float hk = hover(x, y, w, h);
+			if (last) Ui.shadow(c, x, y, w, h, 12, Ui.alpha(col[i], 0x90));
+			Ui.card(c, x, y, w, h, 14, last ? 1f : hk);
+			Ui.glowDot(c, cx, y + 52, 110, Ui.alpha(col[i], Math.round(0x40 + 0x50 * hk)));
+			float sc = 3.2f + 0.3f * hk;
+			c.getMatrices().pushMatrix();
+			c.getMatrices().translate(cx, y + 52);
+			c.getMatrices().scale(sc, sc);
+			c.drawItem(icon[i], -8, -8);
+			c.getMatrices().popMatrix();
+			bigCentered(c, Pay.SERVERS[i], cx, y + 94, 1.8f, 0xFFFFFFFF);
+			Ui.hline(c, x + 20, y + 118, w - 40, col[i], col[i], 0x70);
+			centeredFit(c, "Nachricht im Chat:", cx, y + 128, w - 20, GREY);
+			centeredFit(c, Pay.example(i), cx, y + 141, w - 20, GREEN);
+			centeredFit(c, i == 0 ? "Liest auch deinen Kontostand" : "Beträge wie $1.000.000", cx, y + 156, w - 20, GREY);
+			centeredFit(c, last ? "Zuletzt gewählt" : "Klicken zum Auswählen", cx, y + 176, w - 20, last ? col[i] : 0xFFFFFFFF);
+			addSelf(x, y, w, h, () -> {
+				Pay.server(n);
+				go(() -> pick = false);
+			});
+		}
+		centered(c, "Gilt auch für Giveaways. Wechseln geht jederzeit oben rechts.", px + pw / 2, py + ph - 24, DIM);
 	}
 
 	// ------------------------------------------------------------ Auktion erstellen
@@ -154,7 +196,7 @@ public class AuctionScreen extends BaseScreen {
 		if (min != null) min.render(c, mx, my, delta);
 		double m = Auction.minBid();
 		if (m > 0) {
-			String mt = Pay.full(m);
+			String mt = Pay.show(m);
 			text(c, mt, ix + iw - textRenderer.getWidth(mt), y0 + 95, GOLD);
 		}
 		text(c, "Was zählt?", ix, y0 + 136, 0xFFDDDDEE);
@@ -162,7 +204,13 @@ public class AuctionScreen extends BaseScreen {
 		choice(c, ix, y0 + 148, hw, "Summe pro Spieler", cfg.auSum, () -> cfg.auSum = true);
 		choice(c, ix + hw + 6, y0 + 148, hw, "Höchste Zahlung", !cfg.auSum, () -> cfg.auSum = false);
 		text(c, "Gebote kommen per:", ix, y0 + 178, GREY);
-		textFit(c, "/pay " + client.getSession().getUsername() + " <Betrag>", ix, y0 + 191, iw, GREEN);
+		if (Pay.balance() >= 0) {
+			String b = Pay.show(Pay.balance());
+			int bx = ix + iw - textRenderer.getWidth(tx(b));
+			text(c, "Kontostand", ix + iw - textRenderer.getWidth(tx("Kontostand")), y0 + 178, GREY);
+			text(c, b, bx, y0 + 191, GOLD);
+		}
+		textFit(c, "/pay " + client.getSession().getUsername() + " <Betrag>", ix, y0 + 191, Pay.balance() >= 0 ? iw - textRenderer.getWidth(tx(Pay.show(Pay.balance()))) - 8 : iw, GREEN);
 
 		int by = py + ph - 56;
 		if (Giveaway.active) centered(c, "Es läuft gerade ein Giveaway. Beende es zuerst, sonst zählen Zahlungen doppelt.", px + pw / 2, by + 8, 0xFFFF9A6A);
@@ -226,8 +274,13 @@ public class AuctionScreen extends BaseScreen {
 				btn(c, x - 2 + i * (bw + 6), y0 + 168, bw, 17, lb[i], () -> Auction.addTime(a));
 			}
 		}
-		textFit(c, "Eingenommen", x, y0 + h - 34, COL1 - 20, GREY);
-		textFit(c, Pay.full(Auction.income()), x, y0 + h - 21, COL1 - 20, 0xFFFFFFFF);
+		if (Pay.balance() >= 0) {
+			line(c, "Eingenommen", Pay.show(Auction.income()), x, y0 + h - 36, 0xFFFFFFFF);
+			line(c, "Kontostand", Pay.show(Pay.balance()), x, y0 + h - 20, GOLD);
+		} else {
+			textFit(c, "Eingenommen", x, y0 + h - 34, COL1 - 20, GREY);
+			textFit(c, Pay.show(Auction.income()), x, y0 + h - 21, COL1 - 20, 0xFFFFFFFF);
+		}
 
 		// ---- Mitte: wer führt (3D-Figur kommt in afterDraw) ----
 		int x2 = px + 20 + COL1, c2 = x2 + COL2 / 2;
@@ -242,14 +295,14 @@ public class AuctionScreen extends BaseScreen {
 			textFit(c, lead.name, c2 - nw / 2, y0 + h - 58, COL2 - 40, GREEN);
 			final String n = lead.name;
 			add(c2 - nw / 2 - 16, y0 + h - 62, nw + 22, 16, () -> copy("/tpa " + n));
-			String v = Pay.full(lead.value());
+			String v = Pay.show(lead.value());
 			bigCentered(c, v, c2, y0 + h - 42, Math.min(2f, (COL2 - 18f) / textRenderer.getWidth(v)), GOLD);
 			centeredFit(c, cfg.auSum ? "Summe aus " + lead.count + (lead.count == 1 ? " Zahlung" : " Zahlungen") : "Höchste Zahlung", c2, y0 + h - 17, COL2 - 16, GREY);
 		} else {
 			Ui.glowDot(c, c2, y0 + 84, 130, Ui.alpha(cfg.accent(), 0x38));
 			bigCentered(c, "?", c2, y0 + 58, 6f, 0x60FFFFFF);
 			centered(c, done ? "Nicht verkauft" : "Noch kein Gebot", c2, y0 + 130, 0xFFFFFFFF);
-			if (Auction.minBid() > 0) centeredFit(c, "Mindestens " + Pay.full(Auction.minBid()), c2, y0 + 145, COL2 - 16, GOLD);
+			if (Auction.minBid() > 0) centeredFit(c, "Mindestens " + Pay.show(Auction.minBid()), c2, y0 + 145, COL2 - 16, GOLD);
 			else centeredFit(c, cfg.auSum ? "Die höchste Summe gewinnt" : "Die größte Zahlung gewinnt", c2, y0 + 145, COL2 - 16, GREY);
 		}
 
@@ -274,9 +327,16 @@ public class AuctionScreen extends BaseScreen {
 		}
 	}
 
+	/** Beschriftung links, Betrag rechts. */
+	private void line(DrawContext c, String l, String v, int x, int y, int col) {
+		int lw = textRenderer.getWidth(tx(l)), w = COL1 - 20, vw = Math.min(textRenderer.getWidth(tx(v)), w - lw - 5);
+		text(c, l, x, y, GREY);
+		textFit(c, v, x + w - vw, y, vw, col);
+	}
+
 	@Override
 	protected void afterDraw(DrawContext c, int mouseX, int mouseY, float delta) {
-		if (tab != 0 || Auction.state() == Auction.State.NONE) return;
+		if (pick || tab != 0 || Auction.state() == Auction.State.NONE) return;
 		Auction.Bidder lead = Auction.leader();
 		if (lead == null) return;
 		int x2 = px + 20 + COL1, y0 = py + 42, h = ph - 94, size = Math.round(56 * s), half = Math.round(size * 1.35f);
@@ -289,7 +349,7 @@ public class AuctionScreen extends BaseScreen {
 		Ui.card(c, x + 6, y + 6, w - 12, 28, 7, hover(x + 6, y + 6, w - 12, 28));
 		text(c, cut("/pay " + client.getSession().getUsername(), w - 26), x + 12, y + 10, 0xFFFFFFFF);
 		Auction.Bidder lead = Auction.leader();
-		String need = "Platz 1 ab " + Pay.brief(lead == null ? Math.max(1, Auction.minBid()) : lead.value() + 1);
+		String need = "Platz 1 ab " + Pay.tiny(lead == null ? Math.max(1, Auction.minBid()) : lead.value() + 1);
 		text(c, need, x + 12, y + 21, GOLD);
 		addSelf(x + 6, y + 6, w - 12, 28, () -> copy("/pay " + client.getSession().getUsername() + " "));
 		int n = Auction.PAYMENTS.size();
@@ -307,14 +367,14 @@ public class AuctionScreen extends BaseScreen {
 			if (cfg.auGroup) {
 				Auction.Bidder b = rank.get(idx);
 				name = b.name;
-				val = Pay.brief(b.value());
+				val = Pay.tiny(b.value());
 				if (b.count > 1) extra = "×" + b.count;
-				if (hit(x + 6, yy, w - 14, rowH)) tip = b.name + ": " + Pay.full(b.sum) + " in " + b.count + (b.count == 1 ? " Zahlung" : " Zahlungen");
+				if (hit(x + 6, yy, w - 14, rowH)) tip = b.name + ": " + Pay.show(b.sum) + " in " + b.count + (b.count == 1 ? " Zahlung" : " Zahlungen");
 			} else {
 				Auction.Payment p = Auction.PAYMENTS.get(n - 1 - idx);
 				name = p.name();
-				val = p.before() > 0 ? Pay.brief(p.before()) + " → " + Pay.brief(p.after()) : Pay.brief(p.amount());
-				if (hit(x + 6, yy, w - 14, rowH)) tip = p.name() + " hat " + Pay.full(p.amount()) + " gezahlt · zusammen " + Pay.full(p.after());
+				val = p.before() > 0 ? Pay.tiny(p.before()) + " → " + Pay.tiny(p.after()) : Pay.tiny(p.amount());
+				if (hit(x + 6, yy, w - 14, rowH)) tip = p.name() + " hat " + Pay.show(p.amount()) + " gezahlt · zusammen " + Pay.show(p.after());
 			}
 			if (hit(x + 6, yy, w - 14, rowH)) Ui.rrad(c, x + 6, yy, w - 14, rowH - 1, 4, 0x28FFFFFF);
 			Skins.head(c, name, x + 9, yy + 2, 11);
@@ -358,8 +418,8 @@ public class AuctionScreen extends BaseScreen {
 				bestItem = s.item;
 			}
 		}
-		String[][] boxes = {{"Auktionen", String.valueOf(hist.size())}, {"Einnahmen", Pay.brief(total)},
-			{"Ø pro Auktion", hist.isEmpty() ? "–" : Pay.brief(total / hist.size())}, {"Rekord", best > 0 ? Pay.brief(best) : "–"}};
+		String[][] boxes = {{"Auktionen", String.valueOf(hist.size())}, {"Einnahmen", Pay.tiny(total)},
+			{"Ø pro Auktion", hist.isEmpty() ? "–" : Pay.tiny(total / hist.size())}, {"Rekord", best > 0 ? Pay.tiny(best) : "–"}};
 		int bw = (pw - 28 - 24) / 4, y0 = py + 40;
 		for (int i = 0; i < 4; i++) {
 			int x = px + 14 + i * (bw + 8);
@@ -388,20 +448,20 @@ public class AuctionScreen extends BaseScreen {
 			int rc = rank == 0 ? GOLD : rank == 1 ? 0xFFD0D6E4 : rank == 2 ? 0xFFE0A070 : DIM;
 			text(c, String.valueOf(rank + 1), px + 22, y + 4, rc);
 			Skins.head(c, s.name, px + 38, y + 1, 14);
-			String v = Pay.full(s.spent);
+			String v = Pay.show(s.spent);
 			int vw = textRenderer.getWidth(v);
 			text(c, cut(s.name, 150 - Math.max(0, vw - 60)), px + 57, y, 0xFFFFFFFF);
 			text(c, v, px + 268 - vw, y, GREEN);
 			int full = 211;
 			c.fill(px + 57, y + 11, px + 57 + full, y + 13, 0x26FFFFFF);
 			c.fill(px + 57, y + 11, px + 57 + Math.max(2, (int) (full * s.spent / max)), y + 13, rc == DIM ? cfg.accent() : rc);
-			if (hit(px + 18, y - 1, 254, 19)) centered(c, s.name + ": " + s.wins + "x gewonnen, " + s.auctions + "x mitgeboten, höchste Summe " + Pay.full(s.biggest),
+			if (hit(px + 18, y - 1, 254, 19)) centered(c, s.name + ": " + s.wins + "x gewonnen, " + s.auctions + "x mitgeboten, höchste Summe " + Pay.show(s.biggest),
 				px + pw / 2, py + ph - 13, 0xFFFFFFFF);
 		}
 		for (int i = 0; i < Math.min(vis, hist.size()); i++) {
 			Auction.Sale s = hist.get(hist.size() - 1 - i);
 			int y = ly + 22 + i * 20, w = pw - 318;
-			String v = Pay.brief(s.sum);
+			String v = Pay.tiny(s.sum);
 			int vw = textRenderer.getWidth(v);
 			text(c, cut((s.count > 1 ? s.count + "x " : "") + s.item, w - vw - 4), px + 294, y, 0xFFFFFFFF);
 			text(c, v, px + 294 + w - vw, y, GOLD);
@@ -444,7 +504,7 @@ public class AuctionScreen extends BaseScreen {
 			} else armClear = Util.getMeasuringTimeMs();
 		});
 		textFit(c, "Abgebrochene und Test-Auktionen zählen nicht mit.", i2, y + 204, iw, DIM);
-		centeredFit(c, "Zahlungen werden im Chat erkannt: \"Du hast $1 von Name erhalten.\" Anderes Format: 'gaRegex' in config/henrysmod.json.", px + pw / 2, py + ph - 38, pw - 30, GREY);
+		centeredFit(c, Pay.server() + ": Zahlungen werden an \"" + Pay.example(Pay.solia() ? 0 : 1) + "\" erkannt.", px + pw / 2, py + ph - 38, pw - 30, GREY);
 		centeredFit(c, "Das kleine Fenster kannst du bei offenem Chat anklicken, um hierher zu kommen.", px + pw / 2, py + ph - 24, pw - 30, DIM);
 	}
 }

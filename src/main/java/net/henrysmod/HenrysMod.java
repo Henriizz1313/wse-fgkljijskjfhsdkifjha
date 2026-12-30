@@ -169,6 +169,8 @@ public class HenrysMod implements ClientModInitializer {
 		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents.ENTITY_LOAD.register((e, w) -> PopCause.loaded(e));
 		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents.ENTITY_UNLOAD.register((e, w) -> PopCause.unloaded(e));
 
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((h, mc) -> Pay.forget());
+
 		AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
 			MinecraftClient mc = MinecraftClient.getInstance();
 			if (world.isClient() && player == mc.player) KillTracker.attacked(entity);

@@ -80,7 +80,7 @@ public final class AuctionHud {
 		}
 
 		// höchste Summe
-		String sum = led ? Pay.full(rows.get(0).value()) : "Noch kein Gebot";
+		String sum = led ? Pay.show(rows.get(0).value()) : "Noch kein Gebot";
 		float sc = led ? Math.min(1.5f, (W - 44f) / tr.getWidth(sum)) : 1f;
 		c.getMatrices().pushMatrix();
 		c.getMatrices().translate(x + 6, y + 25);
@@ -110,7 +110,7 @@ public final class AuctionHud {
 				int yy = y + 63 + (i - 1) * 12;
 				c.drawTextWithShadow(tr, String.valueOf(i + 1), x + 7, yy + 1, i == 1 ? 0xFFD0D6E4 : 0xFFE0A070);
 				Skins.head(c, rows.get(i).name(), x + 16, yy, 10);
-				String v = Pay.full(rows.get(i).value());
+				String v = Pay.show(rows.get(i).value());
 				int vw = tr.getWidth(v);
 				c.drawTextWithShadow(tr, v, x + W - 6 - vw, yy + 1, 0xFFBFC4D4);
 				c.drawTextWithShadow(tr, cut(tr, rows.get(i).name(), W - 42 - vw), x + 29, yy + 1, 0xFFBFC4D4);

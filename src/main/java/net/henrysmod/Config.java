@@ -308,6 +308,8 @@ public class Config {
 	public String gaRegex = "Du hast \\$?(?<amount>[\\d.,]+\\s*[kKmMbB]?) von (?<name>\\w{3,16}) erhalten";
 
 	// Auktion
+	/** Server für Geld-Nachrichten (Pay.IDS), leer = noch nicht gewählt. */
+	public String auServer = "";
 	public String auItem = "";
 	public String auJson = "";
 	public int auCount = 1;
@@ -408,6 +410,7 @@ public class Config {
 		instance.avatars.removeIf(java.util.Objects::isNull);
 		if (instance.cosEyes == null) instance.cosEyes = "";
 		if (instance.licenseKey == null) instance.licenseKey = "";
+		if (instance.auServer == null) instance.auServer = "";
 		if (instance.auItem == null) instance.auItem = "";
 		if (instance.auJson == null) instance.auJson = "";
 		if (instance.auMin == null) instance.auMin = "";
