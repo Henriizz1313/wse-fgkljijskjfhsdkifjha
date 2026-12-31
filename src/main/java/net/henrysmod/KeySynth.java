@@ -3,192 +3,123 @@ package net.henrysmod;
 import java.util.Map;
 
 /**
- * Klang der Tastaturen für {@link CreamyKeys}, berechnet wie bei einer echten Tastatur: ein weicher Stoß (Taste trifft auf die Platte)
- * bringt viele kleine, stark gedämpfte Schwingungen von Kappe, Platte und Gehäuse zum Klingen. Je breiter der Stoß, desto cremiger.
+ * Klang der Tastaturen für {@link CreamyKeys}. Jeder Anschlag besteht aus drei kurzen Stößen (Stift, Aufschlag, Rückprall), die viele
+ * gedämpfte Schwingungen anstoßen. Wie laut welche Tonlage bei welchem Stoß ist, steht in {@link #BODY}. Gibt es eine eigene Aufnahme, kommt der Anschlag daraus.
  */
 final class KeySynth {
 	private static final int RATE = Synth.RATE;
+	/** Grenzen der Tonlagen in Hz. */
+	private static final double[] BAND = {150, 220, 320, 450, 630, 850, 1150, 1500, 2000, 2700, 3600, 4800, 6500, 8500, 11000, 15000};
 
-	/** f = tiefster Gehäuseton, n = Anzahl der Schwingungen, top = höchste davon (Vielfaches von f), tilt = wie viel leiser pro Oktave (dB),
-	 * dec = Ausklang (ms), wide = Breite des Stoßes (ms), air = weiches Rauschen, lp = Höhengrenze (Hz), tick = feiner Kontakt, pop = runder Bauch, room = Raum. */
-	private record Body(double f, int n, double top, double tilt, double dec, double wide, double air, double lp, double tick, double pop, double room) {}
-
-	private static final Map<String, Body> BODY = Map.ofEntries(
-		Map.entry("cream", new Body(275, 18, 7, 3.6, 17, 1.7, 0.32, 2700, 0.06, 0.55, 0.05)),
-		Map.entry("butter", new Body(235, 14, 6, 6.5, 19, 2.5, 0.24, 1700, 0.02, 0.70, 0.04)),
-		Map.entry("milk", new Body(320, 15, 6, 5.0, 15, 2.1, 0.26, 2100, 0.03, 0.85, 0.05)),
-		Map.entry("marsh", new Body(190, 12, 6, 7.5, 21, 3.4, 0.22, 1200, 0.00, 0.80, 0.03)),
-		Map.entry("silk", new Body(350, 16, 6, 4.5, 11, 1.7, 0.36, 2600, 0.05, 0.40, 0.03)),
-		Map.entry("caramel", new Body(215, 18, 8, 5.0, 26, 2.1, 0.26, 2000, 0.04, 0.65, 0.09)),
-		Map.entry("choco", new Body(170, 16, 8, 6.0, 25, 2.4, 0.26, 1600, 0.03, 0.75, 0.06)),
-		Map.entry("thock", new Body(145, 16, 9, 5.5, 30, 2.0, 0.28, 1700, 0.05, 0.80, 0.10)),
-		Map.entry("marble", new Body(430, 14, 5, 2.5, 13, 1.1, 0.22, 3800, 0.10, 0.35, 0.05)),
-		Map.entry("linear", new Body(310, 16, 7, 4.0, 13, 1.5, 0.36, 2900, 0.08, 0.40, 0.03)),
-		Map.entry("tactile", new Body(270, 16, 7, 4.5, 16, 1.7, 0.32, 2600, 0.14, 0.50, 0.04)),
-		Map.entry("clicky", new Body(300, 16, 8, 3.5, 13, 1.2, 0.30, 4200, 0.45, 0.35, 0.04)),
-		Map.entry("alu", new Body(290, 18, 9, 3.5, 24, 1.4, 0.26, 3400, 0.10, 0.40, 0.13)),
-		Map.entry("wood", new Body(360, 8, 5, 5.0, 24, 1.6, 0.16, 2400, 0.04, 0.45, 0.07)),
-		Map.entry("dome", new Body(180, 10, 5, 7.0, 16, 3.0, 0.34, 1400, 0.02, 1.00, 0.02)),
-		Map.entry("silent", new Body(175, 12, 5, 8.0, 13, 3.6, 0.30, 950, 0.00, 0.50, 0.00)),
-		Map.entry("office", new Body(330, 14, 7, 3.0, 9, 1.4, 0.55, 3000, 0.12, 0.25, 0.02)),
-		Map.entry("typer", new Body(280, 14, 9, 2.5, 18, 1.0, 0.36, 4600, 0.35, 0.35, 0.06)));
+	/** Je Tastatur sechs Zeilen: drei Stöße beim Drücken, drei beim Loslassen; Werte = Lautstärke der Tonlagen in dB. */
+	private static final Map<String, int[][]> BODY = Map.ofEntries(
+		Map.entry("creamy", new int[][]{{-9, -7, -5, 3, 8, 8, 5, 13, 12, 8, 1, -4, -7, -5, 0}, {-13, -13, -10, -1, 7, 8, 7, 12, 14, 6, -1, -6, -10, -11, -9}, {-13, -11, -8, -2, 6, 3, 5, 7, 9, 2, -2, -11, -16, -14, -15}, {-6, -6, -3, -4, 5, 6, 4, 11, 11, 5, -1, -8, -14, -16, -12}, {-6, -10, -9, -3, 6, 6, 0, 8, 8, -5, -12, -14, -16, -20, -20}, {-8, -15, -12, 1, 11, 11, 7, 12, 12, -5, -6, -11, -18, -15, -14}}),
+		Map.entry("poppy", new int[][]{{-15, -15, -9, -6, -3, 1, 2, 10, 15, 11, 4, -2, -8, -4, 0}, {-16, -17, -11, -6, -4, 1, 3, 10, 15, 12, 4, 0, -9, -4, 2}, {-12, -13, -6, -3, -6, 1, 7, 8, 11, 6, -1, -1, -12, -10, -5}, {-8, -11, -5, 0, 4, 6, 6, 14, 17, 12, 5, 2, -8, -4, -1}, {-7, -5, -4, 0, 2, 4, 4, 10, 14, 7, 3, -2, -10, -8, -4}, {-12, -12, -11, -11, -10, -5, -9, 2, 8, 1, -5, -11, -19, -16, -12}}),
+		Map.entry("clacky", new int[][]{{-10, -14, -12, -6, -2, 4, 5, 12, 15, 13, 9, 7, -1, 3, 5}, {-10, -10, -3, 1, -2, 6, 8, 9, 14, 7, 6, 7, -4, -4, -4}, {-13, -17, -18, -12, -12, -7, -5, 0, 4, 2, -3, -2, -16, -12, -9}, {-9, -9, -5, -1, -3, 4, 6, 8, 12, 11, 7, 4, -5, -1, 4}, {-16, -13, -11, -6, -4, 2, -3, 11, 13, 4, -3, -7, -14, -10, -8}, {-13, -17, -17, -14, -6, 0, -2, 6, 11, 10, 7, 1, -7, 1, 1}}),
+		Map.entry("thocky", new int[][]{{-7, -15, -12, -6, 6, 9, 8, 10, 11, 2, -7, -8, -11, -18, -19}, {-13, -17, -13, -9, 1, 8, 8, 15, 15, 5, -2, -8, -14, -16, -19}, {-15, -18, -18, -13, -6, 3, 4, 9, 8, -2, -11, -17, -18, -18, -24}, {-12, -17, -12, -8, -4, 8, 9, 13, 13, 1, -8, -10, -13, -19, -20}, {-12, -14, -9, -9, 2, 11, 13, 14, 13, 4, -6, -12, -11, -14, -12}, {-13, -18, -8, -7, 0, 9, 9, 12, 9, 0, -12, -11, -12, -16, -16}}),
+		Map.entry("clicky", new int[][]{{-19, -20, -18, -19, -18, -10, -5, 8, 8, 4, -2, 1, 12, 18, 16}, {-19, -21, -19, -21, -16, -9, 4, 12, 12, 8, 1, 3, 8, 13, 11}, {-15, -18, -13, -18, -17, -5, 1, 9, 9, 8, 0, 2, 9, 8, 6}, {-10, -15, -13, -15, -10, -5, 3, 16, 18, 7, -5, -1, 5, 11, 11}, {-17, -18, -14, -15, -10, -4, -1, 13, 16, 5, -3, -5, 2, 9, 11}, {-18, -19, -21, -22, -22, -16, -18, -9, -3, -15, -23, -21, -17, -12, -16}}),
+		Map.entry("lego", new int[][]{{-18, -16, -16, -7, -8, -1, 9, 13, 13, 14, 7, 2, 1, -1, 0}, {-19, -23, -21, -17, -12, -4, 2, 3, 10, 10, 8, -3, -7, -5, -4}, {-18, -22, -20, -15, -10, -3, 2, 6, 11, 10, -2, -7, -5, -5, 1}, {-13, -17, -21, -19, -13, -8, -4, -4, 2, 5, -1, -9, -17, -16, -17}, {-12, -16, -17, -17, -18, -15, -13, -9, -6, -1, -9, -14, -21, -21, -24}, {-14, -18, -18, -21, -22, -19, -17, -17, -13, -10, -15, -21, -23, -18, -16}}));
 
 	/** d = Taste, m = breite Taste (Enter, Shift), b = Leertaste, u / v = Loslassen einer normalen / breiten Taste. */
 	static final String KINDS = "dmbuv";
-	static final int[] COUNT = {6, 3, 3, 4, 2};
-	/** Stufen des Reglers „Cremigkeit“. */
-	static final int STEPS = 10;
+	static final int[] COUNT = {10, 3, 2, 5, 2};
+	/** Stufen des Reglers „Cremigkeit“; bei MID klingt es wie gebaut oder aufgenommen. */
+	static final int STEPS = 10, MID = 6;
 
-	static String id(String board, char kind, int n, int cream) {
-		return "ck_" + board + "_" + kind + n + "_" + cream;
+	private KeySynth() {
 	}
 
-	/** id = "ck_" + Tastatur + "_" + Art + Nummer + "_" + Cremigkeit (0 bis STEPS). */
+	static String id(String board, char kind, int n, int cream) {
+		return "ck_" + board + "_" + kind + n + "_" + cream + "_" + KeyTakes.version(board);
+	}
+
 	static short[] pcm(String id) {
 		String[] p = id.split("_");
 		char kind = p[2].charAt(0);
-		int n = Integer.parseInt(p[2].substring(1));
-		// 0 = klackig, 1 = so gebaut wie oben, darüber noch weicher
-		double soft = p.length > 3 ? Integer.parseInt(p[3]) / (double) STEPS * 1.6 : 1;
-		Body k = BODY.get(p[1]);
-		double open = Math.pow(2, 1.9 * (1 - soft));
-		if (k == null) {
-			Synth s = Synth.keyboard(p[1], kind == 'm' ? 'b' : kind == 'v' ? 'u' : kind, n);
-			lowpass(s.b, 3600 * open);
-			return finish(s.b);
-		}
+		int n = Integer.parseInt(p[2].substring(1)), cream = Integer.parseInt(p[3]);
+		KeyTake.Strokes t = p.length > 4 && !p[4].equals("0") ? KeyTakes.get(p[1]) : null;
+		float[] o = t != null ? take(t, kind, n) : build(p[1], kind, n);
+		return finish(soft(o, cream));
+	}
+
+	private static float[] take(KeyTake.Strokes t, char kind, int n) {
+		if (kind == 'u' || kind == 'v') return t.up().get(n % t.up().size()).clone();
+		int size = t.down().size();
+		// die tiefsten Anschläge sind für die breiten Tasten
+		return t.down().get(kind == 'b' ? n % 2 : kind == 'm' ? (n + 1) % Math.min(4, size) : 1 + n % (size - 1)).clone();
+	}
+
+	private static float[] build(String board, char kind, int n) {
+		int[][] k = BODY.getOrDefault(board, BODY.get("creamy"));
 		boolean up = kind == 'u' || kind == 'v';
-		double size = switch (kind) {
-			case 'b' -> 0.72;
-			case 'm' -> 0.86;
-			case 'u' -> 1.38;
-			case 'v' -> 1.18;
-			default -> 1;
-		};
-		double len = up ? 0.6 : kind == 'b' ? 1.35 : kind == 'm' ? 1.15 : 1;
-		Synth r = new Synth(0.001);
-		r.seed(4001 + n * 7919 + kind * 131 + p[1].hashCode() % 1000);
-		float[] x = new float[(int) (RATE * (0.10 + k.dec * len * 0.0085 + k.room))];
-		double wide = k.wide * 0.42 * Math.pow(2, 2.0 * (soft - 1)) * (up ? 0.8 : kind == 'b' ? 1.25 : 1), f = k.f * size * (1 + 0.02 * r.rnd());
-
-		// Anstoß: Hauptstoß, kurz danach ein kleiner zweiter (Platte federt zurück), breite Tasten setzen links und rechts leicht versetzt auf
-		pulse(x, 0.0015, wide, 1);
-		pulse(x, 0.0015 + wide * 0.001 + 0.0035 + 0.001 * r.rnd(), wide * 1.2, up ? 0.12 : 0.2);
-		if (kind == 'b' || kind == 'm') pulse(x, 0.0085 + 0.002 * r.rnd(), wide * 1.3, 0.32);
-		float[] air = new float[x.length];
-		double lo = 0, sm = 0;
-		for (int i = 0; i < air.length; i++) {
-			double t = i / (double) RATE - 0.0008, e = t < 0 ? 0 : Math.min(1, t / (wide * 0.0012)) * Math.exp(-t / (0.0045 * len));
-			lo += (r.rnd() - lo) * 0.22;
-			sm += (lo - sm) * 0.22;
-			air[i] = (float) (sm * e);
-			// ein Teil des Rauschens stößt auch das Gehäuse an, so klingt kein Anschlag glatt oder künstlich
-			x[i] += (float) (sm * e * 0.05 * k.air);
+		double size = kind == 'b' ? 0.80 : kind == 'm' || kind == 'v' ? 0.91 : 1, len = kind == 'b' ? 1.3 : kind == 'm' ? 1.12 : up ? 0.85 : 1;
+		// die Tonlagen sind Eigenschaften der Tastatur und bleiben gleich, jede Fassung verschiebt sie nur ein wenig
+		Synth fix = new Synth(0.001), r = new Synth(0.001);
+		fix.seed(board.hashCode() * 31 + (up ? 5 : 0));
+		r.seed(9001 + n * 7919 + kind * 131 + board.hashCode());
+		float[] o = new float[(int) (RATE * 0.13 * len)];
+		double[] at = {0.0005, 0.0115 + 0.0025 * r.rnd(), 0.0225 + 0.003 * r.rnd()};
+		double shift = size * (1 + 0.025 * r.rnd());
+		for (int b = 0; b < BAND.length - 1; b++) {
+			double lo = BAND[b], hi = BAND[b + 1], mid = Math.sqrt(lo * hi), dec = 0.0074 * Math.pow(mid / 1000, -0.24) * len;
+			double near = 2.2 * r.rnd();
+			for (int m = 0; m < 4; m++) {
+				double hz = (lo + (hi - lo) * (m + 0.5 + 0.42 * fix.rnd()) / 4) * shift * (1 + 0.012 * r.rnd());
+				for (int h = 0; h < 3; h++) {
+					double db = k[(up ? 3 : 0) + h][b] + (h == 0 ? -2.5 : h == 1 ? -1.5 : 0.5) + near + 2 * r.rnd() + (kind == 'b' ? 3.5 : kind == 'm' ? 1.5 : 0) * (mid < 700 ? 1 : mid > 2500 ? -1 : 0);
+					ring(o, at[h] + 0.0006 * r.rnd() * h, hz, dec, Math.pow(10, db / 20) / Math.sqrt(dec), r.rnd() > 0 ? 1 : -1);
+				}
+			}
 		}
-
-		// Gehäuse: gedämpfte Schwingungen, unregelmäßig verteilt, hohe leiser und kürzer
-		float[] o = new float[x.length];
-		for (int m = 0; m < k.n; m++) {
-			double q = Math.pow(k.top, m / (k.n - 1.0)) * (m == 0 ? 1 : 1 + 0.055 * r.rnd()), hz = f * q;
-			double amp = Math.pow(10, -k.tilt * 0.55 * Math.log(q) / Math.log(2) / 20) * (m == 0 ? 1 : 0.75 + 0.35 * r.rnd()) * (m % 2 == 0 ? 1 : -0.8);
-			ring(x, o, hz, k.dec * len * 0.001 * Math.pow(q, -0.55), amp);
-		}
-		// runder Bauch: tiefer Ton, der beim Aufsetzen ein Stück nach unten rutscht
-		double ph = 0, pop = k.pop * (up ? 0.5 : 1) * (0.2 + 0.6 * soft);
-		for (int i = 0; i < o.length; i++) {
-			double t = i / (double) RATE - 0.0015;
-			if (t < 0) continue;
-			ph += f * (1.02 + 0.38 * Math.exp(-t / 0.007)) / RATE;
-			double a = Math.min(1, t / 0.0018);
-			o[i] += (float) (Math.sin(ph * Synth.TAU) * a * a * (3 - 2 * a) * Math.exp(-t / (k.dec * len * 0.00085)) * pop);
-		}
-		for (int i = 0; i < o.length; i++) o[i] += (float) (air[i] * k.air * 7);
-		if (p[1].equals("alu")) for (double q : new double[]{4.1, 6.3}) ring(x, o, f * q, 0.030 * len, 0.30);
-		if (p[1].equals("typer") && !up) for (double q : new double[]{5.2, 8.1}) ring(x, o, f * q, 0.016, 0.5);
-		if (p[1].equals("typer") && kind == 'b') ring(x, o, 2100, 0.07, 0.5);
-
-		lowpass(o, k.lp * open * (up ? 1.2 : kind == 'b' ? 0.85 : 1));
-		// feiner Kontakt ganz am Anfang, damit es trotz Weichheit direkt wirkt
-		double tick = k.tick * Math.max(0, 1.7 - soft * 0.7) * peak(o);
-		if (tick > 0) {
-			Synth s = new Synth(0.03);
-			s.seed(99 + n * 31 + kind);
-			double hz = 2700 * Math.pow(open, 0.4) * (1 + 0.05 * r.rnd());
-			s.noise(p[1].equals("tactile") || p[1].equals("clicky") ? 0 : 0.0008, hz, hz * 0.8, 0.004, 0.7, 1, 0.0007, 0.0028, false);
-			double g = tick / Math.max(1e-6, peak(s.b));
-			for (int i = 0; i < s.b.length; i++) o[i] += (float) (s.b[i] * g);
-		}
-		if (k.room > 0) room(o, k.room);
-		return finish(o);
+		return o;
 	}
 
-	private static double peak(float[] o) {
-		double p = 0;
-		for (float v : o) p = Math.max(p, Math.abs(v));
-		return p;
-	}
-
-	/** Runder Stoß ohne Kanten; Fläche immer gleich, damit breite Stöße nur weicher und nicht lauter werden. */
-	private static void pulse(float[] x, double at, double ms, double amp) {
-		int a = (int) (at * RATE), n = Math.max(4, (int) (ms * 0.001 * RATE));
-		for (int i = 0; i < n && a + i < x.length; i++) x[a + i] += (float) ((1 - Math.cos(Synth.TAU * (i + 0.5) / n)) / n * amp);
-	}
-
-	/** Eine gedämpfte Schwingung, angestoßen von x. */
-	private static void ring(float[] x, float[] o, double hz, double dec, double amp) {
-		if (hz > 9000) return;
-		double w = Synth.TAU * hz / RATE, q = Math.exp(-1 / (dec * RATE)), a = 2 * q * Math.cos(w), b = q * q, g = Math.sin(w), y1 = 0, y2 = 0;
-		for (int i = 0; i < x.length; i++) {
-			double y = a * y1 - b * y2 + g * x[i];
-			y2 = y1;
+	/** Eine gedämpfte Schwingung ab der Zeit at, mit weichem Einsatz von einer halben Millisekunde. */
+	private static void ring(float[] o, double at, double hz, double dec, double amp, double sign) {
+		double w = Synth.TAU * hz / RATE, q = Math.exp(-1 / (dec * RATE)), c = 2 * q * Math.cos(w), d = q * q, y1 = 0, y2 = -Math.sin(w) / q * amp * sign;
+		int a = Math.max(0, (int) (at * RATE)), in = 22, end = Math.min(o.length, a + (int) (dec * RATE * 9));
+		for (int i = a; i < end; i++) {
+			double y = i == a ? 0 : c * y1 - d * y2;
+			y2 = i == a ? y2 : y1;
 			y1 = y;
-			o[i] += (float) (y * amp);
+			o[i] += (float) (i - a < in ? y * (i - a) / in : y);
 		}
 	}
 
-	/** Sanfte Höhengrenze (12 dB pro Oktave, ohne Überschwingen). */
-	private static void lowpass(float[] o, double hz) {
-		double g = 1 - Math.exp(-Synth.TAU * Math.min(16000, hz * 1.55) / RATE), a = 0, b = 0;
-		for (int i = 0; i < o.length; i++) {
-			a += (o[i] - a) * g;
-			b += (a - b) * g;
-			o[i] = (float) b;
+	/** Regler „Cremigkeit“: Höhen und obere Mitten weicher oder klarer. */
+	private static float[] soft(float[] o, int cream) {
+		if (cream == MID) return o;
+		double hi = Math.pow(10, (MID - cream) * (cream > MID ? 1.9 : 0.8) / 20);
+		for (double hz : new double[]{1100, 2600}) {
+			double g = 1 - Math.exp(-Synth.TAU * hz / RATE), lp = 0;
+			for (int i = 0; i < o.length; i++) {
+				lp += (o[i] - lp) * g;
+				o[i] = (float) (lp + (o[i] - lp) * hi);
+			}
 		}
+		return o;
 	}
 
-	/** Kleiner, dunkler Raum: ein paar frühe Rückwürfe vom Tisch. */
-	private static void room(float[] o, double mix) {
-		int[] at = {331, 577, 863, 1201, 1613};
-		float[] d = o.clone();
-		double lp = 0;
-		for (int i = 0; i < o.length; i++) {
-			double s = 0;
-			for (int k = 0; k < at.length; k++) if (i >= at[k]) s += d[i - at[k]] * (1 - k * 0.16) * (k % 2 == 0 ? 1 : -1);
-			lp += (s - lp) * 0.16;
-			o[i] += (float) (lp * mix * 2.4);
-		}
-	}
-
-	/** Alle Tastaturen gleich laut fürs Ohr (Bässe zählen weniger), ohne Knacken am Anfang und Ende. */
+	/** Alle Tastaturen gleich laut fürs Ohr (Bässe zählen weniger), ohne Knacken am Ende. */
 	private static short[] finish(float[] o) {
-		double hp = 0, px = 0, ear = 0, ex = 0;
-		int win = RATE / 40, fade = Math.min(o.length / 3, RATE / 40);
+		double ear = 0, ex = 0, peak = 1e-9, loud = 1e-9;
+		int win = Math.min(o.length - 1, RATE / 40), fade = Math.min(o.length / 3, RATE / 50);
 		double[] e = new double[o.length];
 		for (int i = 0; i < o.length; i++) {
-			hp = 0.994 * (hp + o[i] - px);
-			px = o[i];
-			o[i] = (float) hp;
 			if (o.length - i <= fade) o[i] *= (o.length - 1 - i) / (float) fade;
 			ear = 0.94 * (ear + o[i] - ex);
 			ex = o[i];
 			e[i] = (i == 0 ? 0 : e[i - 1]) + ear * ear;
+			peak = Math.max(peak, Math.abs(o[i]));
 		}
-		double loud = 1e-9;
 		for (int i = win; i < o.length; i++) loud = Math.max(loud, Math.sqrt((e[i] - e[i - win]) / win));
-		double g = Math.min(0.24 / loud, 1.5 / Math.max(1e-9, peak(o)));
+		double g = Math.min(0.17 / loud, 1.1 / peak);
 		short[] s = new short[o.length];
-		// weiche Grenze statt hartem Abschneiden, macht den Bauch etwas voller
-		for (int i = 0; i < s.length; i++) s[i] = (short) Math.round(Math.tanh(o[i] * g) * 32000);
+		// einzelne Spitzen rund begrenzen, alles darunter bleibt unverändert
+		for (int i = 0; i < s.length; i++) {
+			double x = o[i] * g, a = Math.abs(x);
+			s[i] = (short) Math.round((a < 0.7 ? x : Math.signum(x) * (0.7 + 0.25 * Math.tanh((a - 0.7) / 0.25))) * 32000);
+		}
 		return s;
 	}
 }

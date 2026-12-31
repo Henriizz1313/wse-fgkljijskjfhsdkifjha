@@ -274,7 +274,7 @@ public class CreamyKeysScreen extends BaseScreen {
 
 	private List<String> keys() {
 		List<String> o = new ArrayList<>();
-		if (tab == 0) for (CreamyKeys.Board b : CreamyKeys.BOARDS) o.add("k:" + b.id());
+		if (tab == 0) for (CreamyKeys.Board b : CreamyKeys.boards()) o.add("k:" + b.id());
 		else if (tab == 1) {
 			// kurze Klicks und lustige Sounds zuerst, der Rest danach
 			for (int cat : new int[]{4, 6, 3, 5, 2, 1, 0}) for (SoundMixer.Preset p : SoundMixer.PRESETS) if (p.cat() == cat) o.add("p:" + p.name());
@@ -318,10 +318,11 @@ public class CreamyKeysScreen extends BaseScreen {
 		Ui.card(c, x, y, w, TH, 8, on ? 1f : hk);
 		boolean kb = key.startsWith("k:");
 		CreamyKeys.Board b = kb ? CreamyKeys.board(key.substring(2)) : null;
+		String info = kb && net.henrysmod.KeyTakes.all().containsKey(b.id()) ? "♪ Deine Aufnahme" : kb ? b.info() : "";
 		c.enableScissor(x, y, x + w, y + TH);
 		Ui.dot(c, x + 10, y + 11, 5, tint(key));
 		textFit(c, kb ? b.name() : SoundMixer.label(key), x + 17, y + 7, w - 23, on ? 0xFFFFFFFF : 0xFFD8D8E4);
-		if (kb) textFit(c, b.info(), x + 8, y + 23, w - 14, on ? 0xFFE8E8F4 : 0xFF9090A6);
+		if (kb) textFit(c, info, x + 8, y + 23, w - 14, on ? 0xFFE8E8F4 : 0xFF9090A6);
 		else {
 			SoundMixer.Preset p = SoundMixer.find(key.length() > 2 ? key.substring(2) : "");
 			float[] wv = key.startsWith("p:") && p != null && p.synth() != null ? Synth.wave(p.synth(), 24) : null;
@@ -346,10 +347,11 @@ public class CreamyKeysScreen extends BaseScreen {
 		toggle(c, x + h + 6, y + 25, h, 20, "Raumklang (links/rechts)", cfg.ckPan, () -> cfg.ckPan = !cfg.ckPan);
 		toggle(c, x, y + 50, h, 20, "Auch Maustasten", cfg.ckMouse, () -> cfg.ckMouse = !cfg.ckMouse);
 		slider(c, "ckvary", x + h + 8, y + 50, h - 4, "Jeder Anschlag etwas anders", 0f, 1f, cfg.ckVary, v -> cfg.ckVary = v, BaseScreen::pct);
-		btn(c, x, y + 76, w, 20, "Alle einzelnen Tasten zurücksetzen (" + cfg.ckKeys.size() + ")", () -> {
+		btn(c, x, y + 76, h, 20, "Tasten zurücksetzen (" + cfg.ckKeys.size() + ")", () -> {
 			cfg.ckKeys.clear();
 			Config.save();
 		});
+		btn(c, x + h + 6, y + 76, h, 20, "Aufnahmen entfernen (" + net.henrysmod.KeyTakes.all().size() + ")", net.henrysmod.KeyTakes::clear);
 	}
 
 	/** Rechts: was ist gewählt, dazu Lautstärke und Tonhöhe. */
@@ -379,7 +381,7 @@ public class CreamyKeysScreen extends BaseScreen {
 		int by = y + 101, h = (w - 28) / 2;
 		if (all) {
 			slider(c, "ckcream", x + 12, y + 85, w - 24, "Cremigkeit", 0f, 1f, cfg.ckCream, v -> cfg.ckCream = Math.round(v * 10) / 10f, BaseScreen::pct);
-			centeredFit(c, "Taste anklicken für eigenen Sound", x + w / 2, y + 113, w - 16, 0xFF9090A6);
+			centeredFit(c, status.isEmpty() ? "Tipp-Aufnahmen einfach reinziehen" : status, x + w / 2, y + 113, w - 16, 0xFF9090A6);
 		}
 		else {
 			boolean mute = k != null && k.mute;
@@ -396,9 +398,12 @@ public class CreamyKeysScreen extends BaseScreen {
 
 	@Override
 	protected void filesDropped(List<Path> paths) {
-		int n = SoundMixer.importFiles(paths);
-		status = n > 0 ? n + " Datei(en) hinzugefügt" : "Nur .mp3 und .wav werden unterstützt";
-		files = SoundMixer.files();
-		tab = 2;
+		status = "Wird gelesen …";
+		net.henrysmod.KeyTakes.add(paths, (n, m) -> {
+			status = n > 0 ? n + (n == 1 ? " Aufnahme" : " Aufnahmen") + " hinzugefügt" : m > 0 ? m + " Datei(en) hinzugefügt" : "Nur .mp3, .wav und .ogg gehen";
+			files = SoundMixer.files();
+			tab = n > 0 ? 0 : 2;
+			scroll = 0;
+		});
 	}
 }

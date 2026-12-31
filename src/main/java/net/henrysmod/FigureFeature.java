@@ -114,7 +114,7 @@ public class FigureFeature extends FeatureRenderer {
 		}
 	}
 
-	private static void part(OrderedRenderCommandQueue q, MatrixStack m, Baked.Part part, double t, float walk, int light, int over, boolean menu, boolean cull) {
+	static void part(OrderedRenderCommandQueue q, MatrixStack m, Baked.Part part, double t, float walk, int light, int over, boolean menu, boolean cull) {
 		m.push();
 		float[] pv = part.pivot();
 		if (pv != null) {

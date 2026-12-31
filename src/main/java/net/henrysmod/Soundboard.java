@@ -228,7 +228,7 @@ public final class Soundboard {
 
 	// ------------------------------------------------------------ Eigene Dateien
 
-	private static boolean audio(String n) {
+	static boolean audio(String n) {
 		n = n.toLowerCase(Locale.ROOT);
 		return n.endsWith(".mp3") || n.endsWith(".wav") || n.endsWith(".ogg");
 	}
@@ -270,12 +270,18 @@ public final class Soundboard {
 	static short[] decode(String id) {
 		String name = FILES.get(id);
 		if (name == null) return new short[2205];
-		String low = name.toLowerCase(Locale.ROOT);
-		try (InputStream in = new BufferedInputStream(Files.newInputStream(SoundMixer.dir().resolve(name)))) {
-			return low.endsWith(".mp3") ? mp3(in) : low.endsWith(".ogg") ? ogg(in) : wav(in);
+		try {
+			return read(SoundMixer.dir().resolve(name));
 		} catch (Throwable e) {
 			org.slf4j.LoggerFactory.getLogger("henrysmod").warn("Sound {} lässt sich nicht lesen", name, e);
 			return new short[2205];
+		}
+	}
+
+	static short[] read(Path p) throws Exception {
+		String low = p.getFileName().toString().toLowerCase(Locale.ROOT);
+		try (InputStream in = new BufferedInputStream(Files.newInputStream(p))) {
+			return low.endsWith(".mp3") ? mp3(in) : low.endsWith(".ogg") ? ogg(in) : wav(in);
 		}
 	}
 

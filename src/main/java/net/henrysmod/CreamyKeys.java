@@ -14,40 +14,41 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
-/** Tastatur-Sounds: spielt bei jedem Tastendruck den eingestellten Klang. Die Klänge berechnen {@link KeySynth} und {@link Synth}. */
+/** Tastatur-Sounds: spielt bei jedem Tastendruck den eingestellten Klang. Die Klänge kommen aus {@link KeySynth}. */
 public final class CreamyKeys {
 	/** Maustasten zählen als Tasten ab dieser Nummer. */
 	public static final int MOUSE = 1000;
 
-	/** id = Kennung in KeySynth, tune = jede Taste hat ihren eigenen Ton. */
-	public record Board(String id, String name, String info, boolean tune) {}
+	/** id = Kennung in KeySynth oder {@link KeyTakes}. */
+	public record Board(String id, String name, String info) {}
 
 	public static final Board[] BOARDS = {
-		new Board("cream", "Cremig", "Weich, rund und voll", false),
-		new Board("butter", "Butter", "Schmilzt richtig weg", false),
-		new Board("milk", "Milchshake", "Rundes, weiches Plopp", false),
-		new Board("marsh", "Marshmallow", "Sehr weich, wie auf Watte", false),
-		new Board("silk", "Seide", "Leicht, glatt und kurz", false),
-		new Board("caramel", "Karamell", "Voll, warm, klingt nach", false),
-		new Board("choco", "Schokolade", "Dunkel, tief und cremig", false),
-		new Board("thock", "Tiefer Thock", "Satt mit viel Bass", false),
-		new Board("marble", "Murmel", "Cremiges, helles Klackern", false),
-		new Board("linear", "Linear", "Glatt und schnell", false),
-		new Board("tactile", "Taktil", "Kleiner Knick, dann weich", false),
-		new Board("clicky", "Clicky", "Klick, dann weich", false),
-		new Board("alu", "Alu-Gehäuse", "Warm, klingt nach", false),
-		new Board("wood", "Holz", "Warmes Klopfen", false),
-		new Board("dome", "Gummi-Dome", "Sanftes Plopp", false),
-		new Board("silent", "Leise", "Gedämpft, kaum zu hören", false),
-		new Board("office", "Büro", "Einfache Büro-Tastatur", false),
-		new Board("typer", "Schreibmaschine", "Typen mit Glöckchen", false),
-		new Board("bubble", "Blubb", "Kleine Blasen", false),
-		new Board("rain", "Regentropfen", "Tropfen in eine Pfütze", false),
-		new Board("bit", "8-Bit", "Wie ein alter Automat", false),
-		new Board("laser", "Laser", "Pew pew", false),
-		new Board("piano", "Klavier", "Jede Taste ein eigener Ton", true),
-		new Board("kalimba", "Kalimba", "Jede Taste ein sanfter Zupfton", true),
+		new Board("creamy", "Creamy", "Voll, weich und rund"),
+		new Board("poppy", "Poppy", "Knackige kleine Plopps"),
+		new Board("clacky", "Clacky", "Hell und klar"),
+		new Board("thocky", "Thocky", "Tief und satt"),
+		new Board("clicky", "Clicky", "Feines, helles Klicken"),
+		new Board("lego", "Lego Vibes", "Wie Klemmbausteine"),
 	};
+
+	/** Eingebaute Tastaturen und dahinter die eigenen Aufnahmen. */
+	public static List<Board> boards() {
+		List<Board> l = new ArrayList<>(List.of(BOARDS));
+		for (KeyTakes.Take t : KeyTakes.all().values()) if (l.stream().noneMatch(b -> b.id().equals(t.id()))) l.add(new Board(t.id(), t.name(), ""));
+		return l;
+	}
+
+	/** Alte Tastaturen, die es nicht mehr gibt, auf die ähnlichste neue umstellen. */
+	static String renew(String key) {
+		if (key == null || !key.startsWith("k:") || key.startsWith("k:own")) return key;
+		for (Board b : BOARDS) if (key.equals("k:" + b.id())) return key;
+		return switch (key.substring(2)) {
+			case "thock", "choco", "caramel", "wood", "dome", "silent" -> "k:thocky";
+			case "marble", "alu", "typer", "office" -> "k:clacky";
+			case "tactile", "bubble", "rain" -> "k:poppy";
+			default -> "k:creamy";
+		};
+	}
 
 	/** Eine Taste auf dem Bild: Nummer, Beschriftung, Lage und Größe in Tastenbreiten. */
 	public record Key(int code, String label, float x, float y, float w, float h) {}
@@ -108,7 +109,7 @@ public final class CreamyKeys {
 	}
 
 	public static Board board(String id) {
-		for (Board b : BOARDS) if (b.id().equals(id)) return b;
+		for (Board b : boards()) if (b.id().equals(id)) return b;
 		return BOARDS[0];
 	}
 
@@ -185,10 +186,9 @@ public final class CreamyKeys {
 
 	/** Alle Klänge einer Tastatur im Hintergrund vorrechnen, damit jeder Anschlag sofort kommt. */
 	private static void warm(Board b, int cream) {
-		if (!WARM.add(b.id() + cream)) return;
+		if (!WARM.add(b.id() + cream + KeyTakes.version(b.id()))) return;
 		Thread t = new Thread(() -> {
-			if (b.tune()) for (int i = 0; i < 20; i++) Synth.pcm(KeySynth.id(b.id(), 'n', i, cream));
-			else for (int k = 0; k < KeySynth.COUNT.length; k++) for (int i = 0; i < KeySynth.COUNT[k]; i++) Synth.pcm(KeySynth.id(b.id(), KeySynth.KINDS.charAt(k), i, cream));
+			for (int k = 0; k < KeySynth.COUNT.length; k++) for (int i = 0; i < KeySynth.COUNT[k]; i++) Synth.pcm(KeySynth.id(b.id(), KeySynth.KINDS.charAt(k), i, cream));
 		}, "henrys-keys");
 		t.setDaemon(true);
 		t.start();
@@ -221,16 +221,9 @@ public final class CreamyKeys {
 		ThreadLocalRandom r = ThreadLocalRandom.current();
 		int cream = cream();
 		warm(b, cream);
-		if (b.tune()) {
-			if (!down) return;
-			int n = at == null ? 5 : Math.max(-5, Math.min(14, Math.round(at.x() * 0.6f + (4 - at.y()) * 1.1f)));
-			play(KeySynth.id(b.id(), 'n', n + 5, cream), vol, pitch, at, c);
-			return;
-		}
 		// jede Taste hat wie auf einer echten Tastatur ihren festen eigenen Klang, dazu ist jeder Anschlag ein klein wenig anders
 		pitch *= 1 + c.ckVary * (0.05f * ((code * 37 % 11) / 5f - 1) + 0.025f * (r.nextFloat() * 2 - 1));
 		vol *= 1 - c.ckVary * 0.2f * r.nextFloat();
-		if (b.id().equals("silent")) vol *= 0.45f;
 		char kind = kind(code);
 		if (!down) kind = kind == 'd' ? 'u' : 'v';
 		int k0 = KeySynth.KINDS.indexOf(kind), n = r.nextInt(KeySynth.COUNT[k0]);

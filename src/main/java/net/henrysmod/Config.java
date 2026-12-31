@@ -201,7 +201,7 @@ public class Config {
 	public int gcMode = 0;
 
 	/** Creamy Keys: Sound der Tastatur ("k:" = Tastatur aus KeySounds, "p:" = Sound Mixer, "f:" = eigene Datei). */
-	public String ckSound = "k:cream";
+	public String ckSound = "k:creamy";
 	public float ckVol = 0.7f, ckPitch = 1f, ckVary = 0.5f;
 	/** Cremigkeit: 0 = klackig, 1 = so weich wie möglich. */
 	public float ckCream = 0.6f;
@@ -424,7 +424,9 @@ public class Config {
 		instance.hoMode = Math.floorMod(instance.hoMode, 4);
 		if (instance.ckKeys == null) instance.ckKeys = new HashMap<>();
 		instance.ckKeys.values().removeIf(java.util.Objects::isNull);
-		if (instance.ckSound == null) instance.ckSound = "k:cream";
+		if (instance.ckSound == null) instance.ckSound = "k:creamy";
+		instance.ckSound = CreamyKeys.renew(instance.ckSound);
+		instance.ckKeys.values().forEach(k -> k.sound = CreamyKeys.renew(k.sound));
 		if (instance.mix == null) instance.mix = new HashMap<>();
 		if (instance.stylesFav == null) instance.stylesFav = new LinkedHashSet<>();
 		if (instance.customs == null) instance.customs = new LinkedHashSet<>();

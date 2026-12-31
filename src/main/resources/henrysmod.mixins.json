@@ -23,6 +23,8 @@
 		"PlayerEntityRendererMixin",
 		"FigureBodyMixin",
 		"FigureArmorMixin",
+    "HandyPoseMixin",
+    "HandyItemMixin",
 		"LabelQueueMixin",
 		"TextDisplayMixin",
 		"TextRendererMixin",

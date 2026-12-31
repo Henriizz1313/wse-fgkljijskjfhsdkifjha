@@ -277,35 +277,6 @@ public final class Synth {
 		return s.drive(1.5).room(0.2, 0.6);
 	}
 
-	/** Tasten-Sounds, die keine echte Tastatur nachmachen (die echten stehen in {@link KeySynth}); kind: d = Taste, b = große Taste, u = Loslassen, n = Ton einer Tonleiter. */
-	static Synth keyboard(String board, char kind, int n) {
-		boolean big = kind == 'b', up = kind == 'u';
-		double v = (1 + 0.035 * (n % 4 - 1.5)) * (big ? 0.74 : up ? 1.32 : 1), l = big ? 1.45 : up ? 0.55 : 1;
-		Synth s = new Synth(board.equals("kalimba") || board.equals("piano") ? 0.9 : big ? 0.34 : 0.24);
-		s.seed = 777 + n * 7919 + kind * 131;
-		switch (board) {
-			case "bubble" -> s.tone(0, 340 * v, 1050 * v, 0.030, 0.8, 0.002, 0.020 * l, 0);
-			case "rain" -> s.tone(0, 1900 * v, 1150 * v, 0.010, 0.4, 0.001, 0.011 * l, 0).tone(0.018, 760 * v, 1500 * v, 0.030, 0.6, 0.002, 0.020 * l, 0).room(0.25, 0.25);
-			case "bit" -> s.tone(0, 880 * v, 440 * v, 0.012, 0.5, 0.0005, 0.018 * l, 1).noise(0, 5000 * v, 3000 * v, 0.01, 0.7, 0.2, 0.0004, 0.004, false);
-			case "laser" -> s.tone(0, 2500 * v, 320 * v, 0.022, 0.5, 0.0008, 0.024 * l, 3).tone(0, 1250 * v, 160 * v, 0.022, 0.3, 0.0008, 0.024 * l, 1);
-			case "piano" -> {
-				double f = note(kind == 'n' ? n - 5 : big ? -5 : 4, 261.63);
-				s.tone(0, f, f, 1, 0.8, 0.004, 0.22, 0).tone(0, f * 2.002, f * 2.002, 1, 0.24, 0.003, 0.12, 0).tone(0, f * 3.005, f * 3.005, 1, 0.08, 0.003, 0.06, 0).noise(0, 700, 450, 0.01, 0.8, 0.10, 0.0015, 0.008, false).room(0.15, 0.5);
-			}
-			default -> {
-				double f = note(kind == 'n' ? n - 5 : big ? -5 : 4, 392.0);
-				s.tone(0, f, f, 1, 0.8, 0.0025, 0.17, 0).tone(0, f * 5.4, f * 5.4, 1, 0.09, 0.0015, 0.014, 0).noise(0, 1100, 800, 0.006, 0.7, 0.16, 0.001, 0.006, false).room(0.2, 0.5);
-			}
-		}
-		return s;
-	}
-
-	/** Pentatonik: klingt immer schön, egal in welcher Reihenfolge getippt wird. */
-	private static double note(int n, double base) {
-		int[] st = {0, 2, 4, 7, 9};
-		return base * Math.pow(2, Math.floorDiv(n, 5) + st[Math.floorMod(n, 5)] / 12.0);
-	}
-
 	private static Synth build(String id) {
 		if (id.startsWith("sb_")) return SynthBoard.build(id.substring(3));
 		switch (id) {
