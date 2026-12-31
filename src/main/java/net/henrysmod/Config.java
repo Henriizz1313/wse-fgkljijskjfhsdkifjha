@@ -122,7 +122,12 @@ public class Config {
 	/** Block Break Animation: 0 = Minecraft, sonst Bruchart aus BreakArt. */
 	public int bbStyle = 1;
 	/** Eigene Hintergrundbilder ganz zeigen (mit unscharfem Rand) statt zuschneiden. */
-	public boolean bgFit = true;
+	/** 3D-Modelle: gewählte Figur ("" = normaler Skin) und bei eigenen Modellen Drehung in Grad und Größe. */
+	public String figure = "";
+	public boolean figArmor;
+	public HashMap<String, float[]> figSet = new HashMap<>();
+	/** Eigene Hintergrund-Bilder: 0 = automatisch passend, 1 = füllen, 2 = immer ganzes Bild. */
+	public int bgMode;
 	/** Eigene Aura sichtbar in F5 / in der Ich-Ansicht. */
 	public boolean cosAuraF5 = true, cosAuraFP = true;
 	public int theme = 0;
@@ -452,7 +457,15 @@ public class Config {
 		Textures.dropOld(instance);
 		instance.stylesBg = net.henrysmod.gui.Backgrounds.known(instance.stylesBg);
 		instance.ldBg = net.henrysmod.gui.Loading.known(instance.ldBg);
+		if (instance.figure == null) instance.figure = "";
+		if (instance.figSet == null) instance.figSet = new HashMap<>();
 		instance.menuBg = instance.menuBg == null ? "" : net.henrysmod.gui.Backgrounds.known(instance.menuBg);
+	}
+
+	/** Drehung und Größe eines eigenen Modells. */
+	public float[] figSet(String id) {
+		float[] f = figSet == null || id == null ? null : figSet.get(id);
+		return f == null || f.length < 2 || !Float.isFinite(f[0]) || !Float.isFinite(f[1]) ? new float[]{0, 1} : new float[]{f[0], Math.max(0.5f, Math.min(1.5f, f[1]))};
 	}
 
 	/** Einstellungen aus älteren Versionen einmalig umstellen. */

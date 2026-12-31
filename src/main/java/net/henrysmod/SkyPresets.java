@@ -72,20 +72,10 @@ public final class SkyPresets {
 
 	// ================= Eigene Bilder =================
 
-	/** Welches Format hat ein Bild? */
-	public static String kind(int w, int h) {
-		double a = w / (double) h;
-		if (Math.abs(a - 2) < 0.08) return "Panorama 360°";
-		if (Math.abs(a - 4 / 3.0) < 0.06) return "Würfel-Kreuz";
-		return "Foto rundherum";
-	}
-
-	/** Bild (ARGB-Pixel) als Himmel: Panorama, Würfel-Kreuz oder rundherum gelegtes Foto. */
-	public static Dir fromImage(int[] px, int w, int h) {
-		double a = w / (double) h;
-		if (Math.abs(a - 2) < 0.08) return equirect(px, w, h);
-		if (Math.abs(a - 4 / 3.0) < 0.06) return cross(px, w, h);
-		return wrapped(px, w, h);
+	/** Bild als Himmel, art = von SkyPhoto erkanntes Format. */
+	public static Dir fromImage(java.awt.image.BufferedImage img, int[] px, String art) {
+		int w = img.getWidth(), h = img.getHeight();
+		return art.equals(SkyPhoto.PANO) ? equirect(px, w, h) : art.equals(SkyPhoto.CROSS) ? cross(px, w, h) : SkyPhoto.photo(img);
 	}
 
 	private static int bilinear(int[] px, int w, int h, double fx, double fy, boolean wrapX) {
@@ -147,51 +137,6 @@ public final class SkyPresets {
 			double fx = (cell[best][0] + s) * fw, fy = (cell[best][1] + t) * fh;
 			return bilinear(px, w, h, fx, fy, false);
 		};
-	}
-
-	/**
-	 * Normales Foto: zweimal (einmal gespiegelt) rundherum gelegt, damit es keine Naht gibt.
-	 * Oben geht es weich in die Farbe der obersten Bildzeile über, unten in die der untersten.
-	 */
-	private static Dir wrapped(int[] px, int w, int h) {
-		double a = w / (double) h;
-		double span = Math.min(Math.toRadians(150), Math.PI / a);
-		double top = Math.min(1.45, 0.38 + span / 2), bot = top - span;
-		int topAvg = rowAvg(px, w, h, 0, Math.max(1, h / 20));
-		int botAvg = darken(rowAvg(px, w, h, h - Math.max(1, h / 20), h), 0.55);
-		return (x, y, z) -> {
-			double lon = Math.atan2(x, -z), lat = Math.asin(Math.max(-1, Math.min(1, y)));
-			double s = ((lon + Math.PI / 2) / Math.PI % 2 + 2) % 2; // 0..2, Bildmitte = Norden
-			double fx = (s < 1 ? s : 2 - s) * w;
-			if (lat > top) {
-				int edge = bilinear(px, w, h, fx, 0.5, false);
-				return mix(edge, topAvg, smooth(0, 0.55, (lat - top) / Math.max(0.05, Math.PI / 2 - top)));
-			}
-			if (lat < bot) {
-				int edge = bilinear(px, w, h, fx, h - 0.5, false);
-				return mix(edge, botAvg, smooth(0, 1, (bot - lat) / 0.35));
-			}
-			double fy = (top - lat) / span * h;
-			return bilinear(px, w, h, fx, fy, false);
-		};
-	}
-
-	private static int rowAvg(int[] px, int w, int h, int y0, int y1) {
-		long r = 0, g = 0, b = 0, n = 0;
-		for (int y = y0; y < y1; y++)
-			for (int x = 0; x < w; x += Math.max(1, w / 256)) {
-				int c = px[y * w + x];
-				r += (c >> 16) & 255;
-				g += (c >> 8) & 255;
-				b += c & 255;
-				n++;
-			}
-		if (n == 0) return 0xFF000000;
-		return 0xFF000000 | (int) (r / n) << 16 | (int) (g / n) << 8 | (int) (b / n);
-	}
-
-	private static int darken(int c, double k) {
-		return rgb(((c >> 16) & 255) / 255.0 * k, ((c >> 8) & 255) / 255.0 * k, (c & 255) / 255.0 * k);
 	}
 
 	// ================= Werkzeuge =================

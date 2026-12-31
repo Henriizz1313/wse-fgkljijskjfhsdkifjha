@@ -83,6 +83,10 @@ final class Baked {
 		 * und sind nie zu sehen. Etwas Spielraum, weil die Kamera beim Laufen wackelt.
 		 */
 		void draw(VertexConsumer vc, MatrixStack.Entry e, float dir, int light, int alpha, boolean front) {
+			draw(vc, e, dir, light, alpha, front, OverlayTexture.DEFAULT_UV);
+		}
+
+		void draw(VertexConsumer vc, MatrixStack.Entry e, float dir, int light, int alpha, boolean front, int over) {
 			Matrix4f m = e.getPositionMatrix();
 			float a0 = m.m00(), a1 = m.m01(), a2 = m.m02(), b0 = m.m10(), b1 = m.m11(), b2 = m.m12(), c0 = m.m20(), c1 = m.m21(), c2 = m.m22(), d0 = m.m30(), d1 = m.m31(), d2 = m.m32();
 			float ex = 0, ey = 0, ez = 0, gap = 0;
@@ -105,7 +109,7 @@ final class Baked {
 				}
 				float x = pos[k], y = pos[k + 1], z = pos[k + 2];
 				vc.vertex(a0 * x + (b0 * y + (c0 * z + d0)), a1 * x + (b1 * y + (c1 * z + d1)), a2 * x + (b2 * y + (c2 * z + d2)),
-					alpha < 0 ? col[i] : alpha << 24 | col[i], 0.5f, 0.5f, OverlayTexture.DEFAULT_UV, lit[i] ? FULL : light, 0f, dir, 0f);
+					alpha < 0 ? col[i] : alpha << 24 | col[i], 0.5f, 0.5f, over, lit[i] ? FULL : light, 0f, dir, 0f);
 			}
 		}
 	}

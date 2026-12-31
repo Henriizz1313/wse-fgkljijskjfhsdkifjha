@@ -36,12 +36,12 @@ public class MenuBgScreen extends PickerScreen {
 		Ui.rrad(c, px, py, pw, ph, 10, 0x9A0A0A12);
 		header(c, "Custom Backgrounds");
 		textFit(c, "Aktuell: " + label(cfg.menuBg), px + 16, py + 38, pw - 452, 0xFFFFFFFF);
-		btn(c, px + pw - 430, py + 34, 134, 16, LinkImport.busy() ? "Lädt …" : "Bild aus Link laden", () -> {
+		btn(c, px + pw - 430, py + 34, 134, 16, LinkImport.busy() ? "Lädt …" : "Kopiertes Bild laden", () -> {
 			status = "Bild wird geladen …";
 			LinkImport.start(client.keyboard.getClipboard(), f -> filesDropped(List.of(f)), e -> status = e);
 		});
-		toggle(c, px + pw - 290, py + 34, 134, 16, "Ganzes Bild", cfg.bgFit, () -> {
-			cfg.bgFit = !cfg.bgFit;
+		btn(c, px + pw - 290, py + 34, 134, 16, "Format: " + new String[]{"Automatisch", "Füllen", "Ganzes Bild"}[Math.floorMod(cfg.bgMode, 3)], () -> {
+			cfg.bgMode = Math.floorMod(cfg.bgMode + 1, 3);
 			Config.save();
 		});
 		toggle(c, px + pw - 150, py + 34, 134, 16, "Unschärfe", cfg.menuBgBlur, () -> {
@@ -73,7 +73,7 @@ public class MenuBgScreen extends PickerScreen {
 				Config.save();
 			},
 			Backgrounds.customDir(), "Bild / GIF");
-		String info = status.isEmpty() ? "Klick = setzen · Bild reinziehen oder Bild-Link kopieren → „Bild aus Link laden“ · Mausrad = mehr" : status;
+		String info = status.isEmpty() ? "Klick = setzen · Bild reinziehen oder im Browser kopieren → „Kopiertes Bild laden“ · Mausrad = mehr" : status;
 		centered(c, info, px + pw / 2, py + ph - 20, status.isEmpty() ? 0xFF8888A0 : 0xFF9CFFB0);
 	}
 

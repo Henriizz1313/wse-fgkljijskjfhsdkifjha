@@ -20,6 +20,16 @@ public class PlayerEntityRendererMixin {
 		if (e == net.minecraft.client.MinecraftClient.getInstance().player && NameIcon.ownTag()) cir.setReturnValue(true);
 	}
 
+	/** Ich-Ansicht: Arm der 3D-Figur statt des Skin-Arms. */
+	@Inject(method = "renderArm", at = @At("HEAD"), cancellable = true)
+	private void henrys$figureArm(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, Identifier skinTexture,
+								  ModelPart arm, boolean sleeveVisible, CallbackInfo ci) {
+		boolean right = arm == ((net.minecraft.client.render.entity.model.BipedEntityModel<?>) ((PlayerEntityRenderer) (Object) this).getModel()).rightArm;
+		if (!net.henrysmod.FigureFeature.arm(queue, matrices, light, arm, right)) return;
+		CosmeticFeature.firstPersonArm(queue, matrices, arm, right);
+		ci.cancel();
+	}
+
 	/** Ich-Ansicht mit leerer Hand: das gewählte Overlay auch auf den Arm legen. */
 	@Inject(method = "renderArm", at = @At("TAIL"))
 	private void henrys$overlayArm(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, Identifier skinTexture,

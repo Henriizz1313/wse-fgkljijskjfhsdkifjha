@@ -316,7 +316,9 @@ public abstract class BaseScreen extends Screen {
 
 	@Override
 	public void onFilesDropped(List<Path> paths) {
-		filesDropped(paths);
+		net.henrysmod.ImgConvert.prepare(paths, l -> {
+			if (client != null && client.currentScreen == this) filesDropped(l);
+		});
 	}
 
 	protected void filesDropped(List<Path> paths) {

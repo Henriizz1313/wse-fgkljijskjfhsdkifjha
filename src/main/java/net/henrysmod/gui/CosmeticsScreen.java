@@ -941,6 +941,9 @@ public class CosmeticsScreen extends BaseScreen {
 		drawSpinning(c, x1, y1, x2, y2, size, yaw, e, prof, 0f);
 	}
 
+	/** 3D-Figur für die nächste Vorschau, null = die getragene. */
+	static String figure;
+
 	/** focus = Höhe in Blöcken, die in der Mitte des Bildes liegt (0 = Körpermitte). */
 	static void drawSpinning(DrawContext c, int x1, int y1, int x2, int y2, int size, float yaw, net.minecraft.entity.LivingEntity e, Cosmetics.Profile prof, float focus) {
 		float body = e.bodyYaw, y = e.getYaw(), pitch = e.getPitch(), lastHead = e.lastHeadYaw, head = e.headYaw;
@@ -961,6 +964,7 @@ public class CosmeticsScreen extends BaseScreen {
 		net.minecraft.client.render.entity.state.EntityRenderState st = r.getAndUpdateRenderState(e, 1.0f);
 		st.light = 0xF000F0;
 		if (prof != null) net.henrysmod.CosmeticFeature.PREVIEW.put(st, prof);
+		if (figure != null) net.henrysmod.FigureFeature.PREVIEW.put(st, figure);
 		c.addEntity(st, size / sc, off, q, cam, x1, y1, x2, y2);
 		e.bodyYaw = body;
 		e.setYaw(y);

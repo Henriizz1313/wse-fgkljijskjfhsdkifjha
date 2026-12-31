@@ -41,7 +41,18 @@ public final class LinkImport {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		String url = link == null ? "" : link.trim();
 		if (!url.startsWith("http://") && !url.startsWith("https://")) {
-			fail.accept("Kein Link in der Zwischenablage. Erst den Bild-Link kopieren (Rechtsklick → Bildadresse kopieren).");
+			if (busy) return;
+			busy = true;
+			Thread t = new Thread(() -> {
+				Path f = net.henrysmod.ImgConvert.clipboard();
+				mc.execute(() -> {
+					busy = false;
+					if (f != null) done.accept(f);
+					else fail.accept("Nichts kopiert. Im Browser Rechtsklick aufs Bild → „Bild kopieren“, dann nochmal klicken.");
+				});
+			}, "HenriizzMod-Zwischenablage");
+			t.setDaemon(true);
+			t.start();
 			return;
 		}
 		if (busy) return;
@@ -85,7 +96,13 @@ public final class LinkImport {
 			Files.write(f, data);
 			return f;
 		}
-		if (isWebp(data)) throw new Exception("Das Bild ist WEBP – bitte als PNG/JPG speichern oder einen anderen Link nehmen.");
+		if (isWebp(data) || data.length > 12 && data[4] == 'f' && data[5] == 't' && data[6] == 'y' && data[7] == 'p') {
+			Path raw = Files.createTempDirectory("henriizz-link").resolve(name(res.uri().getPath()) + ".img");
+			Files.write(raw, data);
+			Path png = net.henrysmod.ImgConvert.png(raw);
+			if (png == null) throw new Exception("Windows kann dieses Bild nicht lesen. Bitte als PNG oder JPG speichern.");
+			return png;
+		}
 		// HTML-Seite: Vorschaubild suchen (og:image, z.B. bei Pinterest)
 		if (depth >= 2) throw new Exception("Unter dem Link wurde kein Bild gefunden.");
 		String html = new String(data, 0, Math.min(data.length, 3_000_000), StandardCharsets.UTF_8);
@@ -142,7 +159,7 @@ public final class LinkImport {
 		if ((d[0] & 0xFF) == 0xFF && (d[1] & 0xFF) == 0xD8) return "jpg";
 		if (d[0] == 'G' && d[1] == 'I' && d[2] == 'F') return "gif";
 		if (d[0] == 'B' && d[1] == 'M') return "bmp";
-		if (d[4] == 'f' && d[5] == 't' && d[6] == 'y' && d[7] == 'p') return "mp4";
+		if (d[4] == 'f' && d[5] == 't' && d[6] == 'y' && d[7] == 'p' && !new String(d, 8, Math.min(3, d.length - 8), StandardCharsets.US_ASCII).matches("avi|hei|mif|")) return "mp4";
 		return null;
 	}
 

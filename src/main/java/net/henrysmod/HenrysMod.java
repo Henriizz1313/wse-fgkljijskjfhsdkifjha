@@ -82,6 +82,7 @@ public class HenrysMod implements ClientModInitializer {
 		// Cosmetics am Spieler-Modell
 		LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, ctx) -> {
 			if (renderer instanceof net.minecraft.client.render.entity.PlayerEntityRenderer) {
+				helper.register(new FigureFeature((net.minecraft.client.render.entity.feature.FeatureRendererContext) renderer));
 				helper.register(new CosmeticFeature((net.minecraft.client.render.entity.feature.FeatureRendererContext) renderer));
 			}
 		});

@@ -56,13 +56,13 @@ public class SkyScreen extends PickerScreen {
 			Config.save();
 		});
 		textFit(c, net.henrysmod.SkyPresets.ALL.length + " Himmel", px + 144 + bw * 2, py + 40, pw - 150 - 150 - bw * 2, 0xFF9999AA);
-		btn(c, px + pw - 150, py + 36, 134, 16, LinkImport.busy() ? "Lädt …" : "Bild aus Link laden", () -> {
+		btn(c, px + pw - 150, py + 36, 134, 16, LinkImport.busy() ? "Lädt …" : "Kopiertes Bild laden", () -> {
 			status = "Bild wird geladen …";
 			LinkImport.start(client.keyboard.getClipboard(), f -> filesDropped(List.of(f)), e -> status = e);
 		});
-		centered(c, (status.isEmpty() ? "Aktuell: " + cur : status) + st + " · Klick = setzen · Bild reinziehen oder Link kopieren → „Bild aus Link laden“",
+		centered(c, (status.isEmpty() ? "Aktuell: " + cur : status) + st + (status.isEmpty() ? " · Klick = setzen · Bild einfach reinziehen" : ""),
 			px + pw / 2, py + ph - 30, status.isEmpty() ? 0xFFB8B8CC : 0xFF9CFFB0);
-		centered(c, "Beste Bilder: 360°-Panorama (2:1) oder Würfel-Kreuz (4:3) · normale Fotos werden nahtlos rundherum gelegt",
+		centered(c, SkyBox.kind(cfg.sky).isEmpty() ? "Jedes Bild geht: die Mod bringt es von selbst ins Himmel-Format, ohne Ecken und Kanten" : "Erkannt: " + SkyBox.kind(cfg.sky) + " · automatisch ins Himmel-Format gebracht",
 			px + pw / 2, py + ph - 18, 0xFF77778C);
 	}
 
@@ -83,6 +83,6 @@ public class SkyScreen extends PickerScreen {
 			cfg.sky = last;
 			Config.save();
 			status = SkyBox.label(last) + " hinzugefügt und als Himmel gesetzt!";
-		} else if (bad > 0) status = "Nur PNG, JPG, BMP oder GIF gehen als Himmel.";
+		} else if (bad > 0) status = "Dieses Bild konnte nicht gelesen werden. PNG, JPG, WEBP, BMP und GIF gehen.";
 	}
 }

@@ -32,6 +32,8 @@ public final class Online {
 		private long n;
 		private Cosmetics.Profile c;
 		private Look l;
+		/** 3D-Figur, nur eingebaute. */
+		private String m;
 	}
 
 	private static final class Seen {
@@ -41,6 +43,7 @@ public final class Online {
 		private int tries;
 		private Cosmetics.Profile cos;
 		private Look look;
+		private String fig = "";
 
 		private Seen(String name) {
 			topic = topic(name);
@@ -155,7 +158,7 @@ public final class Online {
 		// ausgeschaltete Module sehen auch die anderen nicht
 		Cosmetics.Profile p = cfg.onlineCos && Config.on("cosmetics") ? Cosmetics.Profile.of(cfg) : new Cosmetics.Profile();
 		Look l = cfg.onlineCos ? Look.of(cfg, Config.on("shield"), Config.on("glowarmor")) : null;
-		String s = GSON.toJson(p) + GSON.toJson(l);
+		String f = cfg.onlineCos && Config.on("figures") && Figures.find(cfg.figure) != null ? cfg.figure : "", s = GSON.toJson(p) + GSON.toJson(l) + f;
 		if (!due && s.equals(last)) return;
 		// Schalter aus: höchstens einmal „nichts“ sagen, danach still sein
 		if (!cfg.onlineCos && (last.isEmpty() || s.equals(last))) {
@@ -170,6 +173,7 @@ public final class Online {
 			m.n = System.currentTimeMillis();
 			m.c = p;
 			m.l = l;
+			m.m = f;
 			byte[] iv = new byte[12];
 			RANDOM.nextBytes(iv);
 			byte[] e = crypt(Cipher.ENCRYPT_MODE, myKey, iv, GSON.toJson(m).getBytes(StandardCharsets.UTF_8), 0), o = Arrays.copyOf(iv, 12 + e.length);
@@ -197,6 +201,7 @@ public final class Online {
 				s.got = now;
 				s.cos = clean(m.c);
 				s.look = m.l == null ? null : m.l.clean();
+				s.fig = Figures.find(m.m) == null ? "" : m.m;
 			} catch (Exception ignored) {
 				// kaputte oder fremde Nachricht
 			}
@@ -241,6 +246,12 @@ public final class Online {
 	public static Look look(AbstractClientPlayerEntity p) {
 		Seen s = seen(p);
 		return s == null ? null : s.look;
+	}
+
+	/** 3D-Figur von einem anderen Spieler oder "". */
+	public static String figure(AbstractClientPlayerEntity p) {
+		Seen s = seen(p);
+		return s == null ? "" : s.fig;
 	}
 
 	private static Seen seen(AbstractClientPlayerEntity p) {

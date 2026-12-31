@@ -308,8 +308,9 @@ public final class Backgrounds {
 		float s = guiScale();
 		int rw = Math.max(16, Math.round(w * s)), rh = Math.max(16, Math.round(h * s));
 		boolean small = w < 220;
-		boolean fit = net.henrysmod.Config.get().bgFit;
-		String key = name + (small ? "#thumb@" : fit ? "#fit@" : "#big@") + rw + "x" + rh;
+		int mode = Math.floorMod(net.henrysmod.Config.get().bgMode, 3);
+		boolean fit = mode != 1;
+		String key = name + (small ? "#thumb@" : "#m" + mode + "@") + rw + "x" + rh;
 		Path file = customDir().resolve(name.substring(CUSTOM.length()));
 		if (name.toLowerCase(Locale.ROOT).endsWith(".hvid")) {
 			boolean ok = !CONVERTING.containsKey(name) && Files.exists(file) && VideoBg.draw(c, file, x, y, w, h, t, small, fit && !small);
@@ -325,7 +326,7 @@ public final class Backgrounds {
 			}
 			return;
 		}
-		Anim a = anim(key, () -> load(file, rw, rh, small, fit && !small));
+		Anim a = anim(key, () -> load(file, rw, rh, small, small ? 1 : mode));
 		if (!small) {
 			if (a != null && !key.equals(bigAnimKey)) {
 				if (bigAnimKey != null && !bigAnimKey.startsWith(name + "#")) dropAnim(bigAnimKey);
@@ -393,17 +394,20 @@ public final class Backgrounds {
 	}
 
 	/** Bild/GIF laden, auf Bildschirmgröße zuschneiden (wie "cover") und in Texturen umwandeln. */
-	private static Frames load(Path file, int rw, int rh, boolean thumb, boolean fit) throws Exception {
+	private static Frames load(Path file, int rw, int rh, boolean thumb, int mode) throws Exception {
 		List<BufferedImage> frames = new ArrayList<>();
 		List<Integer> delays = new ArrayList<>();
 		if (file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".gif")) readGif(file, frames, delays, thumb);
 		if (frames.isEmpty()) {
 			BufferedImage b = ImageIO.read(file.toFile());
 			if (b == null) throw new IOException("unbekanntes Format");
-			frames.add(b);
+			frames.add(net.henrysmod.SkyPhoto.trim(b));
 			delays.add(100);
 		}
 		int n = frames.size();
+		// passt das Bild fast, füllt es den Bildschirm; sonst bleibt es ganz und läuft an den Rändern weich aus
+		double shape = frames.get(0).getWidth() / (double) frames.get(0).getHeight() * rh / rw;
+		boolean fit = mode == 2 || mode == 0 && Math.min(shape, 1 / shape) < 0.68;
 		double sc = 1;
 		if (n > 1) sc = Math.max(0.5, Math.min(1, Math.sqrt(BUDGET / (n * (double) rw * rh * 4))));
 		int tw = Math.max(16, (int) Math.round(rw * sc)), th = Math.max(16, (int) Math.round(rh * sc));
@@ -423,21 +427,29 @@ public final class Backgrounds {
 		return new Frames(out, da);
 	}
 
-	/** Ganzes Bild zeigen: dahinter dieselbe Szene stark unscharf und dunkler, damit keine schwarzen Balken entstehen. */
+	/** Ganzes Bild zeigen: es läuft an den Rändern weich in eine große, unscharfe Fassung von sich selbst aus. */
 	private static BufferedImage fit(BufferedImage src, int tw, int th) {
 		BufferedImage out = new BufferedImage(tw, th, BufferedImage.TYPE_INT_ARGB);
 		Graphics2D g = out.createGraphics();
-		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-		// unscharfer Hintergrund: winzig verkleinern und wieder groß ziehen
-		BufferedImage tiny = cover(src, Math.max(4, tw / 24), Math.max(4, th / 24));
-		g.drawImage(tiny, 0, 0, tw, th, null);
-		g.setColor(new java.awt.Color(0, 0, 0, 110));
-		g.fillRect(0, 0, tw, th);
 		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
 		g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+		g.drawImage(cover(cover(src, Math.max(4, tw / 8), Math.max(4, th / 8)), Math.max(4, tw / 80), Math.max(4, th / 80)), 0, 0, tw, th, null);
+		g.setColor(new java.awt.Color(0, 0, 0, 60));
+		g.fillRect(0, 0, tw, th);
 		double s = Math.min(tw / (double) src.getWidth(), th / (double) src.getHeight());
-		int dw = (int) Math.round(src.getWidth() * s), dh = (int) Math.round(src.getHeight() * s);
-		g.drawImage(src, (tw - dw) / 2, (th - dh) / 2, dw, dh, null);
+		int dw = Math.max(1, (int) Math.round(src.getWidth() * s)), dh = Math.max(1, (int) Math.round(src.getHeight() * s));
+		BufferedImage pic = cover(src, dw, dh);
+		int soft = Math.max(6, Math.min(dw, dh) / 7);
+		boolean sides = dw < tw - 2, ends = dh < th - 2;
+		for (int y = 0; y < dh; y++) for (int x = 0; x < dw; x++) {
+			int d = Math.min(sides ? Math.min(x, dw - 1 - x) : soft, ends ? Math.min(y, dh - 1 - y) : soft);
+			if (d >= soft) continue;
+			float k = d / (float) soft;
+			k = k * k * (3 - 2 * k);
+			int c = pic.getRGB(x, y);
+			pic.setRGB(x, y, Math.round((c >>> 24) * k) << 24 | c & 0xFFFFFF);
+		}
+		g.drawImage(pic, (tw - dw) / 2, (th - dh) / 2, null);
 		g.dispose();
 		return out;
 	}

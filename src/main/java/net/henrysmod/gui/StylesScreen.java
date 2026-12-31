@@ -645,7 +645,7 @@ public class StylesScreen extends BaseScreen {
 
 	/** Eigene Bilder/GIFs: einfach ins Fenster ziehen. */
 	@Override
-	public void onFilesDropped(List<Path> paths) {
+	protected void filesDropped(List<Path> paths) {
 		String last = null;
 		int bad = 0;
 		for (Path f : paths) {
@@ -673,8 +673,8 @@ public class StylesScreen extends BaseScreen {
 		List<String> names = Backgrounds.all();
 		text(c, "Hintergrund wählen (" + names.size() + ")  ·  Bild/GIF reinziehen", ox + 12, oy + 9, 0xFFFFFFFF);
 		btn(c, ox + ow - 26, oy + 5, 18, 18, "×", () -> bgOpen = false);
-		btn(c, ox + ow - 150, oy + 5, 118, 18, cfg.bgFit ? "Eigene: ganzes Bild" : "Eigene: füllen", () -> {
-			cfg.bgFit = !cfg.bgFit;
+		btn(c, ox + ow - 150, oy + 5, 118, 18, "Format: " + new String[]{"Automatisch", "Füllen", "Ganzes Bild"}[Math.floorMod(cfg.bgMode, 3)], () -> {
+			cfg.bgMode = Math.floorMod(cfg.bgMode + 1, 3);
 			net.henrysmod.Config.save();
 		});
 		int tw = 100, th = 56, gap = 8;

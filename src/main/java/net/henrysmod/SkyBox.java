@@ -155,6 +155,13 @@ public final class SkyBox {
 		return FAILED.containsKey(key);
 	}
 
+	private static final Map<String, String> KIND = new ConcurrentHashMap<>();
+
+	/** Was die Mod in einem eigenen Bild erkannt hat ("" = noch nicht angesehen). */
+	public static String kind(String key) {
+		return KIND.getOrDefault(key, "");
+	}
+
 	public static boolean loading() {
 		String k = Config.get().sky;
 		return k != null && !k.isEmpty() && !k.equals(loadedKey) && !FAILED.containsKey(k);
@@ -167,6 +174,7 @@ public final class SkyBox {
 		if (key.startsWith(CUSTOM)) {
 			BufferedImage img = ImageIO.read(dir().resolve(key.substring(CUSTOM.length())).toFile());
 			if (img == null) throw new IOException("Bild unlesbar");
+			img = SkyPhoto.trim(img);
 			int w = img.getWidth(), h = img.getHeight();
 			if (!full && w > 1024) {
 				// für die Vorschau reicht ein kleineres Bild
@@ -181,11 +189,12 @@ public final class SkyBox {
 			w = img.getWidth();
 			h = img.getHeight();
 			int[] px = img.getRGB(0, 0, w, h, null, 0, w);
-			String kind = SkyPresets.kind(w, h);
-			int size = kind.startsWith("Würfel") ? w / 4 : kind.startsWith("Panorama") ? w / 4 : w / 3;
-			size = Math.max(512, Math.min(1024, size));
+			String kind = SkyPhoto.kind(px, w, h);
+			KIND.put(key, kind);
+			boolean photo = kind.equals(SkyPhoto.PHOTO);
+			int size = photo ? Math.max(1024, Math.min(1536, w / 2)) : Math.max(512, Math.min(1536, w / 4));
 			int ss = w > size * 6 ? 2 : 1;
-			return new Source(SkyPresets.fromImage(px, w, h), size, ss, false, kind);
+			return new Source(SkyPresets.fromImage(img, px, kind), size, ss, false, kind);
 		}
 		SkyPresets.Preset p = SkyPresets.find(key);
 		if (p == null) throw new IOException("Himmel fehlt");

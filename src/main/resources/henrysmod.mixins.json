@@ -21,6 +21,8 @@
 		"PlayerListHudMixin",
 		"ClientPlayNetworkHandlerMixin",
 		"PlayerEntityRendererMixin",
+		"FigureBodyMixin",
+		"FigureArmorMixin",
 		"LabelQueueMixin",
 		"TextDisplayMixin",
 		"TextRendererMixin",
