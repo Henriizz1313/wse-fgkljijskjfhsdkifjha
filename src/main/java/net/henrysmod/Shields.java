@@ -33,7 +33,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Schild-Designs: eigene Bilder auf dem Schild, auch bewegt oder aus einer eigenen Bilddatei. Nur du siehst sie. */
+/** Schild-Designs: eigene Bilder auf dem Schild, auch bewegt oder aus einer eigenen Bilddatei. Andere mit der Mod sehen die mitgelieferten Designs (Online). */
 public final class Shields {
 	public static final String[] CATS = {"Elemente", "Symbole", "Natur", "Muster", "Edel", "Flaggen", "Eigene"};
 	/** Bilder je Umlauf und Dauer eines Umlaufs bei bewegten Designs. */
@@ -64,7 +64,24 @@ public final class Shields {
 		}
 	}
 
+	/** Schild von einem anderen Spieler mit der Mod: sein eigenes Design. */
+	public record Theirs(ComponentMap map, Look look) implements ComponentMap {
+		@Override
+		public <T> T get(ComponentType<? extends T> type) {
+			return map.get(type);
+		}
+
+		@Override
+		public Set<ComponentType<?>> getTypes() {
+			return map.getTypes();
+		}
+	}
+
 	public static ComponentMap mark(ComponentMap data) {
+		if (data != null && holder instanceof net.minecraft.client.network.AbstractClientPlayerEntity p && p != MinecraftClient.getInstance().player) {
+			Look l = Online.look(p);
+			if (l != null && !l.shield().isEmpty()) return new Theirs(data, l);
+		}
 		if (data == null || !Config.on("shield") || Config.get().shOthers) return data;
 		return holder != null && holder != MinecraftClient.getInstance().player ? new Foreign(data) : data;
 	}
@@ -90,6 +107,10 @@ public final class Shields {
 	private static ShieldArt.Design design(String key) {
 		if (key.startsWith("d:")) for (ShieldArt.Design d : ShieldArt.ALL) if (d.id().equals(key.substring(2))) return d;
 		return null;
+	}
+
+	static boolean known(String key) {
+		return design(key) != null;
 	}
 
 	public static String label(String key) {
@@ -263,6 +284,59 @@ public final class Shields {
 		return ids[ids.length == 1 ? 0 : (int) (Util.getMeasuringTimeMs() / 1000.0 / LOOP * ids.length) % ids.length];
 	}
 
+	/** Schilde von anderen: kleinere Bilder und höchstens so viele verschiedene gleichzeitig. */
+	private static final int MAX_THEIRS = 10;
+
+	private static final class Sheets {
+		private Identifier[] ids;
+		private long used;
+	}
+
+	private static final Map<String, Sheets> THEIRS = new HashMap<>();
+
+	private static Identifier tex(Look l) {
+		long now = Util.getMeasuringTimeMs();
+		sweep();
+		String k = "o|" + l.shield() + "|" + l.shColor() + "|" + l.shRim() + (l.shInside() ? "i" : "");
+		Sheets s = THEIRS.get(k);
+		if (s == null) {
+			if (FAILED.contains(k)) return null;
+			if (THEIRS.size() >= MAX_THEIRS) {
+				var old = THEIRS.entrySet().stream().min(java.util.Comparator.comparingLong(e -> e.getValue().used)).orElseThrow();
+				if (now - old.getValue().used < 5000) return null;
+				if (old.getValue().ids != null) trash(old.getValue().ids);
+				THEIRS.remove(old.getKey());
+				NativeImage[] late = READY.remove(old.getKey());
+				if (late != null) for (NativeImage i : late) i.close();
+			}
+			THEIRS.put(k, s = new Sheets());
+		}
+		s.used = now;
+		if (s.ids == null) {
+			NativeImage[] im = READY.remove(k);
+			if (im == null) {
+				if (!FAILED.contains(k)) Previews.later("shield" + k, () -> {
+					if (READY.containsKey(k)) return;
+					try {
+						NativeImage[] n = new NativeImage[moving(l.shield()) ? FRAMES : 1];
+						for (int i = 0; i < n.length; i++) n[i] = sheet(l.shield(), n.length > 1 ? i / (float) n.length : .3f, n.length > 1 ? 5 : 10, l.shRim(), l.shColor(), l.shInside());
+						READY.put(k, n);
+					} catch (Throwable e) {
+						FAILED.add(k);
+						org.slf4j.LoggerFactory.getLogger("henrysmod").warn("Schild-Design {} geht nicht", l.shield(), e);
+					}
+				});
+				return null;
+			}
+			s.ids = new Identifier[im.length];
+			for (int i = 0; i < im.length; i++) {
+				s.ids[i] = Identifier.of("henrysmod", "shield/" + counter++);
+				MinecraftClient.getInstance().getTextureManager().registerTexture(s.ids[i], new SmoothTexture("henrysmod shield", im[i]));
+			}
+		}
+		return s.ids[(int) (now / 1000.0 / LOOP * s.ids.length) % s.ids.length];
+	}
+
 	/** Texturen erst wegwerfen, wenn sie sicher in keinem Bild mehr stecken. */
 	private record Old(Identifier id, long ms) {}
 
@@ -304,7 +378,7 @@ public final class Shields {
 	// ------------------------------------------------------------ Schild zeichnen
 
 	public static boolean active(ComponentMap data) {
-		return Config.on("shield") && !Config.get().shStyle.isEmpty() && !(data instanceof Foreign);
+		return data instanceof Theirs || Config.on("shield") && !Config.get().shStyle.isEmpty() && !(data instanceof Foreign);
 	}
 
 	/** Ist die Mod ShieldStatus da? Dann gibt es im Menü einen Schalter für ihre Farben. */
@@ -315,14 +389,15 @@ public final class Shields {
 	/** false = Textur noch nicht fertig, dann normal zeichnen. */
 	public static boolean draw(ComponentMap data, ModelPart plate, ModelPart handle, ItemDisplayContext ctx, MatrixStack m, OrderedRenderCommandQueue q, int light, int overlay, boolean glint, int outline) {
 		Config cfg = Config.get();
-		Identifier id = tex(cfg.shStyle, true, true);
+		Look their = data instanceof Theirs t ? t.look() : null;
+		Identifier id = their != null ? tex(their) : tex(cfg.shStyle, true, true);
 		if (id == null) return false;
-		int status = cfg.shStatus ? Status.color(ctx) : 0xFFFFFF, tint = 0xFF000000 | ShieldArt.mix(0xFFFFFF, status, .12f), l = cfg.shGlow ? 0xF000F0 : light;
+		int status = cfg.shStatus ? Status.color(ctx) : 0xFFFFFF, tint = 0xFF000000 | ShieldArt.mix(0xFFFFFF, status, .12f), l = (their != null ? their.shGlow() : cfg.shGlow) ? 0xF000F0 : light;
 		RenderLayer layer = RenderLayers.entitySolid(id);
 		m.push();
 		m.scale(1f, -1f, -1f);
 		q.submitModelPart(handle, m, layer, light, overlay, null, false, false, tint, null, outline);
-		q.submitModelPart(plate, m, layer, l, overlay, null, false, glint && !cfg.shNoGlint, tint, null, outline);
+		q.submitModelPart(plate, m, layer, l, overlay, null, false, glint && !(their != null ? their.shNoGlint() : cfg.shNoGlint), tint, null, outline);
 		if (status != 0xFFFFFF) {
 			// Zustand von ShieldStatus (z. B. gebrochen): zusätzlich als kräftiger Rand
 			m.translate(0, 0, -1.5f / 16);

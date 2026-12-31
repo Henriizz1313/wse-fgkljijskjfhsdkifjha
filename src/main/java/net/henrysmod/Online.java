@@ -17,8 +17,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Cosmetics von anderen Spielern mit der Mod sehen. Steht jemand in der Nähe, fragt die Mod über einen öffentlichen Treffpunkt (wie beim Telefon)
- * nach seinen Cosmetics; die andere Mod antwortet nur, wenn sie gefragt wird. Verschickt werden nur Kennungen von Cosmetics, die in jeder Mod stecken,
+ * Cosmetics, Schild-Designs und leuchtende Rüstung von anderen Spielern mit der Mod sehen. Steht jemand in der Nähe, fragt die Mod über einen öffentlichen Treffpunkt (wie beim Telefon)
+ * nach seinen Cosmetics; die andere Mod antwortet nur, wenn sie gefragt wird. Verschickt werden nur Kennungen von Designs, die in jeder Mod stecken,
  * nie Bilder, und nie die IP-Adresse an andere Spieler. Es gibt bewusst keine Liste, wer online ist.
  */
 public final class Online {
@@ -31,6 +31,7 @@ public final class Online {
 	private static final class Msg {
 		private long n;
 		private Cosmetics.Profile c;
+		private Look l;
 	}
 
 	private static final class Seen {
@@ -39,6 +40,7 @@ public final class Online {
 		private long near, asked, got, n;
 		private int tries;
 		private Cosmetics.Profile cos;
+		private Look look;
 
 		private Seen(String name) {
 			topic = topic(name);
@@ -91,7 +93,7 @@ public final class Online {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		Config cfg = Config.get();
 		long now = Util.getMeasuringTimeMs();
-		if (mc.player == null || mc.world == null || !Config.on("cosmetics") || !cfg.onlineCos && !cfg.onlineSee || !License.ok()) {
+		if (mc.player == null || mc.world == null || !cfg.enabled || !cfg.onlineCos && !cfg.onlineSee || !License.ok()) {
 			if (net != null) stop();
 			return;
 		}
@@ -150,8 +152,10 @@ public final class Online {
 	/** Eigene Cosmetics schicken: wenn jemand fragt oder wenn sich etwas ändert, während jemand zuschaut. */
 	private static void answer(Config cfg, long now) {
 		if (now - wantedMs > 120_000 || now - sentMs < 1200) return;
-		Cosmetics.Profile p = cfg.onlineCos ? Cosmetics.Profile.of(cfg) : new Cosmetics.Profile();
-		String s = GSON.toJson(p);
+		// ausgeschaltete Module sehen auch die anderen nicht
+		Cosmetics.Profile p = cfg.onlineCos && Config.on("cosmetics") ? Cosmetics.Profile.of(cfg) : new Cosmetics.Profile();
+		Look l = cfg.onlineCos ? Look.of(cfg, Config.on("shield"), Config.on("glowarmor")) : null;
+		String s = GSON.toJson(p) + GSON.toJson(l);
 		if (!due && s.equals(last)) return;
 		// Schalter aus: höchstens einmal „nichts“ sagen, danach still sein
 		if (!cfg.onlineCos && (last.isEmpty() || s.equals(last))) {
@@ -165,6 +169,7 @@ public final class Online {
 			Msg m = new Msg();
 			m.n = System.currentTimeMillis();
 			m.c = p;
+			m.l = l;
 			byte[] iv = new byte[12];
 			RANDOM.nextBytes(iv);
 			byte[] e = crypt(Cipher.ENCRYPT_MODE, myKey, iv, GSON.toJson(m).getBytes(StandardCharsets.UTF_8), 0), o = Arrays.copyOf(iv, 12 + e.length);
@@ -191,6 +196,7 @@ public final class Online {
 				s.n = m.n;
 				s.got = now;
 				s.cos = clean(m.c);
+				s.look = m.l == null ? null : m.l.clean();
 			} catch (Exception ignored) {
 				// kaputte oder fremde Nachricht
 			}
@@ -227,8 +233,19 @@ public final class Online {
 
 	/** Cosmetics von einem anderen Spieler oder null. Unsichtbare und Zuschauer zeigen nichts, sonst würden Cosmetics sie verraten. */
 	public static Cosmetics.Profile profile(AbstractClientPlayerEntity p) {
+		Seen s = seen(p);
+		return s == null ? null : s.cos;
+	}
+
+	/** Schild-Design und leuchtende Rüstung von einem anderen Spieler oder null. */
+	public static Look look(AbstractClientPlayerEntity p) {
+		Seen s = seen(p);
+		return s == null ? null : s.look;
+	}
+
+	private static Seen seen(AbstractClientPlayerEntity p) {
 		if (net == null || !Config.get().onlineSee || p.isInvisible() || p.isSpectator()) return null;
 		Seen s = SEEN.get(id(p.getGameProfile().name()));
-		return s != null && s.cos != null && Util.getMeasuringTimeMs() - s.got < 180_000 ? s.cos : null;
+		return s != null && s.cos != null && Util.getMeasuringTimeMs() - s.got < 180_000 ? s : null;
 	}
 }

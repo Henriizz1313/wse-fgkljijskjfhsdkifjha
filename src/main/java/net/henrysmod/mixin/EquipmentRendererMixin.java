@@ -38,17 +38,17 @@ public class EquipmentRendererMixin {
 							 ModelCommandRenderer.CrumblingOverlayCommand crumbling, Operation<Void> op) {
 		// nur getragene Rüstung, keine Elytra
 		boolean armor = henrys$tex != null && henrys$tex.getPath().contains("/humanoid");
-		int style = armor ? GlowArmor.styleOf(state) : 0;
-		Identifier tex = style == 0 ? null : GlowArmor.texture(henrys$tex, style, false);
+		GlowArmor.Wear wear = armor ? GlowArmor.wearOf(state) : null;
+		Identifier tex = wear == null ? null : GlowArmor.texture(henrys$tex, wear.style(), false);
 		if (tex == null) {
 			op.call(queue, model, state, m, layer, light, overlay, color, sprite, outline, crumbling);
 			return;
 		}
-		op.call(queue, model, state, m, RenderLayers.armorCutoutNoCull(tex), 0xF000F0, overlay, GlowArmor.tint(style), sprite, outline, crumbling);
-		Identifier solid = GlowArmor.texture(henrys$tex, style, true);
+		op.call(queue, model, state, m, RenderLayers.armorCutoutNoCull(tex), 0xF000F0, overlay, GlowArmor.tint(wear), sprite, outline, crumbling);
+		Identifier solid = GlowArmor.texture(henrys$tex, wear.style(), true);
 		if (solid == null) return;
 		for (int i = 0; i < 3; i++) {
-			int shell = GlowArmor.shell(style, i);
+			int shell = GlowArmor.shell(wear, i);
 			if (shell >>> 24 < 6) return;
 			float w = 1.10f + 0.12f * i, h = 1.04f + 0.045f * i;
 			m.push();

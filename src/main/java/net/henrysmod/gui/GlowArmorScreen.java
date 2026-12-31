@@ -39,7 +39,7 @@ public class GlowArmorScreen extends StudioScreen {
 		if (cfg.arStyle == GlowArmor.OWN) colorPick(c, sx, y2 + 76, sw, cfg.arColor, v -> cfg.arColor = v & 0xFFFFFF);
 		else {
 			int ly = y2 + 78;
-			for (var line : textRenderer.wrapLines(tx(net.henrysmod.Lang.t("Zieh eine Rüstung an und drücke F5. In der Ich-Ansicht leuchtet der Boden um dich. Nur du siehst das.")), sw - 4)) {
+			for (var line : textRenderer.wrapLines(tx(net.henrysmod.Lang.t("Zieh eine Rüstung an und drücke F5. In der Ich-Ansicht leuchtet der Boden um dich. Andere mit der Mod sehen das auch.")), sw - 4)) {
 				c.drawTextWithShadow(textRenderer, line, sx + 2, ly, 0xFF9C9CB0);
 				ly += 10;
 			}

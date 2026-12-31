@@ -20,7 +20,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-/** Leuchtende Rüstung: die Rüstung wird in der gewählten Farbe eingefärbt und immer mit vollem Licht gezeichnet. Nur du siehst das. */
+/** Leuchtende Rüstung: die Rüstung wird in der gewählten Farbe eingefärbt und immer mit vollem Licht gezeichnet. Andere mit der Mod sehen das auch (Online). */
 public final class GlowArmor {
 	/** Dunkle, mittlere und helle Farbe; stars = Sternchen im Muster. */
 	public record Style(String name, int dark, int mid, int light, boolean stars) {}
@@ -50,59 +50,84 @@ public final class GlowArmor {
 	private GlowArmor() {
 	}
 
-	/** Farbe, in der diese Figur ihre Rüstung trägt (0 = normal). */
-	public static int styleOf(Object state) {
-		if (Afterimage.drawing) return 0;
-		Integer p = PREVIEW.get(state);
-		if (p != null) return p;
-		if (!(state instanceof PlayerEntityRenderState ps) || !Config.on("glowarmor")) return 0;
+	/** Wie eine Rüstung leuchtet: Farbe, eigene Farbe, Lichtschein, Pulsieren. */
+	public record Wear(int style, int own, float glow, boolean pulse) {}
+
+	private static Wear mine(int style) {
 		Config c = Config.get();
-		var pl = MinecraftClient.getInstance().player;
-		if (pl == null || ps.id != pl.getId() && !c.arOthers) return 0;
-		return c.arStyle > 0 && c.arStyle < STYLES.length ? c.arStyle : 0;
+		return style <= 0 || style >= STYLES.length ? null : new Wear(style, c.arColor, c.arGlow, c.arPulse);
+	}
+
+	/** Leuchten von diesem Spieler: seins, wenn er die Mod hat, sonst deins (nur wenn eingeschaltet); null = normal. */
+	private static Wear wear(net.minecraft.entity.Entity e) {
+		boolean self = e == MinecraftClient.getInstance().player;
+		if (!self && e instanceof AbstractClientPlayerEntity p) {
+			Look l = Online.look(p);
+			if (l != null && l.armor() > 0) return new Wear(l.armor(), l.arColor(), l.arGlow(), l.arPulse());
+		}
+		return Config.on("glowarmor") && (self || Config.get().arOthers) ? mine(Config.get().arStyle) : null;
+	}
+
+	/** Leuchten der Rüstung an dieser Figur (null = normal). */
+	public static Wear wearOf(Object state) {
+		if (Afterimage.drawing) return null;
+		Integer p = PREVIEW.get(state);
+		if (p != null) return mine(p);
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (!(state instanceof PlayerEntityRenderState ps) || mc.player == null || mc.world == null) return null;
+		return wear(ps.id == mc.player.getId() ? mc.player : mc.world.getEntityById(ps.id));
 	}
 
 	/** Farbton, der mit dem Bild multipliziert wird. */
 	public static int tint(int style) {
+		Config c = Config.get();
+		return tint(new Wear(style, c.arColor, c.arGlow, c.arPulse));
+	}
+
+	public static int tint(Wear w) {
 		double t = Util.getMeasuringTimeMs() / 1000.0;
-		int c = style == RAINBOW ? java.awt.Color.HSBtoRGB((float) (t / 6 % 1), 0.62f, 1f) : style == OWN ? Config.get().arColor : 0xFFFFFF;
-		float k = Config.get().arPulse ? 0.86f + 0.14f * (float) Math.sin(t * 2.4) : 1f;
+		int c = w.style == RAINBOW ? java.awt.Color.HSBtoRGB((float) (t / 6 % 1), 0.62f, 1f) : w.style == OWN ? w.own : 0xFFFFFF;
+		float k = w.pulse ? 0.86f + 0.14f * (float) Math.sin(t * 2.4) : 1f;
 		return 0xFF000000 | Math.round((c >> 16 & 255) * k) << 16 | Math.round((c >> 8 & 255) * k) << 8 | Math.round((c & 255) * k);
 	}
 
 	/** Lichtschein: durchsichtige Hüllen, von innen (0) nach außen (2) größer und schwächer. */
-	public static int shell(int style, int layer) {
-		int a = Math.round(255 * new float[]{0.30f, 0.26f, 0.22f}[layer] * glow());
-		return a << 24 | tint(style) & 0xFFFFFF;
+	public static int shell(Wear w, int layer) {
+		int a = Math.round(255 * new float[]{0.30f, 0.26f, 0.22f}[layer] * glow(w));
+		return a << 24 | tint(w) & 0xFFFFFF;
 	}
 
 	/** Stärke des Lichtscheins mit Pulsieren. */
-	private static float glow() {
-		Config c = Config.get();
-		float k = c.arPulse ? 0.82f + 0.18f * (float) Math.sin(Util.getMeasuringTimeMs() / 1000.0 * 2.4) : 1f;
-		return Math.max(0, Math.min(1, c.arGlow)) * k;
+	private static float glow(Wear w) {
+		float k = w.pulse ? 0.82f + 0.18f * (float) Math.sin(Util.getMeasuringTimeMs() / 1000.0 * 2.4) : 1f;
+		return Math.max(0, Math.min(1, w.glow)) * k;
 	}
 
 	/** Kräftige Farbe des Looks für Aura, Boden und Funken. */
 	public static int color(int style) {
-		return 0xFF000000 | (style == RAINBOW || style == OWN ? tint(style) : style == 9 ? 0x6A3CD8 : STYLES[style].mid);
+		Config c = Config.get();
+		return color(new Wear(style, c.arColor, c.arGlow, c.arPulse));
+	}
+
+	private static int color(Wear w) {
+		return 0xFF000000 | (w.style == RAINBOW || w.style == OWN ? tint(w) : w.style == 9 ? 0x6A3CD8 : STYLES[w.style].mid);
 	}
 
 	/** Aura hinter dem Spieler, Licht auf dem Boden und aufsteigende Funken; in der Ich-Ansicht nur das Bodenlicht. */
 	public static void render(WorldRenderContext ctx) {
 		MinecraftClient mc = MinecraftClient.getInstance();
-		Config cfg = Config.get();
-		int style = cfg.arStyle;
-		float g = glow();
-		if (!Config.on("glowarmor") || mc.world == null || mc.player == null || style <= 0 || style >= STYLES.length || g < 0.02f) return;
+		if (mc.world == null || mc.player == null) return;
 		float td = mc.getRenderTickCounter().getTickProgress(false);
 		Vec3d cp = mc.gameRenderer.getCamera().getCameraPos();
 		float[] cam = HitFx.camAxes();
-		int col = color(style), hot = HitFx.mix(col, 0xFFFFFFFF, 0.55f);
 		double t = Util.getMeasuringTimeMs() / 1000.0;
 		for (AbstractClientPlayerEntity p : mc.world.getPlayers()) {
 			boolean own = p == mc.player;
-			if (!own && (!cfg.arOthers || p.squaredDistanceTo(mc.player) > 64 * 64) || p.isInvisible() || p.isSpectator()) continue;
+			if (!own && p.squaredDistanceTo(mc.player) > 64 * 64 || p.isInvisible() || p.isSpectator()) continue;
+			Wear w = wear(p);
+			float g = w == null ? 0 : glow(w);
+			if (g < 0.02f) continue;
+			int col = color(w), hot = HitFx.mix(col, 0xFFFFFFFF, 0.55f);
 			float worn = worn(p);
 			if (worn == 0) continue;
 			Vec3d pos = p.getLerpedPos(td);
