@@ -16,7 +16,7 @@ import java.util.Base64;
  */
 public final class License {
 	private static final String PUBLIC_KEY = "MCowBQYDK2VwAyEAgggJfR2GnSPcBH8ZpWHdkzJ0ShqIXU/cnpNu01eT85g=";
-	private static String cacheFor;
+	private static volatile String cacheFor;
 	private static boolean cacheOk;
 
 	private License() {
@@ -31,13 +31,23 @@ public final class License {
 	public static boolean ok() {
 		String name = accountName();
 		String key = keyFor(name);
-		String k = name + "|" + key;
+		String k = name + "|" + key + "|" + Blocked.stand(); // neue Sperrliste: neu prüfen
 		if (!k.equals(cacheFor)) {
+			boolean real = verify(name, key);
+			if (real) remember(name, key);
+			cacheOk = real && !Blocked.has(name, key);
 			cacheFor = k;
-			cacheOk = verify(name, key);
-			if (cacheOk) remember(name, key);
 		}
 		return cacheOk;
+	}
+
+	public static boolean blocked(String key) {
+		return Blocked.has(accountName(), key);
+	}
+
+	/** Wurde der gespeicherte Key von diesem Account deaktiviert? */
+	public static boolean blocked() {
+		return Blocked.has(accountName(), keyFor(accountName()));
 	}
 
 	// ---- Key-Speicher: eine eigene Datei, ein Key pro Account ----
@@ -112,7 +122,7 @@ public final class License {
 
 	/** Key prüfen und bei Erfolg dauerhaft speichern. */
 	public static boolean activate(String key) {
-		if (!verify(accountName(), key)) return false;
+		if (!verify(accountName(), key) || Blocked.has(accountName(), key)) return false;
 		remember(accountName(), key.trim());
 		cacheFor = null;
 		return true;

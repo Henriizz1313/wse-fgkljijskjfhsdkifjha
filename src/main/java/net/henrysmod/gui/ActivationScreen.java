@@ -23,6 +23,10 @@ public class ActivationScreen extends BaseScreen {
 	protected void setup() {
 		input = makeField(px + 20, py + 92, pw - 40, 20, "HZ-...");
 		input.setMaxLength(200);
+		if (msg.isEmpty() && License.blocked()) {
+			msg = "Dein Key wurde deaktiviert.";
+			msgCol = 0xFFFF7070;
+		}
 	}
 
 	private void tryActivate() {
@@ -44,6 +48,9 @@ public class ActivationScreen extends BaseScreen {
 			Backup.restore(saved.get(0), true, true, ok -> {
 				if (client.currentScreen == this) client.setScreen(MenuScreen.root());
 			});
+		} else if (License.blocked(k)) {
+			msg = "Dieser Key wurde deaktiviert.";
+			msgCol = 0xFFFF7070;
 		} else {
 			msg = "Ungültiger Key für den Account " + License.accountName() + ".";
 			msgCol = 0xFFFF7070;

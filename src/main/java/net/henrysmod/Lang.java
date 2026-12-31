@@ -155,6 +155,8 @@ public final class Lang {
 		a("Töne", "Sounds", "Sons", "Sonidos");
 		a("Meine Cosmetics zeigen", "Show my cosmetics", "Montrer mes cosmétiques", "Mostrar mis cosméticos");
 		a("Andere sehen", "See others", "Voir les autres", "Ver a otros");
+		a("Dein Key wurde deaktiviert.", "Your key has been deactivated.", "Ta clé a été désactivée.", "Tu clave ha sido desactivada.");
+		a("Dieser Key wurde deaktiviert.", "This key has been deactivated.", "Cette clé a été désactivée.", "Esta clave ha sido desactivada.");
 		a("Zurück", "Back", "Retour", "Atrás");
 		a("‹ Zurück", "‹ Back", "‹ Retour", "‹ Atrás");
 		a("Schließen", "Close", "Fermer", "Cerrar");

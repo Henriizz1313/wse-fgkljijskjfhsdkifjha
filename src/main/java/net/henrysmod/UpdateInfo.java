@@ -11,7 +11,7 @@ import java.util.Base64;
 
 /** Eine angebotene Version (update.json im Repo). Gültig nur mit Unterschrift; der Schlüssel dazu liegt nicht im Repo. */
 record UpdateInfo(String version, long size, String sha256, String url) {
-	private static final String PUBLIC_KEY = "MCowBQYDK2VwAyEAHDae+g3G8IF7drJ8AINovurdniHDLsdCgPw14e5ii+Y=";
+	static final String PUBLIC_KEY = "MCowBQYDK2VwAyEAHDae+g3G8IF7drJ8AINovurdniHDLsdCgPw14e5ii+Y=";
 	private static final String FROM = "https://github.com/Henriizz1313/wse-fgkljijskjfhsdkifjha/releases/download/";
 	private static final long MAX = 600L << 20;
 

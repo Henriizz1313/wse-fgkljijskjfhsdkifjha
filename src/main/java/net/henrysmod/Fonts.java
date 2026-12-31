@@ -166,7 +166,7 @@ public final class Fonts {
 		if (now - readyChecked > 2000) {
 			readyChecked = now;
 			try {
-				ready = Config.get().gameFont != null && !Config.get().gameFont.isEmpty()
+				ready = License.ok() && Config.get().gameFont != null && !Config.get().gameFont.isEmpty()
 					&& MinecraftClient.getInstance().getResourceManager().getResource(net.minecraft.util.Identifier.of("henriizz", "font/custom.json")).isPresent();
 			} catch (Throwable t) {
 				ready = false;

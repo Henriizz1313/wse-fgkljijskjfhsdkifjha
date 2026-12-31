@@ -1,7 +1,7 @@
 name: build
 on:
   push:
-    paths-ignore: [update.json]
+    paths-ignore: [update.json, sperren.json]
   workflow_dispatch:
 permissions:
   contents: write

@@ -75,6 +75,7 @@ public class HenrysMod implements ClientModInitializer {
 		Config.get();
 		Fonts.migrate();
 		Updater.start();
+		Blocked.start();
 
 		net.fabricmc.fabric.api.client.rendering.v1.SpecialGuiElementRegistry.register(ctx -> new net.henrysmod.gui.HandsView(ctx.vertexConsumers()));
 
