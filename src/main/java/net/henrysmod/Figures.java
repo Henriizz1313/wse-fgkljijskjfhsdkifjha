@@ -676,6 +676,76 @@ public final class Figures {
 		});
 	}
 
+	/** Runder kleiner Astronaut mit Glaskugel-Helm, Gesicht und Raketenrucksack. */
+	private static void knubbel(String id, String name, int suit, int trim, int skin, int iris, Consumer<F> extra) {
+		add("crew", id, name, f -> {
+			int d = sh(suit, -.18), h = sh(suit, .16);
+			f.on("body").b(-4.4, .4, -3.2, 4.4, 15.6, 3.2, suit).b(-5.2, 2, -3.7, 5.2, 14.6, 3.7, suit).b(-5.8, 6.6, -3.2, 5.8, 13.4, 3.2, suit).b(-4.2, 3.4, -4.6, 4.2, 13.4, -3.4, h).b(-6, 9.4, -3.5, 6, 10.6, 3.9, trim).b(-4.5, 9.4, -4.8, 4.5, 10.6, -3.4, trim).b(-3, -.6, -3, 3, .9, 3, trim);
+			f.b(-2, 5, -5, 2, 8, -4.4, d).gl(-1.5, 5.5, -5.2, -.3, 6.7, -4.9, 0x7CF0FF).gl(.4, 5.5, -5.2, 1.5, 6, -4.9, 0xFFD04A).gl(.4, 6.6, -5.2, 1.5, 7.1, -4.9, 0xFF7AB0);
+			f.pair(.5, 1.6, 3.2, 3, 8.4, 5.6, 0xD8DCE6).pair(.8, .6, 3.6, 2.7, 1.8, 5.2, trim).pair(.8, 8.2, 3.6, 2.7, 9.2, 5.2, 0x5A6070).gpair(1.1, 9.1, 3.9, 2.4, 10, 4.9, 0xFFB03A);
+			f.arms(l -> l.b(-2.2, -1.6, -2.2, 2.2, 6.4, 2.2, suit).b(-2.5, 2, -2.5, 2.5, 3, 2.5, trim).b(-2.5, 6.2, -2.5, 2.5, 9.6, 2.5, WHITE));
+			f.legs(l -> l.b(-2.1, 0, -2.3, 2.1, 9, 2.3, suit).b(-2.3, 8.2, -3.2, 2.3, 12, 2.5, WHITE).b(-2.4, 11.2, -3.4, 2.4, 12, 2.6, trim));
+			f.on("head").b(-3.2, -7, -3.2, 3.2, -.6, 3.2, skin).pair(.8, -4.8, -3.5, 2.5, -2.7, -3.1, 0xFFFFFF).pair(.9, -4.5, -3.65, 1.9, -2.9, -3.4, iris).b(-.9, -1.9, -3.4, .9, -1.4, -3.1, 0x8A3A3A);
+			// Glaskugel: nur Ringe und Glanz, damit man das Gesicht sieht
+			f.b(-4.6, -1, -4.6, 4.6, .4, 4.6, trim).b(-3.6, -9.4, -3.6, 3.6, -8.4, 3.6, 0xD4F4FF).b(-4.6, -8.6, 3.4, 4.6, -.8, 4.6, 0xBFE6F6).pair(4, -8.6, -3.8, 4.7, -7.6, 3.8, 0xD4F4FF).pair(4, -8, 1.4, 4.7, -.8, 4, 0xBFE6F6).b(-4, -8.7, -4.6, 4, -7.9, -3.4, 0xD4F4FF).pair(4, -8, -4.6, 4.6, -.8, -4, 0xBFE6F6).b(2.6, -7.6, -4.7, 3.5, -5.8, -4.4, 0xFFFFFF);
+			extra.accept(f);
+		});
+	}
+
+	static {
+		knubbel("pummel", "Pummel", 0x2FA8A0, 0xFFC24A, SKIN, 0x3A6AD0, f -> f.on("head").b(-.3, -12, -.3, .3, -9, .3, 0x8A90A0).gl(-1, -13.6, -1, 1, -11.8, 1, 0xFFC24A));
+		knubbel("moppel", "Moppel", 0xF08A3A, 0x6A4AC8, 0x9AE07A, 0x5A2A8A, f -> f.on("head").pair(1.6, -11.6, -.4, 2.3, -9, .4, 0x9AE07A).gpair(1.2, -13, -.9, 2.8, -11.4, .9, 0xE8FF8A));
+		knubbel("kruemel", "Krümel", 0xF2A0C8, 0x5AC8F0, 0xC88A5E, 0x4A2A1A, f -> f.on("head").pair(.4, -11.2, -.6, 3, -9.2, .6, 0x5AC8F0).b(-.6, -10.8, -.8, .6, -9.4, .8, 0xFFFFFF));
+		knubbel("brocken", "Brocken", 0x5A78D8, 0xF0F0F8, 0xA8A0B8, 0xE07A2A, f -> f.on("head").b(-2.6, -10.4, -.7, 2.6, -9.2, .7, 0xF0F0F8).b(-.7, -12, -.7, .7, -10, .7, 0xE05A5A));
+
+		// Sage aus Venezuela und Kolumbien: der Pfeifer mit dem Knochensack, eigener Entwurf
+		add("grusel", "silbon", "El Silbón", f -> {
+			int hemd = 0xCDBB94, hose = 0x33485A, haut = 0x7F8F86, stroh = 0xC9A050, sack = 0x8C7A58, kno = 0xEDE6D0;
+			f.on("body").b(-3.4, 0, -1.8, 3.4, 12, 1.8, hemd).b(-3.7, 9.6, -2.1, 3.7, 10.8, 2.1, 0x6A4A30).b(-.35, .6, -2.05, .35, 9.4, -1.7, sh(hemd, -.25)).b(1, 6.4, -2.1, 3, 8.6, -1.7, 0x4F7A6A);
+			// Poncho über den Schultern
+			f.b(-4.6, -.4, -2.7, 4.6, 2.2, 2.7, 0x2F6B62).b(-3.8, 2, -2.6, 3.8, 3.6, 2.5, 0x2F6B62).b(-2.4, 3.4, -2.5, 2.4, 4.8, 2.4, 0x2F6B62).b(-4.7, 1.2, -2.8, 4.7, 1.8, 2.8, 0xE0B04A).b(-3.9, 2.8, -2.7, 3.9, 3.2, 2.6, 0xC85A3A);
+			// Sack voller Knochen
+			f.b(-3.6, 1, 2.4, 4.4, 10.6, 7.6, sack).b(-4.4, 3.4, 2.8, 5.2, 9.6, 7, sack).b(-2.6, 2.6, 7.4, 3.4, 9.4, 8.4, sh(sack, -.08)).b(-2.4, -.4, 3, 3.2, 1.4, 6.6, sh(sack, -.14)).b(-2.8, .6, 2.8, 3.6, 1.3, 6.9, 0x5A4630).b(.4, 5, 8.2, 2.6, 7.2, 8.7, 0x5F7A6A);
+			f.b(-1.6, -4.6, 3.8, -.8, 0, 4.6, kno).b(-2.1, -5.4, 3.6, -.3, -4.4, 4.8, kno).b(1.2, -3.4, 5, 2, 0, 5.8, kno).b(.7, -4.2, 4.8, 2.5, -3.2, 6, kno).b(2.6, -2.2, 3.6, 3.2, 0, 4.2, kno).b(-.3, -2.4, 5.4, .3, 0, 6, kno);
+			f.arms(l -> l.b(-1.5, -1.8, -1.6, 1.5, 6.4, 1.6, hemd).b(-1.8, 5.6, -1.9, 1.8, 6.8, 1.9, sh(hemd, -.2)).b(-1.2, 6.6, -1.3, 1.2, 11, 1.3, haut).b(-1.4, 10.8, -1.4, -.7, 12.6, -.6, haut).b(-.35, 10.8, -1.4, .35, 13, -.6, haut).b(.7, 10.8, -1.4, 1.4, 12.6, -.6, haut));
+			f.legs(l -> l.b(-1.7, 0, -1.7, 1.7, 7.6, 1.7, hose).b(-1.8, 7.4, -1.8, -.6, 8.8, 1.8, hose).b(.4, 7.4, -1.8, 1.8, 8.4, 1.8, hose).b(-1.2, 7.4, -1.2, 1.2, 12, 1.2, haut).b(-1.6, 11, -2.8, 1.6, 12, 1.4, haut));
+			f.skull(haut).on("head").pair(.8, -5, -4.2, 3.2, -2.8, -3.9, 0x26302C).gpair(1.4, -4.4, -4.45, 2.6, -3.3, -4.1, 0xFFC65A).b(-.5, -2.9, -4.3, .5, -2.1, -3.9, 0x26302C).b(-1, -1.7, -4.7, 1, -.2, -3.9, sh(haut, -.12)).b(-.45, -1.3, -4.9, .45, -.5, -4.6, 0x15100E);
+			// ausgefranster Strohhut
+			f.b(-7, -7.4, -7, 7, -6.6, 7, stroh).b(-5.4, -7.6, -8, 3.6, -6.7, 8, sh(stroh, -.08)).b(-8.2, -7.5, -4, 8, -6.8, 3, sh(stroh, .07)).b(-3.8, -10.6, -3.8, 3.8, -7.2, 3.8, stroh).b(-2.6, -11.8, -2.6, 2.6, -10.4, 2.6, sh(stroh, .08)).b(-4, -8.5, -4, 4, -7.5, 4, 0x2F6B62);
+			// die gepfiffene Melodie schwebt um ihn herum
+			f.grp("float", 0, -4, 0);
+			for (int i = 0; i < 4; i++) {
+				double q = i * Math.PI / 2 + .5, x = Math.cos(q) * 10, z = Math.sin(q) * 10, y = -12.5 + i % 2 * 2.5;
+				f.gl(x - .9, y, z - .5, x + .5, y + 1.1, z + .5, 0x9CF0D0).gl(x + .2, y - 3, z - .2, x + .6, y + .6, z + .2, 0x9CF0D0).gl(x + .2, y - 3, z - .2, x + 1.6, y - 2.4, z + .2, 0x9CF0D0);
+			}
+		});
+
+		// Große, dünne Nachtgestalt mit Mondkopf und Sternenmantel
+		add("grusel", "mondwandler", "Mondwandler", f -> {
+			int m = 0x26305E, d = 0x1A2146, sil = 0xAEB8E8, mond = 0xFFE9A8, ast = 0x3E3A66;
+			f.on("body").b(-3.2, -2, -1.8, 3.2, 12, 1.8, m).b(-3.6, -2.6, -2.2, 3.6, -.8, 2.2, sil).b(-.4, -.8, -2.1, .4, 12, -1.7, sil).b(-3.5, 8, -2, 3.5, 9, 2, sil).b(-1, -5.4, -1, 1, -2, 1, ast);
+			for (double[] s : new double[][]{{-2.4, 1.4}, {1.6, 3}, {-1.8, 5.4}, {2.2, 6.6}, {-2.6, 10}}) f.gl(s[0] - .3, s[1], -2.05, s[0] + .3, s[1] + .6, -1.75, 0xDDE6FF);
+			f.arms(l -> l.b(-1.3, -2.2, -1.4, 1.3, 9, 1.4, m).b(-1.8, 7.6, -1.9, 1.8, 9.4, 1.9, sil).b(-.8, 9, -.8, .8, 13, .8, ast).b(-1.3, 12.6, -.9, -.7, 17, -.3, ast).b(-.3, 12.6, -1.1, .3, 18, -.5, ast).b(.7, 12.6, -.9, 1.3, 17, -.3, ast));
+			f.legs(l -> l.b(-1.4, 0, -1.4, 1.4, 11, 1.4, d).b(-2, -.4, -1.9, 2, 4.6, 1.9, m).b(-1.7, 10.6, -2.8, 1.7, 12, 1.6, sil));
+			// Mondsichel als Kopf: rechts dick, links offen, mit Auge und Lächeln
+			f.on("head").gl(-1.6, -14.4, -1.4, 3, -13, 1.4, mond).gl(1, -13.2, -1.6, 4.4, -11.6, 1.6, mond).gl(1.8, -11.8, -1.8, 5.2, -7.4, 1.8, mond).gl(1, -7.6, -1.6, 4.4, -6, 1.6, mond).gl(-1.6, -6.2, -1.4, 3, -4.8, 1.4, mond).gl(-3, -14, -1, -1.4, -13.2, 1, mond).gl(-3, -6, -1, -1.4, -5.2, 1, mond);
+			f.b(2.6, -10.8, -2.1, 3.8, -9.6, -1.7, 0x2A2A4A).b(1.4, -7.4, -1.9, 3, -6.9, -1.5, 0x2A2A4A).b(.6, -9, -.8, 2, -8, .8, 0xE8CC80);
+			f.grp("float", 0, -9.6, 0).gl(-1.4, -10.4, -.7, 0, -9, .7, 0xBFD4FF);
+			// Schattenranken am Rücken
+			for (int i = 0; i < 4; i++) {
+				int q = i % 2 == 0 ? 1 : -1;
+				double y = i < 2 ? 2 : 6, up = i < 2 ? 2.2 : .4;
+				f.on("body").grp("sway" + i, q * 1.5, (float) y, 2);
+				for (int k = 0; k < 16; k++) {
+					double j = k * .375, x = q * (1.5 + j * 1.9), yy = y - j * up + Math.sin(j * 1.3) * .8, w = 1.15 - j * .11;
+					f.b(Math.min(x, x + q * 1.1), yy - w, 2.2, Math.max(x, x + q * 1.1), yy + w, 2.2 + w * 1.6, k % 4 < 2 ? ast : sh(ast, .07));
+				}
+				double x = q * 13.4, yy = y - 6 * up + Math.sin(7.8) * .8;
+				f.gl(x - .7, yy - .7, 2.1, x + .7, yy + .7, 3.5, 0x9FB4FF);
+			}
+		});
+	}
+
 	private static F food(F f, int c, int d) {
 		f.on("body").b(-4, 0, -2, 4, 12, 2, c).skull(c).bigEyes(0x3A2A22).mouth(0x7A3A32, 2.4).pair(2.8, -2.4, -4.2, 3.8, -1.7, -3.9, 0xFF9A9A);
 		f.arms(l -> l.b(-2, -2, -2, 2, 7.6, 2, c).b(-2.3, 7, -2.3, 2.3, 10.2, 2.3, WHITE));
