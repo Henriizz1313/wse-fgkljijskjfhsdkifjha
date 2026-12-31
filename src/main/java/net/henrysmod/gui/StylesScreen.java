@@ -19,11 +19,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Styles: links alle Bereiche als Symbole, in der Mitte die Looks nach Themen sortiert, rechts die große Vorschau mit
- * Vergleich zum Original. Ein Look passt in jeden Bereich und lässt sich mit einem Klick für alles nehmen.
+ * Styles: oben eine Leiste mit allen Bereichen als kleine Symbole, darunter die Themen und die Looks als Karten, rechts die
+ * große Vorschau mit Vergleich zum Original. Ein Look passt in jeden Bereich und lässt sich mit einem Klick für alles nehmen.
  */
 public class StylesScreen extends BaseScreen {
-	private static final int GAP = 6, SIDE = 132, INFO = 140, GREEN = 0xFF5EE6B4, HEAD = 18, RED = 0xFFFF5C7A;
+	private static final int GAP = 7, INFO = 140, GREEN = 0xFF5EE6B4, HEAD = 18, RED = 0xFFFF5C7A;
 	private static final int MIN_ROW = 3, MIN_CARD = 34;
 	private static final String FAV = "fav", PACKS = "packs";
 	private static final String[] KINDS = {"Alle", "Mütze", "Augen"};
@@ -33,6 +33,9 @@ public class StylesScreen extends BaseScreen {
 
 	private int cw = 60, ch = 72, bgScroll;
 	private float scroll, scrollAnim;
+	/** Gleitende Markierungen (Mitte und Breite) in der Bereichs- und Themen-Leiste, -1 = noch nicht gesetzt. */
+	private float barX = -1, themeX = -1, zoom;
+	private int slideDir = 1;
 	private long openAt, lastFrame, resetAt, statusAt;
 	private boolean bgOpen, dbl, covered;
 	private String status = "", query = "", tip = "";
@@ -60,7 +63,7 @@ public class StylesScreen extends BaseScreen {
 		super.init();
 		fill();
 		openAt = Util.getMeasuringTimeMs();
-		search = makeField(px + pw - 172, py + 43, 156, 16, "Suchen ... (z.B. Winter)");
+		search = makeField(px + pw - 172, py + 68, 156, 16, "Suchen ... (z.B. Winter)");
 		search.setText(query);
 		search.setChangedListener(t -> {
 			query = t;
@@ -106,7 +109,7 @@ public class StylesScreen extends BaseScreen {
 	}
 
 	private int mainX() {
-		return px + 8 + SIDE + 10;
+		return px + 12;
 	}
 
 	private int mainR() {
@@ -114,7 +117,7 @@ public class StylesScreen extends BaseScreen {
 	}
 
 	private int gridY() {
-		return py + 96;
+		return py + 120;
 	}
 
 	private int gridH() {
@@ -126,7 +129,7 @@ public class StylesScreen extends BaseScreen {
 	}
 
 	private int cols() {
-		return Math.max(MIN_ROW, Math.min(maxCols(), cfg.stylesPerRow > 0 ? cfg.stylesPerRow : 5));
+		return Math.max(MIN_ROW, Math.min(maxCols(), cfg.stylesPerRow > 0 ? cfg.stylesPerRow : 7));
 	}
 
 	private void cardSize() {
@@ -160,6 +163,7 @@ public class StylesScreen extends BaseScreen {
 	}
 
 	private void open(int idx) {
+		slideDir = idx > catIdx ? 1 : -1;
 		catIdx = idx;
 		scroll = scrollAnim = 0;
 		openAt = Util.getMeasuringTimeMs();
@@ -340,11 +344,12 @@ public class StylesScreen extends BaseScreen {
 		});
 		btn(c, px + pw - 28, py + 8, 18, 18, "×", () -> client.setScreen(null));
 
-		side(c, acc);
 		head(c, acc, delta);
-		grid(c, acc, now, 1 - (float) Math.exp(-dt * 16));
+		themes(c, acc);
+		grid(c, acc, now, 1 - (float) Math.exp(-dt * 12));
 		info(c, acc, now);
 		footer(c, acc, now);
+		bar(c, acc);
 		if (bgOpen) backgroundPicker(c);
 		else if (!tip.isEmpty()) {
 			int w = textRenderer.getWidth(tx(tip)) + 10, x = Math.min(tipX, px + pw - w - 4);
@@ -353,62 +358,89 @@ public class StylesScreen extends BaseScreen {
 		}
 	}
 
-	// ------------------------------------------------------------ Bereiche links
-	private void side(DrawContext c, int acc) {
-		int x = px + 8, y = py + 38, h = ph - 46, cell = 20;
-		glassPanel(c, x, y, SIDE, h);
-		int ry = y + 6;
-		for (String[] group : Textures.GROUPS) {
-			small(c, group[0], x + SIDE / 2, ry, SIDE - 10, Ui.alpha(acc, 0xFF));
-			ry += 10;
-			for (int k = 1; k < group.length; k++) {
+	// ------------------------------------------------------------ Leiste oben mit allen Bereichen
+	/** Wie ein Dock: kleine Symbole, die unter der Maus weich größer werden. */
+	private void bar(DrawContext c, int acc) {
+		int x = px + 8, y = py + 34, w = pw - 16, h = 26, gap = 7, n = Textures.CATS.length;
+		Ui.shadow(c, x, y, w, h, 8, 0x50000000);
+		Ui.rgrad(c, x, y, w, h, 13, 0xD01E1E2C, 0xD0121219);
+		float cell = (w - 12 - gap * (Textures.GROUPS.length - 1)) / (float) n;
+		boolean in = !bgOpen && hit(x, y, w, h);
+		zoom = glide(zoom, in ? 1 : 0);
+		float cx = x + 6 + cell / 2;
+		List<Runnable> last = new ArrayList<>();
+		for (int g = 0; g < Textures.GROUPS.length; g++) {
+			String[] group = Textures.GROUPS[g];
+			for (int k = 1; k < group.length; k++, cx += cell) {
 				Textures.Cat ct = Textures.cat(group[k]);
-				int idx = java.util.Arrays.asList(Textures.CATS).indexOf(ct), bx = x + 6 + (k - 1) * cell, by = ry;
+				int idx = java.util.Arrays.asList(Textures.CATS).indexOf(ct);
+				float mid = cx, near = Math.max(0, 1 - Math.abs(mx - mid) / (cell * 2.6f));
+				near = near * near * (3 - 2 * near) * zoom;
+				int size = Math.round(12 + near * 9), ix = Math.round(mid - size / 2f), iy = y + 13 - size / 2 + Math.round(near * 3);
+				if (idx == catIdx) {
+					barX = barX < 0 ? mid : glide(barX, mid);
+					Ui.rrad(c, Math.round(barX - cell / 2), y + 3, Math.round(cell), h - 6, 7, Ui.alpha(acc, 0xB0));
+					Ui.rrad(c, Math.round(barX - 4), y + h - 5, 8, 2, 1, 0xFFFFFFFF);
+				}
 				String sel = cfg.mix.get(ct.name());
-				boolean on = idx == catIdx, hv = !bgOpen && hit(bx, by, cell, cell);
-				Ui.rrad(c, bx + 1, by + 1, cell - 2, cell - 2, 5, on ? Ui.lerp(acc, 0xFF000000, .15f) : hv ? 0x50FFFFFF : 0x28FFFFFF);
-				icon(c, iconOf(ct), bx + 3, by + 3, 14);
-				if (sel != null && !sel.isEmpty()) Ui.dot(c, bx + cell - 4, by + 4, 5, GREEN);
-				if (hv) tip(ct.name(), bx, by + cell + 1);
-				if (!bgOpen && !on) add(bx, by, cell, cell, () -> open(idx));
+				boolean chosen = sel != null && !sel.isEmpty();
+				// erst nach der Markierung zeichnen, damit sie unter den Symbolen gleitet
+				last.add(() -> {
+					icon(c, iconOf(ct), ix, iy, size);
+					if (chosen) Ui.dot(c, Math.round(mid + cell / 2) - 3, y + 5, 4, GREEN);
+				});
+				int bx = Math.round(mid - cell / 2), bw = Math.round(cell);
+				if (in && mx >= bx && mx < bx + bw) tip(ct.name(), Math.max(x, Math.round(mid) - textRenderer.getWidth(tx(ct.name())) / 2 - 5), y + h + 3);
+				if (!bgOpen && idx != catIdx) addSelf(bx, y, bw, h, () -> open(idx));
 			}
-			ry += cell + 4;
+			if (g < Textures.GROUPS.length - 1) c.fill(Math.round(cx - cell / 2 + gap / 2f), y + 8, Math.round(cx - cell / 2 + gap / 2f) + 1, y + h - 8, 0x30FFFFFF);
+			cx += gap;
 		}
-		btn(c, x + 6, y + h - 24, SIDE - 12, 18, "Selber pixeln", () -> client.setScreen(new ItemPickerScreen(this, ItemPickerScreen.Mode.PIXEL)));
+		last.forEach(Runnable::run);
 	}
 
 	private ItemStack item(String id) {
 		return icons.computeIfAbsent(id, k -> net.minecraft.registry.Registries.ITEM.get(net.minecraft.util.Identifier.of(k)).getDefaultStack());
 	}
 
-	// ------------------------------------------------------------ Kopf: Name, Suche und Themen
 	private void head(DrawContext c, int acc, float delta) {
-		int x = mainX() - 4, y = py + 38, r = px + pw - 8;
-		glassPanel(c, x, y, r - x, 52);
-		icon(c, iconOf(cat()), x + 7, y + 5, 16);
-		title(c, cat().name(), x + 29, y + 7, 1.4f, 0xFFFFFFFF);
+		int x = mainX(), y = py + 67;
+		icon(c, iconOf(cat()), x, y, 18);
+		title(c, cat().name(), x + 25, y + 3, 1.5f, 0xFFFFFFFF);
 		int n = 0;
 		for (Section s : sections()) if (!s.name.equals("Favoriten")) n += s.looks.size();
-		int bx = x + 36 + (int) (textRenderer.getWidth(cat().name()) * 1.4f);
-		String badge = n + " Styles";
-		Ui.rrad(c, bx, y + 6, textRenderer.getWidth(badge) + 12, 13, 6, Ui.alpha(acc, 0x90));
-		c.drawTextWithShadow(textRenderer, badge, bx + 6, y + 9, 0xFFFFFFFF);
+		c.drawTextWithShadow(textRenderer, n + " Styles", x + 34 + (int) (textRenderer.getWidth(cat().name()) * 1.5f), y + 7, Ui.lerp(acc, 0xFFFFFFFF, .35f));
 		search.render(c, mx, my, delta);
-		// Themen-Leiste
-		int count = StyleData.THEMES.length + 3, step = (r - x - 10) / count;
-		for (int i = 0; i < count; i++) {
-			int cx = x + 6 + i * step, cy = y + 27;
+	}
+
+	private void themes(DrawContext c, int acc) {
+		int x = px + 8, y = py + 92, w = pw - 16, h = 22, count = StyleData.THEMES.length + 3;
+		float step = w / (float) count;
+		Ui.rrad(c, x, y, w, h, 11, 0x70101018);
+		for (int pass = 0; pass < 2; pass++) for (int i = 0; i < count; i++) {
 			StyleData.Theme t = i >= 3 ? StyleData.THEMES[i - 3] : null;
 			String id = i == 0 ? "" : i == 1 ? FAV : i == 2 ? PACKS : t.id(), name = i == 0 ? "Alle Themen" : i == 1 ? "Favoriten" : i == 2 ? "Original und andere Packs" : t.name();
-			int col = i == 0 ? acc : i == 1 ? RED : i == 2 ? 0xFFB0B0C4 : t.color();
-			boolean on = theme.equals(id), hv = !bgOpen && hit(cx, cy, step - 2, 20);
-			Ui.rrad(c, cx, cy, step - 2, 20, 6, on ? Ui.lerp(col, 0xFF000000, .25f) : hv ? Ui.alpha(col, 0x70) : 0x40000000);
-			if (on) Ui.rrad(c, cx + 4, cy + 18, step - 10, 2, 1, 0xFFFFFFFF);
-			if (i == 0) small(c, "Alle", cx + (step - 2) / 2, cy + 7, step - 3, 0xFFFFFFFF);
-			else if (i == 1) c.drawCenteredTextWithShadow(textRenderer, "♥", cx + (step - 2) / 2, cy + 6, RED);
-			else c.drawItem(item(i == 2 ? "minecraft:painting" : t.icon()), cx + (step - 18) / 2, cy + 2);
-			if (hv) tip(name, cx, cy + 22);
-			if (!bgOpen) add(cx, cy, step - 2, 20, () -> {
+			int col = i == 0 ? acc : i == 1 ? RED : i == 2 ? 0xFFB0B0C4 : t.color(), bx = Math.round(x + i * step), bw = Math.round(step), mid = bx + bw / 2;
+			if (pass == 0) {
+				if (!theme.equals(id)) continue;
+				themeX = themeX < 0 ? bx : glide(themeX, bx);
+				Ui.rrad(c, Math.round(themeX) + 1, y + 1, bw - 2, h - 2, 10, Ui.alpha(Ui.lerp(col, 0xFF000000, .2f), 0xD0));
+				continue;
+			}
+			float hk = bgOpen ? 0 : hover(bx, y, bw, h);
+			if (hk > .01f && !theme.equals(id)) Ui.rrad(c, bx + 1, y + 1, bw - 2, h - 2, 10, Ui.alpha(col, (int) (hk * 0x60)));
+			if (i == 0) small(c, "Alle", mid, y + 8, bw - 2, 0xFFFFFFFF);
+			else if (i == 1) c.drawCenteredTextWithShadow(textRenderer, "♥", mid, y + 7, RED);
+			else {
+				float k = 1 + hk * .15f;
+				c.getMatrices().pushMatrix();
+				c.getMatrices().translate(mid, y + 11 - hk);
+				c.getMatrices().scale(k, k);
+				c.drawItem(item(i == 2 ? "minecraft:painting" : t.icon()), -8, -8);
+				c.getMatrices().popMatrix();
+			}
+			if (!bgOpen && hit(bx, y, bw, h)) tip(name, bx, y + h + 3);
+			if (!bgOpen) addSelf(bx, y, bw, h, () -> {
 				theme = id;
 				scroll = scrollAnim = 0;
 				openAt = Util.getMeasuringTimeMs();
@@ -426,17 +458,18 @@ public class StylesScreen extends BaseScreen {
 		scrollAnim += (scroll - scrollAnim) * ease;
 		if (Math.abs(scroll - scrollAnim) < .3f) scrollAnim = scroll;
 		String selected = cfg.mix.get(cat().name()), applied = cfg.mixApplied.get(cat().name());
-		float fade = Math.min(1f, (now - openAt) / 260f);
-		int lift = Math.round((1 - fade) * (1 - fade) * 14);
+		float fade = 1 - Math.min(1f, (now - openAt) / 420f);
+		fade = fade * fade * fade;
 		double time = now / 1000.0;
 		c.enableScissor(gx - 3, gy, right + 3, gy + gh);
 		if (secs.isEmpty()) text(c, theme.equals(FAV) ? "Noch keine Favoriten: Look wählen und rechts aufs Herz." : "Nichts gefunden.", gx, gy + 6, 0xFFDDDDEE);
-		int y = gy - Math.round(scrollAnim) + lift, nr = 0;
+		int y = gy - Math.round(scrollAnim), nr = 0;
 		for (Section s : secs) {
 			if (y > gy - HEAD && y < gy + gh) {
-				Ui.rrad(c, gx, y + 1, right - gx, 14, 5, 0xB0101018);
-				Ui.rrad(c, gx, y + 1, 3, 14, 1, s.color);
-				text(c, s.name, gx + 9, y + 4, s.color);
+				Ui.dot(c, gx + 4, y + 8, 5, s.color);
+				text(c, s.name, gx + 12, y + 4, 0xFFFFFFFF);
+				int lw = textRenderer.getWidth(tx(s.name)) + 20;
+				Ui.rrad(c, gx + lw, y + 8, Math.max(2, right - gx - lw - 24), 1, 0, Ui.alpha(s.color, 0x40));
 				String n = String.valueOf(s.looks.size());
 				c.drawTextWithShadow(textRenderer, n, right - 6 - textRenderer.getWidth(n), y + 4, 0xFF9999AA);
 			}
@@ -444,7 +477,8 @@ public class StylesScreen extends BaseScreen {
 			for (int i = 0; i < s.looks.size(); i++, nr++) {
 				int x = gx + i % cols * (cw + GAP), cy = y + i / cols * (ch + GAP);
 				if (cy + ch <= gy || cy >= gy + gh) continue;
-				card(c, s.looks.get(i), x, cy, gy, gy + gh, s.color, selected, applied, time, nr);
+				// neuer Bereich: Karten gleiten nacheinander herein
+				card(c, s.looks.get(i), x + Math.round(fade * slideDir * (26 + i % cols * 9)), cy, gy, gy + gh, s.color, selected, applied, time, nr);
 			}
 			y += (s.looks.size() + cols - 1) / cols * (ch + GAP) + 4;
 		}
@@ -454,7 +488,7 @@ public class StylesScreen extends BaseScreen {
 			Ui.rrad(c, right + 6, gy, 4, gh, 2, 0x33FFFFFF);
 			Ui.rrad(c, right + 6, ky, 4, kh, 2, acc);
 			if ("bar".equals(dragId)) scroll = max * Math.max(0, Math.min(1, (my - gy - kh / 2f) / Math.max(1, gh - kh)));
-			if (!bgOpen) add(right + 4, gy, 8, gh, () -> dragId = "bar");
+			if (!bgOpen) addSelf(right + 4, gy, 8, gh, () -> dragId = "bar");
 		}
 	}
 
@@ -463,11 +497,15 @@ public class StylesScreen extends BaseScreen {
 		int y0 = Math.max(y, top), y1 = Math.min(y + ch, bottom);
 		boolean hv = !bgOpen && my >= y0 && my < y1 && hit(x, y, cw, ch);
 		if (hv) hovered = v;
-		Ui.rrad(c, x - 1, y - 1, cw + 2, ch + 2, 7, sel ? GREEN : hv ? col : 0x30FFFFFF);
-		Ui.rrad(c, x, y, cw, ch, 6, hv ? 0xFF2B2B3C : 0xFF191924);
-		Ui.rrad(c, x + 3, y + 3, cw - 6, cw - 6, 4, Ui.lerp(0xFF262634, col, hv ? .3f : .13f));
+		float hk = hover(x, y, cw, ch) * (hv ? 1 : 0);
+		int up = Math.round(hk * 2);
+		y -= up;
+		if (sel) Ui.shadow(c, x, y, cw, ch, 8, Ui.alpha(GREEN, 0x60));
+		else if (hk > 0) Ui.shadow(c, x, y, cw, ch, 8, Ui.alpha(col, (int) (hk * 0x70)));
+		if (sel) Ui.rrad(c, x - 1, y - 1, cw + 2, ch + 2, 11, GREEN);
+		Ui.rgrad(c, x, y, cw, ch, 10, Ui.lerp(0xFF2A2A3A, col, .10f + hk * .25f), Ui.lerp(0xFF15151E, col, .05f + hk * .10f));
 		Previews.spin = time * (hv ? 1.8 : 1) + nr * .37;
-		preview(c, cat(), v.packId(), x + 5, y + 5, cw - 10, cw - 10);
+		preview(c, cat(), v.packId(), x + 5 - up, y + 5 - up, cw - 10 + up * 2, cw - 10 + up * 2);
 		Previews.spin = -1;
 		small(c, v.label().replace(" (nur Augen)", ""), x + cw / 2, y + cw + 1, cw - 4, sel ? GREEN : 0xFFFFFFFF);
 		StyleData.Look l = StyleArt.look(v.packId());
@@ -476,7 +514,7 @@ public class StylesScreen extends BaseScreen {
 			Ui.dot(c, x + cw - 7, y + 7, 9, GREEN);
 			small(c, "✓", x + cw - 7, y + 4, 12, 0xFF0A1A14);
 		}
-		if (!bgOpen && y1 > y0) add(x, y0, cw, y1 - y0, () -> {
+		if (!bgOpen && y1 > y0) addSelf(x, y0, cw, y1 - y0, () -> {
 			pick(v.packId());
 			if (dbl) apply();
 		});
@@ -485,23 +523,23 @@ public class StylesScreen extends BaseScreen {
 	// ------------------------------------------------------------ Vorschau rechts
 	private void info(DrawContext c, int acc, long now) {
 		int x = px + pw - 8 - INFO, y = gridY(), h = gridH(), mid = x + INFO / 2;
-		glassPanel(c, x, y, INFO, h);
+		Ui.rgrad(c, x, y, INFO, h, 14, 0xC01E1E2C, 0xC0121219);
 		String sel = cfg.mix.get(cat().name()), pack = hovered != null ? hovered.packId() : sel != null && !sel.isEmpty() ? sel : "vanilla";
 		StyleData.Look l = StyleArt.look(pack);
 		StyleData.Theme t = l == null ? null : StyleData.theme(l.theme());
 		int col = t == null ? 0xFFB0B0C4 : t.color();
-		Ui.rrad(c, x + 6, y + 6, INFO - 12, 92, 6, Ui.lerp(0xFF1C1C28, col, .22f));
+		Ui.rrad(c, x + 6, y + 6, INFO - 12, 86, 10, Ui.lerp(0xFF1C1C28, col, .22f));
 		Previews.spin = now / 1000.0;
-		preview(c, cat(), pack, x + 28, y + 10, 84, 84);
+		preview(c, cat(), pack, x + 30, y + 9, 80, 80);
 		// klein daneben das Original zum Vergleichen
-		Ui.rrad(c, x + 9, y + 65, 30, 30, 5, 0xD0101018);
-		preview(c, cat(), "vanilla", x + 11, y + 67, 26, 26);
+		Ui.rrad(c, x + 9, y + 59, 30, 30, 8, 0xD0101018);
+		preview(c, cat(), "vanilla", x + 11, y + 61, 26, 26);
 		Previews.spin = -1;
-		if (!bgOpen && hit(x + 9, y + 65, 30, 30)) tip("Original zum Vergleichen", x + 9, y + 97);
-		centeredFit(c, Textures.label(pack), mid, y + 104, INFO - 12, 0xFFFFFFFF);
-		small(c, t == null ? "" : t.name(), mid, y + 115, INFO - 12, col);
+		if (!bgOpen && hit(x + 9, y + 59, 30, 30)) tip("Original zum Vergleichen", x + 9, y + 91);
+		centeredFit(c, Textures.label(pack), mid, y + 97, INFO - 12, 0xFFFFFFFF);
+		small(c, t == null ? "" : t.name(), mid, y + 108, INFO - 12, col);
 
-		int by = y + 126, bw = (INFO - 16) / 2;
+		int by = y + 119, bw = (INFO - 16) / 2;
 		StyleData.Look mine = StyleArt.look(sel);
 		if (mine != null) {
 			boolean fav = cfg.stylesFav.contains(mine.id());
@@ -513,7 +551,7 @@ public class StylesScreen extends BaseScreen {
 				cfg.mix.remove(cat().name());
 				Config.save();
 			});
-			btn(c, x + 6, by + 22, INFO - 12, 18, "Für alle Bereiche", () -> pickAll(sel));
+			btn(c, x + 6, by + 21, INFO - 12, 18, "Für alle Bereiche", () -> pickAll(sel));
 		} else {
 			small(c, "Look anklicken = auswählen", mid, by + 4, INFO - 12, 0xFFC8C8D8);
 			small(c, "Doppelklick = gleich ins Spiel", mid, by + 14, INFO - 12, 0xFFC8C8D8);
@@ -522,20 +560,20 @@ public class StylesScreen extends BaseScreen {
 				Config.save();
 			});
 		}
-		btn(c, x + 6, by + 44, INFO - 12, 18, "Zufall", this::random);
+		btn(c, x + 6, by + 42, INFO - 12, 18, "Zufall", this::random);
 		if (cat().name().equals("Totem")) {
 			int kw = (INFO - 12) / 3;
 			for (int i = 0; i < 3; i++) {
 				final int k = i;
 				int kx = x + 6 + i * kw;
-				Ui.rrad(c, kx, by + 68, kw - 2, 16, 5, kind == i ? Ui.lerp(acc, 0xFF000000, .15f) : 0x60000000);
-				small(c, KINDS[i], kx + kw / 2 - 1, by + 73, kw - 4, 0xFFFFFFFF);
-				if (!bgOpen) add(kx, by + 68, kw - 2, 16, () -> {
+				Ui.rrad(c, kx, by + 64, kw - 2, 16, 8, kind == i ? Ui.lerp(acc, 0xFF000000, .15f) : 0x60000000);
+				small(c, KINDS[i], kx + kw / 2 - 1, by + 69, kw - 4, 0xFFFFFFFF);
+				if (!bgOpen) addSelf(kx, by + 64, kw - 2, 16, () -> {
 					kind = k;
 					scroll = 0;
 				});
 			}
-		} else if (cat().name().equals("End Crystal")) glowSlider(c, x + 7, by + 72, INFO - 12, acc);
+		} else if (cat().name().equals("End Crystal")) glowSlider(c, x + 7, by + 68, INFO - 12, acc);
 	}
 
 	/** Glas-Fläche mit Verlaufs-Rand (Seitenleiste, Kopf). */
@@ -596,7 +634,8 @@ public class StylesScreen extends BaseScreen {
 				apply();
 			} else resetAt = Util.getMeasuringTimeMs();
 		});
-		sizeSlider(c, mainX(), y + 6, 190, acc);
+		btn(c, mainX() - 4, y, 90, 20, "Selber pixeln", () -> client.setScreen(new ItemPickerScreen(this, ItemPickerScreen.Mode.PIXEL)));
+		sizeSlider(c, mainX() + 100, y + 6, 170, acc);
 		if (!status.isEmpty() && now - statusAt < 5000) {
 			int w = textRenderer.getWidth(tx(status)) + 16, sx = mainX() + (mainR() - mainX() - w) / 2;
 			Ui.rrad(c, sx, y - 22, w, 16, 7, 0xF0101018);
