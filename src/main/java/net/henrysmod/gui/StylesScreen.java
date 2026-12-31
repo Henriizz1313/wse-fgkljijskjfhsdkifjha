@@ -1,11 +1,14 @@
 package net.henrysmod.gui;
 
 import net.henrysmod.Config;
+import net.henrysmod.StyleArt;
+import net.henrysmod.StyleData;
 import net.henrysmod.Textures;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.Util;
 
 import java.awt.image.BufferedImage;
@@ -16,27 +19,32 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Styles: links die Kategorien (Items / Extras), rechts die Texturen als große Karten.
- * Klick = auswählen, Doppelklick = sofort ins Spiel übernehmen.
+ * Styles: links alle Bereiche als Symbole, in der Mitte die Looks nach Themen sortiert, rechts die große Vorschau mit
+ * Vergleich zum Original. Ein Look passt in jeden Bereich und lässt sich mit einem Klick für alles nehmen.
  */
 public class StylesScreen extends BaseScreen {
-	/** Ab dieser Gruppe in Textures.GROUPS gehört alles zu den Extras. */
-	private static final int EXTRAS = 6;
-	private static final int GAP = 8, SIDE = 164, ROW = 20, GREEN = 0xFF5EE6B4;
-	/** Regler „Pro Reihe“: kleinste und größte Anzahl Karten nebeneinander. */
-	private static final int MIN_ROW = 3, MIN_CARD = 42;
-	/** Größe einer Karte, ergibt sich aus dem Regler. */
-	private int cw = 84, ch = 92;
-	private static int tab, catIdx;
-	private int catScroll, varScroll, bgScroll;
-	private float varAnim, catAnim, tabAnim = -1;
-	private long wipeAt, lastFrame, resetAt;
-	private int wipeDir = 1;
-	private boolean bgOpen, dbl;
-	private String status = "", query = "";
-	private long statusAt;
+	private static final int GAP = 6, SIDE = 132, INFO = 140, GREEN = 0xFF5EE6B4, HEAD = 18, RED = 0xFFFF5C7A;
+	private static final int MIN_ROW = 3, MIN_CARD = 34;
+	private static final String FAV = "fav", PACKS = "packs";
+	private static final String[] KINDS = {"Alle", "Mütze", "Augen"};
+	private static int catIdx, kind;
+	/** Gewähltes Thema, leer = alle. */
+	private static String theme = "";
+
+	private int cw = 60, ch = 72, bgScroll;
+	private float scroll, scrollAnim;
+	private long openAt, lastFrame, resetAt, statusAt;
+	private boolean bgOpen, dbl, covered;
+	private String status = "", query = "", tip = "";
+	private int tipX, tipY;
 	private TextFieldWidget search;
-	private final Map<String, List<Textures.Variant>> cache = new java.util.concurrent.ConcurrentHashMap<>();
+	private Textures.Variant hovered;
+	private final Map<String, List<Textures.Variant>> cache = new HashMap<>();
+	private final Map<String, ItemStack> icons = new HashMap<>();
+	private String listKey = "";
+	private List<Section> list = List.of();
+
+	private record Section(String name, int color, List<Textures.Variant> looks) {}
 
 	public StylesScreen(Screen parent) {
 		super("Styles", parent);
@@ -51,19 +59,15 @@ public class StylesScreen extends BaseScreen {
 		ph = 370;
 		super.init();
 		fill();
-		wipeAt = Util.getMeasuringTimeMs();
-		search = makeField(px + pw - 180, py + 47, 160, 16, "Suchen ... (z.B. Winter)");
+		openAt = Util.getMeasuringTimeMs();
+		search = makeField(px + pw - 172, py + 43, 156, 16, "Suchen ... (z.B. Winter)");
 		search.setText(query);
 		search.setChangedListener(t -> {
 			query = t;
-			varScroll = 0;
+			scroll = 0;
 		});
 		search.setFocused(false);
 		setFocused(null);
-	}
-
-	private List<Textures.Variant> vars(Textures.Cat c) {
-		return cache.computeIfAbsent(c.name(), k -> Textures.variants(c));
 	}
 
 	/** Verdeckt gerade der Hintergrund des Styles-Menüs die ganze Welt? */
@@ -71,66 +75,70 @@ public class StylesScreen extends BaseScreen {
 		return net.minecraft.client.MinecraftClient.getInstance().currentScreen instanceof StylesScreen s && s.covered;
 	}
 
-	private boolean covered;
-
-	/** Bilder, die für die Vorschau einer Kategorie gebraucht werden. */
-	private static String[] needed(Textures.Cat cat) {
-		return switch (cat.name()) {
-			case "TNT" -> new String[]{"block/tnt_side", "block/tnt_top", "block/tnt_bottom"};
-			case "Respawn Anchor" -> new String[]{"block/respawn_anchor_side4", "block/respawn_anchor_top", "block/respawn_anchor_bottom"};
-			default -> new String[]{cat.paths()[0]};
-		};
+	private static Textures.Cat cat() {
+		return Textures.CATS[catIdx];
 	}
 
-	private List<Textures.Variant> filtered(Textures.Cat c) {
-		if (query.isBlank()) return vars(c);
-		List<Textures.Variant> out = new ArrayList<>();
-		for (Textures.Variant v : vars(c)) if (v.matches(query)) out.add(v);
-		return out;
+	private List<Textures.Variant> vars(Textures.Cat c) {
+		return cache.computeIfAbsent(c.name(), k -> Textures.variants(c));
+	}
+
+	/** Alle Looks des Bereichs nach Themen, passend zu Suche, Thema und Totem-Schalter. */
+	private List<Section> sections() {
+		Textures.Cat cat = cat();
+		String key = cat.name() + "|" + theme + "|" + query + "|" + kind + "|" + cfg.stylesFav.hashCode();
+		if (key.equals(listKey)) return list;
+		listKey = key;
+		Map<String, List<Textures.Variant>> by = new HashMap<>();
+		boolean totem = cat.name().equals("Totem");
+		for (Textures.Variant v : vars(cat)) {
+			if (!v.matches(query)) continue;
+			StyleData.Look l = StyleArt.look(v.packId());
+			if (totem && l != null && kind > 0 && StyleArt.eyesOnly(v.packId()) != (kind == 2)) continue;
+			if (l != null && cfg.stylesFav.contains(l.id())) by.computeIfAbsent(FAV, k -> new ArrayList<>()).add(v);
+			by.computeIfAbsent(l == null ? PACKS : l.theme(), k -> new ArrayList<>()).add(v);
+		}
+		List<Section> out = new ArrayList<>();
+		if (by.containsKey(FAV) && (theme.isEmpty() || theme.equals(FAV))) out.add(new Section("Favoriten", RED, by.get(FAV)));
+		if (by.containsKey(PACKS) && (theme.isEmpty() || theme.equals(PACKS))) out.add(new Section("Original und andere Packs", 0xFFB0B0C4, by.get(PACKS)));
+		for (StyleData.Theme t : StyleData.THEMES) if (by.containsKey(t.id()) && (theme.isEmpty() || theme.equals(t.id()))) out.add(new Section(t.name(), t.color(), by.get(t.id())));
+		return list = out;
 	}
 
 	private int mainX() {
-		return px + 8 + SIDE + 12;
+		return px + 8 + SIDE + 10;
 	}
 
-	private int areaW() {
-		return px + pw - 18 - mainX();
+	private int mainR() {
+		return px + pw - 10 - INFO - 14;
+	}
+
+	private int gridY() {
+		return py + 96;
+	}
+
+	private int gridH() {
+		return py + ph - 36 - gridY();
 	}
 
 	private int maxCols() {
-		return Math.max(MIN_ROW, (areaW() + GAP) / (MIN_CARD + GAP));
+		return (mainR() - mainX() + GAP) / (MIN_CARD + GAP);
 	}
 
 	private int cols() {
-		int n = cfg.stylesPerRow > 0 ? cfg.stylesPerRow : (areaW() + GAP) / (84 + GAP);
-		return Math.max(MIN_ROW, Math.min(maxCols(), n));
+		return Math.max(MIN_ROW, Math.min(maxCols(), cfg.stylesPerRow > 0 ? cfg.stylesPerRow : 5));
 	}
 
 	private void cardSize() {
 		int n = cols();
-		cw = (areaW() - (n - 1) * GAP) / n;
-		ch = cw < 60 ? cw + 12 : cw < 84 ? cw + 16 : Math.min(gridH() - 6, Math.round(cw * 0.86f) + 22);
-	}
-
-	private int gridY() {
-		return py + 94;
-	}
-
-	private int gridH() {
-		return py + ph - 38 - gridY();
-	}
-
-	private int maxScroll(int count) {
-		int rows = (count + cols() - 1) / cols(), h = rows * (ch + GAP) - GAP;
-		return Math.max(0, (int) Math.ceil((h - gridH()) / (double) (ch + GAP)));
+		cw = (mainR() - mainX() - (n - 1) * GAP) / n;
+		ch = cw + 11;
 	}
 
 	@Override
 	protected void onScroll(double v) {
-		int d = -(int) Math.signum(v);
-		if (bgOpen) bgScroll = Math.max(0, bgScroll + d);
-		else if (mx < mainX()) catScroll = Math.max(0, catScroll + d);
-		else varScroll = Math.max(0, Math.min(maxScroll(filtered(Textures.CATS[catIdx]).size()), varScroll + d));
+		if (bgOpen) bgScroll = Math.max(0, bgScroll - (int) Math.signum(v));
+		else scroll -= (float) v * (ch + GAP) * .8f;
 	}
 
 	@Override
@@ -151,12 +159,10 @@ public class StylesScreen extends BaseScreen {
 		statusAt = Util.getMeasuringTimeMs();
 	}
 
-	private void open(Textures.Cat ct, int dir) {
-		catIdx = java.util.Arrays.asList(Textures.CATS).indexOf(ct);
-		wipeDir = dir;
-		varScroll = 0;
-		varAnim = 0;
-		wipeAt = Util.getMeasuringTimeMs();
+	private void open(int idx) {
+		catIdx = idx;
+		scroll = scrollAnim = 0;
+		openAt = Util.getMeasuringTimeMs();
 	}
 
 	private void apply() {
@@ -164,6 +170,34 @@ public class StylesScreen extends BaseScreen {
 		Previews.clear();
 		GlintPreview.clear();
 		say(Textures.applyAndReload());
+	}
+
+	private void pick(String pack) {
+		cfg.mix.put(cat().name(), pack);
+		Config.save();
+	}
+
+	/** Den Look in jedem Bereich auswählen. */
+	private void pickAll(String pack) {
+		String base = pack.replace(StyleArt.EYES, "");
+		for (Textures.Cat ct : Textures.CATS) cfg.mix.put(ct.name(), ct.name().equals("Totem") ? pack : base);
+		Config.save();
+		say("Überall ausgewählt. Jetzt auf Anwenden klicken.");
+	}
+
+	private void random() {
+		List<Textures.Variant> all = new ArrayList<>();
+		for (Section s : sections()) for (Textures.Variant v : s.looks) if (StyleArt.is(v.packId())) all.add(v);
+		if (!all.isEmpty()) pick(all.get((int) (Math.random() * all.size())).packId());
+	}
+
+	/** Bilder, die für die Vorschau einer Kategorie gebraucht werden. */
+	private static String[] needed(Textures.Cat cat) {
+		return switch (cat.name()) {
+			case "TNT" -> new String[]{"block/tnt_side", "block/tnt_top", "block/tnt_bottom"};
+			case "Respawn Anchor" -> new String[]{"block/respawn_anchor_side4", "block/respawn_anchor_top", "block/respawn_anchor_bottom"};
+			default -> new String[]{cat.paths()[0]};
+		};
 	}
 
 	/** Kategorie-Bild als echte Textur (scharf). */
@@ -232,6 +266,12 @@ public class StylesScreen extends BaseScreen {
 				int k = Math.max(1, sh.getWidth() / 64);
 				Previews.draw(c, null, Previews.ITEM, new Mini3D.Face[]{new Mini3D.Face(sh, k, k, 12 * k, 22 * k)}, null, null, x, y, w, h);
 			}
+		} else if (cat.name().equals("Inventory")) {
+			BufferedImage inv = img(pack, cat.paths()[0]);
+			if (inv != null) {
+				int k = Math.max(1, inv.getWidth() / 256);
+				Previews.draw(c, null, Previews.ITEM, new Mini3D.Face[]{new Mini3D.Face(inv, 0, 0, 176 * k, 166 * k)}, null, null, x, y, w, h);
+			}
 		} else if (isBlock(cat)) {
 			Previews.draw(c, null, Previews.BLOCK, blockFaces(cat, pack), null, null, x, y, w, h);
 		} else {
@@ -253,7 +293,9 @@ public class StylesScreen extends BaseScreen {
 
 	/** Bild für die Liste: beim End Crystal das Item statt der aufgeklappten Textur. */
 	private static String iconOf(Textures.Cat ct) {
-		return ct.name().equals("End Crystal") ? "item/end_crystal" : ct.paths()[0];
+		if (ct.name().equals("End Crystal")) return "item/end_crystal";
+		// der verzauberte Apfel hat erst nach dem Anwenden eine eigene Datei
+		return ct.name().equals("Ench. Golden Apple") && !Textures.exists(ct.paths()[0]) ? "item/golden_apple" : ct.paths()[0];
 	}
 
 	private void title(DrawContext c, String t, int x, int y, float sc, int col) {
@@ -271,6 +313,12 @@ public class StylesScreen extends BaseScreen {
 		});
 	}
 
+	private void tip(String s, int x, int y) {
+		tip = s;
+		tipX = x;
+		tipY = y;
+	}
+
 	@Override
 	protected void draw(DrawContext c, float delta) {
 		cardSize();
@@ -278,10 +326,11 @@ public class StylesScreen extends BaseScreen {
 		if (cfg.mix == null) cfg.mix = new HashMap<>();
 		int acc = cfg.accent();
 		long now = Util.getMeasuringTimeMs();
-		float dt = lastFrame == 0 ? 0.016f : Math.min(0.1f, (now - lastFrame) / 1000f), ease = 1 - (float) Math.exp(-dt * 16);
+		float dt = lastFrame == 0 ? 0.016f : Math.min(0.1f, (now - lastFrame) / 1000f);
 		lastFrame = now;
+		tip = "";
+		hovered = null;
 
-		// ---- Kopfzeile ----
 		btn(c, px + 10, py + 8, 62, 18, "‹ Zurück", this::close);
 		title(c, "Styles", px + 84, py + 11, 1.5f, 0xFFFFFFFF);
 		String bgName = Backgrounds.label(cfg.stylesBg);
@@ -291,161 +340,202 @@ public class StylesScreen extends BaseScreen {
 		});
 		btn(c, px + pw - 28, py + 8, 18, 18, "×", () -> client.setScreen(null));
 
-		side(c, acc, ease);
-		Textures.Cat cat = Textures.CATS[catIdx];
-		grid(c, cat, acc, now, ease, delta);
-		footer(c, cat, acc, now);
+		side(c, acc);
+		head(c, acc, delta);
+		grid(c, acc, now, 1 - (float) Math.exp(-dt * 16));
+		info(c, acc, now);
+		footer(c, acc, now);
 		if (bgOpen) backgroundPicker(c);
-	}
-
-	/** Anzahl der Styles einer Kategorie; wird beim ersten Mal im Hintergrund gezählt. */
-	private String counted(Textures.Cat ct) {
-		if (!cache.containsKey(ct.name())) {
-			Previews.later("vars|" + ct.name(), () -> vars(ct));
-			return "…";
+		else if (!tip.isEmpty()) {
+			int w = textRenderer.getWidth(tx(tip)) + 10, x = Math.min(tipX, px + pw - w - 4);
+			Ui.rrad(c, x, tipY, w, 14, 5, 0xF0101018);
+			text(c, tip, x + 5, tipY + 3, 0xFFFFFFFF);
 		}
-		return String.valueOf(query.isBlank() ? vars(ct).size() : filtered(ct).size());
 	}
 
-	// ------------------------------------------------------------ Kategorien links
-	private void side(DrawContext c, int acc, float ease) {
-		int x = px + 8, y = py + 38, h = ph - 46;
+	// ------------------------------------------------------------ Bereiche links
+	private void side(DrawContext c, int acc) {
+		int x = px + 8, y = py + 38, h = ph - 46, cell = 20;
 		glassPanel(c, x, y, SIDE, h);
-		// Umschalter Items / Extras mit gleitender Markierung
-		if (tabAnim < 0) tabAnim = tab;
-		tabAnim += (tab - tabAnim) * ease;
-		int tw = (SIDE - 12) / 2;
-		Ui.rrad(c, x + 6, y + 6, SIDE - 12, 20, 7, 0x90000000);
-		Ui.rrad(c, x + 7 + Math.round(tabAnim * tw), y + 7, tw - 2, 18, 6, Ui.lerp(acc, 0xFF000000, 0.2f));
-		String[] names = {"ITEMS", "EXTRAS"};
-		for (int i = 0; i < 2; i++) {
-			final int t = i;
-			centered(c, names[i], x + 6 + i * tw + tw / 2, y + 12, tab == i ? 0xFFFFFFFF : 0xFF9999AA);
-			if (!bgOpen) add(x + 6 + i * tw, y + 6, tw, 20, () -> {
-				if (tab == t) return;
-				tab = t;
-				catScroll = 0;
-				catAnim = 0;
-				open(Textures.cat(Textures.GROUPS[t == 0 ? 0 : EXTRAS][1]), t == 0 ? -1 : 1);
-			});
-		}
-		List<Object> rows = new ArrayList<>();
-		for (int g = tab == 0 ? 0 : EXTRAS; g < (tab == 0 ? EXTRAS : Textures.GROUPS.length); g++) {
-			rows.add(Textures.GROUPS[g][0]);
-			for (int k = 1; k < Textures.GROUPS[g].length; k++) rows.add(Textures.cat(Textures.GROUPS[g][k]));
-		}
-		int top = y + 32, lh = h - 38, vis = lh / ROW;
-		catScroll = Math.max(0, Math.min(Math.max(0, rows.size() - vis), catScroll));
-		catAnim += (catScroll - catAnim) * ease;
-		if (Math.abs(catScroll - catAnim) < 0.002f) catAnim = catScroll;
-		c.enableScissor(x, top, x + SIDE, top + lh);
-		for (int i = 0; i < rows.size(); i++) {
-			int ry = top + Math.round((i - catAnim) * ROW);
-			if (ry <= top - ROW || ry >= top + lh) continue;
-			if (rows.get(i) instanceof String head) {
-				c.drawTextWithShadow(textRenderer, tx(head), x + 10, ry + 8, Ui.alpha(acc, 0xFF));
-				c.fill(x + 14 + textRenderer.getWidth(tx(head)), ry + 12, x + SIDE - 10, ry + 13, Ui.alpha(acc, 0x40));
-				continue;
+		int ry = y + 6;
+		for (String[] group : Textures.GROUPS) {
+			small(c, group[0], x + SIDE / 2, ry, SIDE - 10, Ui.alpha(acc, 0xFF));
+			ry += 10;
+			for (int k = 1; k < group.length; k++) {
+				Textures.Cat ct = Textures.cat(group[k]);
+				int idx = java.util.Arrays.asList(Textures.CATS).indexOf(ct), bx = x + 6 + (k - 1) * cell, by = ry;
+				String sel = cfg.mix.get(ct.name());
+				boolean on = idx == catIdx, hv = !bgOpen && hit(bx, by, cell, cell);
+				Ui.rrad(c, bx + 1, by + 1, cell - 2, cell - 2, 5, on ? Ui.lerp(acc, 0xFF000000, .15f) : hv ? 0x50FFFFFF : 0x28FFFFFF);
+				icon(c, iconOf(ct), bx + 3, by + 3, 14);
+				if (sel != null && !sel.isEmpty()) Ui.dot(c, bx + cell - 4, by + 4, 5, GREEN);
+				if (hv) tip(ct.name(), bx, by + cell + 1);
+				if (!bgOpen && !on) add(bx, by, cell, cell, () -> open(idx));
 			}
-			Textures.Cat ct = (Textures.Cat) rows.get(i);
-			boolean sel = ct == Textures.CATS[catIdx], inside = ry >= top - 2 && ry + ROW <= top + lh + 2, hv = !bgOpen && inside && hit(x + 5, ry, SIDE - 10, ROW - 2);
-			if (sel || hv) Ui.rrad(c, x + 5, ry, SIDE - 10, ROW - 2, 6, sel ? Ui.alpha(Ui.lerp(acc, 0xFF000000, 0.25f), 0xD0) : 0x30FFFFFF);
-			if (sel) Ui.rrad(c, x + 5, ry + 3, 3, ROW - 8, 1, 0xFFFFFFFF);
-			icon(c, iconOf(ct), x + 12, ry + 1, 16);
-			c.drawTextWithShadow(textRenderer, tx(ct.name()), x + 33, ry + 5, sel || hv ? 0xFFFFFFFF : 0xFFD0D0DC);
-			String cnt = counted(ct);
-			int cw = textRenderer.getWidth(cnt) + 8;
-			boolean chosen = cfg.mix.get(ct.name()) != null && !cfg.mix.get(ct.name()).isEmpty();
-			Ui.rrad(c, x + SIDE - 10 - cw, ry + 3, cw, 12, 5, chosen ? Ui.alpha(GREEN, 0x50) : 0x50000000);
-			c.drawTextWithShadow(textRenderer, cnt, x + SIDE - 6 - cw, ry + 5, chosen ? GREEN : 0xFF9999AA);
-			int dir = java.util.Arrays.asList(Textures.CATS).indexOf(ct) > catIdx ? 1 : -1;
-			if (!bgOpen && inside && !sel) add(x + 5, ry, SIDE - 10, ROW - 2, () -> open(ct, dir));
+			ry += cell + 4;
 		}
-		c.disableScissor();
+		btn(c, x + 6, y + h - 24, SIDE - 12, 18, "Selber pixeln", () -> client.setScreen(new ItemPickerScreen(this, ItemPickerScreen.Mode.PIXEL)));
 	}
 
-	// ------------------------------------------------------------ Karten rechts
-	private void grid(DrawContext c, Textures.Cat cat, int acc, long now, float ease, float delta) {
-		List<Textures.Variant> vs = filtered(cat);
-		int gx = mainX(), gy = gridY(), right = px + pw - 14, bottom = gy + gridH();
-		// Kopf: Icon, Name, Anzahl, Suche, darunter Regler oder Hinweis
-		glassPanel(c, gx - 4, py + 38, right - gx + 8, 48);
-		Ui.glowDot(c, gx + 20, py + 61, 58, Ui.alpha(acc, 0x60));
-		icon(c, iconOf(cat), gx + 4, py + 45, 32);
-		title(c, cat.name(), gx + 44, py + 45, 1.5f, 0xFFFFFFFF);
-		String badge = vs.size() + " Styles";
-		int bx = gx + 52 + (int) (textRenderer.getWidth(cat.name()) * 1.5f);
-		Ui.rrad(c, bx, py + 45, textRenderer.getWidth(badge) + 12, 13, 6, Ui.alpha(acc, 0x90));
-		c.drawTextWithShadow(textRenderer, badge, bx + 6, py + 48, 0xFFFFFFFF);
-		search.render(c, mx, my, delta);
-		sizeSlider(c, px + pw - 180, py + 69, 160, acc);
-		int free = px + pw - 192 - gx - 44;
-		if (cat.name().equals("End Crystal")) glowSlider(c, gx + 44, py + 69, Math.min(260, free), acc);
-		else textFit(c, "Klick = auswählen  ·  Doppelklick = anwenden", gx + 44, py + 70, free, 0xFFAAAABB);
+	private ItemStack item(String id) {
+		return icons.computeIfAbsent(id, k -> net.minecraft.registry.Registries.ITEM.get(net.minecraft.util.Identifier.of(k)).getDefaultStack());
+	}
 
-		String selected = cfg.mix.get(cat.name()), applied = cfg.mixApplied.get(cat.name());
-		int cols = cols(), max = maxScroll(vs.size());
-		varScroll = Math.max(0, Math.min(max, varScroll));
-		varAnim += (varScroll - varAnim) * ease;
-		if (Math.abs(varScroll - varAnim) < 0.002f) varAnim = varScroll;
-		// Wisch-Übergang: neue Kategorie wird von der Seite hereingewischt
-		float wt = Math.min(1f, (now - wipeAt) / 380f), we = 1 - (float) Math.pow(1 - wt, 3);
-		int l = gx - 4, r = right + 4, areaW = r - l, slide = Math.round((1 - we) * 30 * wipeDir);
-		int edge = wipeDir > 0 ? l + Math.round(areaW * we) : r - Math.round(areaW * we);
-		if (wt >= 1) c.enableScissor(l, gy - 3, r, bottom);
-		else if (wipeDir > 0) c.enableScissor(l, gy - 3, Math.max(l + 1, edge), bottom);
-		else c.enableScissor(Math.min(r - 1, edge), gy - 3, r, bottom);
-		if (vs.isEmpty()) text(c, query.isBlank() ? "Keine Texturen gefunden." : "Nichts gefunden für \"" + query + "\".", gx, gy + 6, 0xFFAAAABB);
-		int x0 = gx + (right - gx - (cols * (cw + GAP) - GAP)) / 2;
-		double time = now / 1000.0;
-		for (int i = 0; i < vs.size(); i++) {
-			int x = x0 + i % cols * (cw + GAP) + slide, y = gy + Math.round((i / cols - varAnim) * (ch + GAP));
-			if (y + ch <= gy - 3 || y >= bottom) continue;
-			Textures.Variant v = vs.get(i);
-			boolean sel = v.packId().equals(selected), on = v.packId().equals(applied);
-			boolean hv = !bgOpen && wt >= 1 && my >= gy - 3 && my < bottom && hit(x, y, cw, ch);
-			float hk = hover(x, y, cw, ch) * (hv ? 1 : 0);
-			y -= Math.round(hk * 2);
-			boolean mini = cw < 60, mid = cw < 84;
-			int foot = mini ? 11 : mid ? 14 : 25;
-			if (sel) Ui.shadow(c, x, y, cw, ch, 9, Ui.alpha(GREEN, 0x70 + (int) (Math.sin(time * 3) * 24)));
-			else if (hk > 0) Ui.shadow(c, x, y, cw, ch, 8, Ui.alpha(acc, (int) (hk * 0x90)));
-			Ui.rgrad(c, x - 1, y - 1, cw + 2, ch + 2, 9, sel ? GREEN : Ui.lerpA(0x4CFFFFFF, acc, hk), sel ? Ui.lerp(GREEN, 0xFF000000, 0.35f) : Ui.lerpA(0x18FFFFFF, Ui.alpha(acc, 0x90), hk));
-			Ui.rgrad(c, x, y, cw, ch, 8, Ui.lerpA(0xE61B1B29, 0xF62A2A3E, hk), Ui.lerpA(0xE60C0C13, 0xF6151520, hk));
-			Ui.glowDot(c, x + cw / 2, y + (ch - foot) / 2 + 2, Math.round(cw * 0.95f), Ui.alpha(acc, hv ? 0x70 : 0x30));
-			Previews.spin = time * (hv ? 1.8 : 1) + i * 0.37;
-			int in = Math.max(3, cw / 11);
-			preview(c, cat, v.packId(), x + in, y + in - 1, cw - in * 2, ch - foot - in * 2 + 3);
-			Previews.spin = -1;
-			if (mini) small(c, v.label(), x + cw / 2, y + ch - 9, cw - 4, sel ? GREEN : 0xFFFFFFFF);
-			else if (mid) small(c, v.label(), x + cw / 2, y + ch - 11, cw - 6, sel ? GREEN : 0xFFFFFFFF);
-			else {
-				Ui.hline(c, x + 8, y + ch - 25, cw - 16, acc, 0xFFFFFFFF, hv ? 0x90 : 0x38);
-				small(c, v.label(), x + cw / 2, y + ch - 20, cw - 8, 0xFFFFFFFF);
-				small(c, sel && on ? "Angewendet ✓" : sel ? "Ausgewählt" : on ? "Noch im Spiel" : hv ? "Klick = auswählen" : "", x + cw / 2, y + ch - 10, cw - 6,
-					sel ? GREEN : 0xFF9999AA);
-			}
-			if (mid && sel) {
-				Ui.dot(c, x + cw - 8, y + 8, 11, GREEN);
-				small(c, on ? "✓" : "•", x + cw - 8, y + 5, 12, 0xFF0A1A14);
-			}
-			int cy0 = Math.max(y, gy - 3), cy1 = Math.min(y + ch, bottom);
-			if (!bgOpen && cy1 > cy0 && wt >= 1) add(x, cy0, cw, cy1 - cy0, () -> {
-				cfg.mix.put(cat.name(), v.packId());
-				if (dbl) apply();
-				else Config.save();
+	// ------------------------------------------------------------ Kopf: Name, Suche und Themen
+	private void head(DrawContext c, int acc, float delta) {
+		int x = mainX() - 4, y = py + 38, r = px + pw - 8;
+		glassPanel(c, x, y, r - x, 52);
+		icon(c, iconOf(cat()), x + 7, y + 5, 16);
+		title(c, cat().name(), x + 29, y + 7, 1.4f, 0xFFFFFFFF);
+		int n = 0;
+		for (Section s : sections()) if (!s.name.equals("Favoriten")) n += s.looks.size();
+		int bx = x + 36 + (int) (textRenderer.getWidth(cat().name()) * 1.4f);
+		String badge = n + " Styles";
+		Ui.rrad(c, bx, y + 6, textRenderer.getWidth(badge) + 12, 13, 6, Ui.alpha(acc, 0x90));
+		c.drawTextWithShadow(textRenderer, badge, bx + 6, y + 9, 0xFFFFFFFF);
+		search.render(c, mx, my, delta);
+		// Themen-Leiste
+		int count = StyleData.THEMES.length + 3, step = (r - x - 10) / count;
+		for (int i = 0; i < count; i++) {
+			int cx = x + 6 + i * step, cy = y + 27;
+			StyleData.Theme t = i >= 3 ? StyleData.THEMES[i - 3] : null;
+			String id = i == 0 ? "" : i == 1 ? FAV : i == 2 ? PACKS : t.id(), name = i == 0 ? "Alle Themen" : i == 1 ? "Favoriten" : i == 2 ? "Original und andere Packs" : t.name();
+			int col = i == 0 ? acc : i == 1 ? RED : i == 2 ? 0xFFB0B0C4 : t.color();
+			boolean on = theme.equals(id), hv = !bgOpen && hit(cx, cy, step - 2, 20);
+			Ui.rrad(c, cx, cy, step - 2, 20, 6, on ? Ui.lerp(col, 0xFF000000, .25f) : hv ? Ui.alpha(col, 0x70) : 0x40000000);
+			if (on) Ui.rrad(c, cx + 4, cy + 18, step - 10, 2, 1, 0xFFFFFFFF);
+			if (i == 0) small(c, "Alle", cx + (step - 2) / 2, cy + 7, step - 3, 0xFFFFFFFF);
+			else if (i == 1) c.drawCenteredTextWithShadow(textRenderer, "♥", cx + (step - 2) / 2, cy + 6, RED);
+			else c.drawItem(item(i == 2 ? "minecraft:painting" : t.icon()), cx + (step - 18) / 2, cy + 2);
+			if (hv) tip(name, cx, cy + 22);
+			if (!bgOpen) add(cx, cy, step - 2, 20, () -> {
+				theme = id;
+				scroll = scrollAnim = 0;
+				openAt = Util.getMeasuringTimeMs();
 			});
 		}
+	}
+
+	// ------------------------------------------------------------ Karten nach Themen
+	private void grid(DrawContext c, int acc, long now, float ease) {
+		List<Section> secs = sections();
+		int gx = mainX(), gy = gridY(), gh = gridH(), right = mainR(), cols = cols(), total = 0;
+		for (Section s : secs) total += HEAD + (s.looks.size() + cols - 1) / cols * (ch + GAP) + 4;
+		float max = Math.max(0, total - gh);
+		scroll = Math.max(0, Math.min(max, scroll));
+		scrollAnim += (scroll - scrollAnim) * ease;
+		if (Math.abs(scroll - scrollAnim) < .3f) scrollAnim = scroll;
+		String selected = cfg.mix.get(cat().name()), applied = cfg.mixApplied.get(cat().name());
+		float fade = Math.min(1f, (now - openAt) / 260f);
+		int lift = Math.round((1 - fade) * (1 - fade) * 14);
+		double time = now / 1000.0;
+		c.enableScissor(gx - 3, gy, right + 3, gy + gh);
+		if (secs.isEmpty()) text(c, theme.equals(FAV) ? "Noch keine Favoriten: Look wählen und rechts aufs Herz." : "Nichts gefunden.", gx, gy + 6, 0xFFDDDDEE);
+		int y = gy - Math.round(scrollAnim) + lift, nr = 0;
+		for (Section s : secs) {
+			if (y > gy - HEAD && y < gy + gh) {
+				Ui.rrad(c, gx, y + 1, right - gx, 14, 5, 0xB0101018);
+				Ui.rrad(c, gx, y + 1, 3, 14, 1, s.color);
+				text(c, s.name, gx + 9, y + 4, s.color);
+				String n = String.valueOf(s.looks.size());
+				c.drawTextWithShadow(textRenderer, n, right - 6 - textRenderer.getWidth(n), y + 4, 0xFF9999AA);
+			}
+			y += HEAD;
+			for (int i = 0; i < s.looks.size(); i++, nr++) {
+				int x = gx + i % cols * (cw + GAP), cy = y + i / cols * (ch + GAP);
+				if (cy + ch <= gy || cy >= gy + gh) continue;
+				card(c, s.looks.get(i), x, cy, gy, gy + gh, s.color, selected, applied, time, nr);
+			}
+			y += (s.looks.size() + cols - 1) / cols * (ch + GAP) + 4;
+		}
 		c.disableScissor();
-		if (wt < 1) for (int k = 0; k < 10; k++) {
-			int ex = edge - wipeDir * k;
-			c.fill(ex, gy - 3, ex + 1, bottom, Ui.alpha(acc, (int) ((1 - we) * 0xC0 * (1 - k / 10f))));
-		}
 		if (max > 0) {
-			int th = bottom - gy, kh = Math.max(18, th * th / (th + max * (ch + GAP))), ky = gy + Math.round((th - kh) * Math.min(1, varAnim / max));
-			Ui.rrad(c, px + pw - 9, gy, 4, th, 2, 0x33FFFFFF);
-			Ui.rrad(c, px + pw - 9, ky, 4, kh, 2, acc);
+			int kh = Math.max(18, (int) (gh * (long) gh / total)), ky = gy + Math.round((gh - kh) * scrollAnim / max);
+			Ui.rrad(c, right + 6, gy, 4, gh, 2, 0x33FFFFFF);
+			Ui.rrad(c, right + 6, ky, 4, kh, 2, acc);
+			if ("bar".equals(dragId)) scroll = max * Math.max(0, Math.min(1, (my - gy - kh / 2f) / Math.max(1, gh - kh)));
+			if (!bgOpen) add(right + 4, gy, 8, gh, () -> dragId = "bar");
 		}
+	}
+
+	private void card(DrawContext c, Textures.Variant v, int x, int y, int top, int bottom, int col, String selected, String applied, double time, int nr) {
+		boolean sel = v.packId().equals(selected), on = v.packId().equals(applied);
+		int y0 = Math.max(y, top), y1 = Math.min(y + ch, bottom);
+		boolean hv = !bgOpen && my >= y0 && my < y1 && hit(x, y, cw, ch);
+		if (hv) hovered = v;
+		Ui.rrad(c, x - 1, y - 1, cw + 2, ch + 2, 7, sel ? GREEN : hv ? col : 0x30FFFFFF);
+		Ui.rrad(c, x, y, cw, ch, 6, hv ? 0xFF2B2B3C : 0xFF191924);
+		Ui.rrad(c, x + 3, y + 3, cw - 6, cw - 6, 4, Ui.lerp(0xFF262634, col, hv ? .3f : .13f));
+		Previews.spin = time * (hv ? 1.8 : 1) + nr * .37;
+		preview(c, cat(), v.packId(), x + 5, y + 5, cw - 10, cw - 10);
+		Previews.spin = -1;
+		small(c, v.label().replace(" (nur Augen)", ""), x + cw / 2, y + cw + 1, cw - 4, sel ? GREEN : 0xFFFFFFFF);
+		StyleData.Look l = StyleArt.look(v.packId());
+		if (l != null && cfg.stylesFav.contains(l.id())) small(c, "♥", x + 7, y + 4, 12, RED);
+		if (on) {
+			Ui.dot(c, x + cw - 7, y + 7, 9, GREEN);
+			small(c, "✓", x + cw - 7, y + 4, 12, 0xFF0A1A14);
+		}
+		if (!bgOpen && y1 > y0) add(x, y0, cw, y1 - y0, () -> {
+			pick(v.packId());
+			if (dbl) apply();
+		});
+	}
+
+	// ------------------------------------------------------------ Vorschau rechts
+	private void info(DrawContext c, int acc, long now) {
+		int x = px + pw - 8 - INFO, y = gridY(), h = gridH(), mid = x + INFO / 2;
+		glassPanel(c, x, y, INFO, h);
+		String sel = cfg.mix.get(cat().name()), pack = hovered != null ? hovered.packId() : sel != null && !sel.isEmpty() ? sel : "vanilla";
+		StyleData.Look l = StyleArt.look(pack);
+		StyleData.Theme t = l == null ? null : StyleData.theme(l.theme());
+		int col = t == null ? 0xFFB0B0C4 : t.color();
+		Ui.rrad(c, x + 6, y + 6, INFO - 12, 92, 6, Ui.lerp(0xFF1C1C28, col, .22f));
+		Previews.spin = now / 1000.0;
+		preview(c, cat(), pack, x + 28, y + 10, 84, 84);
+		// klein daneben das Original zum Vergleichen
+		Ui.rrad(c, x + 9, y + 65, 30, 30, 5, 0xD0101018);
+		preview(c, cat(), "vanilla", x + 11, y + 67, 26, 26);
+		Previews.spin = -1;
+		if (!bgOpen && hit(x + 9, y + 65, 30, 30)) tip("Original zum Vergleichen", x + 9, y + 97);
+		centeredFit(c, Textures.label(pack), mid, y + 104, INFO - 12, 0xFFFFFFFF);
+		small(c, t == null ? "" : t.name(), mid, y + 115, INFO - 12, col);
+
+		int by = y + 126, bw = (INFO - 16) / 2;
+		StyleData.Look mine = StyleArt.look(sel);
+		if (mine != null) {
+			boolean fav = cfg.stylesFav.contains(mine.id());
+			btn(c, x + 6, by, bw, 18, fav ? "♥ Gemerkt" : "♥ Merken", () -> {
+				if (!cfg.stylesFav.remove(mine.id())) cfg.stylesFav.add(mine.id());
+				Config.save();
+			});
+			btn(c, x + 10 + bw, by, bw, 18, "Original", () -> {
+				cfg.mix.remove(cat().name());
+				Config.save();
+			});
+			btn(c, x + 6, by + 22, INFO - 12, 18, "Für alle Bereiche", () -> pickAll(sel));
+		} else {
+			small(c, "Look anklicken = auswählen", mid, by + 4, INFO - 12, 0xFFC8C8D8);
+			small(c, "Doppelklick = gleich ins Spiel", mid, by + 14, INFO - 12, 0xFFC8C8D8);
+			if (sel != null && !sel.isEmpty()) btn(c, x + 6, by + 22, INFO - 12, 18, "Original", () -> {
+				cfg.mix.remove(cat().name());
+				Config.save();
+			});
+		}
+		btn(c, x + 6, by + 44, INFO - 12, 18, "Zufall", this::random);
+		if (cat().name().equals("Totem")) {
+			int kw = (INFO - 12) / 3;
+			for (int i = 0; i < 3; i++) {
+				final int k = i;
+				int kx = x + 6 + i * kw;
+				Ui.rrad(c, kx, by + 68, kw - 2, 16, 5, kind == i ? Ui.lerp(acc, 0xFF000000, .15f) : 0x60000000);
+				small(c, KINDS[i], kx + kw / 2 - 1, by + 73, kw - 4, 0xFFFFFFFF);
+				if (!bgOpen) add(kx, by + 68, kw - 2, 16, () -> {
+					kind = k;
+					scroll = 0;
+				});
+			}
+		} else if (cat().name().equals("End Crystal")) glowSlider(c, x + 7, by + 72, INFO - 12, acc);
 	}
 
 	/** Glas-Fläche mit Verlaufs-Rand (Seitenleiste, Kopf). */
@@ -465,11 +555,8 @@ public class StylesScreen extends BaseScreen {
 		if ("size".equals(dragId)) {
 			int v = MIN_ROW + Math.round(Math.max(0, Math.min(1, (mx - x - lw) / (float) bw)) * (max - MIN_ROW));
 			if (v != n) {
-				int first = varScroll * n;
 				cfg.stylesPerRow = n = v;
 				cardSize();
-				varScroll = first / n;
-				varAnim = varScroll;
 			}
 		}
 		int k = Math.round(bw * (n - MIN_ROW) / (float) Math.max(1, max - MIN_ROW));
@@ -482,8 +569,8 @@ public class StylesScreen extends BaseScreen {
 	}
 
 	private void glowSlider(DrawContext c, int x, int y, int w, int acc) {
-		int lw = textRenderer.getWidth(tx("Crystal Glow")) + 8, bw = w - lw - 40;
-		text(c, "Crystal Glow", x, y + 1, 0xFFDDDDEE);
+		int lw = textRenderer.getWidth(tx("Glow")) + 8, bw = w - lw - 40;
+		text(c, "Glow", x, y + 1, 0xFFDDDDEE);
 		if ("glow".equals(dragId)) cfg.crystalGlow = Math.max(0, Math.min(100, Math.round((mx - x - lw) * 100f / bw)));
 		int k = Math.round(bw * cfg.crystalGlow / 100f);
 		Ui.rrad(c, x + lw, y + 2, bw, 6, 3, 0xFF22222F);
@@ -496,30 +583,23 @@ public class StylesScreen extends BaseScreen {
 	}
 
 	// ------------------------------------------------------------ Fußzeile
-	private void footer(DrawContext c, Textures.Cat cat, int acc, long now) {
-		int y = py + ph - 29, gx = mainX(), x = px + pw - 14;
+	private void footer(DrawContext c, int acc, long now) {
+		int y = py + ph - 29, x = px + pw - 8;
 		int open = 0;
 		for (Textures.Cat ct : Textures.CATS) if (!java.util.Objects.equals(cfg.mix.get(ct.name()), cfg.mixApplied.get(ct.name()))) open++;
-		strong(c, x - 124, y, 124, 20, open > 0 ? "Anwenden (" + open + ")" : "Anwenden", open > 0 ? GREEN : acc, this::apply);
-		x -= 130;
+		strong(c, x - INFO, y, INFO, 20, open > 0 ? "Anwenden (" + open + ")" : "Anwenden", open > 0 ? GREEN : acc, this::apply);
 		boolean arm = now - resetAt < 3000;
-		btn(c, x - 108, y, 108, 20, arm ? "Wirklich alles?" : "Alles zurücksetzen", () -> {
+		btn(c, x - INFO - 118, y, 110, 20, arm ? "Wirklich alles?" : "Alles zurücksetzen", () -> {
 			if (Util.getMeasuringTimeMs() - resetAt < 3000) {
 				resetAt = 0;
 				cfg.mix.clear();
 				apply();
 			} else resetAt = Util.getMeasuringTimeMs();
 		});
-		x -= 114;
-		if (cfg.mix.get(cat.name()) != null) btn(c, x - 92, y, 92, 20, "Dieses zurück", () -> {
-			cfg.mix.remove(cat.name());
-			Config.save();
-		});
-		x -= 98;
-		btn(c, gx - 4, y, 84, 20, "Selber pixeln", () -> client.setScreen(new ItemPickerScreen(this, ItemPickerScreen.Mode.PIXEL)));
+		sizeSlider(c, mainX(), y + 6, 190, acc);
 		if (!status.isEmpty() && now - statusAt < 5000) {
-			int w = textRenderer.getWidth(tx(status)) + 16, sx = gx + (px + pw - 14 - gx - w) / 2;
-			Ui.rrad(c, sx, y - 22, w, 16, 7, 0xE8101018);
+			int w = textRenderer.getWidth(tx(status)) + 16, sx = mainX() + (mainR() - mainX() - w) / 2;
+			Ui.rrad(c, sx, y - 22, w, 16, 7, 0xF0101018);
 			text(c, status, sx + 8, y - 18, GREEN);
 		}
 	}

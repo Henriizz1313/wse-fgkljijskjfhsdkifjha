@@ -43,6 +43,8 @@ public class Config {
 	public boolean chNoSink = true;
 	/** Styles: Karten pro Reihe (0 = automatisch). */
 	public int stylesPerRow = 0;
+	/** Styles: mit Herz gemerkte Looks. */
+	public Set<String> stylesFav = new LinkedHashSet<>();
 	/** Eigenes Minecraft-Namensschild in F5 einblenden (falls sonst keins zu sehen ist). */
 	public boolean iconOwnTag = false;
 	public String lang = "de";
@@ -417,6 +419,7 @@ public class Config {
 		instance.ckKeys.values().removeIf(java.util.Objects::isNull);
 		if (instance.ckSound == null) instance.ckSound = "k:cream";
 		if (instance.mix == null) instance.mix = new HashMap<>();
+		if (instance.stylesFav == null) instance.stylesFav = new LinkedHashSet<>();
 		if (instance.customs == null) instance.customs = new LinkedHashSet<>();
 		if (instance.lang == null) instance.lang = "de";
 		if (instance.cosPet == null) instance.cosPet = "";
@@ -446,6 +449,7 @@ public class Config {
 		instance.auHistory.removeIf(s -> s == null || s.pays == null || s.winner == null || s.item == null);
 		if (instance.ipItems == null) instance.ipItems = new LinkedHashSet<>();
 		instance.upgrade();
+		Textures.dropOld(instance);
 		instance.stylesBg = net.henrysmod.gui.Backgrounds.known(instance.stylesBg);
 		instance.ldBg = net.henrysmod.gui.Loading.known(instance.ldBg);
 		instance.menuBg = instance.menuBg == null ? "" : net.henrysmod.gui.Backgrounds.known(instance.menuBg);

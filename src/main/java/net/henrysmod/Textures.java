@@ -194,13 +194,9 @@ public final class Textures {
 	public static String label(String packId) {
 		if (packId.equals("vanilla")) return "Minecraft (Original)";
 		if (packId.equals("custom")) return "Meine eigene Textur";
-		if (TexGen.is(packId)) {
-			TexGen.Style s = TexGen.style(packId);
-			return s == null ? packId : s.name();
-		}
-		if (Art.is(packId)) {
-			Art.Design d = Art.design(packId);
-			return d == null ? packId : d.name();
+		if (StyleArt.is(packId)) {
+			StyleData.Look l = StyleArt.look(packId);
+			return l == null ? packId : l.name() + (StyleArt.eyesOnly(packId) ? " (nur Augen)" : "");
 		}
 		String n = packId.startsWith("file/") ? packId.substring(5) : packId;
 		if (n.toLowerCase().endsWith(".zip")) n = n.substring(0, n.length() - 4);
@@ -229,9 +225,11 @@ public final class Textures {
 		}
 		if (Config.get().customs.contains(main) && Files.exists(customFile(main))) out.add(new Variant("custom", label("custom")));
 		// eingebaute Varianten (für jede Kategorie)
-		Art.Design[] arts = Art.of(c.name());
-		for (int i = 0; i < arts.length; i++) out.add(new Variant(Art.id(c.name(), i), arts[i].name(), "ersatz anders " + arts[i].tags()));
-		for (TexGen.Style s : TexGen.STYLES) out.add(new Variant(TexGen.PREFIX + s.id(), s.name(), TexGen.tags(s)));
+		boolean totem = c.name().equals("Totem");
+		for (StyleData.Theme t : StyleData.THEMES) {
+			for (StyleData.Look l : t.looks()) out.add(new Variant(StyleArt.PREFIX + l.id(), l.name(), t.name() + " " + t.tags() + (totem ? " mütze hut" : "")));
+			if (totem) for (StyleData.Look l : t.looks()) out.add(new Variant(StyleArt.PREFIX + l.id() + StyleArt.EYES, l.name(), t.name() + " " + t.tags() + " nur augen"));
+		}
 		return out;
 	}
 
@@ -254,13 +252,8 @@ public final class Textures {
 			if (packId.equals("custom")) {
 				Path f = customFile(path);
 				if (Files.exists(f)) img = ImageIO.read(f.toFile());
-			} else if (Art.is(packId)) {
-				BufferedImage r = Art.image(packId, path, image("vanilla", path));
-				if (r != null) img = Polish.apply(r, path);
-			} else if (TexGen.is(packId)) {
-				TexGen.Style st = TexGen.style(packId);
-				BufferedImage base = image("vanilla", path);
-				if (st != null && base != null) img = Polish.apply(TexGen.apply(st, base), path);
+			} else if (StyleArt.is(packId)) {
+				img = StyleArt.render(packId, path, image("vanilla", path));
 			} else if (packId.startsWith("file/") && !packId.equals(MIX_ID)) {
 				byte[] b = readDisk(packId, entry(path));
 				if (b != null) img = ImageIO.read(new java.io.ByteArrayInputStream(b));
@@ -338,16 +331,7 @@ public final class Textures {
 
 	private static void copy(String packId, String path, Path root) throws Exception {
 		Path out = root.resolve("assets/minecraft/textures/" + path + ".png");
-		if (Art.is(packId)) {
-			BufferedImage img = image(packId, path);
-			if (img == null) return;
-			Files.createDirectories(out.getParent());
-			ImageIO.write(img, "png", out.toFile());
-			String meta = Art.mcmeta(packId, path);
-			if (meta != null) Files.writeString(root.resolve("assets/minecraft/textures/" + path + ".png.mcmeta"), meta);
-			return;
-		}
-		if (TexGen.is(packId)) {
+		if (StyleArt.is(packId)) {
 			BufferedImage img = image(packId, path);
 			if (img == null) return;
 			Files.createDirectories(out.getParent());
@@ -402,6 +386,30 @@ public final class Textures {
 		}
 	}
 
+	/** Texturen der alten Styles (vor 3.0) aus Auswahl und Pack nehmen, damit im Spiel nichts davon übrig bleibt. */
+	static boolean dropOld(Config cfg) {
+		java.util.Set<String> old = new java.util.HashSet<>();
+		for (Map<String, String> m : List.of(cfg.mix, cfg.mixApplied)) m.entrySet().removeIf(e -> {
+			boolean gone = e.getValue() != null && (e.getValue().startsWith("art:") || e.getValue().startsWith("gen:"));
+			if (gone) old.add(e.getKey());
+			return gone;
+		});
+		if (old.isEmpty()) return false;
+		Path root = FabricLoader.getInstance().getGameDir().resolve("resourcepacks").resolve(MIX_NAME);
+		try {
+			for (Cat c : CATS) if (old.contains(c.name())) for (String p : c.paths()) {
+				Files.deleteIfExists(root.resolve(entry(p)));
+				Files.deleteIfExists(root.resolve(entry(p) + ".mcmeta"));
+			}
+			if (old.contains("Potions")) Files.deleteIfExists(root.resolve(entry("item/potion_overlay")));
+			if (old.contains("Ench. Golden Apple")) Files.deleteIfExists(root.resolve("assets/minecraft/models/item/enchanted_golden_apple.json"));
+			if (old.contains("Helmet") || old.contains("Chestplate") || old.contains("Leggings") || old.contains("Boots")) for (String mat : ARMOR) for (String d : new String[]{"humanoid/", "humanoid_leggings/"})
+				Files.deleteIfExists(root.resolve(entry("entity/equipment/" + d + (mat.equals("golden") ? "gold" : mat))));
+		} catch (Exception ignored) {
+		}
+		return true;
+	}
+
 	/** Schreibt das Pack "Henriizz Mix" in den resourcepacks-Ordner. */
 	public static void build() throws Exception {
 		MinecraftClient mc = MinecraftClient.getInstance();
@@ -426,7 +434,6 @@ public final class Textures {
 				Files.createDirectories(model.getParent());
 				Files.writeString(model, "{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"minecraft:item/enchanted_golden_apple\"}}");
 			}
-			if (Art.is(pack)) for (String p : Art.extraPaths(cat.name())) copy(pack, p, root);
 		}
 		armorEntities(cfg, root);
 		for (String p : cfg.customs) {
