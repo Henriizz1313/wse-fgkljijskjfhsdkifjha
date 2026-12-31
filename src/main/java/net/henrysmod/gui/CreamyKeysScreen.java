@@ -368,16 +368,19 @@ public class CreamyKeysScreen extends BaseScreen {
 		Ui.dot(c, x + 14, y + 29, 5, tint(cur));
 		textFit(c, cur.startsWith("k:") ? CreamyKeys.board(cur.substring(2)).name() : SoundMixer.label(cur), x + 21, y + 25, w - 30, Ui.lerp(cfg.accent(), 0xFFFFFFFF, 0.35f));
 		Config.KeySet k = first();
-		slider(c, "ckvol", x + 12, y + 41, w - 24, "Lautstärke", 0f, all ? 1f : 2f, all ? cfg.ckVol : k == null ? 1f : k.vol, v -> {
+		slider(c, "ckvol", x + 12, y + (all ? 37 : 41), w - 24, "Lautstärke", 0f, all ? 1f : 2f, all ? cfg.ckVol : k == null ? 1f : k.vol, v -> {
 			if (sel.isEmpty()) cfg.ckVol = v;
 			else each((s, i) -> s.vol = v);
 		}, BaseScreen::pct);
-		slider(c, "ckpit", x + 12, y + 69, w - 24, "Tonhöhe", 0.5f, 1.6f, all ? cfg.ckPitch : k == null ? 1f : k.pitch, v -> {
+		slider(c, "ckpit", x + 12, y + (all ? 61 : 69), w - 24, "Tonhöhe", 0.5f, 1.6f, all ? cfg.ckPitch : k == null ? 1f : k.pitch, v -> {
 			if (sel.isEmpty()) cfg.ckPitch = v;
 			else each((s, i) -> s.pitch = v);
 		}, BaseScreen::pct);
 		int by = y + 101, h = (w - 28) / 2;
-		if (all) centeredFit(c, "Taste anklicken oder drücken für eigenen Sound", x + w / 2, by + 6, w - 16, 0xFF9090A6);
+		if (all) {
+			slider(c, "ckcream", x + 12, y + 85, w - 24, "Cremigkeit", 0f, 1f, cfg.ckCream, v -> cfg.ckCream = Math.round(v * 10) / 10f, BaseScreen::pct);
+			centeredFit(c, "Taste anklicken für eigenen Sound", x + w / 2, y + 113, w - 16, 0xFF9090A6);
+		}
 		else {
 			boolean mute = k != null && k.mute;
 			btn(c, x + 11, by, h, 18, mute ? "Ton an" : "Stumm", () -> {

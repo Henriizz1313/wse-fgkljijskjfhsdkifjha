@@ -203,6 +203,8 @@ public class Config {
 	/** Creamy Keys: Sound der Tastatur ("k:" = Tastatur aus KeySounds, "p:" = Sound Mixer, "f:" = eigene Datei). */
 	public String ckSound = "k:cream";
 	public float ckVol = 0.7f, ckPitch = 1f, ckVary = 0.5f;
+	/** Cremigkeit: 0 = klackig, 1 = so weich wie möglich. */
+	public float ckCream = 0.6f;
 	/** Ton beim Loslassen, Maustasten, Raumklang (linke Tasten links). */
 	public boolean ckUp = true, ckMouse = false, ckPan = true;
 	/** 0 = überall, 1 = nur in Menüs und Chat, 2 = nur im Spiel. */
