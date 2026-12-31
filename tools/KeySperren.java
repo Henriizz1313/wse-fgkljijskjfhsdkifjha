@@ -28,7 +28,10 @@ public class KeySperren {
 				String m = mark(p[2], p[3]);
 				if (a[0].equals("sperren") ? on.put(m, p[2]) == null : on.remove(m) != null) n++;
 			}
-			if (n == 0) throw new IllegalStateException("Nichts zu tun: kein passender Key für " + a[1]);
+			if (n == 0) {
+				System.out.println("Nichts zu tun: kein passender Key fuer " + a[1]);
+				System.exit(1);
+			}
 			System.out.println(n + (a[0].equals("sperren") ? " Key(s) deaktiviert: " : " Key(s) wieder frei: ") + a[1]);
 		} else if (!a[0].equals("neu")) throw new IllegalArgumentException("sperren, frei, liste oder neu");
 		long stand = System.currentTimeMillis() / 1000;
