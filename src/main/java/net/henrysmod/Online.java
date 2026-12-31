@@ -1,121 +1,234 @@
 package net.henrysmod;
 
 import com.google.gson.Gson;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.util.Util;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
-import java.util.ArrayList;
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.HashMap;
-import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
- * Online-Abgleich mit dem HenriizzMod-Server: meldet alle 45 s (und sofort nach Änderungen) Name, Key und Cosmetics
- * und bekommt die Liste aller Mod-Nutzer mit deren Cosmetics zurück.
+ * Cosmetics von anderen Spielern mit der Mod sehen. Steht jemand in der Nähe, fragt die Mod über einen öffentlichen Treffpunkt (wie beim Telefon)
+ * nach seinen Cosmetics; die andere Mod antwortet nur, wenn sie gefragt wird. Verschickt werden nur Kennungen von Cosmetics, die in jeder Mod stecken,
+ * nie Bilder, und nie die IP-Adresse an andere Spieler. Es gibt bewusst keine Liste, wer online ist.
  */
 public final class Online {
-	public static final String URL = "WIRD_BEIM_EINRICHTEN_GESETZT";
-	private static final long INTERVAL = 45_000, ONLINE_MS = 120_000;
+	private static final String[] MEET = {"wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"};
 	private static final Gson GSON = new Gson();
-	private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
+	private static final SecureRandom RANDOM = new SecureRandom();
+	private static final int MAX = 60;
 
-	public record Player(String name, long seen, Cosmetics.Profile cos) {}
+	/** Was verschickt wird; n = Zeit beim Absender, damit eine alte Antwort keine neue überschreibt. */
+	private static final class Msg {
+		private long n;
+		private Cosmetics.Profile c;
+	}
 
-	private static volatile Map<String, Player> players = Map.of();
-	private static volatile List<Player> list = List.of();
-	private static volatile long clockOffset, nextMs;
-	private static volatile boolean busy;
-	private static volatile String status = "Verbinde ...";
-	private static String lastSent = "";
+	private static final class Seen {
+		private final String topic;
+		private final byte[] key;
+		private long near, asked, got, n;
+		private int tries;
+		private Cosmetics.Profile cos;
+
+		private Seen(String name) {
+			topic = topic(name);
+			key = sha("HZCOSKEY|" + name);
+		}
+	}
+
+	private static final Map<String, Seen> SEEN = new HashMap<>();
+	private static Mqtt[] net;
+	private static String me = "", mine = "", last = "";
+	private static byte[] myKey;
+	private static long wantedMs = -1_000_000, sentMs, nearMs = -1_000_000, scanMs;
+	private static boolean due;
 
 	private Online() {
+	}
+
+	private static byte[] sha(String s) {
+		try {
+			return MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));
+		} catch (Exception e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	private static String id(String name) {
+		return name.toLowerCase(Locale.ROOT);
+	}
+
+	private static String topic(String id) {
+		return "hzcos1/" + java.util.HexFormat.of().formatHex(sha("HZCOS|" + id), 0, 16);
+	}
+
+	private static byte[] crypt(int mode, byte[] key, byte[] iv, byte[] d, int at) throws Exception {
+		Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+		c.init(mode, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, iv));
+		return c.doFinal(d, at, d.length - at);
+	}
+
+	private static void stop() {
+		if (net != null) for (Mqtt m : net) m.close();
+		net = null;
+		me = last = "";
+		SEEN.clear();
+		wantedMs = nearMs = -1_000_000;
+		due = false;
 	}
 
 	public static void tick() {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		Config cfg = Config.get();
-		if (mc.player == null || !cfg.onlineCos || !License.ok() || !URL.startsWith("https://")) return;
-		String cos = GSON.toJson(Cosmetics.Profile.of(cfg));
-		long now = System.currentTimeMillis();
-		boolean changed = !cos.equals(lastSent);
-		if (busy || (now < nextMs && !(changed && now > nextMs - INTERVAL + 5000))) return;
-		busy = true;
-		lastSent = cos;
-		nextMs = now + INTERVAL;
-		JsonObject body = new JsonObject();
-		body.addProperty("name", License.accountName());
-		body.addProperty("key", License.keyFor(License.accountName()));
-		body.add("cos", JsonParser.parseString(cos));
-		HttpRequest req = HttpRequest.newBuilder(URI.create(URL)).timeout(Duration.ofSeconds(10))
-			.header("content-type", "application/json")
-			.POST(HttpRequest.BodyPublishers.ofString(body.toString())).build();
-		HTTP.sendAsync(req, HttpResponse.BodyHandlers.ofString()).whenComplete((r, e) -> {
-			busy = false;
-			if (e != null) {
-				status = "Server nicht erreichbar";
+		long now = Util.getMeasuringTimeMs();
+		if (mc.player == null || mc.world == null || !Config.on("cosmetics") || !cfg.onlineCos && !cfg.onlineSee || !License.ok()) {
+			if (net != null) stop();
+			return;
+		}
+		if (now - scanMs > 500) {
+			scanMs = now;
+			for (AbstractClientPlayerEntity p : mc.world.getPlayers()) {
+				String n = id(p.getGameProfile().name());
+				if (p == mc.player || !n.matches("\\w{1,16}")) continue;
+				nearMs = now;
+				Seen s = SEEN.get(n);
+				if (s == null) {
+					if (!cfg.onlineSee || SEEN.size() >= MAX) continue;
+					SEEN.put(n, s = new Seen(n));
+					if (net != null) for (Mqtt m : net) m.subscribe(s.topic + "/a");
+				}
+				s.near = now;
+			}
+			SEEN.values().removeIf(s -> {
+				if (cfg.onlineSee && now - s.near < 60_000) return false;
+				if (net != null) for (Mqtt m : net) m.unsubscribe(s.topic + "/a");
+				return true;
+			});
+		}
+		// allein auf der Welt: gar keine Verbindung
+		if (now - nearMs > 90_000) {
+			if (net != null) stop();
+			return;
+		}
+		String name = id(License.accountName());
+		if (net == null || !name.equals(me)) {
+			if (net != null) for (Mqtt m : net) m.close();
+			me = name;
+			mine = topic(name);
+			myKey = sha("HZCOSKEY|" + name);
+			net = new Mqtt[MEET.length];
+			for (int i = 0; i < net.length; i++) {
+				net[i] = new Mqtt(MEET[i], Online::incoming);
+				net[i].subscribe(mine + "/q");
+				for (Seen s : SEEN.values()) net[i].subscribe(s.topic + "/a");
+			}
+		}
+		for (Mqtt m : net) m.tick(now);
+		if (Arrays.stream(net).noneMatch(Mqtt::ready)) return;
+		for (Seen s : SEEN.values()) {
+			// am Anfang schnell zweimal, danach selten: so merkt der andere auch, dass noch jemand zuschaut
+			if (now - s.near > 2000 || s.tries > 0 && now - s.asked < (s.tries < 3 ? 4000 : 50_000)) continue;
+			s.asked = now;
+			s.tries++;
+			byte[] ask = new byte[8];
+			RANDOM.nextBytes(ask);
+			for (Mqtt m : net) m.publish(s.topic + "/q", ask);
+		}
+		answer(cfg, now);
+	}
+
+	/** Eigene Cosmetics schicken: wenn jemand fragt oder wenn sich etwas ändert, während jemand zuschaut. */
+	private static void answer(Config cfg, long now) {
+		if (now - wantedMs > 120_000 || now - sentMs < 1200) return;
+		Cosmetics.Profile p = cfg.onlineCos ? Cosmetics.Profile.of(cfg) : new Cosmetics.Profile();
+		String s = GSON.toJson(p);
+		if (!due && s.equals(last)) return;
+		// Schalter aus: höchstens einmal „nichts“ sagen, danach still sein
+		if (!cfg.onlineCos && (last.isEmpty() || s.equals(last))) {
+			due = false;
+			return;
+		}
+		due = false;
+		last = s;
+		sentMs = now;
+		try {
+			Msg m = new Msg();
+			m.n = System.currentTimeMillis();
+			m.c = p;
+			byte[] iv = new byte[12];
+			RANDOM.nextBytes(iv);
+			byte[] e = crypt(Cipher.ENCRYPT_MODE, myKey, iv, GSON.toJson(m).getBytes(StandardCharsets.UTF_8), 0), o = Arrays.copyOf(iv, 12 + e.length);
+			System.arraycopy(e, 0, o, 12, e.length);
+			for (Mqtt q : net) q.publish(mine + "/a", o);
+		} catch (Exception ignored) {
+			// beim nächsten Fragen wieder
+		}
+	}
+
+	private static void incoming(String topic, byte[] d) {
+		if (d.length > 3000) return;
+		MinecraftClient.getInstance().execute(() -> {
+			long now = Util.getMeasuringTimeMs();
+			if (net == null) return;
+			if (topic.equals(mine + "/q")) {
+				wantedMs = now;
+				due = true;
 				return;
 			}
-			if (r.statusCode() != 200) {
-				status = "Fehler vom Server (" + r.statusCode() + ")";
-				return;
-			}
-			try {
-				parse(r.body());
-				status = "";
-			} catch (Exception ex) {
-				status = "Antwort nicht lesbar";
+			for (Seen s : SEEN.values()) if (topic.equals(s.topic + "/a") && d.length > 28) try {
+				Msg m = GSON.fromJson(new String(crypt(Cipher.DECRYPT_MODE, s.key, Arrays.copyOf(d, 12), d, 12), StandardCharsets.UTF_8), Msg.class);
+				if (m == null || m.c == null || m.n <= s.n || m.n > System.currentTimeMillis() + 86_400_000L) return;
+				s.n = m.n;
+				s.got = now;
+				s.cos = clean(m.c);
+			} catch (Exception ignored) {
+				// kaputte oder fremde Nachricht
 			}
 		});
 	}
 
-	private static void parse(String json) {
-		JsonObject o = JsonParser.parseString(json).getAsJsonObject();
-		clockOffset = o.get("now").getAsLong() - System.currentTimeMillis();
-		JsonArray arr = o.getAsJsonArray("players");
-		Map<String, Player> map = new HashMap<>();
-		List<Player> l = new ArrayList<>();
-		for (JsonElement el : arr) {
-			JsonObject p = el.getAsJsonObject();
-			Cosmetics.Profile cos = GSON.fromJson(p.get("cos"), Cosmetics.Profile.class);
-			if (cos == null) cos = new Cosmetics.Profile();
-			cos.fixNulls();
-			Player pl = new Player(p.get("name").getAsString(), p.get("seen").getAsLong(), cos);
-			map.put(pl.name().toLowerCase(), pl);
-			l.add(pl);
-		}
-		players = map;
-		list = l;
+	private static String known(Cosmetics.Item[] l, String id) {
+		return Cosmetics.find(l, id) == null ? "" : id;
 	}
 
-	public static boolean isOnline(Player p) {
-		return System.currentTimeMillis() + clockOffset - p.seen() < ONLINE_MS;
+	private static float size(float v, float max) {
+		return Float.isFinite(v) ? Math.max(0.4f, Math.min(max, v)) : 1;
 	}
 
-	/** Cosmetics eines anderen Spielers, wenn er die Mod gerade online hat, sonst null. */
-	public static Cosmetics.Profile profile(String name) {
-		if (!Config.get().onlineCos) return null;
-		Player p = players.get(name.toLowerCase());
-		return p != null && isOnline(p) ? p.cos() : null;
+	/** Nur Bekanntes in normalen Größen übernehmen: von außen kommt hier nichts anderes durch. */
+	private static Cosmetics.Profile clean(Cosmetics.Profile p) {
+		p.fixNulls();
+		p.name = p.cosEyes = "";
+		p.cosCape = known(Cosmetics.CAPES, p.cosCape);
+		p.cosWings = known(Cosmetics.WINGS, p.cosWings);
+		p.cosHead = known(Cosmetics.HEAD, p.cosHead);
+		p.cosAura = known(Cosmetics.AURA, p.cosAura);
+		p.cosPet = known(Cosmetics.PETS, p.cosPet);
+		p.cosOverlay = known(Cosmetics.OVERLAYS, p.cosOverlay);
+		StringBuilder a = new StringBuilder();
+		Cosmetics.accessories(p.cosAcc).forEach(i -> a.append(a.isEmpty() ? "" : ",").append(i.id()));
+		p.cosAcc = a.toString();
+		p.cosAuraSize = size(p.cosAuraSize, 2.2f);
+		p.cosPetSize = size(p.cosPetSize, 2.2f);
+		p.cosOvSpeed = size(p.cosOvSpeed, 3);
+		p.cosOvStrength = size(p.cosOvStrength, 1);
+		return p;
 	}
 
-	public static List<Player> all() {
-		return list;
-	}
-
-	public static long agoMs(Player p) {
-		return System.currentTimeMillis() + clockOffset - p.seen();
-	}
-
-	public static String status() {
-		if (!URL.startsWith("https://")) return "Server noch nicht eingerichtet";
-		return status;
+	/** Cosmetics von einem anderen Spieler oder null. Unsichtbare und Zuschauer zeigen nichts, sonst würden Cosmetics sie verraten. */
+	public static Cosmetics.Profile profile(AbstractClientPlayerEntity p) {
+		if (net == null || !Config.get().onlineSee || p.isInvisible() || p.isSpectator()) return null;
+		Seen s = SEEN.get(id(p.getGameProfile().name()));
+		return s != null && s.cos != null && Util.getMeasuringTimeMs() - s.got < 180_000 ? s.cos : null;
 	}
 }

@@ -153,6 +153,8 @@ public final class Lang {
 		a("Kein Ton", "No sound", "Aucun son", "Sin sonido");
 		a("Der Ton vom Bildschirm geht hier nicht", "Screen sound is not available here", "Son de l'écran indisponible", "Sonido de pantalla no disponible");
 		a("Töne", "Sounds", "Sons", "Sonidos");
+		a("Meine Cosmetics zeigen", "Show my cosmetics", "Montrer mes cosmétiques", "Mostrar mis cosméticos");
+		a("Andere sehen", "See others", "Voir les autres", "Ver a otros");
 		a("Zurück", "Back", "Retour", "Atrás");
 		a("‹ Zurück", "‹ Back", "‹ Retour", "‹ Atrás");
 		a("Schließen", "Close", "Fermer", "Cerrar");

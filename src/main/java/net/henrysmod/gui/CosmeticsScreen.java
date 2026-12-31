@@ -243,7 +243,7 @@ public class CosmeticsScreen extends BaseScreen {
 		int fy = py + ph - 30;
 		btn(c, px + 10, fy, 130, 20, "Alles ausziehen", this::undress);
 		btn(c, px + 146, fy, 130, 20, "Als Avatar speichern", () -> saveAvatar(Cosmetics.Profile.of(cfg)));
-		textFit(c, "Andere Spieler mit der Mod sehen deine Cosmetics, wenn Online an ist.", px + 286, fy + 6, pw - 300, 0xFF9999AA);
+		share(c, px + 286, fy, 20, pw - 296);
 
 		// ---- Avatar rechts ----
 		bx = px + pw - RW - 10;
@@ -374,6 +374,7 @@ public class CosmeticsScreen extends BaseScreen {
 		c.getMatrices().popMatrix();
 		search.render(c, mx, my, delta);
 		btn(c, px + pw - 28, py + 8, 18, 18, "×", () -> client.setScreen(null));
+		share(c, px + 134, py + 8, 17, pw - 330);
 		int gy = py + 58, gh = ph - 58 - 52, side = (pw - stage - 32) / 2;
 		bw = stage;
 		bx = tab == 7 ? px + pw - stage - 10 : px + (pw - stage) / 2;
@@ -453,6 +454,19 @@ public class CosmeticsScreen extends BaseScreen {
 				scroll = 0;
 			});
 		}
+	}
+
+	/** Schalter für das gegenseitige Sehen. */
+	private void share(DrawContext c, int x, int y, int h, int room) {
+		int a = Math.min(178, room * 3 / 5), b = Math.min(116, room - a - 6);
+		toggle(c, x, y, a, h, "Meine Cosmetics zeigen", cfg.onlineCos, () -> {
+			cfg.onlineCos = !cfg.onlineCos;
+			Config.save();
+		});
+		toggle(c, x + a + 6, y, b, h, "Andere sehen", cfg.onlineSee, () -> {
+			cfg.onlineSee = !cfg.onlineSee;
+			Config.save();
+		});
 	}
 
 	private void undress() {

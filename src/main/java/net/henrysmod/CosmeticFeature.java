@@ -93,12 +93,12 @@ public class CosmeticFeature extends FeatureRenderer {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (!(state instanceof PlayerEntityRenderState ps) || mc.player == null || mc.world == null) return;
 		if (!Config.on("cosmetics")) return;
-		// eigener Spieler: Cosmetics aus der Config; andere Mod-Nutzer: Cosmetics vom Online-Server
+		// eigener Spieler: Cosmetics aus der Config; andere Mod-Nutzer: Cosmetics über den Treffpunkt
 		boolean self = ps.id == mc.player.getId();
 		net.minecraft.entity.Entity en = self ? mc.player : mc.world.getEntityById(ps.id);
 		if (!(en instanceof net.minecraft.client.network.AbstractClientPlayerEntity pl)) return;
 		Cosmetics.Profile pv = PREVIEW.get(state);
-		Cosmetics.Profile cfg = pv != null ? pv : self ? Cosmetics.Profile.of(Config.get()) : Online.profile(pl.getName().getString());
+		Cosmetics.Profile cfg = pv != null ? pv : self ? Cosmetics.Profile.of(Config.get()) : Online.profile(pl);
 		if (cfg == null) return;
 		cur = pl;
 		if (self) Baked.zoom = mc.getWindow().getFramebufferHeight() / (2 * (float) Math.tan(Math.toRadians(Math.max(10, mc.options.getFov().getValue()) / 2.0)));

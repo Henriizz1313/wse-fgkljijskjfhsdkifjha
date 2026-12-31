@@ -165,7 +165,7 @@ public class HenrysMod implements ClientModInitializer {
 			if (Config.on("cosmetics") && mc.player != null && mc.world != null && mc.player.age % 2 == 0)
 				for (net.minecraft.client.network.AbstractClientPlayerEntity op : mc.world.getPlayers()) {
 					if (op == mc.player || op.squaredDistanceTo(mc.player) > 48 * 48) continue;
-					Cosmetics.Profile pr = Online.profile(op.getName().getString());
+					Cosmetics.Profile pr = Online.profile(op);
 					if (pr != null && !pr.cosAura.isEmpty()) Fx.aura(op, pr.cosAura, false, pr.cosAuraSize);
 				}
 			long now = Util.getMeasuringTimeMs();
