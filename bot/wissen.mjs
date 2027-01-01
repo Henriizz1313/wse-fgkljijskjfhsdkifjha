@@ -84,6 +84,16 @@ export function endState(text, asked) {
 const FRAGE = / (wie|was|wo|woher|wohin|wann|welche\w*|wer|warum|wieso|kann|kannst|koennen|darf|gibt|will|moechte|wuerde|wollte|brauche|suche|zeig|schick\w*|link) /;
 const ANFANG = /^ (und |aber |ok |oh )?(wie|was|wo|woher|wohin|wann|welche\w*|wer|warum|wieso|kann|kannst|koennen|darf|gibt|hast|hat|ist|sind) /, DEFEKT = ['crash', 'ruckel', ' key (\\w+ )*(nicht', '(keine|nicht|nie) (\\w+ )*(nachricht'];
 const PROBLEM = / (problem\w*|hilfe|help|geht nicht|ging nicht|nicht|kein\w*|nie|komisch|falsch|kaputt|ploetzlich|fehler\w*|weg|schwarz|haengt|passiert) /;
+/** Geprüfte Antwort zu einer Frage als Vorlage für die KI, '' wenn es keine gibt */
+export function vorlage(text) {
+	const q = plain(text); // zwei, falls jemand zwei Sachen auf einmal fragt
+	return LIST.filter(([r]) => r !== DANKE && r.test(q)).slice(0, 2).map(e => e[1](text)).join('\n\n');
+}
+/** Kann das am Ende nur ein Mensch (Gewinn, Namenswechsel, Bewerbung …)? Dann fragt der Bot zuerst alles ab, was das Team braucht. */
+export function erstFragen(text) {
+	const q = plain(text), e = LIST.find(([r]) => r.test(q));
+	return e?.[2] ? { antwort: e[1](text), team: e[2] === 'sofort', grund: '' } : null;
+}
 /** Der nächste Satz vom Bot. t ist das Ticket und merkt sich, wo das Gespräch steht. team = ein Mensch muss her, null = nichts sagen. */
 export function talkFromGuide(t, text, first) {
 	// Das Thema vom Ticket hilft beim Verstehen, ist aber nicht Teil der Frage

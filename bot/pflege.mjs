@@ -371,6 +371,7 @@ async function help(ch, gerufen) {
 		a = { antwort: r.text, team: r.team, grund: '' }; save();
 	}
 	if (t.closed || (t.human || 0) !== da || !V().tickets[ch]) return; // inzwischen hat jemand übernommen
+	if (!talk.some(m => m.role === 'assistant')) a.antwort = a.antwort.replace(/\s*Kann ich das Ticket (jetzt )?schließen\?\s*$/, '') || a.antwort; // nicht gleich bei der ersten Antwort
 	await sag(a.antwort.slice(0, 1900));
 	if (!a.team && !t.called && /Ticket (jetzt )?schließen\?\W*$/.test(a.antwort)) { t.ask = Date.now(); save(); }
 	note('discord', `Ticket von ${t.name} beantwortet`);
