@@ -2,6 +2,7 @@ package net.henrysmod.gui;
 
 import net.henrysmod.Config;
 import net.henrysmod.Giveaway;
+import net.henrysmod.Pay;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
@@ -14,6 +15,8 @@ import java.util.List;
 public class GiveawayScreen extends BaseScreen {
 	private static final int GREY = 0xFFA6A6B8, LW = 196;
 	private TextFieldWidget fee;
+	/** Zuerst den Server aussuchen, außer es läuft schon ein Giveaway. */
+	private boolean pick = !Giveaway.active;
 
 	public GiveawayScreen(Screen parent) {
 		super("Giveaways", parent);
@@ -23,7 +26,7 @@ public class GiveawayScreen extends BaseScreen {
 
 	@Override
 	protected void setup() {
-		if (!cfg.gaItem.isEmpty()) {
+		if (!pick && !cfg.gaItem.isEmpty()) {
 			fee = makeField(px + 238, py + 150, pw - 268, 18, "Gebühr, z.B. 5k oder 2.5m");
 			fee.setText(cfg.gaFee);
 			fee.setChangedListener(t -> cfg.gaFee = t);
@@ -32,13 +35,25 @@ public class GiveawayScreen extends BaseScreen {
 		} else fee = null;
 	}
 
+	private void choose(boolean p) {
+		pick = p;
+		Config.save();
+		clearAndInit();
+	}
+
 	private void pick() {
 		client.setScreen(new InvItemPickerScreen(this));
 	}
 
 	@Override
 	protected void draw(DrawContext c, float delta) {
+		if (pick) {
+			navButtons(c);
+			serverCards(c, () -> choose(false));
+			return;
+		}
 		header(c, "Giveaways");
+		btn(c, px + pw - 142, py + 8, 108, 17, "Server: " + Pay.server(), () -> choose(true));
 		double t = Util.getMeasuringTimeMs() / 1000.0;
 		if (cfg.gaItem.isEmpty()) {
 			empty(c, t);
@@ -61,7 +76,7 @@ public class GiveawayScreen extends BaseScreen {
 		slider(c, "min", ix, y0 + 64, iw, "So viele müssen mitmachen", 1f, 50f, cfg.gaMin, v -> cfg.gaMin = Math.round(v), v -> String.valueOf(Math.round(v)));
 		text(c, "Gebühr zum Mitmachen", ix, y0 + 94, 0xFFDDDDEE);
 		double f = Config.parseAmount(cfg.gaFee);
-		String fs = net.henrysmod.Pay.full(f);
+		String fs = Pay.show(f);
 		text(c, fs, ix + iw - textRenderer.getWidth(fs), y0 + 94, 0xFFFFD24A);
 		fee.render(c, mx, my, delta);
 		toggle(c, ix, y0 + 134, iw, 20, "Name bei Klick kopieren", cfg.gaCopy, () -> cfg.gaCopy = !cfg.gaCopy);
@@ -83,7 +98,7 @@ public class GiveawayScreen extends BaseScreen {
 				client.setScreen(new GiveawayRunScreen());
 			});
 		}
-		centeredFit(c, net.henrysmod.Pay.server() + ": \"" + net.henrysmod.Pay.example(net.henrysmod.Pay.solia() ? 0 : 1) + "\"  ·  Server wechseln: im Auktions-Fenster oben rechts", px + pw / 2, py + ph - 20, pw - 30, 0xFF80809A);
+		centeredFit(c, Pay.server() + ": Zahlungen werden an \"" + Pay.example(Pay.index()) + "\" erkannt.", px + pw / 2, py + ph - 20, pw - 30, 0xFF80809A);
 	}
 
 	private void rays(DrawContext c, int x, int y, int w, int h, int cx, int cy, double t, int a) {

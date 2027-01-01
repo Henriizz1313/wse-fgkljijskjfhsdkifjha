@@ -591,6 +591,7 @@ public class Config {
 			if (last == 'k') mult = 1e3;
 			else if (last == 'm') mult = 1e6;
 			else if (last == 'b') mult = 1e9;
+			else if (last == 't') mult = 1e12;
 			if (mult != 1) {
 				s = s.substring(0, s.length() - 1).replace(",", ".");
 				return Double.parseDouble(s) * mult;

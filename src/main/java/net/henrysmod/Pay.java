@@ -17,8 +17,8 @@ public final class Pay {
 	}
 
 	/** Server mit eigenem Geldsystem: Name, Kennung in der Config. */
-	public static final String[] SERVERS = {"Solia SMP", "Hugo SMP"};
-	public static final String[] IDS = {"solia", "hugo"};
+	public static final String[] SERVERS = {"Solia SMP", "Hugo SMP", "Shy SMP"};
+	public static final String[] IDS = {"solia", "hugo", "shy"};
 
 	/**
 	 * Solia SMP: „GELD » Du hast 10.000 $ von Name bekommen. Kontostand: 44.994.585.513 $“. Vor „Du hast“ darf nur das Zeichen
@@ -26,16 +26,32 @@ public final class Pay {
 	 */
 	private static final String FRONT = "(?iu)^[^\\p{L}\\p{N}]*(?:(?:GELD|ɢᴇʟᴅ)[^\\p{L}\\p{N}]+)?";
 	private static final String SOLIA = FRONT + "Du hast\\s+\\$?\\s*(?<amount>[\\d.,]+)\\s*\\$?\\s+von\\s+(?:\\S+\\s+){0,2}?(?<name>[.*+]?\\w{2,16})\\s+(?:bekommen|erhalten)\\b";
+	/** Shy SMP: „MONEY | Received 10K from Name“. Auch hier darf vor MONEY nur ein Zeichen (z. B. der Kopf) stehen. */
+	private static final String SHY = "(?iu)^[^\\p{L}\\p{N}]*(?:MONEY|ᴍᴏɴᴇʏ)[^\\p{L}\\p{N}]+Received\\s+\\$?\\s*(?<amount>\\d[\\d.,]*\\s*[kmbt]?)\\s*\\$?\\s+from\\s+(?:[^\\w\\s]\\S*\\s+){0,2}?(?<name>[.*+]?\\w{2,16})\\s*[.!]?$";
 	private static final Pattern BALANCE = Pattern.compile(FRONT + "(?:(?:Du|Dein)\\b.*)?Kontostand\\s*:?\\s*\\$?\\s*([\\d.,]+)");
 	private static double balance = -1;
 
 	/** Gewählter Server; ohne Auswahl wie bisher Hugo SMP. */
 	public static boolean solia() {
-		return "solia".equals(Config.get().auServer);
+		return index() == 0;
+	}
+
+	/** Stelle des gewählten Servers in SERVERS. */
+	public static int index() {
+		for (int i = 0; i < IDS.length; i++) if (IDS[i].equals(Config.get().auServer)) return i;
+		return 1;
+	}
+
+	private static String regex() {
+		return switch (index()) {
+			case 0 -> SOLIA;
+			case 2 -> SHY;
+			default -> Config.get().gaRegex;
+		};
 	}
 
 	public static String server() {
-		return SERVERS[solia() ? 0 : 1];
+		return SERVERS[index()];
 	}
 
 	public static void server(int i) {
@@ -46,7 +62,11 @@ public final class Pay {
 
 	/** So sieht eine Zahlung auf dem gewählten Server aus. */
 	public static String example(int i) {
-		return i == 0 ? "Du hast 1.000 $ von Name bekommen." : "Du hast $1.000 von Name erhalten.";
+		return switch (i) {
+			case 0 -> "Du hast 1.000 $ von Name bekommen.";
+			case 2 -> "MONEY | Received 10K from Name";
+			default -> "Du hast $1.000 von Name erhalten.";
+		};
 	}
 
 	/** Dein Kontostand aus der letzten Geld-Nachricht oder -1, solange keine kam. */
@@ -96,7 +116,7 @@ public final class Pay {
 			if (m.find()) balance = Config.parseAmount(m.group(1).replaceAll("[.,]+$", ""));
 		}
 		if (!Giveaway.active && !Auction.live()) return;
-		In in = parse(text, solia() ? SOLIA : Config.get().gaRegex);
+		In in = parse(text, regex());
 		if (in == null) return;
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.player != null && in.name().equalsIgnoreCase(mc.player.getName().getString())) return;

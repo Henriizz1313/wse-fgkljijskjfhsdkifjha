@@ -61,7 +61,7 @@ public class GiveawayRunScreen extends BaseScreen {
 		}
 		textFit(c, n >= min ? "Genug dabei, es wird ausgelost!" : "Noch " + (min - n) + " fehlen zum Auslosen", bx, y0 + 168, bw, n >= min ? GREEN : GREY);
 		text(c, "Gebühr", bx, y0 + 192, GREY);
-		String fee = net.henrysmod.Pay.full(Giveaway.active ? Giveaway.fee : net.henrysmod.Config.parseAmount(cfg.gaFee));
+		String fee = net.henrysmod.Pay.show(Giveaway.active ? Giveaway.fee : net.henrysmod.Config.parseAmount(cfg.gaFee));
 		text(c, fee, bx + bw - textRenderer.getWidth(fee), y0 + 192, 0xFFFFD24A);
 
 		// ---- Preis ----

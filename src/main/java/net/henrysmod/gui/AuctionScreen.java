@@ -88,7 +88,7 @@ public class AuctionScreen extends BaseScreen {
 	protected void draw(DrawContext c, float delta) {
 		navButtons(c);
 		if (pick) {
-			servers(c);
+			serverCards(c, () -> go(() -> pick = false));
 			return;
 		}
 		btn(c, px + pw - 142, py + 8, 108, 17, "Server: " + Pay.server(), () -> go(() -> pick = true));
@@ -99,41 +99,6 @@ public class AuctionScreen extends BaseScreen {
 		else if (tab == 2) settings(c);
 		else if (Auction.state() == Auction.State.NONE) create(c, delta);
 		else run(c);
-	}
-
-	// ------------------------------------------------------------ Server aussuchen
-	private void servers(DrawContext c) {
-		bigCentered(c, "Auf welchem Server bist du?", px + pw / 2, py + 40, 1.5f, 0xFFFFFFFF);
-		centeredFit(c, "Danach weiß die Mod, wie dort die Geld-Nachrichten aussehen.", px + pw / 2, py + 60, pw - 40, GREY);
-		int w = (pw - 28 - 14) / 2, h = 196, y = py + 80;
-		ItemStack[] icon = {new ItemStack(net.minecraft.item.Items.SUNFLOWER), new ItemStack(net.minecraft.item.Items.EMERALD)};
-		int[] col = {0xFFFFC83A, 0xFF4BE38A};
-		for (int i = 0; i < 2; i++) {
-			final int n = i;
-			int x = px + 14 + i * (w + 14), cx = x + w / 2;
-			boolean last = Pay.IDS[i].equals(cfg.auServer);
-			float hk = hover(x, y, w, h);
-			if (last) Ui.shadow(c, x, y, w, h, 12, Ui.alpha(col[i], 0x90));
-			Ui.card(c, x, y, w, h, 14, last ? 1f : hk);
-			Ui.glowDot(c, cx, y + 52, 110, Ui.alpha(col[i], Math.round(0x40 + 0x50 * hk)));
-			float sc = 3.2f + 0.3f * hk;
-			c.getMatrices().pushMatrix();
-			c.getMatrices().translate(cx, y + 52);
-			c.getMatrices().scale(sc, sc);
-			c.drawItem(icon[i], -8, -8);
-			c.getMatrices().popMatrix();
-			bigCentered(c, Pay.SERVERS[i], cx, y + 94, 1.8f, 0xFFFFFFFF);
-			Ui.hline(c, x + 20, y + 118, w - 40, col[i], col[i], 0x70);
-			centeredFit(c, "Nachricht im Chat:", cx, y + 128, w - 20, GREY);
-			centeredFit(c, Pay.example(i), cx, y + 141, w - 20, GREEN);
-			centeredFit(c, i == 0 ? "Liest auch deinen Kontostand" : "Beträge wie $1.000.000", cx, y + 156, w - 20, GREY);
-			centeredFit(c, last ? "Zuletzt gewählt" : "Klicken zum Auswählen", cx, y + 176, w - 20, last ? col[i] : 0xFFFFFFFF);
-			addSelf(x, y, w, h, () -> {
-				Pay.server(n);
-				go(() -> pick = false);
-			});
-		}
-		centered(c, "Gilt auch für Giveaways. Wechseln geht jederzeit oben rechts.", px + pw / 2, py + ph - 24, DIM);
 	}
 
 	// ------------------------------------------------------------ Auktion erstellen
@@ -504,7 +469,7 @@ public class AuctionScreen extends BaseScreen {
 			} else armClear = Util.getMeasuringTimeMs();
 		});
 		textFit(c, "Abgebrochene und Test-Auktionen zählen nicht mit.", i2, y + 204, iw, DIM);
-		centeredFit(c, Pay.server() + ": Zahlungen werden an \"" + Pay.example(Pay.solia() ? 0 : 1) + "\" erkannt.", px + pw / 2, py + ph - 38, pw - 30, GREY);
+		centeredFit(c, Pay.server() + ": Zahlungen werden an \"" + Pay.example(Pay.index()) + "\" erkannt.", px + pw / 2, py + ph - 38, pw - 30, GREY);
 		centeredFit(c, "Das kleine Fenster kannst du bei offenem Chat anklicken, um hierher zu kommen.", px + pw / 2, py + ph - 24, pw - 30, DIM);
 	}
 }

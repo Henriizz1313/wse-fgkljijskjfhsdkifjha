@@ -693,6 +693,43 @@ public abstract class BaseScreen extends Screen {
 		navButtons(c);
 	}
 
+	/** Server-Auswahl für Auktion und Giveaway: eine Karte je Server, danach läuft done. */
+	protected void serverCards(DrawContext c, Runnable done) {
+		int grey = 0xFFAAAAB8, cnt = net.henrysmod.Pay.SERVERS.length;
+		bigCentered(c, "Auf welchem Server bist du?", px + pw / 2, py + 40, 1.5f, 0xFFFFFFFF);
+		centeredFit(c, "Danach weiß die Mod, wie dort die Geld-Nachrichten aussehen.", px + pw / 2, py + 60, pw - 40, grey);
+		int w = (pw - 28 - 10 * (cnt - 1)) / cnt, h = 196, y = py + 80;
+		net.minecraft.item.Item[] icon = {net.minecraft.item.Items.SUNFLOWER, net.minecraft.item.Items.EMERALD, net.minecraft.item.Items.DIAMOND};
+		int[] col = {0xFFFFC83A, 0xFF4BE38A, 0xFF5AC8FF};
+		String[] info = {"Liest auch deinen Kontostand", "Beträge wie $1.000.000", "Beträge wie 10K, 1M oder 1B"};
+		for (int i = 0; i < cnt; i++) {
+			final int n = i;
+			int x = px + 14 + i * (w + 10), cx = x + w / 2;
+			boolean last = net.henrysmod.Pay.IDS[i].equals(cfg.auServer);
+			float hk = hover(x, y, w, h);
+			if (last) Ui.shadow(c, x, y, w, h, 12, Ui.alpha(col[i], 0x90));
+			Ui.card(c, x, y, w, h, 14, last ? 1f : hk);
+			Ui.glowDot(c, cx, y + 52, 110, Ui.alpha(col[i], Math.round(0x40 + 0x50 * hk)));
+			float sc = 3.2f + 0.3f * hk;
+			c.getMatrices().pushMatrix();
+			c.getMatrices().translate(cx, y + 52);
+			c.getMatrices().scale(sc, sc);
+			c.drawItem(new net.minecraft.item.ItemStack(icon[i]), -8, -8);
+			c.getMatrices().popMatrix();
+			bigCentered(c, net.henrysmod.Pay.SERVERS[i], cx, y + 94, 1.8f, 0xFFFFFFFF);
+			Ui.hline(c, x + 20, y + 118, w - 40, col[i], col[i], 0x70);
+			centeredFit(c, "Nachricht im Chat:", cx, y + 128, w - 16, grey);
+			centeredFit(c, net.henrysmod.Pay.example(i), cx, y + 141, w - 16, 0xFF6CF08C);
+			centeredFit(c, info[i], cx, y + 156, w - 16, grey);
+			centeredFit(c, last ? "Zuletzt gewählt" : "Klicken zum Auswählen", cx, y + 176, w - 16, last ? col[i] : 0xFFFFFFFF);
+			addSelf(x, y, w, h, () -> {
+				net.henrysmod.Pay.server(n);
+				done.run();
+			});
+		}
+		centered(c, "Gilt für Auktionen und Giveaways. Wechseln geht jederzeit oben rechts.", px + pw / 2, py + ph - 24, 0xFF77778C);
+	}
+
 	/** Zurück links, Schließen rechts. */
 	protected void navButtons(DrawContext c) {
 		btn(c, px + 10, py + 8, pw < 260 ? 20 : 62, 17, pw < 260 ? "‹" : "‹ Zurück", this::close);
