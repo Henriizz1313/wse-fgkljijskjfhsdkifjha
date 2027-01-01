@@ -101,7 +101,7 @@ public class CosmeticFeature extends FeatureRenderer {
 		Cosmetics.Profile cfg = pv != null ? pv : self ? Cosmetics.Profile.of(Config.get()) : Online.profile(pl);
 		if (cfg == null) return;
 		cur = pl;
-		if (self) Baked.zoom = mc.getWindow().getFramebufferHeight() / (2 * (float) Math.tan(Math.toRadians(Math.max(10, mc.options.getFov().getValue()) / 2.0)));
+		if (self) Baked.zoom = FigureFeature.zoom(mc);
 		// Figuren in Menüs haben immer volles Block- und Himmelslicht
 		inMenu = pv != null || state.light == FULL_LIGHT;
 		BipedEntityModel model = (BipedEntityModel) this.getContextModel();
@@ -159,7 +159,7 @@ public class CosmeticFeature extends FeatureRenderer {
 		Cosmetics.Item head = Cosmetics.find(Cosmetics.HEAD, cfg.cosHead);
 		if (head != null) {
 			m.push();
-			model.head.applyTransform(m);
+			if (!FigureFeature.head(state, model, m)) model.head.applyTransform(m);
 			Models.Model hm = Baked.keep("h:", head.id(), Models::head);
 			boolean helmet = !cur.getEquippedStack(net.minecraft.entity.EquipmentSlot.HEAD).isEmpty();
 			if (hm != null) renderModel(queue, m, hm, t, light, cfg.cosHeadSpin, helmet);
@@ -184,7 +184,7 @@ public class CosmeticFeature extends FeatureRenderer {
 		}
 
 		Cosmetics.Item ov = Cosmetics.find(Cosmetics.OVERLAYS, cfg.cosOverlay);
-		if (ov != null) overlay(queue, m, model, ov, t, slim(mc), mc, cfg.cosOvSpeed, cfg.cosOvStrength);
+		if (ov != null && !(FigureFeature.shown(state) instanceof Figures.Figure)) overlay(queue, m, model, ov, t, slim(mc), mc, cfg.cosOvSpeed, cfg.cosOvStrength);
 
 		// mehrere Accessoires: was am selben Platz sitzt, rückt etwas nach außen und dreht sich leicht weg
 		int[] used = new int[3];

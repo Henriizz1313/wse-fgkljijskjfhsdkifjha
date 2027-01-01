@@ -29,10 +29,16 @@ public class EmoteFeature extends FeatureRenderer {
 		for (EmotePose.Prop p : o.props) {
 			m.push();
 			switch (p.at()) {
-				case RIGHT -> b.rightArm.applyTransform(m);
-				case LEFT -> b.leftArm.applyTransform(m);
+				case RIGHT -> {
+					if (!FigureFeature.hand(state, b, 0, m)) b.rightArm.applyTransform(m);
+				}
+				case LEFT -> {
+					if (!FigureFeature.hand(state, b, 1, m)) b.leftArm.applyTransform(m);
+				}
 				case BODY -> b.body.applyTransform(m);
-				case HEAD -> b.head.applyTransform(m);
+				case HEAD -> {
+					if (!FigureFeature.head(state, b, m)) b.head.applyTransform(m);
+				}
 				case GROUND -> Emotes.ground(m, o);
 				default -> {
 				}

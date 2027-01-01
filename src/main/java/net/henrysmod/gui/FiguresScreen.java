@@ -154,11 +154,9 @@ public class FiguresScreen extends BaseScreen {
 		boolean own = id.startsWith(OwnModels.OWN);
 		String err = own ? OwnModels.error(id) : null;
 		if (err != null) small(c, "Fehler", x + CW / 2, y + 40, 0xFFFF7A8A);
-		else if (client.player == null) {
-			Figures.Figure f = Figures.find(id);
-			if (f != null) IsoIcon.draw(c, "f:" + id, f.boxes(), x + 3, y + 3, CW - 6);
-			else GlintPreview.drawSkin(c, x + CW / 2 - 24, y + 4, 48, CH - 22);
-		} else live.add(new Live(id, x + 2, y + 3, CW - 4, CH - 18, (float) (Math.sin(Util.getMeasuringTimeMs() / 1300.0 + id.hashCode() % 11) * (22 + 14 * hv))));
+		else if (Figures.find(id) != null) picture(c, Figures.find(id), x + CW / 2f, y + 2 - 2 * hv, CH - 16 + 4 * hv);
+		else if (client.player == null) GlintPreview.drawSkin(c, x + CW / 2 - 24, y + 4, 48, CH - 22);
+		else live.add(new Live(id, x + 2, y + 3, CW - 4, CH - 18, (float) (Math.sin(Util.getMeasuringTimeMs() / 1300.0 + id.hashCode() % 11) * (22 + 14 * hv))));
 		small(c, label(id), x + CW / 2, y + CH - 12, sel ? GREEN : Ui.lerp(0xFFCFCFDC, 0xFFFFFFFF, hv));
 		if (in) {
 			addSelf(x, Math.max(y, top), CW, Math.min(y + CH, bottom) - Math.max(y, top), () -> pick(id));
@@ -170,6 +168,12 @@ public class FiguresScreen extends BaseScreen {
 				say(OwnModels.label(id) + " gelöscht", false);
 			});
 		}
+	}
+
+	/** Bild einer Figur, oben in der Mitte bei cx, h hoch. */
+	private void picture(DrawContext c, Figures.Figure f, float cx, float y, float h) {
+		float w = h * .8f;
+		new Quads(c, f.picture()).rect(cx - w / 2, y, w, h, 0, 0, 1, 1, 0xFFFFFFFF, 0xFFFFFFFF).draw();
 	}
 
 	private void small(DrawContext c, String t, int cx, int y, int color) {
@@ -190,7 +194,7 @@ public class FiguresScreen extends BaseScreen {
 		if (client.player != null) live.add(new Live(en ? id : "", x + 4, y + 4, w - 8, stage - 8, turn));
 		else {
 			Figures.Figure f = Figures.find(id);
-			if (f != null) IsoIcon.draw(c, "f:" + id, f.boxes(), x + 14, y + 14, w - 28);
+			if (f != null) picture(c, f, x + w / 2f, y + 6, stage - 12);
 		}
 		centeredFit(c, label(id), x + w / 2, y + stage - 2, w - 12, 0xFFFFFFFF);
 		int by = y + stage + 11;
@@ -238,12 +242,6 @@ public class FiguresScreen extends BaseScreen {
 			}
 			if (card) c.disableScissor();
 		}
-	}
-
-	@Override
-	public void removed() {
-		super.removed();
-		IsoIcon.clear();
 	}
 
 	@Override

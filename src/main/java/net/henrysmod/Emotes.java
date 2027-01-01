@@ -703,6 +703,12 @@ public final class Emotes {
 		return ON.containsKey(state);
 	}
 
+	/** Kennung vom laufenden Emote oder null. */
+	static String current(Object state) {
+		Play p = ON.get(state);
+		return p == null ? null : p.e.id;
+	}
+
 	/** Hoch oben fliegende Figuren dürfen nicht verschwinden, nur weil der echte Spieler nicht im Bild ist. */
 	public static boolean visible(Entity en) {
 		Play p = PLAYS.isEmpty() ? null : PLAYS.get(en.getId());

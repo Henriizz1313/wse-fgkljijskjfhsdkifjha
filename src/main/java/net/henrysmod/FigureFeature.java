@@ -42,7 +42,12 @@ public class FigureFeature extends FeatureRenderer {
 
 	private static Object load(String id) {
 		if (id == null || id.isEmpty()) return null;
-		return id.startsWith(OwnModels.OWN) ? OwnModels.get(id) : Figures.find(id);
+		return id.startsWith(OwnModels.OWN) ? OwnModels.get(id) : ready(Figures.find(id));
+	}
+
+	/** Solange eine Figur noch lädt, bleibt der normale Skin. */
+	private static Figures.Figure ready(Figures.Figure f) {
+		return f == null || f.mesh() == null ? null : f;
 	}
 
 	/** Die Figur, die dieser Spieler gerade trägt, oder null für den normalen Skin. */
@@ -54,7 +59,7 @@ public class FigureFeature extends FeatureRenderer {
 		// Unsichtbare zeigen nie eine Figur; beim Leuchten bleibt der Skin, damit der Umriss stimmt
 		if (mc.player == null || mc.world == null || ps.invisible || ps.hasOutline() || !Config.on("figures")) return null;
 		if (ps.id == mc.player.getId()) return load(Config.get().figure);
-		return mc.world.getEntityById(ps.id) instanceof AbstractClientPlayerEntity p ? Figures.find(Online.figure(p)) : null;
+		return mc.world.getEntityById(ps.id) instanceof AbstractClientPlayerEntity p ? ready(Figures.find(Online.figure(p))) : null;
 	}
 
 	/** Verdeckt die Figur die Rüstung? */
@@ -100,18 +105,129 @@ public class FigureFeature extends FeatureRenderer {
 			cape = !ely && (c == null || Cosmetics.find(Cosmetics.CAPES, c.cosCape) == null) && !(ps.capeVisible && ps.skinTextures != null && ps.skinTextures.cape() != null);
 			wings = !ely && (c == null || Cosmetics.find(Cosmetics.WINGS, c.cosWings) == null);
 		}
-		double t = Util.getMeasuringTimeMs() / 1000.0 + ps.id % 17;
-		float walk = Math.min(1, ps.limbSwingAmplitude);
-		for (Map.Entry<String, Models.Model> e : ((Figures.Figure) fig).parts().entrySet()) {
-			m.push();
-			bone(model, e.getKey()).applyTransform(m);
-			m.scale(1 / 16f, 1 / 16f, 1 / 16f);
-			for (Baked.Part part : Baked.of(e.getValue())) {
-				if (!cape && part.group().equals("cape") || !wings && part.group().startsWith("wing")) continue;
-				part(q, m, part, t, walk, light, over, menu, true);
-			}
-			m.pop();
+		FigMesh mesh = ((Figures.Figure) fig).mesh();
+		FigRig.Bones b = bones(ps, model);
+		// in Menüs zählt die Größe auf dem Bildschirm, in der Welt der Abstand
+		var pm = m.peek().getPositionMatrix();
+		float px = (float) Math.sqrt(pm.m00() * pm.m00() + pm.m01() * pm.m01() + pm.m02() * pm.m02());
+		Baked.zoom = zoom(mc);
+		float tall = menu ? 0 : Baked.zoom * 1.9f / (float) Math.sqrt(Math.max(.1, ps.squaredDistanceToCamera));
+		boolean own = mc.player != null && ps.id == mc.player.getId();
+		int lod = menu ? px > 110 ? 0 : 1 : tall > (own ? 180 : 450) ? 0 : tall > 150 ? 1 : 2;
+		boolean flat = !menu && ps.squaredDistanceToCamera > 500;
+		m.push();
+		lift(m, state);
+		for (FigMesh.Part part : mesh.lod[lod]) {
+			if (!cape && part.mode == FigMesh.CAPE && part.bone == FigMesh.BODY || !wings && part.mode == FigMesh.WING) continue;
+			FigRig.Job job = FigRig.start(part, b, m.peek().getPositionMatrix(), menu ? 1 : 0, menu ? -1 : 1, flat ? mean : 0xFFFFFF);
+			submit(q, m, flat ? WHITE : atlas(), (e, vc) -> job.emit(sink(vc, light, over, menu)));
 		}
+		m.pop();
+	}
+
+	/** Bildpunkte je Block in einem Block Entfernung. */
+	static float zoom(MinecraftClient mc) {
+		return mc.getWindow().getFramebufferHeight() / (2 * (float) Math.tan(Math.toRadians(Math.max(10, mc.options.getFov().getValue()) / 2.0)));
+	}
+
+	private static void submit(OrderedRenderCommandQueue q, MatrixStack m, Identifier tex, OrderedRenderCommandQueue.Custom c) {
+		q.getBatchingQueue(-1).submitCustom(m, RenderLayers.entityCutoutNoCull(tex), c);
+	}
+
+	private static FigRig.Sink sink(net.minecraft.client.render.VertexConsumer vc, int light, int over, boolean menu) {
+		float dir = menu ? -1 : 1;
+		// das Licht ist schon in der Farbe; die feste Richtung hält Minecrafts eigene Schattierung heraus
+		return (x, y, z, argb, u, v, glow) -> vc.vertex(x, y, z, argb, u, v, over, glow ? FULL : light, 0f, dir, 0f);
+	}
+
+	private static Identifier atlas;
+	private static int mean = 0xFFFFFF;
+
+	/** Feine Muster (Stoff, Fell, Schuppen …) als Textur; wird einmal berechnet. */
+	private static Identifier atlas() {
+		if (atlas != null) return atlas;
+		int[] a = FigShade.atlas();
+		var img = new net.minecraft.client.texture.NativeImage(FigShade.AW, FigShade.AH, false);
+		long s = 0;
+		for (int i = 0; i < a.length; i++) {
+			img.setColorArgb(i % FigShade.AW, i / FigShade.AW, 0xFF000000 | a[i]);
+			s += a[i] & 255;
+		}
+		int k = (int) (s / a.length);
+		mean = k << 16 | k << 8 | k;
+		Identifier id = Identifier.of("henrysmod", "figuren_muster");
+		MinecraftClient.getInstance().getTextureManager().registerTexture(id, new net.henrysmod.gui.SmoothTexture("henrysmod_figuren", img));
+		return atlas = id;
+	}
+
+	private static void joint(FigRig.Bones b, int i, ModelPart p) {
+		b.joint[i].set(p.originX, p.originY, p.originZ, p.pitch, p.yaw, p.roll);
+	}
+
+	private static float step(float a, float b, float x) {
+		float t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+		return t * t * (3 - 2 * t);
+	}
+
+	/** Haltung vom Minecraft-Körper übernehmen und Ellbogen, Knie, Umhang, Schweif und Flügel dazu bewegen. */
+	static FigRig.Bones bones(PlayerEntityRenderState ps, BipedEntityModel m) {
+		FigRig.Bones b = new FigRig.Bones();
+		joint(b, FigRig.BODY, m.body);
+		joint(b, FigRig.HEAD, m.head);
+		joint(b, FigRig.RARM, m.rightArm);
+		joint(b, FigRig.LARM, m.leftArm);
+		joint(b, FigRig.RLEG, m.rightLeg);
+		joint(b, FigRig.LLEG, m.leftLeg);
+		double t = Util.getMeasuringTimeMs() / 1000.0 + ps.id % 17;
+		b.emote = Emotes.active(ps);
+		b.ride = ps.hasVehicle;
+		b.sneak = ps.isInSneakingPose && !b.ride && !b.emote;
+		float walk = b.emote ? 0 : Math.min(1, ps.limbSwingAmplitude), phase = ps.limbSwingAnimationProgress * .6662f;
+		// das Bein, das gerade nach vorne schwingt, beugt das Knie
+		b.kr = walk * (.14f + .95f * Math.max(0, (float) Math.sin(phase)));
+		b.kl = walk * (.14f + .95f * Math.max(0, -(float) Math.sin(phase)));
+		if (b.ride) b.kr = b.kl = 1.25f;
+		if (b.emote && !(m.rightLeg.pitch < -1.1f && m.leftLeg.pitch < -1.1f)) {
+			b.kr = Math.max(0, -m.rightLeg.pitch - .25f) * .9f;
+			b.kl = Math.max(0, -m.leftLeg.pitch - .25f) * .9f;
+		}
+		// weit gehobene Arme (Bogen, Schild, Schlag) bleiben fast gestreckt
+		float bend = .16f + .42f * walk;
+		b.er = bend * (1 - .8f * step(.9f, 1.5f, Math.abs(m.rightArm.pitch)));
+		b.el = bend * (1 - .8f * step(.9f, 1.5f, Math.abs(m.leftArm.pitch)));
+		b.cape = .07f + walk * .75f + (float) Math.sin(t * (1.8 + walk * 4)) * (.03f + walk * .07f) + (b.ride ? .5f : 0);
+		b.tail = (float) Math.sin(t * (2.0 + walk * 4)) * (.20f + walk * .14f);
+		b.tailUp = (float) Math.sin(t * 1.3) * .05f + walk * .18f + (b.ride ? .9f : 0);
+		b.wing = .12f + (float) Math.sin(t * (1.9 + walk * 3)) * .22f;
+		b.solve();
+		return b;
+	}
+
+	/** Beim Handstand und bei Liegestützen sind die Arme der Figur länger als die vom Minecraft-Körper. */
+	private static void lift(MatrixStack m, Object state) {
+		String id = Emotes.current(state);
+		if ("handstand".equals(id)) m.translate(0, 5 / 16f, 0);
+		else if ("pushup".equals(id)) m.translate(0, 0, 2 / 16f);
+	}
+
+	/** Verschiebt m in die Hand der Figur (side 0 = rechts); false = normaler Skin. */
+	public static boolean hand(Object state, BipedEntityModel model, int side, MatrixStack m) {
+		if (!(shown(state) instanceof Figures.Figure)) return false;
+		place(m, bones((PlayerEntityRenderState) state, model).hand(side));
+		return true;
+	}
+
+	/** Verschiebt m so auf den Kopf der Figur, dass Hüte für den eckigen Kopf passen; false = normaler Skin. */
+	static boolean head(Object state, BipedEntityModel model, MatrixStack m) {
+		if (!(shown(state) instanceof Figures.Figure f)) return false;
+		float k = f.mesh().hat;
+		place(m, new Matrix4f(bones((PlayerEntityRenderState) state, model).head()).translate(0, 24.7f - f.mesh().top + 8 * k, .2f).scale(k));
+		return true;
+	}
+
+	/** Lage in Pixeln auf einen Stapel in Blöcken anwenden. */
+	private static void place(MatrixStack m, Matrix4f px) {
+		m.multiplyPositionMatrix(new Matrix4f().scale(1 / 16f).mul(px).scale(16));
 	}
 
 	static void part(OrderedRenderCommandQueue q, MatrixStack m, Baked.Part part, double t, float walk, int light, int over, boolean menu, boolean cull) {
@@ -206,14 +322,17 @@ public class FigureFeature extends FeatureRenderer {
 		if (!Config.on("figures")) return false;
 		Object fig = load(Config.get().figure);
 		String part = right ? "rarm" : "larm";
-		if (fig instanceof Figures.Figure f && f.parts().get(part) != null) {
+		if (fig instanceof Figures.Figure f) {
 			arm.resetTransform();
 			arm.roll = right ? 0.1f : -0.1f;
 			m.push();
 			arm.applyTransform(m);
-			m.scale(1 / 16f, 1 / 16f, 1 / 16f);
-			double t = Util.getMeasuringTimeMs() / 1000.0;
-			for (Baked.Part p : Baked.of(f.parts().get(part))) part(q, m, p, t, 0, light, OverlayTexture.DEFAULT_UV, false, false);
+			int side = right ? -1 : 1;
+			for (FigMesh.Part p : f.mesh().lod[0]) {
+				if (p.bone != FigMesh.ARM || p.pos.length == 0 || FigRig.side(p) != (right ? 0 : 1)) continue;
+				FigRig.Job job = FigRig.start(p, new Matrix4f(m.peek().getPositionMatrix()).scale(1.12f / 16).translate(-side * 5.2f, -3.6f, 0), null, null, 0, 1, 0xFFFFFF);
+				submit(q, m, atlas(), (e, vc) -> job.emit(sink(vc, light, OverlayTexture.DEFAULT_UV, false)));
+			}
 			m.pop();
 			return true;
 		}
