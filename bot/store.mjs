@@ -63,6 +63,8 @@ const DEFAULTS = {
 			features: '@{user} In der Mod gibt es {anzahl} Module, zum Beispiel Styles, Cosmetics, 3D-Modelle, Emotes, Auktion, Giveaways, Holo-TV, Telefon, Soundboard, Creamy Keys, Crosshair Studio und Custom Sky.',
 			price: '@{user} Kaufen kann man die Mod nicht. Du bekommst sie als Sub dazu, im Discord im Kanal mod-holen: {discord}',
 			version: '@{user} Die Mod läuft mit Minecraft Java 1.21.11 und Fabric, auch im One Client oder Prism. Auf Bedrock, Handy und Konsole geht sie nicht.',
+			others: '@{user} Ich spiele mit meiner eigenen Mod, der Henriizz Mod. Welche anderen Mods ich sonst noch drin habe, fragst du mich am besten direkt im Stream.',
+			unknown: '@{user} Das weiß ich gerade nicht genau. Frag mich das direkt im Stream oder mach auf dem Discord ein Ticket auf: {discord}',
 			allowed: '@{user} Ob die Mod erlaubt ist, entscheidet der Server, auf dem du spielst. Schau dort in die Regeln.',
 		},
 		game: { winner: true, start: true, owner: 'Henriizz' },

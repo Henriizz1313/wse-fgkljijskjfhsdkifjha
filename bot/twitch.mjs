@@ -1,5 +1,6 @@
 // Twitch: Anmeldung, Chat lesen und schreiben, Chat-Schutz, Befehle, Giveaways und Umfragen.
 import * as ki from './ki.mjs';
+import { modKind, modText, norm } from './modfrage.mjs';
 import { guide } from './guide.mjs';
 import { db, save, note } from './store.mjs';
 
@@ -215,41 +216,27 @@ function message(u) {
 }
 
 // ------------------------------------------------------------ Fragen zur Mod
-const ASK = /\?|^(wie|was|wo|woher|wann|welche|wer|warum|wieso|kann|darf|gibts|gibt es|hast du|ist|braucht?|kostet|how|what|where|can)\b|\b(wie|woher|was ist|was fuern?|was kann|kann ich|kann man|gibt es|gibts|kostet|weiss wer|weiss jemand|ich will|ich moechte|haette gern|how (do|can|to)|where)\b/;
-const MODW = /\b(henr\w*[ -]?mod|mod|mods|modd|modpack|client)\b/, STAFF = /\b(moderator\w*|mod (werden|sein|rang|rechte|rolle|bewerb\w*)|mods? (da|hier|online|on|wach)|mach\w*( du)? mich|kann ich mod haben|wer (ist|sind)( hier| alles)* mods?|(brauch\w*|such\w*)( du| ihr| noch| neue)* mods?|bin (ich )?mod|bist du mod|(wird|werde|werd) (man|ich)? ?mod|(ein|einen|nen|als) mod (bannen?|hier)|(bann\w*|timeout\w*))\b/;
-const KIND = [
-	['allowed', /\b(erlaubt|legal|cheat\w*|hack\w*|gebannt|allowed)\b/],
-	['version', /\b(version|1 \d+( \d+)?|fabric|forge|neoforge|launcher|bedrock|handy|konsole|ps[45]|xbox|switch|java|lunar|badlion|one client|prism)\b/],
-	['price', /\b(kost\w*|kauf\w*|preis|gratis|umsonst|free|euro|price|buy)\b/],
-	['get', /\b(bekomm\w*|krieg\w*|hol\w*|download\w*|runterlad\w*|lad\w*|link|key|woher|wo|dran|ran|install\w*|haben|will|moechte|get)\b/],
-	['features', /\b(features?|funktion\w*|modul\w*|drin\w*|was gibt\w*|gibt es (da|alles|so)|was kann|alles)\b/],
-	['what', /\b(was (ist|fuern?|sind)|welche|heisst|name|what)\b/],
-];
+export { modKind };
 const talk = new Map(), spoke = new Map(); // wer gerade nach der Mod gefragt hat und wann welche Antwort kam
-/** Was will jemand über die Mod wissen? Das Wort Mod reicht schon. null = es geht nicht um die Mod, '' = Frage, aber keine von den üblichen. */
-export function modKind(text, follow = false) {
-	const t = text.normalize('NFKC').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/@\w+/g, ' ').replace(/[^a-z0-9? ]/g, ' ').replace(/\s+/g, ' ').trim();
-	if (STAFF.test(t) || (!MODW.test(t) && !follow)) return null;
-	if (!ASK.test(t)) return !/\b(mod|mods|modd|modpack|henr\w*mod)\b/.test(t) ? null : KIND.find(([k, r]) => (k === 'get' || k === 'price') && r.test(t))?.[0] || 'what';
-	const k = KIND.find(([, r]) => r.test(t))?.[0];
-	return k || (MODW.test(t) ? '' : null);
-}
 async function modQuestion(u, first) {
 	const H = S().modhelp, now = Date.now();
 	if (!H.on || first.startsWith('!')) return;
 	const k = modKind(u.text, talk.get(u.id) > now);
 	if (k === null) return;
 	// Dieselbe Person bekommt dieselbe Antwort erst nach der Pause wieder, verschiedene Leute fast sofort
-	const me = u.id + ':' + k;
-	if ((spoke.get(k) || 0) > now || (spoke.get(me) || 0) > now) return;
+	let text = k && modText(k, u.text, H);
+	const was = text || norm(u.text), me = u.id + ':' + was;
+	if ((spoke.get(was) || 0) > now || (spoke.get(me) || 0) > now) return;
 	if (spoke.size > 1000) spoke.clear();
 	if (talk.size > 500) talk.clear();
-	spoke.set(k, now + 3000); spoke.set(me, now + H.cd * 1000);
+	spoke.set(was, now + 3000); spoke.set(me, now + H.cd * 1000);
 	talk.set(u.id, now + 120000);
-	if (k) return void say(fill(H[k], { user: u.name, anzahl: guide().modules.length }));
-	let text = fill(H.what, { user: u.name });
-	if (ki.ready()) try { const a = await ki.ask([{ role: 'user', content: u.text.slice(0, 500) }], { chat: true }); if (!a.team && a.antwort.trim()) text = `@${u.name} ${a.antwort.slice(0, 400)}`; } catch (e) { note('fehler', 'Frage zur Mod: ' + e.message); }
-	say(text);
+	if (!text && ki.ready()) try {
+		const a = await ki.ask([{ role: 'user', content: u.text.slice(0, 500) }], { chat: true });
+		if (!a.antwort.trim()) return; // es ging doch nicht um die Mod
+		if (!a.team) return void say(`@${u.name} ${a.antwort.slice(0, 400)}`);
+	} catch (e) { note('fehler', 'Frage zur Mod: ' + e.message); }
+	say(fill(text || H.unknown, { user: u.name, anzahl: guide().modules.length }));
 }
 // Hinweis auf die Mod, nur während du live bist
 let hinted = Date.now();

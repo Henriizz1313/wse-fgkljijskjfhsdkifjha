@@ -1,8 +1,9 @@
 // Gespräch aus der Anleitung, wenn Claude nicht eingerichtet ist oder gerade nicht geht.
 import { guide } from './guide.mjs';
 import { db } from './store.mjs';
+import { geht_nicht, norm } from './modfrage.mjs';
 
-const plain = s => ' ' + s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, ' ').trim().replace(/\b(twich|twitsch|twicht|twtich|twitc|twith|tiwtch)\b/g, 'twitch').replace(/\b(besitzer|inhaber|chef|eigentuemer|onwer|ower|owners|henr[iy]+z*|xhenr[iy]+z*|henry)\b/g, 'owner').replace(/\b(acc|account|konto|channel|chanel|kanals|profil|seite)\b/g, 'kanal').replace(/\b(discrod|dc)\b/g, 'discord') + ' ';
+const plain = s => ' ' + s.toLowerCase().replace(/\b([01])\s*[-–/]\s*10\b/g, '$1 bis 10').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, ' ').trim().replace(/\b(twich|twitsch|twicht|twtich|twitc|twith|tiwtch)\b/g, 'twitch').replace(/\b(besitzer|inhaber|chef|eigentuemer|onwer|ower|owners|henr[iy]+z*|xhenr[iy]+z*|henry)\b/g, 'owner').replace(/\b(acc|account|konto|channel|chanel|kanals|profil|seite)\b/g, 'kanal').replace(/\b(discrod|dc)\b/g, 'discord') + ' ';
 const kanal = () => `**${db.set.discord.channels.get}**`;
 export const twitch = () => db.twitch.main?.login || db.twitch.channel || 'xhenriizz';
 const twitchLink = () => `https://www.twitch.tv/${twitch()}`, ort = (k, sonst) => db.server.ch[k] ? `<#${db.server.ch[k]}>` : sonst;
@@ -59,7 +60,10 @@ const LIST = [
 	[/ (regeln?|rules) /, () => 'Die Regeln stehen hier auf dem Server im Kanal **regeln**.'],
 	[/ (wer ist|wer bist|wer sind|bist du (ein |eine )?(bot|mensch|echt|ki)|roboter) /, () => `Ich bin der Henriizz-Bot und beantworte hier die Tickets. Henriizz streamt auf Twitch und hat die Henriizz Mod gemacht: ${twitchLink()}`],
 	[/^ (frage |sonstiges |hilfe )?(hallo|hi|hey|moin|servus|guten (tag|morgen|abend))( \w+)? $/, () => 'Womit kann ich Ihnen helfen?'],
-	[/ (bedrock|handy|konsole|ps4|ps5|xbox|switch|forge|neoforge|welche version|1 (8|1[2-9]|2\d)( \d+)?) /, () => 'Die Mod läuft nur mit **Minecraft Java 1.21.11** und **Fabric**, auch im One Client oder Prism. Auf Bedrock, Handy, Konsole und mit Forge geht sie nicht. Womit spielen Sie?'],
+	[/ (bewert\w*|[01] bis 10|eins bis zehn|wie (gut|geil|cool|toll) ist (\w+ )*mod|ist (\w+ )*mod (\w+ )*(gut|geil|cool|toll)|empfehl\w*|empfiehlst) /, () => `Von 1 bis 10? Von mir bekommt sie eine klare 10! Ganz neutral bin ich als Bot von Henriizz natürlich nicht. 😄 Das spricht für sie:\n${VORTEILE}\n\nAm besten probieren Sie sie selbst aus, als Sub auf Twitch ist sie dabei: ${twitchLink()}`],
+	[/ (wer hat|von wem) (\w+ )*(mod|client) /, () => 'Die Henriizz Mod ist die eigene Mod von Henriizz, es gibt sie nur hier.'],
+	[/ (mit|neben) (\w+ )*(mods|sodium|iris|optifine|litematica|minimap) /, () => 'Andere Fabric-Mods für 1.21.11 können Sie normalerweise einfach dazupacken. Gibt es doch mal Probleme, nehmen Sie die andere Mod wieder raus.'],
+	[/ (bedrock|handy|konsole|ps4|ps5|xbox|switch|forge|neoforge|welche[rmn]? (minecraft )?version\w*|1 (8|1[2-9]|2\d)( \d+)?) /, own => (geht_nicht(norm(own)) ? `Nein, auf ${geht_nicht(norm(own))} läuft sie leider nicht. ` : '') + 'Die Mod läuft mit **Minecraft Java 1.21.11** und **Fabric**, auch im One Client oder Prism. Auf Bedrock, Handy, Konsole und mit Forge geht sie nicht.'],
 	[/ (install\w*|reinmachen|einfuegen|ordner|launcher|fabric|aktivier\w*|key (rein|eingeben|eintragen)) /, install],
 	[/ (kost\w*|kauf\w*|preis|gratis|umsonst|kostenlos) /, () => 'Kaufen kann man die Mod nicht. ' + holen()],
 	[/ giveaways? /, () => 'Giveaways laufen hier auf dem Server im Giveaway-Kanal und auf Twitch. Auf Discord drücken Sie auf den Knopf unter dem Giveaway, auf Twitch schreiben Sie das angesagte Wort in den Chat. Was möchten Sie dazu wissen?'],
@@ -101,7 +105,7 @@ export function talkFromGuide(t, text, first) {
 		t.panne = mod ? kaputt : DEFEKT.some(x => LIST[i][0].source.includes(x));
 		if (mod) return say(`**${mod.name}:** ${mod.info}\n${mod.steps.map(s => '- ' + s).join('\n')}\n\n${MENU}${kaputt ? '\n\nWas genau geht dabei nicht, und was passiert stattdessen?' : ''}`);
 		t.want = LIST[i][2] === true;
-		return say(LIST[i][1](), LIST[i][2] === 'sofort');
+		return say(LIST[i][1](body), LIST[i][2] === 'sofort');
 	}
 	if (t.called) { if (t.gesagt) return null; t.gesagt = true; return say('Dazu habe ich leider keine Antwort, das Team ist aber schon gerufen und liest hier mit. Bei anderen Fragen helfe ich gern weiter.'); }
 	t.lost = (t.lost || 0) + 1;
