@@ -15,7 +15,7 @@ public class IconScreen extends BaseScreen {
 	public IconScreen(Screen parent) {
 		super("Icon", parent);
 		pw = 460;
-		ph = 302;
+		ph = 322;
 	}
 
 	private void part(DrawContext c, int i, float x, float y, float size, int col) {
@@ -37,22 +37,23 @@ public class IconScreen extends BaseScreen {
 		int rx = x + 162, rw = pw - 190;
 		panel(c, rx, y, rw, 74, "So sieht es aus");
 		String name = client.getSession().getUsername();
-		Text ic = cfg.iconOn ? Text.empty().append(NameIcon.icon()).append(" ") : Text.empty();
-		line(c, Text.empty().append(ic).append(name).append(Text.literal(": Hallo!").withColor(0xAAAAAA)), rx + 14, y + 29, 1.3f);
-		Text plain = Text.empty().append(ic).append(name);
+		Text ic = cfg.iconOn ? Text.empty().append(" ").append(NameIcon.icon()) : Text.empty();
+		line(c, Text.empty().append(name).append(ic).append(Text.literal(": Hallo!").withColor(0xAAAAAA)), rx + 14, y + 29, 1.3f);
+		Text plain = Text.empty().append(name).append(ic);
 		line(c, plain, rx + 14, y + 52, 1f);
 		// auf Servern mit Rang
-		line(c, Text.empty().append(ic).append(Text.literal("RANG ").withColor(0xFF6AF0)).append(name), rx + 30 + textRenderer.getWidth(plain), y + 52, 1f);
+		line(c, Text.empty().append(Text.literal("RANG ").withColor(0xFF6AF0)).append(name).append(ic), rx + 30 + textRenderer.getWidth(plain), y + 52, 1f);
 		panel(c, rx, y + 82, rw, 68, "Farbe");
 		colorPick(c, rx + 12, y + 101, rw - 24, cfg.iconColor, v -> cfg.iconColor = 0xFF000000 | v);
 
 		int hw = (pw - 34) / 2, ty = y + 160;
-		toggle(c, x, ty, hw, 22, "Icon neben dem Namen", cfg.iconOn, () -> cfg.iconOn = !cfg.iconOn);
+		toggle(c, x, ty, hw, 22, "Mein Icon neben dem Namen", cfg.iconOn, () -> cfg.iconOn = !cfg.iconOn);
 		toggle(c, x + hw + 6, ty, hw, 22, "Leuchten", cfg.iconGlow, () -> cfg.iconGlow = !cfg.iconGlow);
 		toggle(c, x, ty + 27, hw, 22, "Am Namensschild", cfg.iconF5, () -> cfg.iconF5 = !cfg.iconF5);
 		toggle(c, x + hw + 6, ty + 27, hw, 22, "Mein Schild in F5 einblenden", cfg.iconOwnTag, () -> cfg.iconOwnTag = !cfg.iconOwnTag);
-		centeredFit(c, "Das Icon steht vor deinem Namen, mit Rang ganz links davor: im Chat, in der Tab-Liste und über dem Kopf.", px + pw / 2, ty + 60, pw - 30, 0xFF9090A6);
-		centeredFit(c, "„Mein Schild in F5“ brauchst du nur, wenn dort gar kein Name über dir steht.", px + pw / 2, ty + 74, pw - 30, 0xFF77778C);
+		toggle(c, x, ty + 54, pw - 28, 22, "Icon auch bei anderen Spielern mit der Mod zeigen", cfg.iconOthers, () -> cfg.iconOthers = !cfg.iconOthers);
+		centeredFit(c, "Jeder mit der Mod hat das Icon rechts neben dem Namen. Ränge bleiben, wie sie sind.", px + pw / 2, ty + 84, pw - 30, 0xFF9090A6);
+		centeredFit(c, "„Mein Schild in F5“ brauchst du nur, wenn dort gar kein Name über dir steht.", px + pw / 2, ty + 98, pw - 30, 0xFF77778C);
 	}
 
 	private void line(DrawContext c, Text t, int x, int y, float k) {

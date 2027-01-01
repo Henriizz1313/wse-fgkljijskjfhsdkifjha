@@ -80,7 +80,7 @@ public class Config {
 	public float gameFontSize = 9f;
 	/** Gespeicherte Avatare (Cosmetics-Zusammenstellungen). */
 	public List<Cosmetics.Profile> avatars = new ArrayList<>();
-	public boolean iconOn = false;
+	public boolean iconOn = true, iconOthers = true;
 	public boolean iconGlow = true;
 	public boolean iconF5 = true;
 	/** Schriftart-Modul: Spielernamen in der Minecraft-Schrift lassen. */
@@ -508,6 +508,11 @@ public class Config {
 			// die Inventar-Taste öffnet wieder das Inventar; ins Hologramm kommt man per Klick aus dem Chat
 			hoInv = false;
 			version = 5;
+		}
+		if (version < 6) {
+			// neues Icon: alle mit der Mod haben es neben dem Namen
+			iconOn = true;
+			version = 6;
 		}
 	}
 

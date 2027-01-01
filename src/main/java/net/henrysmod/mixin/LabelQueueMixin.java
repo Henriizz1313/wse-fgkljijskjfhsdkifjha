@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-/** Jedes Namensschild läuft hier durch: steht dein Name darin, kommt das Icon davor (mit Rang ganz links). */
+/** Jedes Namensschild läuft hier durch: steht ein Name mit der Mod darin, kommt das Icon rechts daneben. */
 @Mixin(BatchingRenderCommandQueue.class)
 public class LabelQueueMixin {
 	@ModifyVariable(method = "submitLabel", at = @At("HEAD"), argsOnly = true)

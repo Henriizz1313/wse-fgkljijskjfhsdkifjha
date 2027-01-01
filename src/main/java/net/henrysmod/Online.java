@@ -39,6 +39,9 @@ public final class Online {
 		/** Laufendes Emote und wie lange schon (ms). */
 		private String e;
 		private long t;
+		/** Farbe vom Icon neben dem Namen, -1 = ausgeschaltet, null = ältere Mod; g = leuchtet. */
+		private Integer i;
+		private boolean g;
 	}
 
 	/** Emote von einem anderen Spieler; at = Beginn auf meiner Uhr. */
@@ -47,6 +50,7 @@ public final class Online {
 	private static final class Seen {
 		private final String topic;
 		private final byte[] key;
+		private String shown = "";
 		private long near, asked, got, n;
 		private int tries;
 		private Cosmetics.Profile cos;
@@ -62,6 +66,8 @@ public final class Online {
 	}
 
 	private static final Map<String, Seen> SEEN = new HashMap<>();
+	/** Namen mit der Mod und ihr Icon; bleibt, solange der Spieler auf dem Server ist. */
+	private static final Map<String, NameIcon.Look> ICONS = new HashMap<>();
 	private static Mqtt[] net;
 	private static String me = "", mine = "", last = "", lastEmo = "";
 	private static byte[] myKey;
@@ -108,26 +114,35 @@ public final class Online {
 		Config cfg = Config.get();
 		long now = Util.getMeasuringTimeMs();
 		if (mc.currentScreen instanceof net.henrysmod.gui.BaseScreen) menuMs = now;
-		if (mc.player == null || mc.world == null || !cfg.enabled || !cfg.onlineCos && !cfg.onlineSee || !License.ok()) {
+		if (mc.player == null || mc.world == null || !cfg.enabled || !share(cfg) && !see(cfg) || !License.ok()) {
+			ICONS.clear();
 			if (net != null) stop();
 			return;
 		}
 		if (now - scanMs > 500) {
 			scanMs = now;
+			if (!ICONS.isEmpty() && mc.getNetworkHandler() != null) {
+				java.util.Set<String> here = new java.util.HashSet<>();
+				mc.getNetworkHandler().getPlayerList().forEach(e -> here.add(e.getProfile().name()));
+				ICONS.keySet().retainAll(here);
+			}
 			for (AbstractClientPlayerEntity p : mc.world.getPlayers()) {
 				String n = id(p.getGameProfile().name());
 				if (p == mc.player || !n.matches("\\w{1,16}")) continue;
 				nearMs = now;
 				Seen s = SEEN.get(n);
 				if (s == null) {
-					if (!cfg.onlineSee || SEEN.size() >= MAX) continue;
+					if (!see(cfg) || SEEN.size() >= MAX) continue;
 					SEEN.put(n, s = new Seen(n));
 					if (net != null) for (Mqtt m : net) m.subscribe(s.topic + "/a");
 				}
 				s.near = now;
+				s.shown = p.getGameProfile().name();
+				// steht da, antwortet aber lange nicht mehr: spielt ohne die Mod
+				if (s.tries > 3 && now - s.got > 180_000) ICONS.remove(s.shown);
 			}
 			SEEN.values().removeIf(s -> {
-				if (cfg.onlineSee && now - s.near < 60_000) return false;
+				if (see(cfg) && now - s.near < 60_000) return false;
 				if (net != null) for (Mqtt m : net) m.unsubscribe(s.topic + "/a");
 				return true;
 			});
@@ -164,6 +179,19 @@ public final class Online {
 		answer(cfg, now);
 	}
 
+	private static boolean share(Config c) {
+		return c.onlineCos || c.iconOn;
+	}
+
+	private static boolean see(Config c) {
+		return c.onlineSee || c.iconOthers;
+	}
+
+	/** Wer hier die Mod hat: Name und Icon. */
+	public static Map<String, NameIcon.Look> icons() {
+		return ICONS;
+	}
+
 	/** Eigene Cosmetics schicken: wenn jemand fragt oder wenn sich etwas ändert, während jemand zuschaut. */
 	private static void answer(Config cfg, long now) {
 		String emo = cfg.onlineCos && Config.on("emotes") ? Emotes.mine() : "";
@@ -174,10 +202,10 @@ public final class Online {
 		Cosmetics.Profile p = cfg.onlineCos && Config.on("cosmetics") ? Cosmetics.Profile.of(cfg) : new Cosmetics.Profile();
 		Look l = cfg.onlineCos ? Look.of(cfg, Config.on("shield"), Config.on("glowarmor")) : null;
 		boolean menu = cfg.onlineCos && now - menuMs < 300;
-		String f = cfg.onlineCos && Config.on("figures") && Figures.find(cfg.figure) != null ? cfg.figure : "", s = GSON.toJson(p) + GSON.toJson(l) + f + (menu ? "|h" : "") + (emo.isEmpty() ? "" : "|" + emo + (now - since) / 50);
+		String f = cfg.onlineCos && Config.on("figures") && Figures.find(cfg.figure) != null ? cfg.figure : "", s = GSON.toJson(p) + GSON.toJson(l) + f + (menu ? "|h" : "") + (emo.isEmpty() ? "" : "|" + emo + (now - since) / 50) + (cfg.iconOn ? "|i" + cfg.iconColor + cfg.iconGlow : "");
 		if (!due && s.equals(last)) return;
 		// Schalter aus: höchstens einmal „nichts“ sagen, danach still sein
-		if (!cfg.onlineCos && (last.isEmpty() || s.equals(last))) {
+		if (!share(cfg) && (last.isEmpty() || s.equals(last))) {
 			due = false;
 			return;
 		}
@@ -192,6 +220,8 @@ public final class Online {
 			m.l = l;
 			m.m = f;
 			m.h = menu;
+			m.i = cfg.iconOn ? cfg.iconColor & 0xFFFFFF : -1;
+			m.g = cfg.iconGlow;
 			if (!emo.isEmpty()) {
 				m.e = emo;
 				m.t = since;
@@ -224,6 +254,8 @@ public final class Online {
 				s.cos = clean(m.c);
 				s.look = m.l == null ? null : m.l.clean();
 				s.phone = m.h;
+				if (m.i != null && m.i < 0) ICONS.remove(s.shown);
+				else ICONS.put(s.shown, m.i == null ? new NameIcon.Look(0x9B5CFF, true) : new NameIcon.Look(m.i & 0xFFFFFF, m.g));
 				if (Emotes.find(m.e) == null) s.emo = null;
 				else {
 					long at = now - Math.max(0, Math.min(3_600_000, m.t));

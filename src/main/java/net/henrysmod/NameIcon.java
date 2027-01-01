@@ -8,8 +8,9 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
 import java.util.Optional;
+import java.util.TreeMap;
 
-/** Icon vor deinem Namen (Chat, Tab-Liste und Namensschild). Kommt aus der Pixel-Schrift assets/henrysmod/font/name_icons.json. */
+/** Icon rechts neben deinem Namen und den Namen von allen mit der Mod (Chat, Tab-Liste und Namensschild). Kommt aus der Pixel-Schrift assets/henrysmod/font/name_icons.json. */
 public final class NameIcon {
 	private static final StyleSpriteSource FONT = new StyleSpriteSource.Font(Identifier.of("henrysmod", "name_icons"));
 
@@ -35,9 +36,9 @@ public final class NameIcon {
 		return icon(c.iconColor, c.iconGlow);
 	}
 
-	/** Name über dem Kopf (Namensschild oder Text-Anzeige des Servers): nur das Icon davor setzen, kein zweiter Name. */
+	/** Name über dem Kopf (Namensschild oder Text-Anzeige des Servers): nur das Icon daneben setzen, kein zweiter Name. */
 	public static Text tag(Text label) {
-		return Config.get().iconF5 ? decorate(label, true) : label;
+		return Config.get().iconF5 ? decorate(label) : label;
 	}
 
 	/** Soll Minecraft dein eigenes Namensschild in F5 zeigen? (nur wenn eingeschaltet) */
@@ -57,30 +58,26 @@ public final class NameIcon {
 		return mc == null || mc.getSession() == null ? null : mc.getSession().getUsername();
 	}
 
-	/** Chat-Nachricht: Icon vor deinen Namen, mit Rang davor ganz links neben den Rang. */
+	/** Chat-Nachricht, Namensschild oder Tab-Liste: Icon direkt rechts neben deinen Namen und die Namen von allen mit der Mod. Ränge davor bleiben, wie sie sind. */
 	public static Text decorate(Text msg) {
-		return decorate(msg, false);
-	}
-
-	/** label = Namensschild oder Tab-Liste; dort darf der Rang auch aus normal geschriebenen Wörtern bestehen. Unverändert, wenn aus oder nicht enthalten. */
-	public static Text decorate(Text msg, boolean label) {
-		if (msg == null || !Config.get().iconOn || !License.ok()) return msg;
-		String name = myName();
-		if (name == null || name.isEmpty()) return msg;
+		Config c = Config.get();
+		if (msg == null || !c.iconOn && !c.iconOthers || !License.ok()) return msg;
+		String name = c.iconOn ? myName() : null;
+		if ((name == null || name.isEmpty()) && Online.icons().isEmpty()) return msg;
 		String all = msg.getString();
-		if (!all.contains(name) || hasIcon(msg)) return msg;
-		java.util.TreeSet<Integer> spots = new java.util.TreeSet<>();
-		for (int at = all.indexOf(name); at >= 0; at = all.indexOf(name, at + name.length())) spots.add(start(all, at, at + name.length(), label));
+		TreeMap<Integer, MutableText> spots = new TreeMap<>();
+		if (c.iconOthers) Online.icons().forEach((n, i) -> find(all, n, spots, i));
+		if (name != null && !name.isEmpty()) find(all, name, spots, new Look(c.iconColor, c.iconGlow));
+		if (spots.isEmpty() || hasIcon(msg)) return msg;
 		MutableText out = Text.empty();
-		MutableText ic = icon();
 		int[] pos = {0};
 		msg.visit((style, s) -> {
 			int from = 0;
-			for (int p : spots.subSet(pos[0], pos[0] + s.length())) {
-				int at = p - pos[0];
-				if (at > from) out.append(Text.literal(s.substring(from, at)).setStyle(style));
-				// Leerzeichen ohne den Stil des Rangs: dessen Schrift hat oft keins
-				out.append(ic.copy()).append(Text.literal(" "));
+			for (var e : spots.subMap(pos[0], false, pos[0] + s.length(), true).entrySet()) {
+				int at = e.getKey() - pos[0];
+				out.append(Text.literal(s.substring(from, at)).setStyle(style));
+				// Leerzeichen ohne den Stil des Namens: dessen Schrift hat oft keins
+				out.append(Text.literal(" ")).append(e.getValue());
 				from = at;
 			}
 			if (from < s.length()) out.append(Text.literal(s.substring(from)).setStyle(style));
@@ -90,65 +87,18 @@ public final class NameIcon {
 		return out;
 	}
 
-	private static final java.util.Set<String> WORDS = java.util.Set.of("von", "vom", "an", "am", "für", "mit", "und", "du", "ich", "der", "die", "das", "dein", "from", "to", "by", "of", "for", "with", "and", "you", "me", "the", "hat", "has", "ist", "is");
+	/** Aussehen vom Icon eines Spielers. */
+	public record Look(int color, boolean glow) {}
 
-	/** Stelle fürs Icon: vor dem Rang (PREMIUM, [VIP], Rang-Bildchen), der direkt links vom Namen steht; ohne Rang der Name selbst. */
-	static int start(String s, int at, int end, boolean label) {
-		// im Chat zählen [Klammern] und normale Wörter nur, wenn der Name der Absender ist: „[VIP] Name: Hallo“
-		boolean sender = label || sender(s, end);
-		int pos = at, i = at, words = label ? 3 : sender ? 1 : 0;
-		for (int n = 0; n < 6; n++) {
-			int e = i;
-			while (e > 0 && s.charAt(e - 1) == ' ') e--;
-			if (e == 0 || s.charAt(e - 1) == '\n') break;
-			char last = s.charAt(e - 1);
-			int b = e;
-			if (last == ']' || last == ')' || last == '}') {
-				int open = s.lastIndexOf(last == ']' ? '[' : last == ')' ? '(' : '{', e - 1);
-				if (!sender || open < 0 || s.substring(open, e).matches("\\D?\\d{1,2}:\\d{2}.*")) break;
-				b = open;
-			} else {
-				while (b > 0 && s.charAt(b - 1) != ' ' && s.charAt(b - 1) != '\n' && s.charAt(b - 1) != ']' && s.charAt(b - 1) != '<') b--;
-				String w = s.substring(b, e);
-				int kind = kind(w);
-				// klebt ohne Leerzeichen am Namen: nur Rang-Bildchen gehören dazu
-				if (kind == 0 || e == at && kind != 3) break;
-				if (kind == 1 && --words < 0) break;
-			}
-			pos = i = b;
+	/** Alle Stellen direkt hinter diesem Namen; nur ganze Namen, „Tim“ steckt nicht in „Timmy“. */
+	private static void find(String all, String name, TreeMap<Integer, MutableText> spots, Look l) {
+		for (int at = all.indexOf(name); at >= 0; at = all.indexOf(name, at + name.length())) {
+			int end = at + name.length();
+			if ((at == 0 || !word(all.charAt(at - 1)) || at > 1 && all.charAt(at - 2) == '§') && (end == all.length() || !word(all.charAt(end)))) spots.put(end, icon(l.color, l.glow));
 		}
-		return pos;
 	}
 
-	/** 0 = gehört nicht zum Rang, 1 = normales Wort, 2 = GROSS geschrieben, 3 = Bildchen aus einem Server-Paket. */
-	private static int kind(String w) {
-		boolean letter = false, lower = false, glyph = false;
-		for (int i = 0; i < w.length(); ) {
-			int c = w.codePointAt(i);
-			i += Character.charCount(c);
-			if (Character.getType(c) == Character.PRIVATE_USE) glyph = true;
-			else if (Character.isLetter(c)) {
-				letter = true;
-				// Kapitälchen (ᴘʀᴇᴍɪᴜᴍ) zählen als groß
-				if (Character.isLowerCase(c) && !(c >= 0x1D00 && c < 0x1DC0 || c >= 0x250 && c < 0x2B0 || c == 0xA731 || c == 0xA730)) lower = true;
-			} else if ("<>:»«›‹→➜➤|/,.!?=\"'".indexOf(c) >= 0) return 0;
-		}
-		if (glyph) return 3;
-		if (!letter) return 0;
-		return WORDS.contains(w.toLowerCase(java.util.Locale.ROOT)) ? 0 : lower ? 1 : w.codePointCount(0, w.length()) > 1 ? 2 : 0;
-	}
-
-	/** Folgt auf den Namen (nach einem möglichen [Clan]) ein Trennzeichen wie in „Name: Hallo“? */
-	private static boolean sender(String s, int i) {
-		for (int n = 0; n < 3; n++) {
-			while (i < s.length() && s.charAt(i) == ' ') i++;
-			if (i >= s.length()) return false;
-			char c = s.charAt(i);
-			if (":»›→➜➤|>".indexOf(c) >= 0) return true;
-			int close = c == '[' ? s.indexOf(']', i) : c == '(' ? s.indexOf(')', i) : -1;
-			if (close < 0) return false;
-			i = close + 1;
-		}
-		return false;
+	private static boolean word(char c) {
+		return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z';
 	}
 }
