@@ -12,7 +12,7 @@ const DEFAULTS = {
 	discord: { token: '', guild: '', roleSub: '', roleMod: '', chMod: '', chGet: '', msgGet: '', msgTab: '', invite: '' },
 	web: { pw: null, sessions: {}, mods: [] }, // Passwort (nur als Fingerabdruck), angemeldete Browser, freigeschaltete Mods
 	igns: {}, // Twitch-ID -> Minecraft-Name aus dem letzten Giveaway
-	server: { ch: { give: '', welcome: '', ticket: '', twitch: '', youtube: '' }, role: { member: '', bots: '', pingTwitch: '', pingYoutube: '', pingGive: '' }, stats: {}, msgTicket: '', gives: [], tickets: {}, live: { id: '', ch: '', msg: '', end: 0 }, yt: { id: '', name: '', seen: [] } },
+	server: { ch: { give: '', welcome: '', ticket: '', twitch: '', youtube: '', open: '', closed: '', log: '' }, role: { member: '', bots: '', pingTwitch: '', pingYoutube: '', pingGive: '' }, stats: {}, msgTicket: '', gives: [], tickets: {}, live: { id: '', ch: '', msg: '', end: 0 }, yt: { id: '', name: '', seen: [] } },
 	people: {}, // Discord-ID -> wer das ist, Twitch, Minecraft-Name, Key
 	set: {
 		guard: {

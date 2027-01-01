@@ -13,7 +13,7 @@ const fail = w => e => note('fehler', `${w}: ${e.message}`);
 const plain = s => s.normalize('NFKC').toLowerCase().replace(/[^a-zäöüß0-9]/g, '');
 
 // ------------------------------------------------------------ Kanäle und Rollen finden
-const CH = { give: ['giveaway', [0, 5]], welcome: ['willkommen', [0, 5]], ticket: ['ticket', [0]], twitch: ['twitch', [0, 5]], youtube: ['youtube', [0, 5]] };
+const CH = { give: ['giveaway', [0, 5]], welcome: ['willkommen', [0, 5]], ticket: ['ticket', [0]], twitch: ['twitch', [0, 5]], youtube: ['youtube', [0, 5]], open: ['offenetickets', [4]], closed: ['geschlossenetickets', [4]], log: ['ticketlogs', [0]] };
 const RO = { member: ['member', 'mitglied'], bots: ['bots'], pingTwitch: ['twitch', 'twitchping'], pingYoutube: ['youtube', 'youtubeping'], pingGive: ['giveawayping'] };
 let staff = [];
 export async function prepare() {
@@ -21,7 +21,8 @@ export async function prepare() {
 	const g = D().guild, chs = await api('GET', `/guilds/${g}/channels`), roles = await api('GET', `/guilds/${g}/roles`), warn = [];
 	for (const [k, [word, types]] of Object.entries(CH)) {
 		if (chs.some(c => c.id === V().ch[k])) continue;
-		V().ch[k] = chs.find(c => types.includes(c.type) && plain(c.name).includes(word))?.id || '';
+		const fit = chs.filter(c => types.includes(c.type));
+		V().ch[k] = (fit.find(c => [word, word + 's'].includes(plain(c.name))) || fit.find(c => plain(c.name).includes(word)))?.id || '';
 	}
 	for (const [k, names] of Object.entries(RO)) {
 		if (roles.some(r => r.id === V().role[k])) continue;
@@ -238,6 +239,7 @@ const topics = () => S().ticket.topics.split(',').map(t => t.trim().slice(0, 80)
 const panel = () => ({ embeds: [{ title: S().ticket.title, description: S().ticket.text, color: VIOLET }], components: [row({ type: 3, custom_id: 'tk:new', placeholder: 'Worum geht es?', options: (topics().length ? topics() : ['Hilfe']).map((t, i) => ({ label: t, value: String(i) })) })] });
 const isStaff = d => boss(d) || d.member && (d.member.roles.some(r => staff.includes(r)) || !!(BigInt(d.member.permissions) & 1n << 13n));
 const opening = new Set();
+const ticketLog = (title, t, ch, by, color) => V().ch.log && api('POST', `/channels/${V().ch.log}/messages`, { embeds: [{ title, color, description: `Von <@${t.user}> (${esc(t.name)})\nThema: ${esc(t.topic || 'Ticket')}${ch ? `\nKanal: <#${ch}>` : ''}\nGemacht von <@${by}>` }], allowed_mentions: { parse: [] } }).catch(fail('Ticket-Protokoll'));
 async function ticket(d, arg, arg2) {
 	const u = d.member?.user, no = t => answer(d, 4, { content: t, flags: 64 });
 	if (!u || d.guild_id !== D().guild || !S().ticket.on) return;
@@ -249,12 +251,13 @@ async function ticket(d, arg, arg2) {
 		opening.add(u.id);
 		try {
 			await answer(d, 5, { flags: 64 });
-			const g = D().guild, text = d.data.components.flatMap(r => r.components || [r.component])[0].value, parent = (await api('GET', `/channels/${V().ch.ticket}`)).parent_id, talk = String(P.view | P.send | P.history | P.attach | P.embed);
+			const g = D().guild, text = d.data.components.flatMap(r => r.components || [r.component])[0].value, parent = V().ch.open || (await api('GET', `/channels/${V().ch.ticket}`)).parent_id, talk = String(P.view | P.send | P.history | P.attach | P.embed);
 			const c = await api('POST', `/guilds/${g}/channels`, { name: 'ticket-' + (plain(u.username) || u.id.slice(-4)), type: 0, parent_id: parent || undefined, topic: 'Ticket von ' + u.username, permission_overwrites: [{ id: g, type: 0, allow: '0', deny: String(P.view) }, { id: u.id, type: 1, allow: talk, deny: '0' }, { id: dc.userId, type: 1, allow: String(BOT_SEE), deny: '0' }, ...staff.map(id => ({ id, type: 0, allow: talk, deny: '0' }))] });
-			V().tickets[c.id] = { user: u.id, name: u.username, at: Date.now() };
+			V().tickets[c.id] = { user: u.id, name: u.username, at: Date.now(), topic: topics()[+arg2] || 'Ticket' };
 			flush();
 			await api('POST', `/channels/${c.id}/messages`, { content: `<@${u.id}>`, embeds: [{ title: topics()[+arg2] || 'Ticket', description: text, color: VIOLET, footer: { text: 'Das Team meldet sich hier. Alles steht nur für dich und das Team da.' } }], components: [row(btn('tk:close', 'Ticket schließen', 4))], allowed_mentions: { users: [u.id] } });
 			note('discord', 'Neues Ticket von ' + u.username);
+			ticketLog('Neues Ticket', V().tickets[c.id], c.id, u.id, GREEN);
 			return await original(d, { content: `Dein Ticket ist da: <#${c.id}>` });
 		} finally { opening.delete(u.id); }
 	}
@@ -266,14 +269,17 @@ async function ticket(d, arg, arg2) {
 		await answer(d, 6);
 		t.closed = true; save();
 		await api('PUT', `/channels/${d.channel_id}/permissions/${t.user}`, { type: 1, allow: String(P.view | P.history), deny: String(P.send) }).catch(fail('Ticket'));
+		if (V().ch.closed) await api('PATCH', `/channels/${d.channel_id}`, { parent_id: V().ch.closed }).catch(fail('Ticket'));
+		ticketLog('Ticket geschlossen', t, d.channel_id, u.id, GREY);
 		return follow(d, { embeds: [{ description: `Geschlossen von <@${u.id}>.`, color: GREY }], components: [row(btn('tk:open', 'Wieder öffnen'), btn('tk:del', 'Kanal löschen', 4))], allowed_mentions: { parse: [] } });
 	}
 	if (arg === 'open') {
 		await answer(d, 7, { embeds: [{ description: `Wieder offen, von <@${u.id}>.`, color: GREEN }], components: [] });
 		t.closed = false; save();
+		if (V().ch.open) await api('PATCH', `/channels/${d.channel_id}`, { parent_id: V().ch.open }).catch(fail('Ticket'));
 		return api('PUT', `/channels/${d.channel_id}/permissions/${t.user}`, { type: 1, allow: String(P.view | P.send | P.history | P.attach | P.embed), deny: '0' });
 	}
-	if (arg === 'del' && t.closed) { await answer(d, 6); await api('DELETE', `/channels/${d.channel_id}`); delete V().tickets[d.channel_id]; save(); note('discord', `Ticket von ${t.name} gelöscht`); }
+	if (arg === 'del' && t.closed) { await answer(d, 6); ticketLog('Ticket gelöscht', t, '', u.id, 0xE0566B); await api('DELETE', `/channels/${d.channel_id}`); delete V().tickets[d.channel_id]; save(); note('discord', `Ticket von ${t.name} gelöscht`); }
 }
 hooks.event.CHANNEL_DELETE = async c => { if (V().tickets[c.id]) { delete V().tickets[c.id]; save(); } };
 
