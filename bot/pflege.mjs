@@ -344,6 +344,7 @@ async function help(ch) {
 	if (ki.ready() && t.n <= 60) try { a = await ki.ask(talk, { about: `Über die Person im Ticket: Twitch ${p?.twitch ? 'verbunden' : 'nicht verbunden'}, ${p?.sub ? 'ist Sub' : 'kein Sub bekannt'}, ${k ? 'hat einen Key' + (k.locked ? ', der gesperrt ist (Grund kennt nur das Team)' : '') : 'hat noch keinen Key über den Bot'}.${t.called ? ' Das Team ist schon gerufen.' : ''}` }); } catch (e) { note('fehler', 'Auto-Support: ' + e.message); }
 	if (!a?.antwort.trim()) { // ohne Claude aus der Anleitung; die letzten Nachrichten ohne Antwort zählen zusammen
 		const q = talk.slice(talk.findLastIndex(m => m.role === 'assistant') + 1).map(m => typeof m.content === 'string' ? m.content : m.content.at(-1).text).join(' ').replace(/^Thema: /, ''), r = talkFromGuide(t, q, !talk.some(m => m.role === 'assistant'));
+		if (!r) return;
 		a = { antwort: r.text, team: r.team, grund: '' }; save();
 	}
 	if (t.closed || t.human || !V().tickets[ch]) return; // inzwischen hat jemand übernommen

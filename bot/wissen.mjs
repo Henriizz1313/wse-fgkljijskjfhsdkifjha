@@ -2,8 +2,12 @@
 import { guide } from './guide.mjs';
 import { db } from './store.mjs';
 
-const plain = s => ' ' + s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+const plain = s => ' ' + s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, ' ').trim().replace(/\b(twich|twitsch|twicht|twtich|twitc|twith|tiwtch)\b/g, 'twitch').replace(/\b(besitzer|inhaber|chef|eigentuemer|onwer|ower|owners|henr[iy]+z*|xhenr[iy]+z*|henry)\b/g, 'owner').replace(/\b(acc|account|konto|channel|chanel|kanals|profil|seite)\b/g, 'kanal').replace(/\b(discrod|dc)\b/g, 'discord') + ' ';
 const kanal = () => `**${db.set.discord.channels.get}**`;
+export const twitch = () => db.twitch.main?.login || db.twitch.channel || 'xhenriizz';
+const twitchLink = () => `https://www.twitch.tv/${twitch()}`, ort = (k, sonst) => db.server.ch[k] ? `<#${db.server.ch[k]}>` : sonst;
+/** Muster, das nur passt, wenn es nicht um die Mod oder den Key geht */
+const ohneMod = r => new RegExp('^(?!.* (mod|key|client) ).*(' + r.source + ')');
 const MENU = 'Das Menü öffnen Sie im Spiel mit der **rechten Umschalttaste**. Der Schalter macht ein Modul an, **Einstellungen** öffnet es.';
 const holen = () => `Die Mod bekommen Sie als Sub auf Twitch:\n1. Machen Sie einen Sub.\n2. Gehen Sie hier auf dem Server in den Kanal ${kanal()} und drücken Sie auf **Mod holen**.\n3. Schreiben Sie die Zahl mit **!link** in den Twitch-Chat.\n4. Der Bot schickt Ihnen eine private Nachricht mit Key, Download und Anleitung.\n\nAn welcher Stelle sind Sie gerade?`;
 const install = () => 'So kommt die Mod ins Spiel:\n' + guide().install.map((s, i) => `**${i + 1}. ${s.title}**\n${s.text}`).join('\n') + '\n\nBei welchem Schritt hängt es, und welchen Launcher benutzen Sie?';
@@ -20,8 +24,20 @@ const LIST = [
 	[/ (key|download|datei) (\w+ )*(verloren|weg|vergessen|nochmal|noch mal|neu) | (verloren|vergessen) (\w+ )*(key|download|datei) /, () => `Drücken Sie im Kanal ${kanal()} noch mal auf **Mod holen**. Dann kommen Key, Download und Anleitung neu. Hat das geklappt?`],
 	[/ key (\w+ )*(nicht|falsch|ungueltig|fehler) | (ungueltig|falsch)\w* key /, () => 'Ein Key gilt nur für den Minecraft-Namen, den Sie angegeben haben, und er muss ganz kopiert sein: im Spiel auf **Einfügen**, dann auf **Aktivieren**. Was steht genau da, wenn Sie auf Aktivieren drücken, und mit welchem Minecraft-Namen spielen Sie?'],
 	[/ (crash\w*|stuerzt|absturz|abgestuerzt|startet nicht|geht nicht|laedt nicht|funktioniert nicht|klappt nicht|fehler\w*|error|bug|kaputt) /, () => 'Prüfen Sie bitte der Reihe nach:\n1. Minecraft ist genau **Java 1.21.11** mit **Fabric**.\n2. Im Ordner mods liegen die **Henriizz Mod** und die **Fabric API**, jede nur einmal.\n3. Starten Sie einmal ohne andere Mods. Geht es dann, stört eine davon.\n\nWas passiert danach genau, welchen Launcher benutzen Sie, und was steht in der Fehlermeldung?'],
+	[/ (ruckel\w*|lag|laggt?|lags|fps|langsam|haengt) /, () => 'Schalten Sie im Menü der Mod (rechte Umschalttaste) zuerst die Module mit vielen Effekten aus, zum Beispiel Effects, Totem Pop und Arena-Wetter, und dann eins nach dem anderen wieder an. So finden Sie das Modul, an dem es liegt. Wird es damit besser?'],
 	[/ (update\w*|aktualisier\w*|neue version|neue?ste version) /, () => 'Updates lädt die Mod selbst. Sie starten danach nur Minecraft neu. Welche Version zeigt Ihnen die Mod gerade an?'],
 	[/ (erlaubt|legal|cheat\w*|hack\w*|gebannt) /, () => 'Ob die Mod erlaubt ist, entscheidet der Server, auf dem Sie spielen. Schauen Sie dort in die Regeln oder fragen Sie das Team von dem Server. Um welchen Server geht es denn?'],
+	[/ (verbind\w*|verknuepf\w*) /, () => `Drücken Sie im Kanal ${kanal()} auf **Mod holen**. Sie bekommen eine Zahl, die Sie mit **!link** in den Twitch-Chat schreiben, zum Beispiel !link 123456. Hier geht es zum Chat: ${twitchLink()}`],
+	[ohneMod(/ (wann|uhrzeit|sendezeit\w*|streamplan) (\w+ )*(live|stream\w*|online|on) | (streamplan|sendezeit\w*) /), () => `Sobald Henriizz live ist, kommt eine Meldung in ${ort('twitch', 'den Twitch-Kanal hier auf dem Server')}. Am besten folgen Sie auch auf Twitch, dann verpassen Sie nichts: ${twitchLink()}`],
+	[ohneMod(/ (youtube|yt|videos?) /), () => (db.server.yt.id ? `Hier geht es zum YouTube-Kanal: https://www.youtube.com/channel/${db.server.yt.id}\n` : '') + `Neue Videos kommen in ${ort('youtube', 'den YouTube-Kanal hier auf dem Server')}.`],
+	[ohneMod(/ (wie (werde|mache|geht|bekomme)|was (kostet|bringt)) (\w+ )*sub /), () => `Gehen Sie auf ${twitchLink()} und drücken Sie dort auf **Abonnieren**. Den Preis zeigt Twitch Ihnen dort an. Als Sub bekommen Sie die Henriizz Mod dazu, die holen Sie sich im Kanal ${kanal()}.`],
+	[/ (mit|an) (dem |einem |einen |den |jemand\w* )?(vom |aus dem )?(owner|admin|team|menschen?|moderator|supporter) (\w+ )*(sprechen|reden|schreiben|wenden|quatschen) /, () => 'Alles klar, ich sage jemandem aus dem Team Bescheid.', 'sofort'],
+	[ohneMod(/ (twitch|ttv|stream\w*|livestream\w*) | (kanal|link) (\w+ )*owner | owner (\w+ )*(kanal|link) /), () => `Hier geht es zum Twitch-Kanal von Henriizz: ${twitchLink()}`],
+	[/ (wie geht es|wie gehts|wie geht s|wie laeuft es|alles gut) /, () => 'Danke, mir geht es gut! Womit kann ich Ihnen helfen?'],
+	[/ (discord (link|einladung)|einladung\w*|einladen|freunde? einlad\w*) /, () => db.discord.invite ? `Das ist der Link zu unserem Discord: ${db.discord.invite}` : 'Rechtsklick auf den Server-Namen und dann auf **Leute einladen**, dort bekommen Sie einen Link.'],
+	[/ (regeln?|rules) /, () => 'Die Regeln stehen hier auf dem Server im Kanal **regeln**.'],
+	[/ (wer ist|wer bist|wer sind|bist du (ein |eine )?(bot|mensch|echt|ki)|roboter) /, () => `Ich bin der Henriizz-Bot und beantworte hier die Tickets. Henriizz streamt auf Twitch und hat die Henriizz Mod gemacht: ${twitchLink()}`],
+	[/^ (frage |sonstiges |hilfe )?(hallo|hi|hey|moin|servus|guten (tag|morgen|abend))( \w+)? $/, () => 'Womit kann ich Ihnen helfen?'],
 	[/ (bedrock|handy|konsole|ps4|ps5|xbox|switch|forge|neoforge|welche version|1 (8|1[2-9]|2\d)( \d+)?) /, () => 'Die Mod läuft nur mit **Minecraft Java 1.21.11** und **Fabric**, auch im One Client oder Prism. Auf Bedrock, Handy, Konsole und mit Forge geht sie nicht. Womit spielen Sie?'],
 	[/ (install\w*|reinmachen|einfuegen|ordner|launcher|fabric|aktivier\w*|key (rein|eingeben|eintragen)) /, install],
 	[/ (kost\w*|kauf\w*|preis|gratis|umsonst|kostenlos) /, () => 'Kaufen kann man die Mod nicht. ' + holen()],
@@ -30,24 +46,39 @@ const LIST = [
 	[/ (features?|module?|funktionen) | (was (kann|macht|ist|gibt)) (\w+ )*mod /, () => `Die Henriizz Mod ist die eigene Minecraft-Mod von Henriizz mit ${guide().modules.length} Modulen: ${guide().modules.map(m => m.name).join(', ')}. Zu welchem Modul möchten Sie mehr wissen?`],
 	[/ (sub|bekomm\w*|krieg\w*|download\w*|runterlad\w*|herunterlad\w*|link|key) | mod (holen|haben) /, holen],
 ];
-/** Der nächste Satz vom Bot. t ist das Ticket und merkt sich, wo das Gespräch steht. team = ein Mensch muss her. */
+const FRAGE = / (wie|was|wo|woher|wohin|wann|welche\w*|wer|warum|wieso|kann|kannst|koennen|darf|gibt|will|moechte|wuerde|wollte|brauche|suche|zeig|schick\w*|link) /;
+const ANFANG = /^ (und |aber |ok |oh )?(wie|was|wo|woher|wohin|wann|welche\w*|wer|warum|wieso|kann|kannst|koennen|darf|gibt|hast|hat|ist|sind) /, DEFEKT = ['crash', 'ruckel', ' key (\\w+ )*(nicht', '(keine|nicht|nie) (\\w+ )*(nachricht'];
+const PROBLEM = / (problem\w*|hilfe|help|geht nicht|ging nicht|nicht|kein\w*|nie|komisch|falsch|kaputt|ploetzlich|fehler\w*|weg|schwarz|haengt|passiert) /;
+/** Der nächste Satz vom Bot. t ist das Ticket und merkt sich, wo das Gespräch steht. team = ein Mensch muss her, null = nichts sagen. */
 export function talkFromGuide(t, text, first) {
-	const q = plain(text), hallo = first ? 'Guten Tag! Ich bin der Henriizz-Bot und helfe Ihnen gern.\n\n' : '', say = (s, team = false) => ({ text: (hallo + s).slice(0, 1900), team });
-	if (t.want && !DANKE.test(q)) { t.want = false; return say('Vielen Dank, das hilft sehr. Das kann nur jemand aus dem Team für Sie erledigen, deshalb sage ich jetzt Bescheid.', true); }
-	const mod = guide().modules.filter(m => q.includes(plain(m.name)) && !/^(auktion|giveaways|nachrichten|telefon|commands|effects)$/i.test(m.name)).sort((a, b) => b.name.length - a.name.length)[0], i = LIST.findIndex(([r]) => r.test(q)), hit = mod?.id || i;
-	const broken = mod && i >= 0 && /geht nicht/.test(LIST[i][0].source);
-	// Mitten im Gespräch ist ein Satz ohne Frage und ohne neues Problem eine Antwort auf die letzte Rückfrage
-	const neu = first || t.hit === undefined || DANKE.test(q) || /\?/.test(text) || / (wie|was|wo|woher|wann|welche\w*|warum|kann|gibt|nicht|kein\w*|nie|verloren|vergessen|gewonnen|bewerb\w*) /.test(q);
-	if (hit !== -1 && hit !== t.hit && neu) {
+	// Das Thema vom Ticket hilft beim Verstehen, ist aber nicht Teil der Frage
+	const [, topic, body] = first && /^([^\n]*)\n([\s\S]*)$/.exec(text) || [, '', text], own = plain(body), q = plain(topic + ' ' + body);
+	const say = (s, team = false) => ({ text: ((first ? 'Guten Tag! ' : '') + s).slice(0, 1900), team });
+	if (!first && own.trim().length < 2) return null; // vertippt
+	const find = x => { const m = guide().modules.filter(m => x.includes(plain(m.name)) && !/^(auktion|giveaways|nachrichten|telefon|commands|effects)$/i.test(m.name)).sort((a, b) => b.name.length - a.name.length)[0]; return [m, LIST.findIndex(([r]) => r.test(x))]; };
+	let [mod, i] = find(own);
+	if (!mod && i < 0) [mod, i] = find(q);
+	const klar = /\?/.test(body) || ANFANG.test(own), frage = klar || FRAGE.test(own), panne = PROBLEM.test(own) || PROBLEM.test(plain(topic)), hit = mod?.id || i, neu = hit !== -1 && hit !== t.hit;
+	// Der Bot hat etwas abgefragt: eine Aussage ist die Antwort darauf, eine neue Frage ist eine neue Frage
+	if (t.want && klar && !neu) return say('Das sagt Ihnen das Team, sobald es Ihre Angaben hat. Schreiben Sie sie bitte einfach hier rein.');
+	if (t.want && !(neu && klar) && !DANKE.test(own)) { t.want = false; return say('Vielen Dank, das hilft sehr. Das kann nur jemand aus dem Team für Sie erledigen, deshalb sage ich jetzt Bescheid.', true); }
+	const kleinkram = neu && t.panne && !frage && !PROBLEM.test(own) && !DANKE.test(own); // „fabric ist drauf“ gehört noch zum Problem
+	if ((neu && !kleinkram) || (hit !== -1 && frage && !t.panne)) { // noch mal dieselbe Frage: noch mal dieselbe Antwort
 		t.hit = hit; t.lost = 0;
-		if (mod) return say(`**${mod.name}:** ${mod.info}\n${mod.steps.map(s => '- ' + s).join('\n')}\n\n${MENU}\n\n${broken ? 'Was genau geht dabei nicht, und was passiert stattdessen?' : 'Klappt es damit, oder hängt es an einer Stelle?'}`);
-		t.want = !!LIST[i][2];
-		return say(LIST[i][1]());
+		const kaputt = / (geht|ging|klappt|funktioniert|laeuft) (\w+ )*nicht | (kaputt|fehler\w*|problem\w*|bug) /.test(own);
+		t.panne = mod ? kaputt : DEFEKT.some(x => LIST[i][0].source.includes(x));
+		if (mod) return say(`**${mod.name}:** ${mod.info}\n${mod.steps.map(s => '- ' + s).join('\n')}\n\n${MENU}${kaputt ? '\n\nWas genau geht dabei nicht, und was passiert stattdessen?' : ''}`);
+		t.want = LIST[i][2] === true;
+		return say(LIST[i][1](), LIST[i][2] === 'sofort');
 	}
-	if (t.called) return say('Vielen Dank für die Info. Das Team ist schon gerufen und liest hier alles mit. Haben Sie in der Zwischenzeit noch eine andere Frage?');
+	if (t.called) return say('Das Team ist schon gerufen und liest hier alles mit. Wenn Sie noch etwas anderes wissen möchten, fragen Sie einfach.');
 	t.lost = (t.lost || 0) + 1;
-	if (t.lost === 1) return say(first ? 'Könnten Sie mich bitte genau über die Situation aufklären? Worum geht es, was haben Sie gemacht, und was ist dann passiert?' : 'Danke für die Antwort. Könnten Sie mir das bitte noch etwas genauer erklären? Was haben Sie zuletzt gemacht, und was ist dann passiert?');
-	if (t.lost === 2) return say('Ich möchte Sie richtig verstehen: Seit wann ist das so, was haben Sie schon versucht, und was wäre für Sie die Lösung? Ein Screenshot hilft auch.');
+	t.wo ||= / (1 \d+ \d+|launcher|one client|prism|fabric|lunar|badlion) /.test(own);
+	if (t.panne || (panne && !klar)) { // ein echtes Problem: gezielt nachfragen
+		t.panne = true;
+		if (t.lost === 1) return say(first ? 'Könnten Sie mich bitte genau über die Situation aufklären? Was haben Sie gemacht, und was ist dann passiert?' : 'Danke. Was haben Sie zuletzt gemacht, und was ist dann genau passiert?');
+		if (t.lost === 2) return say(t.wo ? 'Danke, das hilft mir weiter. Steht irgendwo eine Fehlermeldung, und passiert es auch, wenn nur die Henriizz Mod und die Fabric API im Ordner sind?' : 'Danke, das hilft mir weiter. Welche Minecraft-Version und welchen Launcher benutzen Sie, und steht irgendwo eine Fehlermeldung?');
+	} else if (t.lost === 1) return say(own.trim().split(' ').length < 2 ? 'Womit kann ich Ihnen helfen?' : 'Das habe ich leider nicht verstanden. Können Sie es bitte mit anderen Worten sagen?');
 	t.lost = 0;
-	return say('Das kann ich leider wirklich nicht selbst lösen. Ich hole jemanden dazu, der Ihnen weiterhilft.', true);
+	return say('Das kann ich Ihnen leider nicht beantworten. Ich frage jemanden aus dem Team, der hilft Ihnen hier weiter.', true);
 }
