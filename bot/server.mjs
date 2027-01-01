@@ -8,6 +8,7 @@ import { db, save, flush, setting, log, note, HERE } from './store.mjs';
 import * as tw from './twitch.mjs';
 import * as dc from './discord.mjs';
 import * as care from './pflege.mjs';
+import * as ki from './ki.mjs';
 import * as keys from './keys.mjs';
 import * as auth from './auth.mjs';
 
@@ -52,7 +53,7 @@ const state = () => ({
 	discord: { ...dc.st, hasToken: !!db.discord.token, guild: db.discord.guild, invite: db.discord.invite, inviteUrl: dc.inviteUrl() },
 	ga: { n: tw.ga.n, on: tw.ga.on, spin: tw.ga.spin && { n: tw.ga.spin.n, win: tw.ga.spin.win, left: Math.max(0, tw.ga.spin.end - Date.now()) }, paused: !!tw.ga.paused, left: tw.ga.paused || (tw.ga.end ? Math.max(0, tw.ga.end - Date.now()) : 0), winner: tw.ga.winner && { name: tw.ga.winner.name, ign: tw.ga.winner.ign }, list: tw.ga.list.map(e => ({ id: e.id, name: e.name, ign: e.ign, out: !tw.inGame(e), w: tw.weight(e), sub: e.sub, vip: e.vip, mod: e.mod, follower: e.follower })) },
 	poll: { on: tw.poll.on, ask: tw.poll.ask, opts: tw.poll.opts, count: tw.tally(), left: Math.max(0, tw.poll.end - Date.now()) },
-	mods: db.web.mods, server: care.info(),
+	mods: db.web.mods, server: care.info(), ki: ki.info(),
 	keys: keys.list().reverse(), release: keys.release(),
 	people: Object.entries(db.people).map(([id, p]) => ({ id, name: p.name, twitch: p.twitch?.name, sub: p.sub, roles: p.roles, ign: p.ign, answers: p.answers })),
 	game: { on: live(), ...(live() && { ...game.state, mine: mine(game.state) }) },
@@ -67,6 +68,7 @@ const DO = {
 	probe: b => ({ result: tw.judge({ text: String(b.text), emotes: '' }, true) }),
 	gaStart: () => tw.gaStart(), gaStop: () => tw.gaStop(), gaPause: () => tw.gaPause(), gaDraw: () => tw.gaDraw(),
 	pollStart: b => tw.pollStart(b.ask, b.opts, +b.secs), pollStop: () => tw.pollStop(),
+	kiKey: b => ki.setKey(b.value), kiProbe: async b => ({ result: await ki.ask([{ role: 'user', content: String(b.text).slice(0, 1000) }]) }),
 	seeMembers: () => dc.seeMembers(), youtube: b => care.youtube(b.value),
 	discordToken: b => dc.setToken(b.value), guild: b => dc.pickGuild(String(b.id)), setup: () => dc.setup(), makePrivate: () => dc.makePrivate(), resend: b => dc.resend(String(b.id)),
 	async lock(b) { await dc.lock(String(b.name), !!b.on); dc.table().catch(e => note('fehler', e.message)); },

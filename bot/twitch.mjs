@@ -1,4 +1,6 @@
 // Twitch: Anmeldung, Chat lesen und schreiben, Chat-Schutz, Befehle, Giveaways und Umfragen.
+import * as ki from './ki.mjs';
+import { guide } from './guide.mjs';
 import { db, save, note } from './store.mjs';
 
 const ID = process.env.BOT_TWITCH_ID || 'https://id.twitch.tv', API = process.env.BOT_TWITCH_API || 'https://api.twitch.tv/helix', IRC = process.env.BOT_TWITCH_IRC || 'wss://irc-ws.chat.twitch.tv:443';
@@ -205,11 +207,55 @@ function message(u) {
 	if (c === '!link') return hooks.code(u, w[1] || '').catch(e => note('fehler', e.message));
 	if (ga.on && c === S().giveaway.word.toLowerCase()) return enter(u, w[1] || '');
 	if (poll.on && /^\d+$/.test(u.text.trim())) return vote(u);
+	modQuestion(u, c).catch(e => note('fehler', 'Frage zur Mod: ' + e.message));
 	const cmd = S().commands.find(x => x.name.toLowerCase() === c);
 	if (!cmd || !may(u, cmd.role) || (cool.get(cmd.name) || 0) > Date.now()) return;
 	cool.set(cmd.name, Date.now() + cmd.cd * 1000);
 	say(fill(cmd.text, { user: u.name }));
 }
+
+// ------------------------------------------------------------ Fragen zur Mod
+const ASK = /\?|^(wie|was|wo|woher|wann|welche|wer|warum|wieso|kann|darf|gibts|gibt es|hast du|ist|braucht?|kostet|how|what|where|can)\b|\b(wie|woher|was ist|was fuern?|was kann|kann ich|kann man|gibt es|gibts|kostet|weiss wer|weiss jemand|ich will|ich moechte|haette gern|how (do|can|to)|where)\b/;
+const MODW = /\b(henr\w*[ -]?mod|mod|mods|modd|modpack|client)\b/, STAFF = /\b(moderator\w*|mod (werden|sein|rang|rechte|rolle|bewerb\w*)|mods? (da|hier|online|on|wach)|mach\w*( du)? mich|kann ich mod haben|wer (ist|sind)( hier| alles)* mods?|(brauch\w*|such\w*)( du| ihr| noch| neue)* mods?|bin (ich )?mod|bist du mod|(wird|werde|werd) (man|ich)? ?mod|(ein|einen|nen|als) mod (bannen?|hier)|(bann\w*|timeout\w*))\b/;
+const KIND = [
+	['allowed', /\b(erlaubt|legal|cheat\w*|hack\w*|gebannt|allowed)\b/],
+	['version', /\b(version|1 \d+( \d+)?|fabric|forge|neoforge|launcher|bedrock|handy|konsole|ps[45]|xbox|switch|java|lunar|badlion|one client|prism)\b/],
+	['price', /\b(kost\w*|kauf\w*|preis|gratis|umsonst|free|euro|price|buy)\b/],
+	['get', /\b(bekomm\w*|krieg\w*|hol\w*|download\w*|runterlad\w*|lad\w*|link|key|woher|wo|dran|ran|install\w*|haben|will|moechte|get)\b/],
+	['features', /\b(features?|funktion\w*|modul\w*|drin\w*|was gibt\w*|gibt es (da|alles|so)|was kann|alles)\b/],
+	['what', /\b(was (ist|fuern?|sind)|welche|heisst|name|what)\b/],
+];
+const talk = new Map(), spoke = new Map(); // wer gerade nach der Mod gefragt hat und wann welche Antwort kam
+/** Was will jemand über die Mod wissen? null = keine Frage zur Mod, '' = Frage, aber keine von den üblichen. */
+export function modKind(text, follow = false) {
+	const t = text.normalize('NFKC').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/@\w+/g, ' ').replace(/[^a-z0-9? ]/g, ' ').replace(/\s+/g, ' ').trim();
+	if (!ASK.test(t) || STAFF.test(t) || (!MODW.test(t) && !follow)) return null;
+	const k = KIND.find(([, r]) => r.test(t))?.[0];
+	return k || (MODW.test(t) ? '' : null);
+}
+async function modQuestion(u, first) {
+	const H = S().modhelp, now = Date.now();
+	if (!H.on || u.own || first.startsWith('!') || u.id === actor()?.id) return;
+	const k = modKind(u.text, talk.get(u.id) > now);
+	if (k === null) return;
+	if ((spoke.get(k) || 0) > now || (spoke.get('*') || 0) > now) return;
+	spoke.set('*', now + Math.min(4000, H.cd * 200)); spoke.set(k, now + H.cd * 1000);
+	if (talk.size > 500) talk.clear();
+	talk.set(u.id, now + 120000);
+	if (k) return void say(fill(H[k], { user: u.name, anzahl: guide().modules.length }));
+	let text = fill(H.what, { user: u.name });
+	if (ki.ready()) { const a = await ki.ask([{ role: 'user', content: u.text.slice(0, 500) }], { chat: true }); if (a.team) return; text = `@${u.name} ${a.antwort.slice(0, 400)}`; }
+	say(text);
+}
+// Hinweis auf die Mod, nur während du live bist
+let hinted = Date.now();
+const MIN = +(process.env.BOT_MINUTE || 60000);
+setInterval(async () => {
+	const H = S().modhelp;
+	if (!H.hint || st.irc !== 'an' || Date.now() - hinted < Math.max(5, H.min) * MIN) return;
+	try { if (await stream() && Date.now() - hinted >= Math.max(5, H.min) * MIN && say(fill(H.text, {}))) hinted = Date.now(); } catch { }
+}, MIN / 2).unref();
+
 const may = (u, r) => u.own || u.mod || r === 'alle' || (r === 'sub' && (u.sub || u.vip)) || (r === 'vip' && u.vip);
 
 function event(t, text) {

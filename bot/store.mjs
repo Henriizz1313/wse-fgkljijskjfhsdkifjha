@@ -12,6 +12,7 @@ const DEFAULTS = {
 	discord: { token: '', guild: '', roleSub: '', roleMod: '', chMod: '', chGet: '', msgGet: '', msgTab: '', invite: '' },
 	web: { pw: null, sessions: {}, mods: [] }, // Passwort (nur als Fingerabdruck), angemeldete Browser, freigeschaltete Mods
 	igns: {}, // Twitch-ID -> Minecraft-Name aus dem letzten Giveaway
+	ki: { key: '', day: null }, // Claude-Schlüssel und Verbrauch von heute
 	server: { ch: { give: '', welcome: '', ticket: '', twitch: '', youtube: '', open: '', closed: '', log: '' }, role: { member: '', bots: '', pingTwitch: '', pingYoutube: '', pingGive: '' }, stats: {}, msgTicket: '', gives: [], tickets: {}, live: { id: '', ch: '', msg: '', end: 0 }, yt: { id: '', name: '', seen: [] } },
 	people: {}, // Discord-ID -> wer das ist, Twitch, Minecraft-Name, Key
 	set: {
@@ -51,7 +52,18 @@ const DEFAULTS = {
 		server: {
 			on: false, auto: true, stats: true, youtube: true, live: { on: true },
 			welcome: { on: true, title: 'Willkommen, {name}!', text: 'Schön, dass du da bist. Du bist Mitglied Nummer **{zahl}**.' },
-			ticket: { on: true, title: 'Brauchst du Hilfe?', text: 'Such dir unten aus, worum es geht. Dann öffnet sich ein Kanal, den nur du und das Team sehen.', topics: 'Frage, Problem mit der Mod, Gewinn abholen, Bewerbung, Partner, Sonstiges' },
+			ticket: { on: true, ai: true, title: 'Brauchst du Hilfe?', text: 'Such dir unten aus, worum es geht. Dann öffnet sich ein Kanal, den nur du und das Team sehen.', topics: 'Frage, Problem mit der Mod, Gewinn abholen, Bewerbung, Partner, Sonstiges' },
+		},
+		ki: { model: 'claude-opus-5-6', max: 200, wissen: '' },
+		modhelp: {
+			hint: true, min: 30, text: 'Du willst die Henriizz Mod? Mach einen Sub, geh auf den Discord in den Kanal mod-holen und drück den Knopf. Dann bekommst du deinen Key, die Mod und eine Anleitung: {discord}',
+			on: true, cd: 20,
+			get: '@{user} Die Henriizz Mod bekommst du als Sub: Geh auf den Discord in den Kanal mod-holen, drück auf „Mod holen“ und schreib die Zahl mit !link hier in den Chat. Dann kommen Key, Mod und Anleitung per Nachricht: {discord}',
+			what: '@{user} Das ist die Henriizz Mod, meine eigene Mod für Minecraft. Drin sind zum Beispiel Styles, Cosmetics, 3D-Modelle, Emotes, Giveaways, Auktionen und Holo-TV. Als Sub bekommst du sie im Discord im Kanal mod-holen: {discord}',
+			features: '@{user} In der Mod gibt es {anzahl} Module, zum Beispiel Styles, Cosmetics, 3D-Modelle, Emotes, Auktion, Giveaways, Holo-TV, Telefon, Soundboard, Creamy Keys, Crosshair Studio und Custom Sky.',
+			price: '@{user} Kaufen kann man die Mod nicht. Du bekommst sie als Sub dazu, im Discord im Kanal mod-holen: {discord}',
+			version: '@{user} Die Mod läuft mit Minecraft Java 1.21.11 und Fabric, auch im One Client oder Prism. Auf Bedrock, Handy und Konsole geht sie nicht.',
+			allowed: '@{user} Ob die Mod erlaubt ist, entscheidet der Server, auf dem du spielst. Schau dort in die Regeln.',
 		},
 		game: { winner: true, start: true, owner: 'Henriizz' },
 	},
@@ -89,7 +101,7 @@ export function setting(p, v) {
 		if (i < parts.length - 1) { d = d[parts[i]]; o = o[parts[i]]; continue; }
 		const t = d[parts[i]];
 		if (Array.isArray(t) !== Array.isArray(v) || typeof t !== typeof v || isObj(t) || (typeof v === 'number' && !Number.isFinite(v))) throw Error('Das passt hier nicht');
-		o[parts[i]] = typeof v === 'string' ? v.slice(0, 1500) : v;
+		o[parts[i]] = typeof v === 'string' ? v.slice(0, p === 'ki.wissen' ? 8000 : 1500) : v;
 	}
 	save();
 }

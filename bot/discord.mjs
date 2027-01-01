@@ -16,7 +16,7 @@ export const BOT_SEE = P.view | P.send | P.embed | P.attach | P.history;
 export const POWER = (1n << 1n) | (1n << 2n) | (1n << 3n) | (1n << 4n) | (1n << 5n) | (1n << 13n) | (1n << 28n) | (1n << 29n);
 export const PINK = 0xF28AB8, VIOLET = 0x7A4AE0, GREEN = 0x7CF08C;
 
-export const st = { state: 'aus', note: '', name: '', appId: '', userId: '', guilds: [], ready: false, warn: [], members: false };
+export const st = { state: 'aus', note: '', name: '', appId: '', userId: '', guilds: [], ready: false, warn: [], members: false, content: false };
 const D = () => db.discord, S = () => db.set.discord, person = id => db.people[id];
 export const inviteUrl = () => st.appId ? `https://discord.com/oauth2/authorize?client_id=${st.appId}&scope=bot+applications.commands&permissions=${PERMS}` + (D().guild ? '&guild_id=' + D().guild : '') : '';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -56,7 +56,8 @@ export async function connect() {
 		const app = await api('GET', '/oauth2/applications/@me');
 		Object.assign(st, { name: me.username, userId: me.id, appId: app.id });
 		const g = await api('GET', '/gateway/bot');
-		st.members = !!((await api('GET', '/applications/@me')).flags & (1 << 14 | 1 << 15));
+		const flags = (await api('GET', '/applications/@me')).flags;
+		st.members = !!(flags & (1 << 14 | 1 << 15)); st.content = !!(flags & (1 << 18 | 1 << 19));
 		if (!me.avatar || !app.icon) face(!me.avatar, !app.icon);
 		open(g.url);
 	} catch (e) {
@@ -92,7 +93,7 @@ function open(url) {
 				acked = false; send({ op: 1, d: seq });
 			}, m.d.heartbeat_interval);
 			if (session) send({ op: 6, d: { token: D().token, session_id: session, seq } });
-			else send({ op: 2, d: { token: D().token, intents: st.members ? 3 : 1, properties: { os: 'windows', browser: 'bot', device: 'bot' } } });
+			else send({ op: 2, d: { token: D().token, intents: 1 | (st.members && 1 << 1) | (st.content && (1 << 9 | 1 << 15)), properties: { os: 'windows', browser: 'bot', device: 'bot' } } });
 		} else if (m.op === 11) acked = true;
 		else if (m.op === 1) send({ op: 1, d: seq });
 		else if (m.op === 7) w.close(4000);
@@ -102,7 +103,7 @@ function open(url) {
 		if (ws !== w) return;
 		ws = null; clearInterval(beat);
 		if (e.code === 4004) { st.state = 'aus'; st.note = 'Discord nimmt den Token nicht an'; return; }
-		if (e.code === 4014) { st.members = false; session = null; }
+		if (e.code === 4014) { st.members = st.content = false; session = null; }
 		st.state = 'getrennt';
 		const to = session && resume ? resume : null;
 		again = setTimeout(() => to ? open(to) : connect(), Math.min(60000, 1500 * 2 ** tries++));
@@ -125,7 +126,7 @@ function dispatch(t, d) {
 		follow(d, { content: 'Das hat gerade nicht geklappt. Versuch es gleich noch mal.', flags: 64 }).catch(() => { });
 	});
 }
-const sync = () => { st.guilds = [...guilds.values()].map(g => ({ id: g.id, name: g.name })); };
+const sync = () => { st.guilds = [...guilds.values()].map(g => ({ id: g.id, name: g.name, owner: g.owner })); };
 export async function setToken(t) {
 	t = String(t).trim();
 	if (!/^[\w-]{20,}\.[\w-]{4,}\.[\w-]{20,}$/.test(t)) throw Error('Das sieht nicht wie ein Bot-Token aus');
@@ -182,10 +183,10 @@ async function build() {
 	await hooks.ready();
 	note('discord', 'Rollen und Kanäle sind fertig');
 }
-/** Schaltet in der Discord-App an, dass der Bot sieht, wer auf den Server kommt. */
+/** Schaltet in der Discord-App an, dass der Bot sieht, wer auf den Server kommt und was in Tickets steht. */
 export async function seeMembers() {
 	const a = await api('GET', '/applications/@me');
-	await api('PATCH', '/applications/@me', { flags: (a.flags & (1 << 13 | 1 << 15 | 1 << 19)) | 1 << 15 });
+	await api('PATCH', '/applications/@me', { flags: (a.flags & (1 << 13 | 1 << 15 | 1 << 19)) | 1 << 15 | 1 << 19 });
 	await connect();
 }
 /** Macht den vorhandenen Kanal „mod“ privat (Knopf auf der Website). */

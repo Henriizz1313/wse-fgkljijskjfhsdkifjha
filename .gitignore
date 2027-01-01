@@ -2,3 +2,4 @@ keys/
 .gradle/
 build/
 run/
+bot/node_modules/
