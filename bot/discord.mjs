@@ -1,5 +1,6 @@
 // Discord: Rollen vergeben, Key und Anleitung als private Nachricht, Kanal „mod“ mit allen Keys.
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import { db, save, note } from './store.mjs';
 import * as keys from './keys.mjs';
 import * as tw from './twitch.mjs';
@@ -53,11 +54,21 @@ export async function connect() {
 		Object.assign(st, { name: me.username, userId: me.id, appId: app.id });
 		const g = await api('GET', '/gateway/bot');
 		open(g.url);
+		if (!me.avatar || !app.icon) face(!me.avatar, !app.icon);
 	} catch (e) {
 		if (e.status === 401) { st.state = 'aus'; st.note = 'Discord nimmt den Token nicht an'; return; }
 		st.state = 'getrennt'; st.note = e.message;
 		again = setTimeout(connect, Math.min(60000, 3000 * 2 ** tries++));
 	}
+}
+/** Das Mod-Icon als Bild vom Bot. Nur solange er noch keins hat, ein eigenes bleibt. */
+async function face(bot, app) {
+	try {
+		const img = 'data:image/png;base64,' + fs.readFileSync(new URL('./web/icon.png', import.meta.url)).toString('base64');
+		if (bot) await api('PATCH', '/users/@me', { avatar: img });
+		if (app) await api('PATCH', '/applications/@me', { icon: img });
+		note('discord', 'Der Bot hat jetzt das Mod-Icon');
+	} catch (e) { note('fehler', 'Mod-Icon: ' + e.message); }
 }
 function stop() {
 	clearTimeout(again); clearInterval(beat);
