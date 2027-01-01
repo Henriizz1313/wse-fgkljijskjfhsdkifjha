@@ -76,10 +76,11 @@ function askLocal(system, messages, ms) {
 	line = run.catch(() => { }).finally(() => waiting--);
 	return run;
 }
+const WEISS_NICHT = /\bwei(ß|ss) (ich|es|das)?[^.]{0,30}\bnicht\b|nicht bekannt|\bnur (Henriizz|(das|dem|unser|unserem) Team)\b|(Team|Henriizz)[^.]{0,40}(beantworten|wissen|sagen) (kann|können|könnte)|keine (genauen |genaueren )?Informationen/i;
 const OK_HOST = /^(www\.)?(twitch\.tv|fabricmc\.net|modrinth\.com|minecraft\.net|support\.discord\.com|help\.twitch\.tv|java\.com)$/;
 /** Erfundene Links kommen nicht raus: erlaubt ist nur, was im Wissen steht, und ein paar bekannte Seiten. */
 function links(text, known) {
-	return text.replace(/https?:\/\/[^\s<>)\]]+/g, u => { const c = u.replace(/[.,!?*:;]+$/, ''); try { return known.includes(c) || (OK_HOST.test(new URL(c).hostname) && !/twitch\.tv\/./.test(c)) ? u : ''; } catch { return ''; } });
+	return text.replace(/\[(https?:\/\/[^\]\s]+)\]\(\1\)/g, '$1').replace(/https?:\/\/[^\s<>)\]]+/g, u => { const c = u.replace(/[.,!?*:;]+$/, ''); try { return known.includes(c) || (OK_HOST.test(new URL(c).hostname) && !/twitch\.tv\/./.test(c)) ? u : ''; } catch { return ''; } });
 }
 
 // ------------------------------------------------------------ Was er weiß
@@ -155,7 +156,7 @@ export async function ask(messages, { chat = false, about = '' } = {}) {
 		let a = gut(await los(messages));
 		if (/:\s*$/.test(a.antwort)) a = gut(await los(messages)); // mitten im Satz aufgehört: noch ein Versuch
 		if (/:\s*$/.test(a.antwort)) throw Error('Die KI hat mitten in der Antwort aufgehört');
-		if (!chat && /(wei(ß|ss)|wissen|beantworten)[^.]{0,40} nur [^.]*(Team|Henriizz)|(Team|Henriizz)[^.]{0,40}(beantworten|wissen|sagen) (kann|können|könnte)|nicht bekannt|keine (genauen |genaueren )?Informationen/i.test(a.antwort)) a.team = true; // dann muss das Team auch Bescheid wissen
+		if (!chat && WEISS_NICHT.test(a.antwort)) a.team = true; // dann muss das Team auch Bescheid wissen
 		day().n++; save();
 		return a;
 	}
