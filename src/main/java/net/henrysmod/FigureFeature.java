@@ -182,17 +182,20 @@ public class FigureFeature extends FeatureRenderer {
 		b.emote = Emotes.active(ps);
 		b.ride = ps.hasVehicle;
 		b.sneak = ps.isInSneakingPose && !b.ride && !b.emote;
-		float walk = b.emote ? 0 : Math.min(1, ps.limbSwingAmplitude), phase = ps.limbSwingAnimationProgress * .6662f;
-		// das Bein, das gerade nach vorne schwingt, beugt das Knie
-		b.kr = walk * (.14f + .95f * Math.max(0, (float) Math.sin(phase)));
-		b.kl = walk * (.14f + .95f * Math.max(0, -(float) Math.sin(phase)));
+		// gelaufen wird genau wie in Minecraft: gerade Beine, die Arme nur leicht gebeugt
+		if (!b.emote && !b.ride) {
+			// die Beine sind länger als beim Skin: so heben sich die Füße gleich hoch
+			b.joint[FigRig.RLEG].pitch *= .855f;
+			b.joint[FigRig.LLEG].pitch *= .855f;
+		}
+		float walk = b.emote ? 0 : Math.min(1, ps.limbSwingAmplitude);
 		if (b.ride) b.kr = b.kl = 1.25f;
 		if (b.emote && !(m.rightLeg.pitch < -1.1f && m.leftLeg.pitch < -1.1f)) {
 			b.kr = Math.max(0, -m.rightLeg.pitch - .25f) * .9f;
 			b.kl = Math.max(0, -m.leftLeg.pitch - .25f) * .9f;
 		}
 		// weit gehobene Arme (Bogen, Schild, Schlag) bleiben fast gestreckt
-		float bend = .16f + .42f * walk;
+		float bend = .16f;
 		b.er = bend * (1 - .8f * step(.9f, 1.5f, Math.abs(m.rightArm.pitch)));
 		b.el = bend * (1 - .8f * step(.9f, 1.5f, Math.abs(m.leftArm.pitch)));
 		b.cape = .07f + walk * .75f + (float) Math.sin(t * (1.8 + walk * 4)) * (.03f + walk * .07f) + (b.ride ? .5f : 0);

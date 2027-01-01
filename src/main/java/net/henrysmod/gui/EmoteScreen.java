@@ -14,7 +14,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Emotes aussuchen: bis zu zehn kommen ins Rad. */
+/** Emotes aussuchen: je acht kommen auf eine Seite vom Rad. */
 public class EmoteScreen extends BaseScreen {
 	private static final int CW = 74, CH = 88, GAP = 6, SIDE = 178, GREEN = 0xFF5EE6B4;
 	/** Gewählte Gruppe, -1 = alle. */
@@ -29,7 +29,7 @@ public class EmoteScreen extends BaseScreen {
 	private int listen;
 	private String big = "";
 	private final long born = Util.getMeasuringTimeMs();
-	private long fullMs = -10_000;
+	private long fullMs = -10_000, delMs = -10_000;
 
 	public EmoteScreen(Screen parent) {
 		super("Emotes", parent);
@@ -40,16 +40,46 @@ public class EmoteScreen extends BaseScreen {
 
 	@Override
 	protected void onScroll(double v) {
-		scroll -= (float) v * (CH + GAP) * .7f;
+		// rechts über dem Rad blättert das Mausrad die Seiten
+		if (mx >= px + pw - SIDE - 12) go(EmoteWheel.page + (v < 0 ? 1 : -1));
+		else scroll -= (float) v * (CH + GAP) * .7f;
+	}
+
+	private void go(int page) {
+		EmoteWheel.page = Math.floorMod(page, EmoteWheel.pages().size());
+		delMs = fullMs = -10_000;
+	}
+
+	private void addPage() {
+		var l = EmoteWheel.pages();
+		if (l.size() >= Emotes.PAGES) return;
+		l.add(new ArrayList<>());
+		go(l.size() - 1);
+		Config.save();
+	}
+
+	/** Seite löschen; liegt etwas darauf, erst beim zweiten Klick. */
+	private void delPage() {
+		var l = EmoteWheel.pages();
+		long now = Util.getMeasuringTimeMs();
+		if (!l.get(EmoteWheel.page).isEmpty() && now - delMs > 3000) {
+			delMs = now;
+			return;
+		}
+		l.remove(EmoteWheel.page);
+		if (l.isEmpty()) l.add(new ArrayList<>());
+		go(Math.min(EmoteWheel.page, l.size() - 1));
+		Config.save();
 	}
 
 	private void flip(Emotes.Emote e) {
-		if (!cfg.emoSel.remove(e.id())) {
-			if (EmoteWheel.chosen().size() >= Emotes.MAX) {
+		List<String> ids = EmoteWheel.pages().get(EmoteWheel.page);
+		if (!ids.remove(e.id())) {
+			if (EmoteWheel.chosen(EmoteWheel.page).size() >= Emotes.MAX) {
 				fullMs = Util.getMeasuringTimeMs();
 				return;
 			}
-			cfg.emoSel.add(e.id());
+			ids.add(e.id());
 		}
 		cfg.modules.put("emotes", true);
 		Config.save();
@@ -57,6 +87,7 @@ public class EmoteScreen extends BaseScreen {
 
 	@Override
 	protected void draw(DrawContext c, float delta) {
+		if (EmoteWheel.page >= EmoteWheel.pages().size()) EmoteWheel.page = 0;
 		live.clear();
 		Ui.rrad(c, px, py, pw, ph, 10, 0x9A0A0A12);
 		header(c, "Emotes");
@@ -68,7 +99,7 @@ public class EmoteScreen extends BaseScreen {
 			scroll = anim = 0;
 		});
 		int gx = px + 14, gy = py + 64, gw = pw - SIDE - 40, gh = ph - 64 - 26, cols = (gw + GAP) / (CW + GAP);
-		List<Emotes.Emote> l = Emotes.all().stream().filter(e -> cat < 0 || e.cat() == cat).toList(), sel = EmoteWheel.chosen();
+		List<Emotes.Emote> l = Emotes.all().stream().filter(e -> cat < 0 || e.cat() == cat).toList(), sel = EmoteWheel.chosen(EmoteWheel.page);
 		float max = Math.max(0, (l.size() + cols - 1) / cols * (CH + GAP) - GAP - gh);
 		scroll = Math.max(0, Math.min(max, scroll));
 		anim = glide(anim, scroll);
@@ -82,8 +113,8 @@ public class EmoteScreen extends BaseScreen {
 		c.disableScissor();
 		if (max > 0) scrollbar(c, gx + gw + 6, gy, gh, anim, max);
 		side(c, px + pw - SIDE - 12, py + 38, SIDE, ph - 50, sel);
-		boolean full = Util.getMeasuringTimeMs() - fullMs < 3000;
-		textFit(c, full ? "Mehr als 10 passen nicht ins Rad. Nimm erst eins raus." : sel.isEmpty() ? "Klick die Emotes an, die in dein Rad sollen (bis zu 10)" : cat == 5 ? "Anmachen, warten, ein anderer mit der Mod drückt die Mitmach-Taste" : "Klick = ins Rad oder wieder raus", gx, py + ph - 17, gw, full ? 0xFFFF7A8A : 0xFF9999AA);
+		boolean full = Util.getMeasuringTimeMs() - fullMs < 3000, del = Util.getMeasuringTimeMs() - delMs < 3000;
+		textFit(c, del ? "Nochmal auf × klicken löscht die ganze Seite" : full ? "Die Seite ist voll (8). Mit + machst du eine neue." : sel.isEmpty() ? "Klick die Emotes an, die auf diese Seite sollen (bis zu 8)" : cat == 5 ? "Anmachen, warten, ein anderer mit der Mod drückt die Mitmach-Taste" : "Klick = ins Rad oder wieder raus", gx, py + ph - 17, gw, full || del ? 0xFFFF7A8A : 0xFF9999AA);
 	}
 
 	private void card(DrawContext c, Emotes.Emote e, int x, int y, int top, int bottom, List<Emotes.Emote> sel) {
@@ -107,10 +138,15 @@ public class EmoteScreen extends BaseScreen {
 		centeredFit(c, e.name(), x + w / 2, y + 122, w - 12, 0xFFFFFFFF);
 		// kleine Liste vom Rad: Klick nimmt das Emote wieder raus
 		int ly = y + 138;
-		text(c, "Dein Rad " + sel.size() + "/" + Emotes.MAX, x + 8, ly, 0xFF9C9CB0);
+		int count = EmoteWheel.pages().size(), hy = ly - 3;
+		btn(c, x + 8, hy, 16, 14, "<", () -> go(EmoteWheel.page - 1));
+		centeredFit(c, net.henrysmod.Lang.t("Seite") + " " + (EmoteWheel.page + 1) + "/" + count, x + 58, ly, 62, 0xFFFFFFFF);
+		btn(c, x + 92, hy, 16, 14, ">", () -> go(EmoteWheel.page + 1));
+		if (count < Emotes.PAGES) btn(c, x + w - 46, hy, 18, 14, "+", this::addPage);
+		btn(c, x + w - 26, hy, 18, 14, "×", this::delPage);
 		int cw = (w - 20) / 2;
 		for (int i = 0; i < Emotes.MAX; i++) {
-			int bx = x + 8 + i % 2 * (cw + 4), by = ly + 12 + i / 2 * 15;
+			int bx = x + 8 + i % 2 * (cw + 4), by = ly + 16 + i / 2 * 15;
 			if (i >= sel.size()) {
 				Ui.rrad(c, bx, by, cw, 13, 5, 0x30FFFFFF);
 				continue;

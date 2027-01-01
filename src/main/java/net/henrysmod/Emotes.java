@@ -32,7 +32,7 @@ import java.util.WeakHashMap;
 
 /** Modul Emotes: 50 eigene Bewegungen und 20 zum Mitmachen für zwei (Duos). Alles ist nur gezeichnet, dein Spieler bleibt für den Server einfach stehen. */
 public final class Emotes {
-	public static final int MAX = 10;
+	public static final int MAX = 8, PAGES = 12;
 	public static final String[] CATS = {"Tänze", "Gesten", "Chillen", "Sport", "Spezial", "Zu zweit"};
 	/** Beim Laufen weitermachen: mit den Beinen des Emotes oder mit normal laufenden Beinen. */
 	private static final int STILL = 0, WALK = 1, FREE = 2;

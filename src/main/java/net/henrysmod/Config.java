@@ -71,6 +71,8 @@ public class Config {
 	public String licenseKey = "";
 	/** Emotes: die Auswahl im Rad, Kamera (0 = von vorne, 1 = von hinten, 2 = nicht ändern), beim Loslassen abspielen, Teilchen. */
 	public List<String> emoSel = new ArrayList<>();
+	/** Die Seiten vom Rad, je acht Emotes (emoSel ist die alte Auswahl ohne Seiten). */
+	public List<List<String>> emoPages = new ArrayList<>();
 	public int emoCam = 0;
 	public boolean emoRelease = false, emoFx = true;
 	/** Meine Cosmetics anderen mit der Mod zeigen und ihre sehen. */

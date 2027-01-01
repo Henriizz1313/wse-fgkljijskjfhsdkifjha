@@ -65,8 +65,8 @@ public final class FigRig {
 				kr += .95f;
 				kl += .95f;
 			}
-			// Hüfte hängt an den Beinen; unsere Beine sind länger, darum beim Sitzen und bei großen Schritten tiefer
-			float sink = ride ? FigMesh.HIP[1] - 12 : Math.max(-2, Math.min(reach(r, kr), reach(l, kl)));
+			// beim Laufen bleibt die Hüfte wie bei Minecraft immer gleich hoch; nur Sitzen, Ducken und Emotes senken sie
+			float sink = ride ? FigMesh.HIP[1] - 12 : emote ? Math.max(-2, Math.min(reach(r.pitch, r.roll, kr), reach(l.pitch, l.roll, kl))) : sneak ? reach(-.55f, 0, .95f) : 0;
 			// beim Ducken schiebt Minecraft den ganzen Körper in den Boden; die Füße sollen oben bleiben
 			if (sneak) sink -= 2;
 			float mx = (r.x + l.x) / 2, my = (r.y + l.y) / 2 - 12, mz = (r.z + l.z) / 2;
@@ -98,8 +98,8 @@ public final class FigRig {
 		}
 
 		/** Wie viel die Hüfte sinken muss, damit dieses Bein den Boden berührt. */
-		private float reach(Joint j, float knee) {
-			float p = j.pitch - (sneak ? .55f : 0), side = (float) Math.cos(j.roll), up = FigMesh.HIP[1] - FigMesh.KNEE[1];
+		private float reach(float p, float roll, float knee) {
+			float side = (float) Math.cos(roll), up = FigMesh.HIP[1] - FigMesh.KNEE[1];
 			float len = (float) (up * Math.cos(p) + FigMesh.KNEE[1] * Math.cos(p + knee)) * side;
 			return FigMesh.HIP[1] - len - (emote ? 12 - 12 * (float) Math.cos(p) * side : 0);
 		}

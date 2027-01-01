@@ -44,6 +44,13 @@ public final class Lang {
 		a("Wippe", "Seesaw", "Balançoire", "Balancín");
 		a("Huckepack", "Piggyback", "Sur le dos", "A caballito");
 		a("In die Luft werfen", "Toss up", "Lancer en l'air", "Lanzar al aire");
+		a("Die Seite ist voll (8). Mit + machst du eine neue.", "This page is full (8). Use + to add a new one.", "Cette page est pleine (8). + en ajoute une.", "Esta página está llena (8). Usa + para otra.");
+		a("Klick die Emotes an, die auf diese Seite sollen (bis zu 8)", "Click the emotes you want on this page (up to 8)", "Clique sur les emotes pour cette page (8 max)", "Haz clic en los emotes para esta página (máx. 8)");
+		a("Nochmal auf × klicken löscht die ganze Seite", "Click × again to delete the whole page", "Clique encore sur × pour supprimer la page", "Pulsa × otra vez para borrar la página");
+		a("Seite", "Page", "Page", "Página");
+		a("Mausrad = blättern", "scroll to flip", "molette = changer", "rueda = pasar");
+		a("Freier Platz", "Free slot", "Place libre", "Hueco libre");
+		a("Klicken zum Füllen", "Click to fill", "Cliquer pour remplir", "Clic para llenar");
 		a("Tänze", "Dances", "Danses", "Bailes");
 		a("Gesten", "Gestures", "Gestes", "Gestos");
 		a("Chillen", "Chill", "Détente", "Relax");
@@ -58,8 +65,6 @@ public final class Lang {
 		a("Kamera: von vorne", "Camera: front", "Caméra : devant", "Cámara: delante");
 		a("Kamera: von hinten", "Camera: behind", "Caméra : derrière", "Cámara: detrás");
 		a("Kamera: nicht ändern", "Camera: unchanged", "Caméra : inchangée", "Cámara: sin cambios");
-		a("Mehr als 10 passen nicht ins Rad. Nimm erst eins raus.", "The wheel holds 10. Remove one first.", "La roue en contient 10. Retire-en une d'abord.", "La rueda admite 10. Quita una primero.");
-		a("Klick die Emotes an, die in dein Rad sollen (bis zu 10)", "Click the emotes you want in your wheel (up to 10)", "Clique sur les emotes pour ta roue (10 max)", "Haz clic en los emotes para tu rueda (máx. 10)");
 		a("Klick = ins Rad oder wieder raus", "Click = add to or remove from the wheel", "Clic = ajouter ou retirer de la roue", "Clic = añadir o quitar de la rueda");
 		a("Roboter", "Robot", "Robot", "Robot");
 		a("Wurm", "Worm", "Ver", "Gusano");
