@@ -43,7 +43,6 @@ export async function prepare() {
 	for (const [k, on, t] of [['give', true, 'Giveaways'], ['welcome', S().welcome.on, 'Willkommen'], ['ticket', S().ticket.on, 'Tickets'], ['twitch', S().live.on, 'Twitch']]) if (on && !V().ch[k]) warn.push(`Ich finde keinen Kanal für ${t}.`);
 	if (!dc.members) warn.push('Der Bot darf noch nicht sehen, wer auf den Server kommt.');
 	if (S().ticket.on && S().ticket.ai && !dc.content) warn.push('Der Bot darf in Tickets noch nicht mitlesen.');
-	if (S().ticket.on && S().ticket.ai && !ki.ready()) warn.push('Für automatische Antworten in Tickets fehlt der Claude-Schlüssel. Bis dahin holt der Bot jedes Mal das Team.');
 	st.warn = warn;
 	await api('PUT', `/applications/${dc.appId}/guilds/${g}/commands`, [{ name: 'giveaway', description: 'Giveaway starten oder verwalten', type: 1, default_member_permissions: '32' }]);
 	if (S().ticket.on && V().ch.ticket) V().msgTicket = await post(V().ch.ticket, V().msgTicket, panel());
@@ -434,4 +433,4 @@ const jobs = [
 	every(TICK * 130, 'Zähler', census), // Discord erlaubt nur 2 neue Kanalnamen in 10 Minuten
 ];
 setInterval(() => { if (ready() && dc.state === 'an') jobs.forEach(j => j()); }, TICK).unref();
-export const info = () => ({ ...st, ch: V().ch, role: V().role, yt: V().yt.name, gives: running().map(g => ({ prize: g.prize, n: g.users.length, end: g.end })), tickets: Object.values(V().tickets).filter(t => !t.closed).length });
+export const info = () => ({ ...st, warn: [...st.warn, ...(S().on && S().ticket.on && S().ticket.ai && !ki.ready() ? ['Für automatische Antworten in Tickets fehlt der Claude-Schlüssel. Bis dahin holt der Bot jedes Mal das Team.'] : [])], ch: V().ch, role: V().role, yt: V().yt.name, gives: running().map(g => ({ prize: g.prize, n: g.users.length, end: g.end })), tickets: Object.values(V().tickets).filter(t => !t.closed).length });
