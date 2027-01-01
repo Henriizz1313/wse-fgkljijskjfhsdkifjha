@@ -4,6 +4,7 @@ import { db, save, flush, note } from './store.mjs';
 import * as tw from './twitch.mjs';
 import * as ki from './ki.mjs';
 import * as keys from './keys.mjs';
+import { talkFromGuide } from './wissen.mjs';
 import { api, answer, follow, original, post, btn, row, link, esc, boss, hooks, st as dc, P, POWER, BOT_SEE, PINK, VIOLET, GREEN } from './discord.mjs';
 
 const D = () => db.discord, S = () => db.set.server, V = () => db.server, YT = process.env.BOT_YOUTUBE || 'https://www.youtube.com';
@@ -259,7 +260,7 @@ async function ticket(d, arg, arg2) {
 			const c = await api('POST', `/guilds/${g}/channels`, { name: 'ticket-' + (plain(u.username) || u.id.slice(-4)), type: 0, parent_id: parent || undefined, topic: 'Ticket von ' + u.username, permission_overwrites: [{ id: g, type: 0, allow: '0', deny: String(P.view) }, { id: u.id, type: 1, allow: talk, deny: '0' }, { id: dc.userId, type: 1, allow: String(BOT_SEE), deny: '0' }, ...staff.map(id => ({ id, type: 0, allow: talk, deny: '0' }))] });
 			V().tickets[c.id] = { user: u.id, name: u.username, at: Date.now(), topic: topics()[+arg2] || 'Ticket' };
 			flush();
-			await api('POST', `/channels/${c.id}/messages`, { content: `<@${u.id}>`, embeds: [{ title: topics()[+arg2] || 'Ticket', description: text, color: VIOLET, footer: { text: S().ticket.ai && ki.ready() ? 'Zuerst antwortet der Bot, das ist eine KI (Claude). Schick hier keine Passwörter. Für einen Menschen drück auf den Knopf.' : 'Das Team meldet sich hier. Alles steht nur für dich und das Team da.' } }], components: [row(btn('tk:team', 'Mit dem Team sprechen'), btn('tk:close', 'Ticket schließen', 4))], allowed_mentions: { users: [u.id] } });
+			await api('POST', `/channels/${c.id}/messages`, { content: `<@${u.id}>`, embeds: [{ title: topics()[+arg2] || 'Ticket', description: text, color: VIOLET, footer: { text: S().ticket.ai ? `Hier antwortet der Bot${ki.ready() ? ', das ist eine KI (Claude)' : ''}. Schick hier keine Passwörter. Für einen Menschen drück auf den Knopf.` : 'Das Team meldet sich hier. Alles steht nur für dich und das Team da.' } }], components: [row(btn('tk:team', 'Mit dem Team sprechen'), btn('tk:close', 'Ticket schließen', 4))], allowed_mentions: { users: [u.id] } });
 			if (S().ticket.ai) soon(c.id);
 			note('discord', 'Neues Ticket von ' + u.username);
 			ticketLog('Neues Ticket', V().tickets[c.id], c.id, u.id, GREEN);
@@ -272,7 +273,7 @@ async function ticket(d, arg, arg2) {
 	if (arg === 'team') {
 		if (t.called) return no('Das Team weiß schon Bescheid. Es meldet sich hier.');
 		await answer(d, 6);
-		return callTeam(d.channel_id, 'Möchte mit dem Team sprechen');
+		return callTeam(d.channel_id, esc(t.name) + ' möchte mit dem Team sprechen.');
 	}
 	if (arg === 'bot') {
 		Object.assign(t, { human: false, called: 0, n: 0 }); save();
@@ -336,32 +337,31 @@ async function help(ch) {
 	}
 	while (talk[0]?.role === 'assistant') talk.shift();
 	if (talk.at(-1)?.role !== 'user') return;
-	if (!ki.ready()) return callTeam(ch, 'Neues Ticket');
-	if ((t.n || 0) >= 25) return callTeam(ch, 'Nach 25 Antworten noch nicht gelöst');
 	t.n = (t.n || 0) + 1; save();
 	api('POST', `/channels/${ch}/typing`).catch(() => { });
 	const p = db.people[t.user], k = p?.key && keys.list().find(k => k.name === p.ign);
 	let a;
-	try { a = await ki.ask(talk, { about: `Über die Person im Ticket: Twitch ${p?.twitch ? 'verbunden' : 'nicht verbunden'}, ${p?.sub ? 'ist Sub' : 'kein Sub bekannt'}, ${k ? 'hat einen Key' + (k.locked ? ', der gesperrt ist (Grund kennt nur das Team)' : '') : 'hat noch keinen Key über den Bot'}.` }); } catch (e) {
-		note('fehler', 'Auto-Support: ' + e.message);
-		return callTeam(ch, 'Der Bot konnte nicht antworten');
+	if (ki.ready() && t.n <= 60) try { a = await ki.ask(talk, { about: `Über die Person im Ticket: Twitch ${p?.twitch ? 'verbunden' : 'nicht verbunden'}, ${p?.sub ? 'ist Sub' : 'kein Sub bekannt'}, ${k ? 'hat einen Key' + (k.locked ? ', der gesperrt ist (Grund kennt nur das Team)' : '') : 'hat noch keinen Key über den Bot'}.${t.called ? ' Das Team ist schon gerufen.' : ''}` }); } catch (e) { note('fehler', 'Auto-Support: ' + e.message); }
+	if (!a?.antwort.trim()) { // ohne Claude aus der Anleitung; die letzten Nachrichten ohne Antwort zählen zusammen
+		const q = talk.slice(talk.findLastIndex(m => m.role === 'assistant') + 1).map(m => typeof m.content === 'string' ? m.content : m.content.at(-1).text).join(' ').replace(/^Thema: /, ''), r = talkFromGuide(t, q, !talk.some(m => m.role === 'assistant'));
+		a = { antwort: r.text, team: r.team, grund: '' }; save();
 	}
 	if (t.closed || t.human || !V().tickets[ch]) return; // inzwischen hat jemand übernommen
-	if (a.antwort.trim()) await api('POST', `/channels/${ch}/messages`, { content: a.antwort.slice(0, 1900), allowed_mentions: { parse: [] } });
+	await api('POST', `/channels/${ch}/messages`, { content: a.antwort.slice(0, 1900), allowed_mentions: { parse: [] } });
 	note('discord', `Ticket von ${t.name} beantwortet`);
-	if (a.team) await callTeam(ch, a.grund || 'Braucht einen Menschen');
+	if (a.team) await callTeam(ch, 'hier komme ich allein nicht weiter.' + (a.grund ? ' Es geht um: ' + esc(a.grund).slice(0, 300) : ''));
 }
-/** Erst Moderatoren, sonst Admins, sonst der Besitzer. Nur einmal je Ticket. */
+/** Wenn der Bot wirklich nicht weiterweiß oder jemand auf den Knopf drückt: erst Moderatoren, sonst Admins, sonst der Besitzer. Nur einmal je Ticket. */
 async function callTeam(ch, why) {
 	const t = V().tickets[ch];
-	if (!t || t.called || t.human) return;
+	if (!t || t.called) return;
 	t.called = Date.now(); save();
 	const g = D().guild, roles = await api('GET', `/guilds/${g}/roles`), all = dc.members ? await api('GET', `/guilds/${g}/members?limit=1000`) : [];
 	const power = m => roles.filter(r => m.roles.includes(r.id)).reduce((a, r) => a | BigInt(r.permissions), 0n), people = all.filter(m => !m.user.bot && m.user.id !== t.user).map(m => [m.user.id, power(m)]);
 	const owner = dc.guilds.find(x => x.id === g)?.owner, admin = people.filter(([id, p]) => p & 8n && id !== owner), mods = people.filter(([id, p]) => p & 1n << 13n && !(p & 8n) && id !== owner);
 	const who = (mods.length ? mods : admin.length ? admin : [[owner]]).map(x => x[0]).filter(Boolean).slice(0, 5);
-	await api('POST', `/channels/${ch}/messages`, { content: who.map(i => `<@${i}>`).join(' '), embeds: [{ title: 'Hier wird ein Mensch gebraucht', description: esc(why).slice(0, 500), color: PINK, footer: { text: 'Sobald jemand vom Team schreibt, hält sich der Bot raus.' } }], components: [row(btn('tk:bot', 'Bot wieder antworten lassen'))], allowed_mentions: { users: who } });
-	ticketLog('Team gerufen: ' + why.slice(0, 200), t, ch, dc.userId, PINK);
+	await api('POST', `/channels/${ch}/messages`, { content: `${who.map(i => `<@${i}>`).join(' ')} ${why}`, components: [row(btn('tk:bot', 'Bot wieder antworten lassen'))], allowed_mentions: { users: who } });
+	ticketLog('Team gerufen', t, ch, dc.userId, PINK);
 }
 hooks.event.CHANNEL_DELETE = async c => { if (V().tickets[c.id]) { delete V().tickets[c.id]; save(); } };
 
@@ -433,4 +433,4 @@ const jobs = [
 	every(TICK * 130, 'Zähler', census), // Discord erlaubt nur 2 neue Kanalnamen in 10 Minuten
 ];
 setInterval(() => { if (ready() && dc.state === 'an') jobs.forEach(j => j()); }, TICK).unref();
-export const info = () => ({ ...st, warn: [...st.warn, ...(S().on && S().ticket.on && S().ticket.ai && !ki.ready() ? ['Für automatische Antworten in Tickets fehlt der Claude-Schlüssel. Bis dahin holt der Bot jedes Mal das Team.'] : [])], ch: V().ch, role: V().role, yt: V().yt.name, gives: running().map(g => ({ prize: g.prize, n: g.users.length, end: g.end })), tickets: Object.values(V().tickets).filter(t => !t.closed).length });
+export const info = () => ({ ...st, warn: [...st.warn, ...(S().on && S().ticket.on && S().ticket.ai && !ki.ready() ? ['Für automatische Antworten in Tickets fehlt der Claude-Schlüssel. Bis dahin antwortet der Bot nur aus der Mod-Anleitung.'] : [])], ch: V().ch, role: V().role, yt: V().yt.name, gives: running().map(g => ({ prize: g.prize, n: g.users.length, end: g.end })), tickets: Object.values(V().tickets).filter(t => !t.closed).length });
