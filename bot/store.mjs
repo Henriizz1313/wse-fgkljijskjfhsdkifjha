@@ -54,7 +54,7 @@ const DEFAULTS = {
 			welcome: { on: true, title: 'Willkommen, {name}!', text: 'Schön, dass du da bist. Du bist Mitglied Nummer **{zahl}**.' },
 			ticket: { on: true, ai: true, title: 'Brauchst du Hilfe?', text: 'Such dir unten aus, worum es geht. Dann öffnet sich ein Kanal, den nur du und das Team sehen.', topics: 'Frage, Problem mit der Mod, Gewinn abholen, Bewerbung, Partner, Sonstiges' },
 		},
-		ki: { model: 'claude-opus-5-6', max: 200, wissen: '' },
+		ki: { model: 'claude-opus-5-6', max: 200, wissen: '', local: true, localModel: 'gemma4:e4b' },
 		modhelp: {
 			hint: true, min: 30, text: 'Du willst die Henriizz Mod? Mach einen Sub, geh auf den Discord in den Kanal mod-holen und drück den Knopf. Dann bekommst du deinen Key, die Mod und eine Anleitung: {discord}',
 			on: true, cd: 20,

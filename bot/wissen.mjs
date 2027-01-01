@@ -46,6 +46,16 @@ const LIST = [
 	[/ (features?|module?|funktionen) | (was (kann|macht|ist|gibt)) (\w+ )*mod /, () => `Die Henriizz Mod ist die eigene Minecraft-Mod von Henriizz mit ${guide().modules.length} Modulen: ${guide().modules.map(m => m.name).join(', ')}. Zu welchem Modul möchten Sie mehr wissen?`],
 	[/ (sub|bekomm\w*|krieg\w*|download\w*|runterlad\w*|herunterlad\w*|link|key) | mod (holen|haben) /, holen],
 ];
+/** Ist das Thema durch? 'bitte' = will das Ticket zu haben, 'zu' = klar fertig, 'frage' = wahrscheinlich, null = nein. asked = der Bot hat gerade gefragt, ob er schließen darf. */
+export function endState(text, asked) {
+	const q = plain(text), kurz = q.trim().split(' ').length <= 9;
+	if (/ (nein|ne|nee|noch nicht|nicht|kein\w*|warte\w*|moment|stopp?|aber|doch|noch (was|eine|ein)|immer noch) /.test(q.replace(/ (kein problem|nichts mehr|keine fragen mehr|brauche nichts) /g, ' '))) return null;
+	if (/ (ticket|es|das) (\w+ )*(schliessen|zumachen|dicht machen|geschlossen werden|zu machen) | (schliess|schliesse|close) (\w+ )*(ticket|es|das) | ticket (kann )?zu /.test(q) && kurz) return 'bitte';
+	if (asked && kurz && !/\?/.test(text) && / (ja|jo|joa|jap|jup|jaa+|yes|klar|ok|okay|oke|passt|gerne?|kannst|koennen|koennt|mach\w*|sicher|danke\w*|dankeschoen|erledigt|fertig) /.test(q)) return 'bitte';
+	if (/\?/.test(text) || !kurz || (ANFANG.test(q) && !/^ (hat|ist) (\w+ )*(erledigt|geklaert|geklappt|geholfen) /.test(q))) return null;
+	const danke = / (danke\w*|dankeschoen|vielen dank|thx|thanks|merci) /.test(q), fertig = / (passt|klappt|geklappt|geht (jetzt|wieder)|funktioniert|laeuft (jetzt|wieder)|geholfen|erledigt|geklaert|geloest|alles (klar|gut)|super|perfekt|top|wars|war s|war alles|keine fragen mehr|nichts mehr) /.test(q);
+	return danke && fertig || / (hat sich erledigt|alles (erledigt|geklaert)|das wars|das war s|das war alles|keine fragen mehr) /.test(q) ? 'zu' : danke || fertig ? 'frage' : null;
+}
 const FRAGE = / (wie|was|wo|woher|wohin|wann|welche\w*|wer|warum|wieso|kann|kannst|koennen|darf|gibt|will|moechte|wuerde|wollte|brauche|suche|zeig|schick\w*|link) /;
 const ANFANG = /^ (und |aber |ok |oh )?(wie|was|wo|woher|wohin|wann|welche\w*|wer|warum|wieso|kann|kannst|koennen|darf|gibt|hast|hat|ist|sind) /, DEFEKT = ['crash', 'ruckel', ' key (\\w+ )*(nicht', '(keine|nicht|nie) (\\w+ )*(nachricht'];
 const PROBLEM = / (problem\w*|hilfe|help|geht nicht|ging nicht|nicht|kein\w*|nie|komisch|falsch|kaputt|ploetzlich|fehler\w*|weg|schwarz|haengt|passiert) /;
