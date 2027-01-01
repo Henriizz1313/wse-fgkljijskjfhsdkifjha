@@ -50,7 +50,7 @@ const acc = a => a && { login: a.login, dead: !!a.dead };
 const state = () => ({
 	set: db.set, log: log.slice(-60), chat: tw.chat.slice(-80),
 	twitch: { ...tw.st, on: !!(db.twitch.main || db.twitch.bot), clientId: db.twitch.clientId, channel: tw.channel(), typed: db.twitch.channel, main: acc(db.twitch.main), bot: acc(db.twitch.bot), login: Object.fromEntries(Object.entries(tw.st.login).map(([k, v]) => [k, { code: v.code, url: v.url, error: v.error }])) },
-	discord: { ...dc.st, hasToken: !!db.discord.token, guild: db.discord.guild, invite: db.discord.invite, inviteUrl: dc.inviteUrl() },
+	discord: { ...dc.st, hasToken: !!db.discord.token, guild: db.discord.guild, invite: db.discord.invite, inviteUrl: dc.inviteUrl(), vt: dc.vt() },
 	ga: { n: tw.ga.n, on: tw.ga.on, spin: tw.ga.spin && { n: tw.ga.spin.n, win: tw.ga.spin.win, left: Math.max(0, tw.ga.spin.end - Date.now()) }, paused: !!tw.ga.paused, left: tw.ga.paused || (tw.ga.end ? Math.max(0, tw.ga.end - Date.now()) : 0), winner: tw.ga.winner && { name: tw.ga.winner.name, ign: tw.ga.winner.ign }, list: tw.ga.list.map(e => ({ id: e.id, name: e.name, ign: e.ign, out: !tw.inGame(e), w: tw.weight(e), sub: e.sub, vip: e.vip, mod: e.mod, follower: e.follower })) },
 	poll: { on: tw.poll.on, ask: tw.poll.ask, opts: tw.poll.opts, count: tw.tally(), left: Math.max(0, tw.poll.end - Date.now()) },
 	mods: db.web.mods, server: care.info(), ki: ki.info(),
@@ -70,6 +70,7 @@ const DO = {
 	pollStart: b => tw.pollStart(b.ask, b.opts, +b.secs), pollStop: () => tw.pollStop(),
 	kiKey: b => ki.setKey(b.value), kiProbe: async b => ({ result: await ki.ask([{ role: 'user', content: String(b.text).slice(0, 1000) }]) }),
 	seeMembers: () => dc.seeMembers(), youtube: b => care.youtube(b.value),
+	vt: b => dc.setVt(b.value),
 	discordToken: b => dc.setToken(b.value), guild: b => dc.pickGuild(String(b.id)), setup: () => dc.setup(), makePrivate: () => dc.makePrivate(), resend: b => dc.resend(String(b.id)),
 	async lock(b) { await dc.lock(String(b.name), !!b.on); dc.table().catch(e => note('fehler', e.message)); },
 	async keyNew(b) { const k = await keys.create(String(b.name).trim()); note('key', 'Key für ' + k.name + ' erstellt'); dc.table().catch(e => note('fehler', e.message)); return { key: k }; },

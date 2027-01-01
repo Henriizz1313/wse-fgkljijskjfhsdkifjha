@@ -66,6 +66,6 @@ export const lock = (name, on) => queue(async () => {
 export function release() {
 	try {
 		const u = JSON.parse(fs.readFileSync(path.join(ROOT, 'update.json'), 'utf8'));
-		return { version: u.version, url: u.url, size: u.size };
-	} catch { return { version: '?', url: '', size: 0 }; }
+		return { version: u.version, url: u.url, size: u.size, sha: u.sha256 };
+	} catch { return { version: '?', url: '', size: 0, sha: '' }; }
 }

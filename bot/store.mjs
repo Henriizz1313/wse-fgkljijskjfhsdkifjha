@@ -9,7 +9,7 @@ const DIR = path.join(ROOT, 'keys', 'bot'), FILE = path.join(DIR, 'daten.json');
 
 const DEFAULTS = {
 	twitch: { clientId: '', channel: '', main: null, bot: null },
-	discord: { token: '', guild: '', roleSub: '', roleMod: '', chMod: '', chGet: '', msgGet: '', msgTab: '', invite: '' },
+	discord: { token: '', guild: '', roleSub: '', roleMod: '', chMod: '', chGet: '', msgGet: '', msgTab: '', invite: '', vt: '' },
 	web: { pw: null, sessions: {}, mods: [] }, // Passwort (nur als Fingerabdruck), angemeldete Browser, freigeschaltete Mods
 	igns: {}, // Twitch-ID -> Minecraft-Name aus dem letzten Giveaway
 	ki: { key: '', day: null }, // Claude-Schlüssel und Verbrauch von heute

@@ -258,13 +258,23 @@ async function dm(id, body, up) {
 	if (!dms.has(id)) dms.set(id, (await api('POST', '/users/@me/channels', { recipient_id: id })).id);
 	return api('POST', `/channels/${dms.get(id)}/messages`, body, up);
 }
+/** Ergebnis von VirusTotal. Nur für genau die Datei, die gerade zum Download steht, sonst ''. */
+export const vt = () => { const s = keys.release().sha; return s && D().vt === s ? 'https://www.virustotal.com/gui/file/' + s : ''; };
+export function setVt(v) {
+	const sha = /\b[0-9a-f]{64}\b/i.exec(String(v))?.[0].toLowerCase() || '';
+	if (String(v).trim()) {
+		if (!sha) throw Error('In dem Link fehlt die Nummer der Datei. Warte, bis VirusTotal fertig ist, und kopier dann die Adresse oben aus dem Browser.');
+		if (sha !== keys.release().sha) throw Error('Das Ergebnis gehört zu einer anderen Datei. Nimm die Mod-Datei von Version ' + keys.release().version + '.');
+	}
+	D().vt = sha; save();
+}
 /** Key, Download und die ganze Anleitung. */
 async function deliver(id) {
 	const p = person(id), m = keys.release(), G = guide();
 	await dm(id, {
 		embeds: [{ title: 'Dein Key', color: GREEN, description: `Er gilt nur für **${esc(p.ign)}**. Gib ihn keinem weiter.\n\`\`\`${p.key}\`\`\`` },
 			{ title: `Henriizz Mod ${m.version}`, color: PINK, description: `Die Mod-Datei hat ${Math.round(m.size / 1e6)} MB. So große Dateien kann man auf Discord nicht verschicken, deshalb lädst du sie mit dem Knopf herunter.` }],
-		components: [row(link(m.url, 'Mod herunterladen'), link('https://fabricmc.net/use/installer/', 'Fabric'), link('https://modrinth.com/mod/fabric-api/versions?g=1.21.11', 'Fabric API'))],
+		components: [row(link(m.url, 'Mod herunterladen'), ...(vt() ? [link(vt(), 'Virenprüfung ansehen')] : []), link('https://fabricmc.net/use/installer/', 'Fabric'), link('https://modrinth.com/mod/fabric-api/versions?g=1.21.11', 'Fabric API'))],
 	});
 	for (let i = 0; i < G.install.length; i += 4) {
 		const part = G.install.slice(i, i + 4), up = files(part.map(s => s.img));
