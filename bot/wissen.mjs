@@ -11,6 +11,25 @@ const ohneMod = r => new RegExp('^(?!.* (mod|key|client) ).*(' + r.source + ')')
 const MENU = 'Das Menü öffnen Sie im Spiel mit der **rechten Umschalttaste**. Der Schalter macht ein Modul an, **Einstellungen** öffnet es.';
 const holen = () => `Die Mod bekommen Sie als Sub auf Twitch:\n1. Machen Sie einen Sub.\n2. Gehen Sie hier auf dem Server in den Kanal ${kanal()} und drücken Sie auf **Mod holen**.\n3. Schreiben Sie die Zahl mit **!link** in den Twitch-Chat.\n4. Der Bot schickt Ihnen eine private Nachricht mit Key, Download und Anleitung.\n\nAn welcher Stelle sind Sie gerade?`;
 const install = () => 'So kommt die Mod ins Spiel:\n' + guide().install.map((s, i) => `**${i + 1}. ${s.title}**\n${s.text}`).join('\n') + '\n\nBei welchem Schritt hängt es, und welchen Launcher benutzen Sie?';
+const GRUPPEN = {
+	'Aussehen': ['Styles', 'Cosmetics', '3D-Modelle', 'Emotes', 'Leuchtende Rüstung', 'Schild-Designs', 'Elytra-Spuren', 'Waffen-Tricks', 'Sprint-Nachbild'],
+	'Kampf und Effekte': ['Effects', 'Clean Hit', 'Totem Pop', 'Hitbox-Farbe', 'Crosshair Studio', 'Handheld Size'],
+	'Handel und Events': ['Auktion', 'Giveaways', 'Geld-Rechner', 'Commands'],
+	'Mit anderen': ['Telefon', 'Nachrichten', 'Holo-TV'],
+	'Items und Inventar': ['Drop Protection', 'Inventory Save', 'INVSEE+', 'Dropped Loot', 'Pickup Animation', 'Dropped Item Scale', 'Block Break'],
+	'Sounds': ['Sound Mixer', 'Soundboard', 'Creamy Keys'],
+	'Welt und Menüs': ['Custom Sky', 'Arena-Wetter', 'Farbfilter', 'Backgrounds', 'Ladebildschirm', 'Rounded UI', 'Schriftart', 'Wechsel-Animation'],
+};
+/** Alles, was in der Mod ist, nach Gruppen. Neue Module, die noch in keiner Gruppe stehen, kommen ans Ende. */
+export function inhalt() {
+	const da = guide().modules.map(m => m.name), drin = Object.values(GRUPPEN).flat(), rest = da.filter(n => !drin.includes(n));
+	return [...Object.entries(GRUPPEN).map(([g, l]) => [g, l.filter(n => da.includes(n))]), ['Außerdem', rest]].filter(([, l]) => l.length).map(([g, l]) => `- **${g}:** ${l.join(', ')}`).join('\n');
+}
+export const VORTEILE = `- **Alles in einer Mod:** Styles, Cosmetics, Emotes, Sounds, Effekte und vieles mehr, statt viele einzelne Mods zu suchen.
+- **Ihr eigener Look:** eigener Himmel, eigenes Crosshair, leuchtende Rüstung, Capes, Flügel und 3D-Figuren.
+- **Mehr Spaß mit anderen:** Emotes zu zweit, andere Mod-Nutzer im Spiel anrufen und zusammen Videos als Hologramm schauen.
+- **Praktisch:** wichtige Items gegen Wegwerfen sperren, Inventar speichern, Preise ausrechnen, Auktionen und Giveaways machen.
+- **Einfach:** Sie schalten nur an, was Sie möchten, und Updates lädt die Mod selbst.`;
 const DANKE = / (danke\w*|dankeschoen|thx|klappt (jetzt|wieder|nun)|geht (jetzt|wieder)|geloest|hat geklappt|hat geholfen) /;
 // Von genau nach allgemein: die erste Zeile, die passt, zählt. true = das kann am Ende nur ein Mensch erledigen
 const LIST = [
@@ -27,6 +46,8 @@ const LIST = [
 	[/ (ruckel\w*|lag|laggt?|lags|fps|langsam|haengt) /, () => 'Schalten Sie im Menü der Mod (rechte Umschalttaste) zuerst die Module mit vielen Effekten aus, zum Beispiel Effects, Totem Pop und Arena-Wetter, und dann eins nach dem anderen wieder an. So finden Sie das Modul, an dem es liegt. Wird es damit besser?'],
 	[/ (update\w*|aktualisier\w*|neue version|neue?ste version) /, () => 'Updates lädt die Mod selbst. Sie starten danach nur Minecraft neu. Welche Version zeigt Ihnen die Mod gerade an?'],
 	[/ (erlaubt|legal|cheat\w*|hack\w*|gebannt) /, () => 'Ob die Mod erlaubt ist, entscheidet der Server, auf dem Sie spielen. Schauen Sie dort in die Regeln oder fragen Sie das Team von dem Server. Um welchen Server geht es denn?'],
+	[/ (was|welche\w*|wieviel\w*|wie viel\w*|alles) (\w+ )*(mod|client) (\w+ )*(enthalten|drin|drinnen|dabei|inhalt|beinhaltet|bietet|hat|features?|module?|funktionen) | (was|welche\w*) (\w+ )*(enthalten|drin|drinnen|features?|module?|funktionen|bietet|beinhaltet|enthaelt) (\w+ )*(mod|client) | (inhalt|umfang) (\w+ )*mod |^ (was ist |was ist da |was ist da alles |was ist alles )(enthalten|drin|drinnen|dabei) $/, () => `Das ist alles in der Henriizz Mod, zusammen ${guide().modules.length} Module:\n${inhalt()}\n\nFragen Sie mich gern nach einem Modul, dann erkläre ich es genauer.`],
+	[/ (vorteil\w*|nutzen|mehrwert) | (bringt|bringen|nuetzt|hilft) (\w+ )*(mod|client) | (mod|client) (\w+ )*(bringen|bringt|lohnt|lohnen|besonder\w*|wert|besser) | lohnt (\w+ )*(mod|client) | (warum|wieso|weshalb|wozu|wofuer) (\w+ )*(mod|client) (\w+ )*(kauf\w*|hol\w*|nehmen|nutz\w*|benutz\w*|haben|brauch\w*|spielen|installier\w*|runterladen|herunterladen) |^ (und )?(was (wuerde|bringt|wuerd) (es |das )?mir (das |es )?(bringen)?|lohnt (sich|es sich) (das|es)) $/, () => `Das bringt Ihnen die Henriizz Mod:\n${VORTEILE}\n\nKaufen muss man sie nicht extra, Sie bekommen sie als Sub auf Twitch dazu: ${twitchLink()}`],
 	[/ (verbind\w*|verknuepf\w*) /, () => `Drücken Sie im Kanal ${kanal()} auf **Mod holen**. Sie bekommen eine Zahl, die Sie mit **!link** in den Twitch-Chat schreiben, zum Beispiel !link 123456. Hier geht es zum Chat: ${twitchLink()}`],
 	[ohneMod(/ (wann|uhrzeit|sendezeit\w*|streamplan) (\w+ )*(live|stream\w*|online|on) | (streamplan|sendezeit\w*) /), () => `Sobald Henriizz live ist, kommt eine Meldung in ${ort('twitch', 'den Twitch-Kanal hier auf dem Server')}. Am besten folgen Sie auch auf Twitch, dann verpassen Sie nichts: ${twitchLink()}`],
 	[ohneMod(/ (youtube|yt|videos?) /), () => (db.server.yt.id ? `Hier geht es zum YouTube-Kanal: https://www.youtube.com/channel/${db.server.yt.id}\n` : '') + `Neue Videos kommen in ${ort('youtube', 'den YouTube-Kanal hier auf dem Server')}.`],
@@ -43,7 +64,7 @@ const LIST = [
 	[/ (kost\w*|kauf\w*|preis|gratis|umsonst|kostenlos) /, () => 'Kaufen kann man die Mod nicht. ' + holen()],
 	[/ giveaways? /, () => 'Giveaways laufen hier auf dem Server im Giveaway-Kanal und auf Twitch. Auf Discord drücken Sie auf den Knopf unter dem Giveaway, auf Twitch schreiben Sie das angesagte Wort in den Chat. Was möchten Sie dazu wissen?'],
 	[/ (menue|taste|einstellungen) /, () => MENU + ' Was möchten Sie einstellen?'],
-	[/ (features?|module?|funktionen) | (was (kann|macht|ist|gibt)) (\w+ )*mod /, () => `Die Henriizz Mod ist die eigene Minecraft-Mod von Henriizz mit ${guide().modules.length} Modulen: ${guide().modules.map(m => m.name).join(', ')}. Zu welchem Modul möchten Sie mehr wissen?`],
+	[/ (features?|module?|funktionen) | (was (kann|macht|ist|gibt)) (\w+ )*mod /, () => `Die Henriizz Mod ist die eigene Minecraft-Mod von Henriizz mit ${guide().modules.length} Modulen:\n${inhalt()}\n\nFragen Sie mich gern nach einem Modul, dann erkläre ich es genauer.`],
 	[/ (sub|bekomm\w*|krieg\w*|download\w*|runterlad\w*|herunterlad\w*|link|key) | mod (holen|haben) /, holen],
 ];
 /** Ist das Thema durch? 'bitte' = will das Ticket zu haben, 'zu' = klar fertig, 'frage' = wahrscheinlich, null = nein. asked = der Bot hat gerade gefragt, ob er schließen darf. */
@@ -69,6 +90,7 @@ export function talkFromGuide(t, text, first) {
 	let [mod, i] = find(own);
 	if (!mod && i < 0) [mod, i] = find(q);
 	const klar = /\?/.test(body) || ANFANG.test(own), frage = klar || FRAGE.test(own), panne = PROBLEM.test(own) || PROBLEM.test(plain(topic)), hit = mod?.id || i, neu = hit !== -1 && hit !== t.hit;
+	if (t.human && !(frage && hit !== -1)) return null; // jemand vom Team ist da und kümmert sich
 	// Der Bot hat etwas abgefragt: eine Aussage ist die Antwort darauf, eine neue Frage ist eine neue Frage
 	if (t.want && klar && !neu) return say('Das sagt Ihnen das Team, sobald es Ihre Angaben hat. Schreiben Sie sie bitte einfach hier rein.');
 	if (t.want && !(neu && klar) && !DANKE.test(own)) { t.want = false; return say('Vielen Dank, das hilft sehr. Das kann nur jemand aus dem Team für Sie erledigen, deshalb sage ich jetzt Bescheid.', true); }
@@ -81,7 +103,7 @@ export function talkFromGuide(t, text, first) {
 		t.want = LIST[i][2] === true;
 		return say(LIST[i][1](), LIST[i][2] === 'sofort');
 	}
-	if (t.called) return say('Das Team ist schon gerufen und liest hier alles mit. Wenn Sie noch etwas anderes wissen möchten, fragen Sie einfach.');
+	if (t.called) { if (t.gesagt) return null; t.gesagt = true; return say('Dazu habe ich leider keine Antwort, das Team ist aber schon gerufen und liest hier mit. Bei anderen Fragen helfe ich gern weiter.'); }
 	t.lost = (t.lost || 0) + 1;
 	t.wo ||= / (1 \d+ \d+|launcher|one client|prism|fabric|lunar|badlion) /.test(own);
 	if (t.panne || (panne && !klar)) { // ein echtes Problem: gezielt nachfragen

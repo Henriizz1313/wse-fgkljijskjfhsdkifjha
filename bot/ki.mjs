@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { db, save, note } from './store.mjs';
 import { guide } from './guide.mjs';
+import { inhalt, VORTEILE } from './wissen.mjs';
 
 export const MODELS = { 'claude-opus-5-6': ['Claude Opus 5.6', 4, 20], 'claude-sonnet-5-6': ['Claude Sonnet 5.6', 2, 10], 'claude-haiku-5-5': ['Claude Haiku 5.5', .1, .5] }; // Dollar je Million Tokens rein und raus
 const S = () => db.set.ki, model = () => Object.hasOwn(MODELS, S().model) ? S().model : 'claude-opus-5-6';
@@ -86,6 +87,13 @@ const facts = () => `# Henriizz Mod
 - Der Key gilt nur für einen Minecraft-Namen. Falscher Name oder Namenswechsel: das muss das Team machen.
 - Updates lädt die Mod selbst, danach nur Minecraft neu starten.
 - Ob die Mod auf einem Server erlaubt ist, entscheidet der Server. Dort in die Regeln schauen.
+
+# Vorteile (wenn jemand fragt, was die Mod bringt, warum man sie holen soll oder ob sie sich lohnt)
+${VORTEILE}
+- Ehrlich bleiben: Sie ist kein Cheat und macht im Kampf nicht stärker.
+
+# Was alles drin ist (wenn jemand nach dem Inhalt fragt, nenn die Gruppen mit ein paar Beispielen)
+${inhalt()}
 
 # Links
 - Twitch von Henriizz: https://www.twitch.tv/${db.twitch.main?.login || db.twitch.channel || 'xhenriizz'}
