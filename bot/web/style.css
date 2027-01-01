@@ -124,6 +124,22 @@ ol.how{margin:0 0 16px;padding-left:20px}ol.how li{margin:6px 0}
 .num.ok{background:var(--green);color:#0c2a14}
 .stephead{display:flex;gap:12px;align-items:center;margin-bottom:14px}.stephead h2{margin:0}
 
+/* Anmeldung */
+#out{margin:12px 8px 0}
+.zu #side{display:none}.zu #shell{grid-template-columns:minmax(0,1fr)}
+.zu main{min-height:calc(100vh - 44px);display:grid;place-items:center;padding:0}
+.gate{width:min(100%,430px);padding:34px 30px 30px;text-align:center}
+.gate img{width:84px;height:84px;margin-bottom:10px}
+.gate h1{font-size:30px}.gate p{margin-inline:auto}
+.gate form{display:grid;gap:12px;text-align:left;margin-top:20px}
+.gate :is(button,.btn){width:100%;text-align:center}.gate button:hover,.gate .btn:hover{transform:scale(1.035)}
+.gate .other{margin-top:24px;padding-top:20px;border-top:1px solid var(--hair)}
+.vol{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:14px;color:var(--soft);font-size:13px}
+input[type=range]{appearance:none;width:170px;height:8px;padding:0;border-radius:99px;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:22px;height:22px;border-radius:50%;background:linear-gradient(160deg,#fff,#d9cdf0);box-shadow:0 2px 8px rgba(0,0,0,.5);transition:transform .25s var(--spring)}
+input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.2)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:#efe7ff}
+
 /* Glücksrad */
 .stage{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:20px;align-items:stretch;margin-bottom:20px}
 .stage>.card{margin:0}.stage>.card:hover{transform:none}
@@ -147,6 +163,7 @@ ol.how{margin:0 0 16px;padding-left:20px}ol.how li{margin:6px 0}
 @media(max-width:860px){
 	#shell{grid-template-columns:minmax(0,1fr);gap:16px;padding:12px}
 	#side{top:10px;height:auto;min-height:0;padding:12px;border-radius:24px}
+	#out{position:absolute;right:14px;top:12px;margin:0}
 	.brand{padding:0 4px 10px}.brand img{width:28px;height:28px}
 	nav{flex-direction:row;overflow-x:auto;padding-right:0;scrollbar-width:none}nav a{white-space:nowrap;padding:8px 12px;gap:8px}
 	nav a:hover{transform:scale(1.09);transform-origin:50% 50%}

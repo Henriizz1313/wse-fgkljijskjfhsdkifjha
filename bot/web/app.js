@@ -28,6 +28,7 @@ async function post(url, o) {
 	let r;
 	try { r = await fetch(url, { method: 'POST', headers: { 'X-Bot': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(o) }); } catch { throw Error('Der Bot ist aus. Starte ihn mit Henriizz-Bot-starten.'); }
 	const j = await r.json().catch(() => ({}));
+	if (r.status === 401) pull();
 	if (!r.ok) throw Error(j.error || 'Das hat nicht geklappt');
 	return j;
 }
@@ -43,7 +44,13 @@ async function set(p, v) {
 }
 const on = f => { live.push(f); f(); };
 async function pull() {
-	try { const r = await fetch('/api/state'); S = await r.json(); S.off = false; } catch { if (S) S.off = true; }
+	try {
+		const r = await fetch('/api/state'), j = await r.json();
+		if (r.status === 401) { S = null; return gate(j); }
+		const neu = !S || S.me.role !== j.me.role;
+		S = j; S.off = false;
+		if (neu) enter();
+	} catch { if (S) S.off = true; }
 	if (S) { pills(); live.forEach(f => f()); }
 }
 
@@ -64,7 +71,7 @@ const head = (t, l) => [h('h1', null, t), h('p.lead', null, l)];
 const go = (t, to) => h('a.btn.main', { href: '#' + to }, t);
 
 function pills() {
-	const t = S.twitch, d = S.discord, l = [
+	const t = S.twitch, d = S.discord, l = S.me.role === 'mod' ? [['Twitch', t.irc === 'an', t.irc === 'an' ? t.channel : t.irc, true], ['Angemeldet', true, S.me.name]] : [
 		['Twitch', t.irc === 'an', t.irc === 'an' ? t.channel : t.irc === 'aus' ? 'aus' : t.irc, t.irc !== 'aus'],
 		['Discord', d.state === 'an', d.state === 'an' ? 'an' : d.state, d.state !== 'aus'],
 		['Minecraft', S.game.on, S.game.on ? S.game.name : 'aus'],
@@ -78,6 +85,7 @@ const ICONS = {
 	befehle: 'M5 7l5 5-5 5M12 18h7', nachrichten: 'M4 5h16v11H10l-5 4v-4H4ZM8 9h8M8 12h5',
 	giveaway: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9', umfrage: 'M5 20V11M12 20V4M19 20v-6',
 	discord: 'M8 7c3-1 5-1 8 0 2 3 3 6 3 9-1 1-2 2-4 2l-1-2h-4l-1 2c-2 0-3-1-4-2 0-3 1-6 3-9M9.500 12v.5M14.500 12v.5', keys: 'M8 12a4 4 0 1 0 0 .1M12 12h9M17 12v4M20 12v3',
+	zugang: 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5ZM12 15v2',
 	minecraft: 'M12 3l8 4.500v9L12 21l-8-4.500v-9ZM4 7.500l8 4.500 8-4.500M12 12v9', setup: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5',
 };
 function icon(d) {
@@ -145,8 +153,9 @@ function wheelStage() {
 			!t && !w && (g.on || n > 0) && button('Abbrechen', clear), !demo && !g.on && !n && !t && !w && button('Probelauf', demoRun),
 		].filter(Boolean));
 	}
+	const vol = h('input', { type: 'range', min: 0, max: 100, value: Ton.vol, ariaLabel: 'Lautstärke vom Glücksrad', oninput: e => { Ton.vol = +e.target.value; pct.textContent = Ton.vol ? Ton.vol + ' %' : 'aus'; }, onchange: () => Ton.tick(.3) }), pct = h('span', { style: 'min-width:38px;text-align:left' }, Ton.vol ? Ton.vol + ' %' : 'aus');
 	on(() => { if (demo && S.ga.on) demo = null; const g = G(); Wheel.sync({ n: g.n, list: g.list, spin: g.spin }); info(); });
-	return h('div.stage', null, h('section.glass.card', null, box, h('div.now', null, now, sub), row), h('section.glass.card.side', null, h('h2', null, 'Twitch-Chat'), talk, sayBox()));
+	return h('div.stage', null, h('section.glass.card', null, box, h('div.now', null, now, sub), row, h('label.vol', null, 'Ton', vol, pct)), h('section.glass.card.side', null, h('h2', null, 'Twitch-Chat'), talk, sayBox()));
 }
 
 // ---- Seiten
@@ -175,11 +184,11 @@ const sayBox = () => {
 	const i = h('input', { placeholder: 'Nachricht vom Bot in den Chat', maxLength: 450 });
 	return h('form.row', { style: 'margin-top:10px', onsubmit: e => { e.preventDefault(); if (i.value.trim()) act({ act: 'say', text: i.value }, 'Geschickt', true).then(j => { if (j) i.value = ''; }); } }, h('div.grow', null, i), h('button', null, 'Senden'));
 };
-const ready = () => S.twitch.main && S.discord.ready;
+const ready = () => S.me.role === 'mod' || S.twitch.main && S.discord.ready;
 
 const PAGES = {
 	start: ['Übersicht', () => [
-		...head('Übersicht', 'Was gerade auf Twitch, Discord und in Minecraft passiert.'),
+		...head('Übersicht', S.me.role === 'mod' ? `Was gerade im Chat von ${S.twitch.channel} passiert.` : 'Was gerade auf Twitch, Discord und in Minecraft passiert.'),
 		!ready() && card('Noch nicht ganz fertig', h('p', null, 'Verbinde zuerst Twitch und Discord. Die Website führt dich Schritt für Schritt durch.'), go('Zur Einrichtung', 'setup')),
 		h('div.two', null, card('Twitch-Chat', chatBox(), sayBox()), card('Was der Bot gemacht hat', fillIn(h('div.log.scroll'), () => S.log.slice().reverse().map(l => h('div', null, h('time', null, clock(l.at)), h('span.' + (KINDS[l.kind] || 'x'), null, l.text)))))),
 	]],
@@ -298,6 +307,19 @@ const PAGES = {
 			card('In den Twitch-Chat schreiben', h('p.soft', null, 'Gemeldet werden nur Giveaways und Auktionen von deinem eigenen Minecraft-Konto. Test-Auktionen nie.'), fillIn(h('div'), k => k ? [S.game.on, S.game.mine, S.game.name] : S.game.on && !S.game.mine ? h('p.warn', null, `Gerade spielt ${S.game.name}. Davon kommt nichts in deinen Chat.`) : null), text('Dein Minecraft-Name', 'game.owner', 'z. B. Henriizz'), h('div.row', null, sw('Wenn es losgeht', 'game.start'), sw('Wer gewonnen hat', 'game.winner'))),
 		];
 	}],
+	zugang: ['Zugang', () => {
+		const n = h('input', { placeholder: 'Twitch-Name vom Mod', maxLength: 26 });
+		const a = h('input', { type: 'password', autocomplete: 'current-password' }), b = h('input', { type: 'password', autocomplete: 'new-password', minLength: 8 }), c = h('input', { type: 'password', autocomplete: 'new-password' });
+		return [
+			...head('Zugang', 'Wer auf diese Website darf. Du kommst mit deinem Passwort rein und siehst alles.'),
+			card('Mods', h('p.soft', null, 'Mods melden sich mit ihrem Twitch-Konto an, dein Passwort brauchen sie nicht. Sie sehen Übersicht, Chat-Schutz, Befehle, Nachrichten, Giveaways und Umfrage. Keys, Discord, Minecraft und Einrichtung bleiben zu.'),
+				fillIn(h('div'), k => k ? S.mods : S.mods.length ? S.mods.map(m => h('div.line', null, h('b.grow', null, m.name), button('Entfernen', () => act({ act: 'modDrop', id: m.id }, 'Entfernt', true), '.mini'))) : h('p.soft', null, 'Noch keine Mods. Nur du kommst rein.')),
+				h('form.row', { style: 'margin-top:14px', onsubmit: e => { e.preventDefault(); act({ act: 'modAdd', name: n.value }, 'Freigeschaltet', true).then(j => { if (j) n.value = ''; }); } }, h('div.grow', null, n), h('button.main', null, 'Freischalten'))),
+			card('Passwort ändern', h('form', { onsubmit: async e => { e.preventDefault(); if (b.value !== c.value) return toast('Die neuen Passwörter sind nicht gleich', true); try { await post('/api/pw', { old: a.value, pw: b.value }); a.value = b.value = c.value = ''; toast('Geändert. Alle anderen sind abgemeldet.'); } catch (x) { toast(x.message, true); } } },
+				label('Altes Passwort', a), label('Neues Passwort, mindestens 8 Zeichen', b), label('Neues Passwort noch mal', c), h('button.main', null, 'Ändern')),
+				h('p.soft.small', { style: 'margin:14px 0 0' }, 'Vergessen? Mach an diesem PC einen Doppelklick auf Henriizz-Bot-Passwort-vergessen.')),
+		];
+	}],
 	setup: ['Einrichtung', () => {
 		const t = S.twitch, d = S.discord;
 		const step = (n, ok, title, ...k) => h('section.glass.card', null, h('div.stephead', null, h('span.num' + (ok ? '.ok' : ''), null, ok ? '✓' : n), h('h2', null, title)), ...k);
@@ -320,20 +342,60 @@ const PAGES = {
 	}],
 };
 
+// ---- Anmeldung
+const MOD = ['start', 'schutz', 'befehle', 'nachrichten', 'giveaway', 'umfrage'], may = () => Object.keys(PAGES).filter(p => S.me.role === 'owner' || MOD.includes(p));
+let shown = '';
+/** Drin: Menü passend zur Person aufbauen. */
+function enter() {
+	shown = ''; demo = null;
+	document.body.classList.remove('zu');
+	$('#nav').replaceChildren();
+	if (S.me.role === 'owner' && !location.hash && !S.twitch.clientId && !S.discord.hasToken) location.replace('#setup');
+	draw();
+}
+function gate(g) {
+	const k = JSON.stringify(g);
+	if (k === shown) return;
+	shown = k; live = [];
+	document.body.classList.add('zu'); document.title = 'Anmelden · Henriizz-Bot';
+	const a = h('input', { type: 'password', autocomplete: g.neu ? 'new-password' : 'current-password', required: true }), b = h('input', { type: 'password', autocomplete: 'new-password' }), other = h('div.other');
+	const login = async o => { try { const j = await post('/api/login', o); if (!j.wartet && !j.code) await pull(); return j; } catch (e) { toast(e.message, true); } };
+	async function twitch() {
+		const j = await login({ act: 'twitch' });
+		if (!j) return;
+		other.replaceChildren(h('p', null, 'Öffne Twitch und prüfe, dass dort derselbe Code steht:'), h('p.code', null, j.code), h('a.btn.main', { href: j.url, target: '_blank', rel: 'noreferrer' }, 'Twitch öffnen'), h('p.soft.small', { style: 'margin:14px auto 0' }, 'Danach geht es hier von selbst weiter.'));
+		while (shown === k) {
+			await new Promise(r => setTimeout(r, 2500));
+			if (shown !== k) return;
+			const d = await login({ act: 'fertig', id: j.id });
+			if (!d) return start();
+			if (!d.wartet) return;
+		}
+	}
+	const start = () => other.replaceChildren(h('p.soft', null, 'Du bist Mod im Kanal?'), button('Mit Twitch anmelden', twitch));
+	if (g.twitch && !g.neu) start();
+	$('#main').replaceChildren(h('section.glass.gate', null, h('img', { src: '/icon.png', alt: '' }), h('h1', null, 'Henriizz-Bot'),
+		h('p.soft', null, g.neu ? 'Leg ein Passwort fest. Ohne das kommt dann keiner mehr auf die Website.' : 'Bitte anmelden.'),
+		h('form', { onsubmit: e => { e.preventDefault(); if (g.neu && a.value !== b.value) return toast('Die Passwörter sind nicht gleich', true); login({ act: g.neu ? 'neu' : 'pw', pw: a.value }); } },
+			label(g.neu ? 'Neues Passwort, mindestens 8 Zeichen' : 'Passwort', a), g.neu && label('Noch mal', b), h('button.main', null, g.neu ? 'Festlegen' : 'Anmelden')),
+		other.firstChild && other));
+	a.focus();
+}
+$('#out').onclick = async () => { await post('/api/login', { act: 'raus' }).catch(e => toast(e.message, true)); pull(); };
+
 function draw() {
-	const id = location.hash.slice(1), k = Object.hasOwn(PAGES, id) ? id : 'start', y = scrollY;
+	const id = location.hash.slice(1), k = may().includes(id) ? id : 'start', y = scrollY;
 	live = [];
 	const nav = $('#nav');
-	if (!nav.children.length) nav.append(...Object.entries(PAGES).map(([p, [t]]) => h('a', { href: '#' + p }, icon(ICONS[p]), t)));
+	if (!nav.children.length) nav.append(...may().map(p => h('a', { href: '#' + p }, icon(ICONS[p]), PAGES[p][0])));
 	for (const a of nav.children) { const is = a.hash === '#' + k; a.classList.toggle('on', is); if (is) { a.setAttribute('aria-current', 'page'); nav.scrollLeft = a.offsetLeft - nav.clientWidth / 2 + a.offsetWidth / 2; } else a.removeAttribute('aria-current'); }
 	$('#main').replaceChildren(...PAGES[k][1]().flat(9).filter(Boolean));
 	document.title = PAGES[k][0] + ' · Henriizz-Bot';
 	scrollTo(0, y);
 }
-addEventListener('hashchange', () => { const m = $('#main'); m.classList.remove('neu'); draw(); void m.offsetWidth; m.classList.add('neu'); scrollTo(0, 0); });
+addEventListener('hashchange', () => { if (!S) return; const m = $('#main'); m.classList.remove('neu'); draw(); void m.offsetWidth; m.classList.add('neu'); scrollTo(0, 0); });
 (async function loop() {
 	await pull();
-	if (S && !$('#nav').children.length) { if (!location.hash && !S.twitch.clientId && !S.discord.hasToken) location.replace('#setup'); draw(); }
 	// Beim Giveaway öfter nachsehen, damit die Punkte sofort losfliegen
 	setTimeout(loop, location.hash === '#giveaway' ? 350 : 1000);
 })();

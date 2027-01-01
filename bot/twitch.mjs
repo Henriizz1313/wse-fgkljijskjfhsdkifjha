@@ -43,6 +43,32 @@ export async function login(who) {
 		if (st.login[who] === me) me.error = 'Die Zeit ist abgelaufen';
 	})();
 }
+/** Nur schauen, wer jemand ist: ohne Rechte, und die Anmeldung wird danach gleich weggeworfen. */
+export async function device() {
+	const r = await fetch(ID + '/oauth2/device', form({ client_id: T().clientId, scopes: '' })), j = await r.json().catch(() => ({}));
+	if (!r.ok) throw Error('Twitch antwortet gerade nicht. Versuch es gleich noch mal');
+	let next = 0;
+	return {
+		code: j.user_code, url: j.verification_uri,
+		async poll() {
+			if (Date.now() < next) return null;
+			next = Date.now() + (j.interval || 5) * 1000;
+			const q = await fetch(ID + '/oauth2/token', form({ client_id: T().clientId, scopes: '', device_code: j.device_code, grant_type: 'urn:ietf:params:oauth:grant-type:device_code' })), t = await q.json().catch(() => ({}));
+			if (!q.ok) { if (/pending|slow/i.test(t.message || '') || q.status >= 500) return null; throw Error('Die Anmeldung hat nicht geklappt'); }
+			const v = await (await fetch(ID + '/oauth2/validate', { headers: { Authorization: 'OAuth ' + t.access_token } })).json();
+			fetch(ID + '/oauth2/revoke', form({ client_id: T().clientId, token: t.access_token })).catch(() => { });
+			if (!v.user_id || v.client_id && v.client_id !== T().clientId) throw Error('Die Anmeldung hat nicht geklappt');
+			return { id: v.user_id, login: v.login };
+		},
+	};
+}
+export async function find(name) {
+	name = String(name).replace(/^@/, '').trim().toLowerCase();
+	if (!/^\w{2,25}$/.test(name)) throw Error('Trag einen Twitch-Namen ein');
+	const u = (await helix(T().main, 'GET', '/users' + q({ login: name }))).data?.[0];
+	if (!u) throw Error('Den Namen gibt es auf Twitch nicht');
+	return u;
+}
 export function logout(who) {
 	if (!SCOPES[who]) return;
 	T()[who] = null;

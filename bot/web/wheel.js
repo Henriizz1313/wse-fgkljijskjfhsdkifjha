@@ -159,8 +159,8 @@ const Wheel = (() => {
 			const p = Math.min(1, Math.max(0, (t - spin.t0) / spin.ms));
 			rot = spin.a + (spin.b - spin.a) * curve(p);
 			const u = pointed();
-			if (u && u !== under) { under = u; flapV -= 9; onName(label(u)); }
-			if (p === 1) { won = spin.win; spin = null; rot %= TAU; dirty = true; party(); onWin(segs.find(s => s.id === won)); }
+			if (u && u !== under) { under = u; flapV -= 9; onName(label(u)); if (p < 1) Ton.tick(Math.max(0, 1 - p * 1.35)); }
+			if (p === 1) { won = spin.win; spin = null; rot %= TAU; dirty = true; party(); Ton.win(); onWin(segs.find(s => s.id === won)); }
 		}
 		flapV += (-flap * 420 - flapV * 17) * dt; flap = Math.max(-.55, flap + flapV * dt);
 		const swing = Math.abs(flap) + Math.abs(flapV) > .01;

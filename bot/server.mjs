@@ -8,6 +8,7 @@ import { db, save, flush, setting, log, note, HERE } from './store.mjs';
 import * as tw from './twitch.mjs';
 import * as dc from './discord.mjs';
 import * as keys from './keys.mjs';
+import * as auth from './auth.mjs';
 
 const PORT = +(process.env.BOT_PORT || 8787), HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
 const LINK = process.env.BOT_LINK || path.join(os.homedir(), '.henriizz-bot.json'), GAME_KEY = crypto.randomBytes(24).toString('hex');
@@ -46,15 +47,17 @@ const acc = a => a && { login: a.login, dead: !!a.dead };
 /** Alles für die Website. Token und Anmeldungen sind nie dabei. */
 const state = () => ({
 	set: db.set, log: log.slice(-60), chat: tw.chat.slice(-80),
-	twitch: { ...tw.st, clientId: db.twitch.clientId, channel: tw.channel(), typed: db.twitch.channel, main: acc(db.twitch.main), bot: acc(db.twitch.bot), login: Object.fromEntries(Object.entries(tw.st.login).map(([k, v]) => [k, { code: v.code, url: v.url, error: v.error }])) },
+	twitch: { ...tw.st, on: !!(db.twitch.main || db.twitch.bot), clientId: db.twitch.clientId, channel: tw.channel(), typed: db.twitch.channel, main: acc(db.twitch.main), bot: acc(db.twitch.bot), login: Object.fromEntries(Object.entries(tw.st.login).map(([k, v]) => [k, { code: v.code, url: v.url, error: v.error }])) },
 	discord: { ...dc.st, hasToken: !!db.discord.token, guild: db.discord.guild, invite: db.discord.invite, inviteUrl: dc.inviteUrl() },
 	ga: { n: tw.ga.n, on: tw.ga.on, spin: tw.ga.spin && { n: tw.ga.spin.n, win: tw.ga.spin.win, left: Math.max(0, tw.ga.spin.end - Date.now()) }, paused: !!tw.ga.paused, left: tw.ga.paused || (tw.ga.end ? Math.max(0, tw.ga.end - Date.now()) : 0), winner: tw.ga.winner && { name: tw.ga.winner.name, ign: tw.ga.winner.ign }, list: tw.ga.list.map(e => ({ id: e.id, name: e.name, ign: e.ign, out: !tw.inGame(e), w: tw.weight(e), sub: e.sub, vip: e.vip, mod: e.mod, follower: e.follower })) },
 	poll: { on: tw.poll.on, ask: tw.poll.ask, opts: tw.poll.opts, count: tw.tally(), left: Math.max(0, tw.poll.end - Date.now()) },
+	mods: db.web.mods,
 	keys: keys.list().reverse(), release: keys.release(),
 	people: Object.entries(db.people).map(([id, p]) => ({ id, name: p.name, twitch: p.twitch?.name, sub: p.sub, roles: p.roles, ign: p.ign, answers: p.answers })),
 	game: { on: live(), ...(live() && { ...game.state, mine: mine(game.state) }) },
 });
 const DO = {
+	modAdd: b => auth.addMod(b.name), modDrop: b => auth.dropMod(String(b.id)),
 	clientId(b) { const v = String(b.value).trim(); if (v && !/^[a-z0-9]{20,40}$/.test(v)) throw Error('Das sieht nicht wie eine Client-ID aus'); if (v !== db.twitch.clientId) { tw.logout('main'); tw.logout('bot'); } db.twitch.clientId = v; save(); },
 	channel(b) { const v = String(b.value).replace(/^.*twitch\.tv\//i, '').trim().toLowerCase(); if (v && !/^\w{2,25}$/.test(v)) throw Error('Das ist kein Twitch-Name'); db.twitch.channel = v; save(); tw.connect(); },
 	login: b => tw.login(b.who), logout: b => tw.logout(b.who),
@@ -88,7 +91,7 @@ const server = http.createServer(async (q, r) => {
 		const p = q.url.split('?')[0];
 		if (p === '/game' && q.method === 'POST') return q.headers['x-bot-key'] === GAME_KEY ? send(r, 200, play(await body(q))) : send(r, 403, {});
 		if (q.method === 'GET') {
-			if (p === '/api/state') return send(r, 200, state());
+			if (p === '/api/state') { const me = auth.who(q); return me ? send(r, 200, { ...(me.role === 'owner' ? state() : auth.modView(state())), me }) : send(r, 401, auth.gate()); }
 			const f = WEB[p === '/' ? '/index.html' : p];
 			if (!f) return send(r, 404, {});
 			r.writeHead(200, { 'Content-Type': TYPES[f.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'" });
@@ -96,6 +99,17 @@ const server = http.createServer(async (q, r) => {
 		}
 		if (q.method !== 'POST' || q.headers['x-bot'] !== '1') return send(r, 403, {});
 		const b = await body(q);
+		if (p === '/api/login') {
+			if (!Object.hasOwn(auth.LOGIN, b.act)) return send(r, 404, { error: 'Kenne ich nicht' });
+			const { cookie, ...o } = await auth.LOGIN[b.act](b, q);
+			if (cookie) r.setHeader('Set-Cookie', cookie);
+			return send(r, 200, o);
+		}
+		const me = auth.who(q), mod = me?.role !== 'owner';
+		if (!me) return send(r, 401, { error: 'Melde dich zuerst an' });
+		if (mod && !(p === '/api/set' ? auth.modSet(String(b.path)) : p === '/api/do' && auth.MOD_DO.has(b.act))) return send(r, 403, { error: 'Das darf nur der Streamer' });
+		if (p === '/api/pw') { r.setHeader('Set-Cookie', await auth.change(b.old, b.pw)); return send(r, 200, {}); }
+		if (mod && (p === '/api/set' || ['hand', 'say'].includes(b.act))) note('zugang', `${me.name} (Mod): ` + (p === '/api/set' ? 'hat ' + b.path + ' geändert' : b.act === 'say' ? 'schreibt „' + String(b.text).slice(0, 80) + '“' : b.how + ' ' + String(b.name).slice(0, 25)));
 		if (p === '/api/set') {
 			const fix = LISTS[b.path];
 			setting(b.path, fix && Array.isArray(b.value) ? b.value.slice(0, 500).map(fix) : b.value);
