@@ -226,25 +226,29 @@ const KIND = [
 	['what', /\b(was (ist|fuern?|sind)|welche|heisst|name|what)\b/],
 ];
 const talk = new Map(), spoke = new Map(); // wer gerade nach der Mod gefragt hat und wann welche Antwort kam
-/** Was will jemand über die Mod wissen? null = keine Frage zur Mod, '' = Frage, aber keine von den üblichen. */
+/** Was will jemand über die Mod wissen? Das Wort Mod reicht schon. null = es geht nicht um die Mod, '' = Frage, aber keine von den üblichen. */
 export function modKind(text, follow = false) {
 	const t = text.normalize('NFKC').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/@\w+/g, ' ').replace(/[^a-z0-9? ]/g, ' ').replace(/\s+/g, ' ').trim();
-	if (!ASK.test(t) || STAFF.test(t) || (!MODW.test(t) && !follow)) return null;
+	if (STAFF.test(t) || (!MODW.test(t) && !follow)) return null;
+	if (!ASK.test(t)) return !/\b(mod|mods|modd|modpack|henr\w*mod)\b/.test(t) ? null : KIND.find(([k, r]) => (k === 'get' || k === 'price') && r.test(t))?.[0] || 'what';
 	const k = KIND.find(([, r]) => r.test(t))?.[0];
 	return k || (MODW.test(t) ? '' : null);
 }
 async function modQuestion(u, first) {
 	const H = S().modhelp, now = Date.now();
-	if (!H.on || u.own || first.startsWith('!') || u.id === actor()?.id) return;
+	if (!H.on || first.startsWith('!')) return;
 	const k = modKind(u.text, talk.get(u.id) > now);
 	if (k === null) return;
-	if ((spoke.get(k) || 0) > now || (spoke.get('*') || 0) > now) return;
-	spoke.set('*', now + Math.min(4000, H.cd * 200)); spoke.set(k, now + H.cd * 1000);
+	// Dieselbe Person bekommt dieselbe Antwort erst nach der Pause wieder, verschiedene Leute fast sofort
+	const me = u.id + ':' + k;
+	if ((spoke.get(k) || 0) > now || (spoke.get(me) || 0) > now) return;
+	if (spoke.size > 1000) spoke.clear();
 	if (talk.size > 500) talk.clear();
+	spoke.set(k, now + 3000); spoke.set(me, now + H.cd * 1000);
 	talk.set(u.id, now + 120000);
 	if (k) return void say(fill(H[k], { user: u.name, anzahl: guide().modules.length }));
 	let text = fill(H.what, { user: u.name });
-	if (ki.ready()) { const a = await ki.ask([{ role: 'user', content: u.text.slice(0, 500) }], { chat: true }); if (a.team) return; text = `@${u.name} ${a.antwort.slice(0, 400)}`; }
+	if (ki.ready()) try { const a = await ki.ask([{ role: 'user', content: u.text.slice(0, 500) }], { chat: true }); if (!a.team && a.antwort.trim()) text = `@${u.name} ${a.antwort.slice(0, 400)}`; } catch (e) { note('fehler', 'Frage zur Mod: ' + e.message); }
 	say(text);
 }
 // Hinweis auf die Mod, nur während du live bist
