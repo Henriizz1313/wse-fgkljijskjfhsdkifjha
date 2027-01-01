@@ -172,7 +172,7 @@ function message(u) {
 	count++;
 	const w = u.text.trim().split(/\s+/), c = w[0].toLowerCase();
 	if (c === '!link') return hooks.code(u, w[1] || '').catch(e => note('fehler', e.message));
-	if (ga.on && c === S().giveaway.word.toLowerCase()) return enter(u);
+	if (ga.on && c === S().giveaway.word.toLowerCase()) return enter(u, w[1] || '');
 	if (poll.on && /^\d+$/.test(u.text.trim())) return vote(u);
 	const cmd = S().commands.find(x => x.name.toLowerCase() === c);
 	if (!cmd || !may(u, cmd.role) || (cool.get(cmd.name) || 0) > Date.now()) return;
@@ -282,23 +282,36 @@ setInterval(() => {
 }, 5000).unref();
 
 // ------------------------------------------------------------ Giveaway im Twitch-Chat
-export const ga = { on: false, end: 0, list: [], winner: null, paused: 0 };
+const SPIN = +(process.env.BOT_SPIN || 7500); // so lange dreht sich das Rad auf der Website
+export const ga = { n: 0, on: false, end: 0, list: [], winner: null, paused: 0, spin: null };
+const turning = () => ga.spin && !ga.spin.done;
 export function gaStart() {
 	const g = S().giveaway;
+	if (turning()) throw Error('Das Rad dreht sich noch');
 	if (!/^\S+$/.test(g.word)) throw Error('Trag ein Wort zum Mitmachen ein, ohne Leerzeichen');
 	if (!members) throw Error('Melde zuerst dein Twitch-Konto oder den Bot an');
-	Object.assign(ga, { on: true, list: [], winner: null, paused: 0, end: g.secs > 0 ? Date.now() + g.secs * 1000 : 0 });
-	say(`Giveaway${g.prize ? ': ' + g.prize : ''}! Schreib ${g.word} zum Mitmachen.` + (g.subOnly ? ' Nur für Subs.' : '') + (g.secs > 0 ? ` Zeit: ${g.secs} Sekunden.` : ` Es wird ausgelost, sobald ${g.min} Leute dabei sind.`));
+	Object.assign(ga, { n: Date.now(), on: true, list: [], winner: null, paused: 0, spin: null, end: g.secs > 0 ? Date.now() + g.secs * 1000 : 0 });
+	say(`Giveaway${g.prize ? ': ' + g.prize : ''}! Schreib ${g.word} und deinen Minecraft-Namen, zum Beispiel: ${g.word} Steve` + (g.subOnly ? '. Nur für Subs' : '') + (g.secs > 0 ? `. Zeit: ${g.secs} Sekunden` : g.auto ? `. Das Rad dreht sich, sobald ${g.min} Leute dabei sind` : ''));
 }
-export const gaStop = () => { ga.on = false; };
+/** Bricht ab oder räumt das Rad leer. */
+export const gaStop = () => { if (!turning()) Object.assign(ga, { n: Date.now(), on: false, list: [], winner: null, spin: null }); };
 export function gaPause() {
 	if (!ga.on || !ga.end && !ga.paused) return;
 	if (ga.paused) { ga.end = Date.now() + ga.paused; ga.paused = 0; } else { ga.paused = Math.max(1, ga.end - Date.now()); ga.end = 0; }
 }
-async function enter(u) {
-	const g = S().giveaway;
-	if (ga.list.some(x => x.id === u.id) || g.banned.some(b => b.toLowerCase() === u.login) || (g.subOnly && !u.sub)) return;
-	const e = { id: u.id, name: u.name, sub: u.sub, vip: u.vip, mod: u.mod, follower: false, out: false };
+/** ign = Minecraft-Name hinter dem Wort. Ohne Namen gilt der vom letzten Mal oder der vom Key. */
+async function enter(u, ign) {
+	const g = S().giveaway, old = ga.list.find(x => x.id === u.id);
+	if (g.banned.some(b => b.toLowerCase() === u.login) || (g.subOnly && !u.sub)) return;
+	if (/^\w{3,16}$/.test(ign)) {
+		const ids = Object.keys(db.igns);
+		if (ids.length > 5000) delete db.igns[ids[0]];
+		db.igns[u.id] = ign;
+		save();
+		if (old) old.ign = ign;
+	}
+	if (old) return;
+	const e = { id: u.id, name: u.name, ign: db.igns[u.id] || Object.values(db.people).find(p => p.twitch?.id === u.id)?.ign || '', sub: u.sub, vip: u.vip, mod: u.mod, follower: false, out: false };
 	ga.list.push(e);
 	if (g.luck.follower !== 1 && T().main) try { e.follower = !!(await helix(T().main, 'GET', '/channels/followers' + q({ broadcaster_id: channelId(), user_id: u.id }))).data?.length; } catch { }
 }
@@ -308,20 +321,30 @@ export function weight(e) {
 	for (const r of ['follower', 'sub', 'vip', 'mod']) if (e[r]) l.push(g.luck[r]);
 	return Math.max(0, (l.length ? Math.max(...l) : 1) * (g.recent > 0 && g.winners.slice(-g.recent).includes(e.name) ? 0.5 : 1));
 }
+/** Ist die Person noch auf dem Rad? */
+export const inGame = e => !e.out && !S().giveaway.banned.some(b => b.toLowerCase() === e.name.toLowerCase());
+/** Der Gewinner steht sofort fest. Gesagt wird er erst, wenn das Rad auf der Website steht. */
 export function gaDraw() {
-	const g = S().giveaway, l = ga.list.filter(e => !e.out && !g.banned.some(b => b.toLowerCase() === e.name.toLowerCase()));
+	if (turning()) throw Error('Das Rad dreht sich schon');
+	const l = ga.list.filter(inGame);
 	ga.on = false;
 	const sum = l.reduce((n, e) => n + weight(e), 0);
 	if (!(sum > 0)) { ga.winner = null; throw Error('Keiner hat mitgemacht'); }
 	let r = Math.random() * sum, w = l[l.length - 1];
 	for (const e of l) if (weight(e) > 0 && (r -= weight(e)) < 0) { w = e; break; }
 	w.out = true;
-	ga.winner = w.name;
+	ga.winner = null;
+	const s = ga.spin = { n: Date.now(), win: w.id, end: Date.now() + SPIN, done: false };
+	setTimeout(() => { s.done = true; if (ga.spin === s) won(w); }, SPIN);
+}
+function won(w) {
+	const g = S().giveaway, as = w.ign && w.ign.toLowerCase() !== w.name.toLowerCase() ? ` (Minecraft: ${w.ign})` : '';
+	ga.winner = w;
 	g.winners.push(w.name);
 	if (g.winners.length > 20) g.winners.shift();
 	save();
-	note('giveaway', w.name + ' hat gewonnen' + (g.prize ? ': ' + g.prize : ''));
-	say(`@${w.name} hat gewonnen${g.prize ? ': ' + g.prize : ''}! Glückwunsch!`);
+	note('giveaway', w.name + as + ' hat gewonnen' + (g.prize ? ': ' + g.prize : ''));
+	say(`@${w.name}${as} hat gewonnen${g.prize ? ': ' + g.prize : ''}! Glückwunsch!`);
 }
 
 // ------------------------------------------------------------ Umfrage: Zuschauer schreiben eine Zahl
@@ -343,8 +366,8 @@ export function pollStop() {
 }
 setInterval(() => {
 	const g = S().giveaway;
-	if (ga.on && !ga.paused && (ga.end ? Date.now() >= ga.end : ga.list.length >= Math.max(1, g.min))) {
-		if (ga.end && ga.list.length < g.min) { ga.on = false; note('giveaway', `Zu wenige dabei (${ga.list.length} von ${g.min})`); say(`Zu wenige haben mitgemacht (${ga.list.length} von ${g.min}).`); } else try { gaDraw(); } catch (e) { note('giveaway', e.message); }
+	if (ga.on && !ga.paused && (ga.end ? Date.now() >= ga.end : g.auto && ga.list.length >= Math.max(1, g.min))) {
+		if (!g.auto && ga.list.length) { ga.on = false; note('giveaway', 'Die Zeit ist um, du kannst das Rad drehen'); say('Die Zeit ist um! Gleich dreht sich das Rad.'); } else if (ga.end && ga.list.length < g.min) { ga.on = false; note('giveaway', `Zu wenige dabei (${ga.list.length} von ${g.min})`); say(`Zu wenige haben mitgemacht (${ga.list.length} von ${g.min}).`); } else try { gaDraw(); } catch (e) { note('giveaway', e.message); }
 	}
 	if (poll.on && Date.now() >= poll.end) pollStop();
 }, 500).unref();

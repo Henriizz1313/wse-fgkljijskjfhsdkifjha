@@ -8,15 +8,42 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header>
-	<a class="brand" href="#start"><img src="/icon.png" alt="">Henriizz-Bot</a>
-	<div id="pills"></div>
-</header>
-<div class="wrap">
-	<nav id="nav"></nav>
+<!-- Sechsecke aus dem Mod-Icon. Sie liegen hinter dem Glas und wandern leicht mit der Maus. -->
+<div id="sky" aria-hidden="true">
+	<svg data-d="10" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+		<defs>
+			<linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9d6bff"/><stop offset="1" stop-color="#3a1d9a"/></linearGradient>
+			<linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff9cc6"/><stop offset="1" stop-color="#a02f7c"/></linearGradient>
+			<linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7fb2ff"/><stop offset="1" stop-color="#2b3fb8"/></linearGradient>
+			<path id="hx" d="M0-100 87-50V50L0 100-87 50V-50Z"/>
+		</defs>
+		<use href="#hx" transform="translate(330 250) scale(2.9)" fill="url(#g1)" opacity=".62"/>
+		<use href="#hx" transform="translate(1370 780) scale(3.5)" fill="url(#g1)" opacity=".5"/>
+	</svg>
+	<svg data-d="24" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+		<use href="#hx" transform="translate(1180 210) scale(1.9)" fill="url(#g2)" opacity=".6"/>
+		<use href="#hx" transform="translate(560 850) scale(2)" fill="url(#g3)" opacity=".5"/>
+	</svg>
+	<svg data-d="44" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#e9ddff" stroke-width="1.4">
+		<use href="#hx" transform="translate(800 480) scale(1.5)" opacity=".4"/>
+		<use href="#hx" transform="translate(1500 380) scale(.9)" opacity=".5"/>
+		<use href="#hx" transform="translate(120 700) scale(1.1)" opacity=".45"/>
+		<use href="#hx" transform="translate(980 900) scale(.55)" opacity=".5"/>
+	</svg>
+	<div id="lamp"></div>
+</div>
+<div id="shell">
+	<aside class="glass" id="side">
+		<a class="brand" href="#start"><img src="/icon.png" alt="">Henriizz-Bot</a>
+		<nav id="nav"></nav>
+		<div id="pills"></div>
+	</aside>
 	<main id="main"></main>
 </div>
-<div id="toast" role="status"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="toast" class="glass" role="status"></div>
+<script src="/glass.js"></script>
+<script src="/wheel.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

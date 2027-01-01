@@ -11,8 +11,18 @@ function h(tag, p, ...kids) {
 let S = null, live = [], toastT;
 function toast(t, bad) {
 	const e = $('#toast');
-	e.textContent = t; e.className = 'on' + (bad ? ' bad' : '');
-	clearTimeout(toastT); toastT = setTimeout(() => e.className = '', bad ? 6000 : 2200);
+	e.textContent = t; e.className = 'glass on' + (bad ? ' bad' : '');
+	clearTimeout(toastT); toastT = setTimeout(() => e.className = 'glass', bad ? 6000 : 2200);
+}
+/** Kopieren, auch wenn der Browser die Zwischenablage nicht freigibt. */
+async function copy(t, ok) {
+	try { await navigator.clipboard.writeText(t); } catch {
+		const e = h('textarea', { value: t, style: 'position:fixed;opacity:0' });
+		document.body.append(e); e.select();
+		const done = document.execCommand('copy'); e.remove();
+		if (!done) return toast('Kopieren geht hier nicht. Markier es und drück Strg + C.', true);
+	}
+	toast(ok);
 }
 async function post(url, o) {
 	let r;
@@ -39,7 +49,7 @@ async function pull() {
 
 // ---- Bausteine
 const button = (t, f, cl = '') => h('button' + cl, { type: 'button', onclick: async e => { const b = e.currentTarget; b.disabled = true; try { await f(); } finally { b.disabled = false; } } }, t);
-const card = (t, ...k) => h('section.card', null, t && h('h2', null, t), ...k);
+const card = (t, ...k) => h('section.glass.card', null, t && h('h2', null, t), ...k);
 const label = (t, e) => h('label.f', null, h('span', null, t), e);
 const sw = (t, p, f) => h('label.sw', null, h('input', { type: 'checkbox', checked: get(p), onchange: e => { set(p, e.target.checked); f?.(); } }), t);
 const text = (t, p, ph = '') => label(t, h('input', { value: get(p), placeholder: ph, onchange: e => set(p, e.target.value) }));
@@ -62,18 +72,102 @@ function pills() {
 	$('#pills').replaceChildren(...(S.off ? [h('span.pill.warte', null, 'Der Bot ist aus')] : l.map(([n, ok, x, w]) => h('span.pill' + (ok ? '.an' : w ? '.warte' : ''), null, `${n}: ${x}`))));
 }
 
+// ---- Zeichen im Menü
+const ICONS = {
+	start: 'M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1Z', schutz: 'M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6ZM9 12l2 2 4-4',
+	befehle: 'M5 7l5 5-5 5M12 18h7', nachrichten: 'M4 5h16v11H10l-5 4v-4H4ZM8 9h8M8 12h5',
+	giveaway: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9', umfrage: 'M5 20V11M12 20V4M19 20v-6',
+	discord: 'M8 7c3-1 5-1 8 0 2 3 3 6 3 9-1 1-2 2-4 2l-1-2h-4l-1 2c-2 0-3-1-4-2 0-3 1-6 3-9M9.500 12v.5M14.500 12v.5', keys: 'M8 12a4 4 0 1 0 0 .1M12 12h9M17 12v4M20 12v3',
+	minecraft: 'M12 3l8 4.500v9L12 21l-8-4.500v-9ZM4 7.500l8 4.500 8-4.500M12 12v9', setup: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5',
+};
+function icon(d) {
+	const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path');
+	s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.append(p);
+	return s;
+}
+
+// ---- Glücksrad: die Fläche mit Rad und Chat
+let demo = null;
+const DEMO = ['Steve', 'Alex_HD', 'Lunaa', 'CreeperTom', 'Zombey7', 'Nova', 'PixelPaul', 'Mia2010', 'DragonJan', 'Blocky', 'Kiwi_', 'EnderLeo'];
+/** Probelauf nur auf der Website: erfundene Namen, nichts geht in den Chat. */
+function demoRun() {
+	const d = demo = { n: 'probe' + Date.now(), on: true, list: [], spin: null }, l = DEMO.slice();
+	const add = () => {
+		if (demo !== d) return;
+		const n = l.shift();
+		if (n) { d.list.push({ id: 'p' + n, name: n, ign: n, w: d.list.length % 4 === 2 ? 2 : 1 }); setTimeout(add, 260); } else setTimeout(() => {
+			if (demo !== d) return;
+			const end = Date.now() + 7500;
+			d.on = false; d.spin = { n: end, win: d.list[Math.floor(Math.random() * d.list.length)].id, get left() { return Math.max(0, end - Date.now()); } };
+			live.forEach(f => f());
+		}, 1700);
+		live.forEach(f => f());
+	};
+	add();
+}
+function wheelStage() {
+	const now = h('div.big'), sub = h('p.soft'), row = h('div.row.mid'), box = h('div.wheel'), talk = chatBox();
+	const G = () => demo || S.ga, rest = () => G().list.filter(e => !e.out && e.w > 0).length;
+	let wonBox = null;
+	const spinIt = () => demo ? null : act({ act: 'gaDraw' }, '', true), start = () => { demo = null; return act({ act: 'gaStart' }, 'Läuft!', true); };
+	const hub = h('button.hub', { type: 'button', onclick: async () => { if (Wheel.turning || demo) return; await (rest() ? spinIt() : S.ga.on ? toast('Noch ist keiner auf dem Rad') : start()); } });
+	const clear = () => { if (demo) { demo = null; return live.forEach(f => f()); } return act({ act: 'gaStop' }, '', true); };
+	const cv = Wheel.mount({
+		from(e) {
+			const r = talk.getBoundingClientRect(), m = [...talk.querySelectorAll('[data-uid]')].findLast(x => x.dataset.uid === e.id)?.getBoundingClientRect();
+			return m && m.bottom > r.top && m.top < r.bottom ? { x: m.left + 24, y: m.top + m.height / 2 } : { x: r.left + 40, y: r.bottom - 24 };
+		},
+		onName(n) { now.textContent = n; },
+		onWin(s) {
+			wonBox?.remove(); wonBox = null;
+			if (!s) return;
+			box.append(wonBox = h('div.won.glass', { role: 'status' },
+				h('div.soft', null, demo ? 'Probelauf, gewonnen hätte' : 'Gewonnen hat'), h('div.ign', null, s.ign || s.name),
+				h('p.soft', null, s.ign ? 'Twitch: ' + s.name : 'Hat keinen Minecraft-Namen dazugeschrieben', S.set.giveaway.prize && !demo && h('div', { style: 'color:var(--text)' }, S.set.giveaway.prize)),
+				h('div.row.mid', null, button('Namen kopieren', () => copy(s.ign || s.name, 'Name kopiert'), '.main'), !demo && rest() > 0 && button('Noch mal drehen', spinIt), button('Rad leeren', clear))));
+			info();
+		},
+	});
+	box.append(cv, hub);
+	let old = '';
+	function info() {
+		const g = G(), n = rest(), t = Wheel.turning, w = !!Wheel.won, k = JSON.stringify([g.on, g.paused, Math.ceil(g.left / 1000), n, t, w, !!demo, S.set.giveaway]);
+		if (k === old) return;
+		old = k;
+		const s = S.set.giveaway;
+		hub.textContent = t ? 'Dreht' : n ? 'Drehen' : g.on ? 'Warte' : 'Start'; hub.disabled = t;
+		hub.style.visibility = w ? 'hidden' : '';
+		if (!t) now.textContent = w ? '' : n ? n === 1 ? '1 Name auf dem Rad' : n + ' Namen auf dem Rad' : g.on ? 'Noch keiner dabei' : 'Das Rad ist leer';
+		sub.textContent = demo ? 'Das ist nur ein Probelauf. Im Chat steht davon nichts.' : t || w ? '' : g.on ? [`Mitmachen mit: ${s.word} Minecraft-Name`, g.paused ? 'pausiert bei ' + time(g.left) : g.left ? 'noch ' + time(g.left) : ''].filter(Boolean).join(' · ') : n ? 'Keiner kann mehr dazukommen. Dreh das Rad!' : 'Drück auf Start. Dann steht im Chat, wie man mitmacht.';
+		row.replaceChildren(...[
+			!g.on && !n && !t && !w && button('Giveaway starten', start, '.main'), !demo && n > 0 && !t && !w && button('Rad drehen', spinIt, '.main'),
+			!demo && g.on && (g.left || g.paused) && button(g.paused ? 'Weiter' : 'Pause', () => act({ act: 'gaPause' }, '', true)),
+			!t && !w && (g.on || n > 0) && button('Abbrechen', clear), !demo && !g.on && !n && !t && !w && button('Probelauf', demoRun),
+		].filter(Boolean));
+	}
+	on(() => { if (demo && S.ga.on) demo = null; const g = G(); Wheel.sync({ n: g.n, list: g.list, spin: g.spin }); info(); });
+	return h('div.stage', null, h('section.glass.card', null, box, h('div.now', null, now, sub), row), h('section.glass.card.side', null, h('h2', null, 'Twitch-Chat'), talk, sayBox()));
+}
+
 // ---- Seiten
 const KINDS = { fehler: 'bad', schutz: 'warn', key: 'good', sub: 'good' };
+/** Hängt nur neue Zeilen an, damit nichts flackert und die Punkte wissen, wo sie starten. */
 const chatBox = () => {
 	const box = h('div.chat', { tabIndex: 0, ariaLabel: 'Twitch-Chat' });
-	let last = -1;
+	let last = 0;
 	on(() => {
-		const id = S.chat.at(-1)?.id ?? 0;
-		if (id === last) return;
-		const end = last < 0 || box.scrollHeight - box.scrollTop - box.clientHeight < 40;
-		last = id;
-		box.replaceChildren(...(S.chat.length ? S.chat.map(m => h('div' + (m.bad ? '.weg' : ''), { title: m.bad || '' }, m.own ? h('span.tag', null, 'Du') : m.mod ? h('span.tag', null, 'Mod') : m.vip ? h('span.tag', null, 'VIP') : m.sub && h('span.tag', null, 'Sub'), h('b', { style: m.me ? 'color:var(--pink)' : '' }, m.name), m.text)) : [h('p.soft', null, 'Hier steht gleich dein Twitch-Chat.')]));
-		if (end) requestAnimationFrame(() => box.scrollTop = box.scrollHeight);
+		const neu = S.chat.filter(m => m.id > last);
+		if (!neu.length) { if (!last && !box.firstChild) box.append(h('p.soft', null, 'Hier steht gleich dein Twitch-Chat.')); return; }
+		const end = !last || box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+		if (!last) box.replaceChildren();
+		last = neu.at(-1).id;
+		for (const m of neu) {
+			const e = h('div' + (m.bad ? '.weg' : m.me ? '.me' : ''), { title: m.bad || '' }, m.own ? h('span.tag', null, 'Du') : m.mod ? h('span.tag', null, 'Mod') : m.vip ? h('span.tag', null, 'VIP') : m.sub && h('span.tag', null, 'Sub'), h('b', null, m.name), m.text);
+			if (m.uid) e.dataset.uid = m.uid;
+			box.append(e);
+		}
+		while (box.children.length > 80) box.firstChild.remove();
+		if (end) { box.scrollTop = box.scrollHeight; requestAnimationFrame(() => box.scrollTop = box.scrollHeight); }
 	});
 	return box;
 };
@@ -141,16 +235,12 @@ const PAGES = {
 	giveaway: ['Giveaways', () => {
 		const names = (t, p) => label(t, h('input', { value: get(p).join(', '), onchange: e => set(p, e.target.value.split(',').map(x => x.trim().replace(/^@/, '')).filter(Boolean)) }));
 		return [
-			...head('Giveaways', 'Zuschauer machen mit einem Wort im Twitch-Chat mit. Giveaways mit /pay startest du unter Minecraft.'),
-			card(null, fillIn(h('div'), k => { const g = S.ga; if (k) return [g.on, g.paused, Math.ceil(g.left / 1000), g.list.length, g.winner]; return [
-				h('div.big', null, g.on ? `${g.list.length} machen mit` : g.winner ? 'Gewonnen hat ' + g.winner : 'Gerade läuft nichts'),
-				h('p.soft', null, g.on ? g.paused ? `Pausiert bei ${time(g.left)}` : g.left ? 'Noch ' + time(g.left) : `Wird ausgelost, sobald ${S.set.giveaway.min} dabei sind` : g.winner ? `${g.list.length} haben mitgemacht` : 'Stell es unten ein und starte.'),
-				h('div.row', null, !g.on && button('Starten', () => act({ act: 'gaStart' }, 'Läuft!', true), '.main'), g.on && button('Jetzt auslosen', () => act({ act: 'gaDraw' }, '', true), '.main'), g.on && (g.left || g.paused) && button(g.paused ? 'Weiter' : 'Pause', () => act({ act: 'gaPause' }, '', true)), g.on && button('Abbrechen', () => act({ act: 'gaStop' }, 'Abgebrochen', true)), !g.on && g.winner && button('Noch mal auslosen', () => act({ act: 'gaDraw' }, '', true))),
-			]; })),
+			...head('Giveaways', 'Zuschauer schreiben das Wort und ihren Minecraft-Namen in den Chat und landen auf dem Rad.'),
+			wheelStage(),
 			h('div.two', null,
-				card('Einstellungen', text('Was gibt es zu gewinnen?', 'giveaway.prize', 'z. B. 1 Elytra'), text('Wort zum Mitmachen', 'giveaway.word'), h('div.row', null, label('Zeit in Sekunden (0 = ohne Timer)', num('giveaway.secs', 0, 86400)), label('So viele müssen mitmachen', num('giveaway.min', 1, 10000))), h('div.row', null, sw('Nur für Subs', 'giveaway.subOnly')), h('div', { style: 'height:12px' }), names('Gesperrte Zuschauer, mit Komma getrennt', 'giveaway.banned')),
+				card('Einstellungen', text('Was gibt es zu gewinnen?', 'giveaway.prize', 'z. B. 1 Elytra'), text('Wort zum Mitmachen', 'giveaway.word'), h('div.row', null, label('Zeit in Sekunden (0 = ohne Timer)', num('giveaway.secs', 0, 86400)), label('Mindestens so viele', num('giveaway.min', 1, 10000))), h('div.row', null, sw('Nur für Subs', 'giveaway.subOnly'), sw('Rad dreht sich von selbst', 'giveaway.auto')), h('p.soft.small', { style: 'margin:10px 0 14px' }, 'Von selbst heißt: wenn die Zeit um ist. Ohne Timer, sobald genug mitmachen.'), names('Gesperrte Zuschauer, mit Komma getrennt', 'giveaway.banned')),
 				card('Glück', h('p.soft.small', null, '2 heißt doppelte Chance. Die beste Rolle zählt.'), ...[['follower', 'Follower'], ['sub', 'Subs'], ['vip', 'VIPs'], ['mod', 'Mods']].map(([k, t]) => h('div.line', null, h('span.grow', null, t), num('giveaway.luck.' + k, 0, 100, 0.5))), h('div.line', null, h('span.grow', null, 'Halbes Glück für die letzten Gewinner'), num('giveaway.recent', 0, 20)))),
-			card('Wer macht mit?', fillIn(h('div.scroll'), () => S.ga.list.length ? h('table', null, S.ga.list.map(e => h('tr', null, h('td', null, e.name), h('td.soft', null, [e.mod && 'Mod', e.vip && 'VIP', e.sub && 'Sub', e.follower && 'Follower'].filter(Boolean).join(', ')), h('td', null, e.w + 'x')))) : h('p.soft', null, 'Noch keiner.'))),
+			card('Wer macht mit?', fillIn(h('div.scroll'), () => S.ga.list.length ? h('table', null, S.ga.list.map(e => h('tr', null, h('td', null, h('b', null, e.ign || e.name)), h('td.soft', null, e.ign ? 'Twitch: ' + e.name : 'kein Minecraft-Name'), h('td.soft', null, [e.mod && 'Mod', e.vip && 'VIP', e.sub && 'Sub', e.follower && 'Follower'].filter(Boolean).join(', ')), h('td', null, e.w + 'x')))) : h('p.soft', null, 'Noch keiner.'))),
 		];
 	}],
 	umfrage: ['Umfrage', () => {
@@ -184,7 +274,7 @@ const PAGES = {
 			const l = S.keys.filter(k => k.name.toLowerCase().includes(f.value.trim().toLowerCase())), id = JSON.stringify(l);
 			if (id === old) return;
 			old = id;
-			box.replaceChildren(l.length ? h('table', null, h('tr', null, ...['Minecraft', 'Key', 'Seit', ''].map(x => h('th', null, x))), l.map(k => h('tr', null, h('td', null, h('b', null, k.name), k.locked && h('div.bad.small', null, 'gesperrt')), h('td', null, h('div.key', { tabIndex: 0, title: 'Klicken zum Kopieren', onclick: () => navigator.clipboard.writeText(k.key).then(() => toast('Key kopiert')) }, k.key)), h('td.soft', null, k.date.split('-').reverse().join('.')), h('td', null, button(k.locked ? 'Entsperren' : 'Sperren', () => act({ act: 'lock', name: k.name, on: !k.locked }, k.locked ? 'Entsperrt' : 'Gesperrt', true), '.mini'))))) : h('p.soft', null, 'Keiner gefunden.'));
+			box.replaceChildren(l.length ? h('table', null, h('tr', null, ...['Minecraft', 'Key', 'Seit', ''].map(x => h('th', null, x))), l.map(k => h('tr', null, h('td', null, h('b', null, k.name), k.locked && h('div.bad.small', null, 'gesperrt')), h('td', null, h('div.key', { tabIndex: 0, title: 'Klicken zum Kopieren', onclick: () => copy(k.key, 'Key kopiert') }, k.key)), h('td.soft', null, k.date.split('-').reverse().join('.')), h('td', null, button(k.locked ? 'Entsperren' : 'Sperren', () => act({ act: 'lock', name: k.name, on: !k.locked }, k.locked ? 'Entsperrt' : 'Gesperrt', true), '.mini'))))) : h('p.soft', null, 'Keiner gefunden.'));
 		};
 		f.oninput = list; on(list);
 		return [
@@ -210,11 +300,11 @@ const PAGES = {
 	}],
 	setup: ['Einrichtung', () => {
 		const t = S.twitch, d = S.discord;
-		const step = (n, ok, title, ...k) => h('section.card', null, h('div.stephead', null, h('span.num' + (ok ? '.ok' : ''), null, ok ? '✓' : n), h('h2', null, title)), ...k);
+		const step = (n, ok, title, ...k) => h('section.glass.card', null, h('div.stephead', null, h('span.num' + (ok ? '.ok' : ''), null, ok ? '✓' : n), h('h2', null, title)), ...k);
 		const ext = (u, x) => h('a', { href: u, target: '_blank', rel: 'noreferrer' }, x);
 		const how = (...l) => h('ol.how', null, l.map(x => h('li', null, ...[x].flat())));
 		const paste = (ph, f, secret) => { const i = h('input', { placeholder: ph, type: secret ? 'password' : 'text', autocomplete: 'off', spellcheck: false }); return h('form.row', { onsubmit: e => { e.preventDefault(); f(i.value).then(j => { if (j) i.value = ''; }); } }, h('div.grow', null, i), h('button.main', null, 'Speichern')); };
-		const konto = (who, a) => a ? h('div.row', null, h('span.' + (a.dead ? 'bad' : 'good'), null, a.dead ? `${a.login}: bitte neu anmelden` : 'Angemeldet: ' + a.login), a.dead && button('Neu anmelden', () => act({ act: 'login', who }), '.main'), button('Abmelden', () => act({ act: 'logout', who }), '.mini')) : S.twitch.login[who] && !S.twitch.login[who].error ? h('div', null, h('p', null, 'Öffne die Seite und prüfe, dass dort dieselbe Zahl steht:'), h('div.row', null, h('span.code', null, S.twitch.login[who].code), h('a.btn.main', { href: S.twitch.login[who].url, target: '_blank', rel: 'noreferrer' }, 'Twitch öffnen'), h('button', { type: 'button', onclick: () => navigator.clipboard.writeText(S.twitch.login[who].url).then(() => toast('Link kopiert')) }, 'Link kopieren'))) : h('div', null, S.twitch.login[who]?.error && h('p.bad', null, S.twitch.login[who].error), button('Anmelden', () => act({ act: 'login', who }), '.main'));
+		const konto = (who, a) => a ? h('div.row', null, h('span.' + (a.dead ? 'bad' : 'good'), null, a.dead ? `${a.login}: bitte neu anmelden` : 'Angemeldet: ' + a.login), a.dead && button('Neu anmelden', () => act({ act: 'login', who }), '.main'), button('Abmelden', () => act({ act: 'logout', who }), '.mini')) : S.twitch.login[who] && !S.twitch.login[who].error ? h('div', null, h('p', null, 'Öffne die Seite und prüfe, dass dort dieselbe Zahl steht:'), h('div.row', null, h('span.code', null, S.twitch.login[who].code), h('a.btn.main', { href: S.twitch.login[who].url, target: '_blank', rel: 'noreferrer' }, 'Twitch öffnen'), h('button', { type: 'button', onclick: () => copy(S.twitch.login[who].url, 'Link kopiert') }, 'Link kopieren'))) : h('div', null, S.twitch.login[who]?.error && h('p.bad', null, S.twitch.login[who].error), button('Anmelden', () => act({ act: 'login', who }), '.main'));
 		let was = JSON.stringify([t.main, t.bot, Object.keys(t.login), d.state, d.guilds, d.ready]);
 		live.push(() => { const k = JSON.stringify([S.twitch.main, S.twitch.bot, Object.keys(S.twitch.login), S.discord.state, S.discord.guilds, S.discord.ready]); if (k !== was && !document.activeElement?.value) { was = k; draw(); } });
 		return [
@@ -233,14 +323,17 @@ const PAGES = {
 function draw() {
 	const id = location.hash.slice(1), k = Object.hasOwn(PAGES, id) ? id : 'start', y = scrollY;
 	live = [];
-	$('#nav').replaceChildren(...Object.entries(PAGES).map(([p, [t]]) => h('a' + (p === k ? '.on' : ''), { href: '#' + p }, t)));
+	const nav = $('#nav');
+	if (!nav.children.length) nav.append(...Object.entries(PAGES).map(([p, [t]]) => h('a', { href: '#' + p }, icon(ICONS[p]), t)));
+	for (const a of nav.children) { const is = a.hash === '#' + k; a.classList.toggle('on', is); if (is) { a.setAttribute('aria-current', 'page'); nav.scrollLeft = a.offsetLeft - nav.clientWidth / 2 + a.offsetWidth / 2; } else a.removeAttribute('aria-current'); }
 	$('#main').replaceChildren(...PAGES[k][1]().flat(9).filter(Boolean));
 	document.title = PAGES[k][0] + ' · Henriizz-Bot';
 	scrollTo(0, y);
 }
-addEventListener('hashchange', () => { draw(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { const m = $('#main'); m.classList.remove('neu'); draw(); void m.offsetWidth; m.classList.add('neu'); scrollTo(0, 0); });
 (async function loop() {
 	await pull();
 	if (S && !$('#nav').children.length) { if (!location.hash && !S.twitch.clientId && !S.discord.hasToken) location.replace('#setup'); draw(); }
-	setTimeout(loop, 1000);
+	// Beim Giveaway öfter nachsehen, damit die Punkte sofort losfliegen
+	setTimeout(loop, location.hash === '#giveaway' ? 350 : 1000);
 })();

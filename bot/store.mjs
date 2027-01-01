@@ -10,6 +10,7 @@ const DIR = path.join(ROOT, 'keys', 'bot'), FILE = path.join(DIR, 'daten.json');
 const DEFAULTS = {
 	twitch: { clientId: '', channel: '', main: null, bot: null },
 	discord: { token: '', guild: '', roleSub: '', roleMod: '', chMod: '', chGet: '', msgGet: '', msgTab: '', invite: '' },
+	igns: {}, // Twitch-ID -> Minecraft-Name aus dem letzten Giveaway
 	people: {}, // Discord-ID -> wer das ist, Twitch, Minecraft-Name, Key
 	set: {
 		guard: {
@@ -38,7 +39,7 @@ const DEFAULTS = {
 			raid: { on: true, text: 'Willkommen an alle {zahl} Leute von @{user}!' },
 			linked: { on: true, text: '@{user} ist verbunden. Schau in deine Discord-Nachrichten!' },
 		},
-		giveaway: { word: '!giveaway', prize: '', secs: 120, min: 2, subOnly: false, recent: 3, luck: { follower: 1, sub: 2, vip: 2, mod: 1 }, banned: [], winners: [] },
+		giveaway: { word: '!giveaway', prize: '', secs: 120, min: 2, auto: false, subOnly: false, recent: 3, luck: { follower: 1, sub: 2, vip: 2, mod: 1 }, banned: [], winners: [] },
 		discord: {
 			roles: { sub: 'Sub', mod: 'Early Access Mod' }, channels: { mod: 'mod', get: 'mod-holen' },
 			take: false,

@@ -41,7 +41,7 @@ const state = () => ({
 	set: db.set, log: log.slice(-60), chat: tw.chat.slice(-80),
 	twitch: { ...tw.st, clientId: db.twitch.clientId, channel: tw.channel(), typed: db.twitch.channel, main: acc(db.twitch.main), bot: acc(db.twitch.bot), login: Object.fromEntries(Object.entries(tw.st.login).map(([k, v]) => [k, { code: v.code, url: v.url, error: v.error }])) },
 	discord: { ...dc.st, hasToken: !!db.discord.token, guild: db.discord.guild, invite: db.discord.invite, inviteUrl: dc.inviteUrl() },
-	ga: { on: tw.ga.on, paused: !!tw.ga.paused, left: tw.ga.paused || (tw.ga.end ? Math.max(0, tw.ga.end - Date.now()) : 0), winner: tw.ga.winner, list: tw.ga.list.map(e => ({ name: e.name, w: tw.weight(e), sub: e.sub, vip: e.vip, mod: e.mod, follower: e.follower })) },
+	ga: { n: tw.ga.n, on: tw.ga.on, spin: tw.ga.spin && { n: tw.ga.spin.n, win: tw.ga.spin.win, left: Math.max(0, tw.ga.spin.end - Date.now()) }, paused: !!tw.ga.paused, left: tw.ga.paused || (tw.ga.end ? Math.max(0, tw.ga.end - Date.now()) : 0), winner: tw.ga.winner && { name: tw.ga.winner.name, ign: tw.ga.winner.ign }, list: tw.ga.list.map(e => ({ id: e.id, name: e.name, ign: e.ign, out: !tw.inGame(e), w: tw.weight(e), sub: e.sub, vip: e.vip, mod: e.mod, follower: e.follower })) },
 	poll: { on: tw.poll.on, ask: tw.poll.ask, opts: tw.poll.opts, count: tw.tally(), left: Math.max(0, tw.poll.end - Date.now()) },
 	keys: keys.list().reverse(), release: keys.release(),
 	people: Object.entries(db.people).map(([id, p]) => ({ id, name: p.name, twitch: p.twitch?.name, sub: p.sub, roles: p.roles, ign: p.ign, answers: p.answers })),
