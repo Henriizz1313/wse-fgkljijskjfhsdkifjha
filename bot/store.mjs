@@ -12,6 +12,7 @@ const DEFAULTS = {
 	discord: { token: '', guild: '', roleSub: '', roleMod: '', chMod: '', chGet: '', msgGet: '', msgTab: '', invite: '' },
 	web: { pw: null, sessions: {}, mods: [] }, // Passwort (nur als Fingerabdruck), angemeldete Browser, freigeschaltete Mods
 	igns: {}, // Twitch-ID -> Minecraft-Name aus dem letzten Giveaway
+	server: { ch: { give: '', welcome: '', ticket: '', twitch: '', youtube: '' }, role: { member: '', bots: '', pingTwitch: '', pingYoutube: '', pingGive: '' }, stats: {}, msgTicket: '', gives: [], tickets: {}, live: { id: '', ch: '', msg: '', end: 0 }, yt: { id: '', name: '', seen: [] } },
 	people: {}, // Discord-ID -> wer das ist, Twitch, Minecraft-Name, Key
 	set: {
 		guard: {
@@ -46,6 +47,11 @@ const DEFAULTS = {
 			take: false,
 			hello: 'Danke für deinen Sub! Du bekommst jetzt die **Henriizz Mod**. Drück auf den Knopf und beantworte 3 kurze Fragen, dann schicke ich dir deinen Key, die Mod und die Anleitung.',
 			get: 'Du bist Sub auf Twitch? Dann bekommst du hier die **Henriizz Mod** mit deinem eigenen Key.\n\nDrück auf den Knopf. Du bekommst eine Zahl, die du einmal in den Twitch-Chat schreibst. So sieht der Bot, dass du es wirklich bist.',
+		},
+		server: {
+			on: false, auto: true, stats: true, youtube: true, live: { on: true },
+			welcome: { on: true, title: 'Willkommen, {name}!', text: 'Schön, dass du da bist. Du bist Mitglied Nummer **{zahl}**.' },
+			ticket: { on: true, title: 'Brauchst du Hilfe?', text: 'Such dir unten aus, worum es geht. Dann öffnet sich ein Kanal, den nur du und das Team sehen.', topics: 'Frage, Problem mit der Mod, Gewinn abholen, Bewerbung, Partner, Sonstiges' },
 		},
 		game: { winner: true, start: true, owner: 'Henriizz' },
 	},

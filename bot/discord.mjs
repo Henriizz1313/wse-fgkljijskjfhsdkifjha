@@ -7,19 +7,22 @@ import * as tw from './twitch.mjs';
 import { guide, files } from './guide.mjs';
 
 const API = process.env.BOT_DISCORD_API || 'https://discord.com/api/v10', MOJANG = process.env.BOT_MOJANG || 'https://api.mojang.com';
-const P = { invite: 1n, channels: 1n << 4n, view: 1n << 10n, send: 1n << 11n, embed: 1n << 14n, attach: 1n << 15n, history: 1n << 16n, roles: 1n << 28n };
-const PERMS = Object.values(P).reduce((a, b) => a | b), BOT_SEE = P.view | P.send | P.embed | P.attach | P.history;
+export const hooks = { event: {}, interact: async () => false, ready: async () => { } }; // pflege.mjs hängt sich hier ein
+export const P = { invite: 1n, channels: 1n << 4n, view: 1n << 10n, send: 1n << 11n, embed: 1n << 14n, attach: 1n << 15n, history: 1n << 16n, roles: 1n << 28n };
+// Verwalter: nur so kann der Bot auch private Kanäle umbauen und die Arbeit der anderen Bots übernehmen
+const PERMS = 1n << 3n;
+export const BOT_SEE = P.view | P.send | P.embed | P.attach | P.history;
 // Rechte, mit denen eine Rolle auf dem Server was kaputt machen kann
-const POWER = (1n << 1n) | (1n << 2n) | (1n << 3n) | (1n << 4n) | (1n << 5n) | (1n << 13n) | (1n << 28n) | (1n << 29n);
-const PINK = 0xF28AB8, VIOLET = 0x7A4AE0, GREEN = 0x7CF08C;
+export const POWER = (1n << 1n) | (1n << 2n) | (1n << 3n) | (1n << 4n) | (1n << 5n) | (1n << 13n) | (1n << 28n) | (1n << 29n);
+export const PINK = 0xF28AB8, VIOLET = 0x7A4AE0, GREEN = 0x7CF08C;
 
-export const st = { state: 'aus', note: '', name: '', appId: '', userId: '', guilds: [], ready: false, warn: [] };
+export const st = { state: 'aus', note: '', name: '', appId: '', userId: '', guilds: [], ready: false, warn: [], members: false };
 const D = () => db.discord, S = () => db.set.discord, person = id => db.people[id];
 export const inviteUrl = () => st.appId ? `https://discord.com/oauth2/authorize?client_id=${st.appId}&scope=bot+applications.commands&permissions=${PERMS}` + (D().guild ? '&guild_id=' + D().guild : '') : '';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ------------------------------------------------------------ Anfragen
-async function api(method, path, body, up) {
+export async function api(method, path, body, up) {
 	for (let i = 0; ; i++) {
 		const headers = { Authorization: 'Bot ' + D().token, 'User-Agent': 'DiscordBot (https://discord.com, 1.0)' };
 		let data;
@@ -53,8 +56,9 @@ export async function connect() {
 		const app = await api('GET', '/oauth2/applications/@me');
 		Object.assign(st, { name: me.username, userId: me.id, appId: app.id });
 		const g = await api('GET', '/gateway/bot');
-		open(g.url);
+		st.members = !!((await api('GET', '/applications/@me')).flags & (1 << 14 | 1 << 15));
 		if (!me.avatar || !app.icon) face(!me.avatar, !app.icon);
+		open(g.url);
 	} catch (e) {
 		if (e.status === 401) { st.state = 'aus'; st.note = 'Discord nimmt den Token nicht an'; return; }
 		st.state = 'getrennt'; st.note = e.message;
@@ -88,7 +92,7 @@ function open(url) {
 				acked = false; send({ op: 1, d: seq });
 			}, m.d.heartbeat_interval);
 			if (session) send({ op: 6, d: { token: D().token, session_id: session, seq } });
-			else send({ op: 2, d: { token: D().token, intents: 1, properties: { os: 'windows', browser: 'bot', device: 'bot' } } });
+			else send({ op: 2, d: { token: D().token, intents: st.members ? 3 : 1, properties: { os: 'windows', browser: 'bot', device: 'bot' } } });
 		} else if (m.op === 11) acked = true;
 		else if (m.op === 1) send({ op: 1, d: seq });
 		else if (m.op === 7) w.close(4000);
@@ -98,6 +102,7 @@ function open(url) {
 		if (ws !== w) return;
 		ws = null; clearInterval(beat);
 		if (e.code === 4004) { st.state = 'aus'; st.note = 'Discord nimmt den Token nicht an'; return; }
+		if (e.code === 4014) { st.members = false; session = null; }
 		st.state = 'getrennt';
 		const to = session && resume ? resume : null;
 		again = setTimeout(() => to ? open(to) : connect(), Math.min(60000, 1500 * 2 ** tries++));
@@ -114,7 +119,8 @@ function dispatch(t, d) {
 	} else if (t === 'GUILD_DELETE' && !d.unavailable) {
 		guilds.delete(d.id); sync();
 		if (D().guild === d.id) { Object.assign(D(), { guild: '', roleSub: '', roleMod: '', chMod: '', chGet: '', msgGet: '', msgTab: '' }); st.ready = false; save(); }
-	} else if (t === 'INTERACTION_CREATE') interact(d).catch(e => {
+	} else if (hooks.event[t]) hooks.event[t](d).catch(e => note('fehler', 'Discord: ' + e.message));
+	else if (t === 'INTERACTION_CREATE') hooks.interact(d).then(done => done || interact(d)).catch(e => {
 		note('fehler', 'Discord: ' + e.message);
 		follow(d, { content: 'Das hat gerade nicht geklappt. Versuch es gleich noch mal.', flags: 64 }).catch(() => { });
 	});
@@ -173,7 +179,14 @@ async function build() {
 	st.warn = warn; st.ready = true;
 	save();
 	await table();
+	await hooks.ready();
 	note('discord', 'Rollen und Kanäle sind fertig');
+}
+/** Schaltet in der Discord-App an, dass der Bot sieht, wer auf den Server kommt. */
+export async function seeMembers() {
+	const a = await api('GET', '/applications/@me');
+	await api('PATCH', '/applications/@me', { flags: (a.flags & (1 << 13 | 1 << 15 | 1 << 19)) | 1 << 15 });
+	await connect();
 }
 /** Macht den vorhandenen Kanal „mod“ privat (Knopf auf der Website). */
 export async function makePrivate() {
@@ -182,13 +195,13 @@ export async function makePrivate() {
 	await setup();
 }
 /** Nachricht ändern, oder neu schicken, wenn es sie nicht mehr gibt. */
-async function post(ch, id, body) {
+export async function post(ch, id, body) {
 	if (id) try { return (await api('PATCH', `/channels/${ch}/messages/${id}`, body)).id; } catch (e) { if (e.status !== 404) throw e; }
 	return (await api('POST', `/channels/${ch}/messages`, body)).id;
 }
-const btn = (custom_id, label, style = 2, more) => ({ type: 2, style, label: label.slice(0, 80), custom_id, ...more });
-const link = (url, label) => ({ type: 2, style: 5, label, url });
-const row = (...c) => ({ type: 1, components: c });
+export const btn = (custom_id, label, style = 2, more) => ({ type: 2, style, label: label.slice(0, 80), custom_id, ...more });
+export const link = (url, label) => ({ type: 2, style: 5, label, url });
+export const row = (...c) => ({ type: 1, components: c });
 
 // ------------------------------------------------------------ Tabelle im Kanal „mod“
 const PER = 5;
@@ -210,7 +223,7 @@ function view(p) {
 		], allowed_mentions: { parse: [] },
 	};
 }
-const esc = s => String(s).replace(/[\\_*~`|<>]/g, '\\$&');
+export const esc = s => String(s).replace(/[\\_*~`|<>]/g, '\\$&');
 export async function table() {
 	if (!st.ready || !D().chMod || st.open) return;
 	D().msgTab = await post(D().chMod, D().msgTab, view(page));
@@ -306,12 +319,12 @@ tw.hooks.subs = async (ids, own) => {
 };
 
 // ------------------------------------------------------------ Knöpfe und Fragen
-const answer = (d, type, data) => api('POST', `/interactions/${d.id}/${d.token}/callback`, { type, data });
-const follow = (d, data, up) => api('POST', `/webhooks/${st.appId}/${d.token}`, data, up);
-const original = (d, data) => api('PATCH', `/webhooks/${st.appId}/${d.token}/messages/@original`, data);
+export const answer = (d, type, data) => api('POST', `/interactions/${d.id}/${d.token}/callback`, { type, data });
+export const follow = (d, data, up) => api('POST', `/webhooks/${st.appId}/${d.token}`, data, up);
+export const original = (d, data) => api('PATCH', `/webhooks/${st.appId}/${d.token}/messages/@original`, data);
 const field = (custom_id, label, placeholder, max, min = 1) => row({ type: 4, custom_id, label, placeholder, style: 1, min_length: min, max_length: max, required: true });
 const busy = new Set();
-const boss = d => d.guild_id === D().guild && d.member && (guilds.get(d.guild_id)?.owner === d.member.user.id || BigInt(d.member.permissions) & (1n << 3n | 1n << 5n));
+export const boss = d => d.guild_id === D().guild && d.member && (guilds.get(d.guild_id)?.owner === d.member.user.id || BigInt(d.member.permissions) & (1n << 3n | 1n << 5n));
 
 async function interact(d) {
 	const user = d.member?.user || d.user, id = user.id, c = d.data?.custom_id || '', [what, arg] = c.split(/:(.*)/s);

@@ -69,6 +69,11 @@ export async function find(name) {
 	if (!u) throw Error('Den Namen gibt es auf Twitch nicht');
 	return u;
 }
+/** Der laufende Stream, null = nicht live, undefined = weiß ich gerade nicht. */
+export async function stream() {
+	if (!T().main || T().main.dead) return;
+	return (await helix(T().main, 'GET', '/streams' + q({ user_id: T().main.id }))).data?.[0] || null;
+}
 export function logout(who) {
 	if (!SCOPES[who]) return;
 	T()[who] = null;
