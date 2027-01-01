@@ -52,6 +52,11 @@ abstract class StudioScreen extends BaseScreen {
 
 	/** Dein Spieler in echten Bildschirm-Koordinaten; tilt = Blick von oben in Grad, mod passt Rüstung und Haltung an. */
 	protected void figure(DrawContext c, int x1, int y1, int x2, int y2, float size, float yaw, float tilt, float focus, Consumer<PlayerEntityRenderState> mod) {
+		player(c, x1, y1, x2, y2, size, yaw, tilt, focus, mod);
+	}
+
+	static void player(DrawContext c, int x1, int y1, int x2, int y2, float size, float yaw, float tilt, float focus, Consumer<PlayerEntityRenderState> mod) {
+		var client = net.minecraft.client.MinecraftClient.getInstance();
 		var e = client.player;
 		if (e == null || x2 <= x1 || y2 <= y1) return;
 		float body = e.bodyYaw, lastBody = e.lastBodyYaw, y = e.getYaw(), pitch = e.getPitch(), lastHead = e.lastHeadYaw, head = e.headYaw, a = 180f + yaw;

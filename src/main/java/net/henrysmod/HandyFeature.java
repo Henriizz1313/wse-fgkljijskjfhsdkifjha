@@ -106,7 +106,7 @@ public class HandyFeature extends FeatureRenderer {
 	public static float amount(Object state) {
 		if (!(state instanceof PlayerEntityRenderState ps)) return 0;
 		MinecraftClient mc = MinecraftClient.getInstance();
-		if (mc.world == null || mc.player == null || ps.id == mc.player.getId() || FigureFeature.PREVIEW.containsKey(ps)) return 0;
+		if (mc.world == null || mc.player == null || ps.id == mc.player.getId() || FigureFeature.PREVIEW.containsKey(ps) || Emotes.active(state)) return 0;
 		boolean on = mc.world.getEntityById(ps.id) instanceof AbstractClientPlayerEntity p && Online.phone(p) && !p.isSleeping() && !p.isGliding() && !p.isInSwimmingPose() && !p.isUsingItem() && p.isAlive();
 		Hold h = HOLDS.get(ps.id);
 		if (h == null) {

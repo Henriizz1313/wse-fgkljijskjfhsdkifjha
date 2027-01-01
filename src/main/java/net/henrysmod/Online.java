@@ -36,7 +36,13 @@ public final class Online {
 		private String m;
 		/** Hat gerade das Mod-Menü offen (die anderen sehen ein Handy in der Hand). */
 		private boolean h;
+		/** Laufendes Emote und wie lange schon (ms). */
+		private String e;
+		private long t;
 	}
+
+	/** Emote von einem anderen Spieler; at = Beginn auf meiner Uhr. */
+	public record Emo(String id, long at) {}
 
 	private static final class Seen {
 		private final String topic;
@@ -47,6 +53,7 @@ public final class Online {
 		private Look look;
 		private String fig = "";
 		private boolean phone;
+		private Emo emo;
 
 		private Seen(String name) {
 			topic = topic(name);
@@ -56,7 +63,7 @@ public final class Online {
 
 	private static final Map<String, Seen> SEEN = new HashMap<>();
 	private static Mqtt[] net;
-	private static String me = "", mine = "", last = "";
+	private static String me = "", mine = "", last = "", lastEmo = "";
 	private static byte[] myKey;
 	private static long wantedMs = -1_000_000, sentMs, nearMs = -1_000_000, scanMs;
 	private static boolean due;
@@ -159,12 +166,15 @@ public final class Online {
 
 	/** Eigene Cosmetics schicken: wenn jemand fragt oder wenn sich etwas ändert, während jemand zuschaut. */
 	private static void answer(Config cfg, long now) {
-		if (now - wantedMs > 120_000 || now - sentMs < 1200) return;
+		String emo = cfg.onlineCos && Config.on("emotes") ? Emotes.mine() : "";
+		// Emotes sollen sofort zu sehen sein
+		if (now - wantedMs > 120_000 || now - sentMs < (emo.equals(lastEmo) ? 1200 : 300)) return;
+		long since = Emotes.since();
 		// ausgeschaltete Module sehen auch die anderen nicht
 		Cosmetics.Profile p = cfg.onlineCos && Config.on("cosmetics") ? Cosmetics.Profile.of(cfg) : new Cosmetics.Profile();
 		Look l = cfg.onlineCos ? Look.of(cfg, Config.on("shield"), Config.on("glowarmor")) : null;
 		boolean menu = cfg.onlineCos && now - menuMs < 300;
-		String f = cfg.onlineCos && Config.on("figures") && Figures.find(cfg.figure) != null ? cfg.figure : "", s = GSON.toJson(p) + GSON.toJson(l) + f + (menu ? "|h" : "");
+		String f = cfg.onlineCos && Config.on("figures") && Figures.find(cfg.figure) != null ? cfg.figure : "", s = GSON.toJson(p) + GSON.toJson(l) + f + (menu ? "|h" : "") + (emo.isEmpty() ? "" : "|" + emo + (now - since) / 50);
 		if (!due && s.equals(last)) return;
 		// Schalter aus: höchstens einmal „nichts“ sagen, danach still sein
 		if (!cfg.onlineCos && (last.isEmpty() || s.equals(last))) {
@@ -173,6 +183,7 @@ public final class Online {
 		}
 		due = false;
 		last = s;
+		lastEmo = emo;
 		sentMs = now;
 		try {
 			Msg m = new Msg();
@@ -181,6 +192,10 @@ public final class Online {
 			m.l = l;
 			m.m = f;
 			m.h = menu;
+			if (!emo.isEmpty()) {
+				m.e = emo;
+				m.t = since;
+			}
 			byte[] iv = new byte[12];
 			RANDOM.nextBytes(iv);
 			byte[] e = crypt(Cipher.ENCRYPT_MODE, myKey, iv, GSON.toJson(m).getBytes(StandardCharsets.UTF_8), 0), o = Arrays.copyOf(iv, 12 + e.length);
@@ -209,6 +224,12 @@ public final class Online {
 				s.cos = clean(m.c);
 				s.look = m.l == null ? null : m.l.clean();
 				s.phone = m.h;
+				if (Emotes.find(m.e) == null) s.emo = null;
+				else {
+					long at = now - Math.max(0, Math.min(3_600_000, m.t));
+					// dieselbe Nachricht noch einmal: nicht von vorne anfangen
+					if (s.emo == null || !s.emo.id.equals(m.e) || Math.abs(s.emo.at - at) > 1500) s.emo = new Emo(m.e, at);
+				}
 				s.fig = Figures.find(m.m) == null ? "" : m.m;
 			} catch (Exception ignored) {
 				// kaputte oder fremde Nachricht
@@ -266,6 +287,12 @@ public final class Online {
 	public static boolean phone(AbstractClientPlayerEntity p) {
 		Seen s = seen(p);
 		return s != null && s.phone;
+	}
+
+	/** Läuft bei diesem Spieler ein Emote? Sonst null. */
+	public static Emo emote(AbstractClientPlayerEntity p) {
+		Seen s = seen(p);
+		return s == null ? null : s.emo;
 	}
 
 	private static Seen seen(AbstractClientPlayerEntity p) {

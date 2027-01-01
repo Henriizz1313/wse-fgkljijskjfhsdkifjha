@@ -123,6 +123,21 @@ public final class Ui {
 		round(c, x, y, w, h, r, top, bottom);
 	}
 
+	/** Stück von einem Ring mit weichen Rändern; Winkel im Bogenmaß, 0 = oben, im Uhrzeigersinn. */
+	public static void ring(DrawContext c, float cx, float cy, float r0, float r1, double from, double to, int inner, int outer) {
+		Quads q = new Quads(c, CIRCLE);
+		int n = Math.max(3, (int) Math.ceil((to - from) * r1 / 5));
+		float soft = 0.7f, m = 0.5f;
+		for (int i = 0; i < n; i++) {
+			double a = from + (to - from) * i / n, b = from + (to - from) * (i + 1) / n;
+			float ax = (float) Math.sin(a), ay = (float) -Math.cos(a), bx = (float) Math.sin(b), by = (float) -Math.cos(b);
+			float[] r = {r0 - soft, r0, r1, r1 + soft};
+			int[] col = {inner & 0xFFFFFF, inner, outer, outer & 0xFFFFFF};
+			for (int k = 0; k < 3; k++) q.free(cx + ax * r[k], cy + ay * r[k], m, m, col[k], cx + bx * r[k], cy + by * r[k], m, m, col[k], cx + bx * r[k + 1], cy + by * r[k + 1], m, m, col[k + 1], cx + ax * r[k + 1], cy + ay * r[k + 1], m, m, col[k + 1]);
+		}
+		q.draw();
+	}
+
 	/** Rundes Rechteck als ein einziges Element: vier Ecken aus dem Kreis, dazwischen volle Flächen. */
 	private static void round(DrawContext c, int x, int y, int w, int h, int r, int top, int bottom) {
 		round(c, CIRCLE, x, y, w, h, r, top, bottom);

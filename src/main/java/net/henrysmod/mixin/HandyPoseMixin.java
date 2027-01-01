@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class HandyPoseMixin {
 	@Inject(method = "setAngles(Lnet/minecraft/client/render/entity/state/BipedEntityRenderState;)V", at = @At("TAIL"))
 	private void henrys$handy(BipedEntityRenderState state, CallbackInfo ci) {
+		net.henrysmod.Emotes.pose((BipedEntityModel<?>) (Object) this, state);
 		HandyFeature.pose((BipedEntityModel<?>) (Object) this, state);
 	}
 }

@@ -24,6 +24,7 @@ public class MenuScreen extends BaseScreen {
 		new Mod("textures", "Styles", "Neue Texturen für Crystals, Schwerter, Totems und mehr", Items.AMETHYST_CLUSTER, 0, () -> new StylesScreen(null)),
 		new Mod("cosmetics", "Cosmetics", "Capes, Flügel, Hüte, Pets und Auren", Items.ELYTRA, 0, () -> new CosmeticsScreen(null)),
 		new Mod("figures", "3D-Modelle", "Werde zur 3D-Figur: Helden, Tiere, Roboter und eigene", Items.ARMOR_STAND, 0, () -> new FiguresScreen(null)),
+		new Mod("emotes", "Emotes", "50 Emotes, B gedrückt halten öffnet das Rad", Items.MUSIC_DISC_CAT, 0, () -> new EmoteScreen(null)),
 		new Mod("auction", "Auktion", "Spieler bieten mit /pay, die höchste Summe gewinnt", Items.GOLD_INGOT, 0, () -> new AuctionScreen(null)),
 		new Mod("giveaway", "Giveaways", "Teilnehmer sammeln und den Gewinner auslosen", null, 1, () -> new GiveawayScreen(null)),
 		new Mod("holo", "Holo-TV", "Twitch, YouTube und TikTok als Hologramm im Spiel", Items.ENDER_EYE, 0, () -> new HoloBrowserScreen(null)),

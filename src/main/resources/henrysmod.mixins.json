@@ -25,6 +25,7 @@
 		"FigureArmorMixin",
     "HandyPoseMixin",
     "HandyItemMixin",
+		"EmoteRootMixin",
 		"LabelQueueMixin",
 		"TextDisplayMixin",
 		"TextRendererMixin",

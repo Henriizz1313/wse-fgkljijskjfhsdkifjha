@@ -37,7 +37,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class HenrysMod implements ClientModInitializer {
-	public static KeyBinding openKey, trickKey, filterUp, filterDown, calcKey, boardKey, tvKey, holoKey, holoShowKey, holoPauseKey, holoScrollKey, holoLikeKey, holoAutoKey, holoFullKey, msgKey;
+	public static KeyBinding openKey, trickKey, filterUp, filterDown, calcKey, boardKey, tvKey, holoKey, holoShowKey, holoPauseKey, holoScrollKey, holoLikeKey, holoAutoKey, holoFullKey, msgKey, emoteKey;
 
 	/** Alle Tasten von Holo-TV, die beim Spielen wirken. */
 	public static java.util.List<KeyBinding> holoKeys() {
@@ -84,6 +84,7 @@ public class HenrysMod implements ClientModInitializer {
 			if (renderer instanceof net.minecraft.client.render.entity.PlayerEntityRenderer) {
 				helper.register(new FigureFeature((net.minecraft.client.render.entity.feature.FeatureRendererContext) renderer));
 				helper.register(new HandyFeature((net.minecraft.client.render.entity.feature.FeatureRendererContext) renderer));
+				helper.register(new EmoteFeature((net.minecraft.client.render.entity.feature.FeatureRendererContext) renderer));
 				helper.register(new CosmeticFeature((net.minecraft.client.render.entity.feature.FeatureRendererContext) renderer));
 			}
 		});
@@ -104,6 +105,7 @@ public class HenrysMod implements ClientModInitializer {
 		holoAutoKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.holo_auto", GLFW.GLFW_KEY_UNKNOWN, cat));
 		holoFullKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.holo_full", GLFW.GLFW_KEY_UNKNOWN, cat));
 		msgKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.msg", GLFW.GLFW_KEY_J, cat));
+		emoteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.emote", GLFW.GLFW_KEY_B, cat));
 		ClientTickEvents.START_CLIENT_TICK.register(mc -> Holo.claimKeys());
 		net.fabricmc.fabric.api.resource.ResourceManagerHelper.get(net.minecraft.resource.ResourceType.CLIENT_RESOURCES).registerReloadListener(new net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener() {
 			@Override
@@ -163,6 +165,8 @@ public class HenrysMod implements ClientModInitializer {
 				boolean fpv = mc.options.getPerspective().isFirstPerson();
 				if (fpv ? cfg.cosAuraFP : cfg.cosAuraF5) Fx.aura(mc.player, cfg.cosAura, fpv, cfg.cosAuraSize);
 			}
+			net.henrysmod.gui.EmoteWheel.tick(mc);
+			Emotes.tick(mc);
 			Online.tick();
 			// Auren anderer Mod-Nutzer in der Nähe
 			if (Config.on("cosmetics") && mc.player != null && mc.world != null && mc.player.age % 2 == 0)

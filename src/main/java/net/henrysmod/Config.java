@@ -69,6 +69,10 @@ public class Config {
 	public float cosAuraSize = 1f, cosPetSize = 1f, cosOvSpeed = 1f, cosOvStrength = 1f;
 	/** Alter Einzel-Key (wird nur noch übernommen); Keys stehen pro Account in henrysmod-keys.json (siehe License). */
 	public String licenseKey = "";
+	/** Emotes: die Auswahl im Rad, Kamera (0 = von vorne, 1 = von hinten, 2 = nicht ändern), beim Loslassen abspielen, Teilchen. */
+	public List<String> emoSel = new ArrayList<>();
+	public int emoCam = 0;
+	public boolean emoRelease = false, emoFx = true;
 	/** Meine Cosmetics anderen mit der Mod zeigen und ihre sehen. */
 	public boolean onlineCos = true, onlineSee = true;
 	/** Modul Schriftart: Datei der gewählten Schrift ("" = Minecraft) und Größe. */
