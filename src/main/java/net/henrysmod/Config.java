@@ -324,6 +324,18 @@ public class Config {
 	public int gaY = 10;
 	public boolean gaCopy = true;
 	public boolean gaHud = true;
+	/** Werbe-Nachrichten (leer = Vorlage aus Advert). */
+	public String gaAd = "", auAd = "";
+	/** Vom Giveaway gesperrte Spieler, gilt auch für die nächsten, bis man sie entsperrt. */
+	public List<String> gaBanned = new ArrayList<>();
+	/** Twitch-Glück: Kanal, Glück je Rolle (Twitch.ROLES), Twitch-Name -> Minecraft-Name, von Hand gesetzte Rollen. */
+	public String gaTwitch = "";
+	/** Gewinner der letzten Giveaways (neuester zuletzt); wer in den letzten gaRecent steht, hat nur halbes Glück (0 = aus). */
+	public List<String> gaWinners = new ArrayList<>();
+	public int gaRecent = 3;
+	public float[] gaLuck = {1.5f, 3f, 2f, 2f, 2f};
+	public Map<String, Twitch.Link> gaLinks = new java.util.LinkedHashMap<>();
+	public Map<String, Integer> gaRoles = new HashMap<>();
 	public String gaRegex = "Du hast \\$?(?<amount>[\\d.,]+\\s*[kKmMbB]?) von (?<name>\\w{3,16}) erhalten";
 
 	// Telefon
@@ -408,6 +420,12 @@ public class Config {
 		if (instance.soundVol == null) instance.soundVol = new HashMap<>();
 		if (instance.soundPitch == null) instance.soundPitch = new HashMap<>();
 		if (instance.sounds == null) instance.sounds = new HashMap<>();
+		if (instance.gaTwitch == null) instance.gaTwitch = "";
+		if (instance.gaLuck == null || instance.gaLuck.length != Twitch.ROLES.length) instance.gaLuck = new Config().gaLuck;
+		if (instance.gaWinners == null) instance.gaWinners = new ArrayList<>();
+		if (instance.gaLinks == null) instance.gaLinks = new java.util.LinkedHashMap<>();
+		if (instance.gaRoles == null) instance.gaRoles = new HashMap<>();
+		if (instance.gaBanned == null) instance.gaBanned = new ArrayList<>();
 		if (instance.gaRegex == null || instance.gaRegex.isEmpty() || instance.gaRegex.contains("hat dir|sent you")) instance.gaRegex = new Config().gaRegex;
 		if (instance.modules == null) instance.modules = new HashMap<>();
 		if (instance.folders == null) instance.folders = new ArrayList<>();

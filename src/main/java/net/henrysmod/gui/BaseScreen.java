@@ -730,6 +730,13 @@ public abstract class BaseScreen extends Screen {
 		centered(c, "Gilt für Auktionen und Giveaways. Wechseln geht jederzeit oben rechts.", px + pw / 2, py + ph - 24, 0xFF77778C);
 	}
 
+	/** Werbung in den Chat schicken, daneben der Stift zum Ändern der Nachricht. */
+	protected void advert(DrawContext c, int x, int y, int w, int h, boolean auction) {
+		boolean sent = net.henrysmod.Advert.waiting();
+		primary(c, x, y, w - 26, h, sent ? "Gesendet!" : "Werbung", sent ? 0xFF2FA85A : 0xFF2F6AC8, () -> net.henrysmod.Advert.send(auction));
+		btn(c, x + w - 22, y, 22, h, "✎", () -> client.setScreen(new AdvertScreen(this, auction)));
+	}
+
 	/** Zurück links, Schließen rechts. */
 	protected void navButtons(DrawContext c) {
 		btn(c, px + 10, py + 8, pw < 260 ? 20 : 62, 17, pw < 260 ? "‹" : "‹ Zurück", this::close);

@@ -16,11 +16,18 @@ public class GiveawayRunScreen extends BaseScreen {
 	private float anim;
 	private String copied = "";
 	private long copiedAt, armStop;
+	/** Liste der Gesperrten statt der Teilnehmer. */
+	private boolean banned;
 
 	public GiveawayRunScreen() {
 		super("Giveaway", null);
 		pw = 520;
 		ph = 316;
+	}
+
+	public GiveawayRunScreen(boolean banned) {
+		this();
+		this.banned = banned;
 	}
 
 	@Override
@@ -37,17 +44,18 @@ public class GiveawayRunScreen extends BaseScreen {
 	@Override
 	protected void draw(DrawContext c, float delta) {
 		header(c, Giveaway.active ? "Giveaway läuft" : "Giveaway");
+		textFit(c, net.henrysmod.Pay.ign(), px + 82, py + 13, 110, 0xFFFFFFFF);
 		Themes.Theme th = Themes.get(cfg.theme);
-		boolean on = Giveaway.active;
+		boolean on = Giveaway.active, pause = Giveaway.paused();
 		int y0 = py + 44, h = ph - 96, lw = 178;
 		// ---- Zeit ----
 		Ui.card(c, px + 14, y0, lw, h, 10, 0f);
 		int cx = px + 14 + lw / 2, cy = y0 + 72;
 		long ms = on ? Giveaway.remainingMs() : 0, sec = (long) Math.ceil(ms / 1000.0);
-		int col = !on ? GREY : sec <= 10 ? 0xFFFF5A5A : th.accent();
+		int col = !on ? GREY : pause ? 0xFFFFB04A : sec <= 10 ? 0xFFFF5A5A : th.accent();
 		AuctionHud.ring(c, cx, cy, 54, on ? Math.min(1f, ms / (cfg.gaDuration * 1000f)) : 0f, col);
 		bigCentered(c, on ? sec / 60 + ":" + String.format("%02d", sec % 60) : "Ende", cx, cy - 12, on ? 2.6f : 2f, Ui.lerp(col, 0xFFFFFFFF, 0.35f));
-		centered(c, on ? "Restzeit" : "Beendet", cx, cy + 16, GREY);
+		centered(c, pause ? "Pausiert" : on ? "Restzeit" : "Beendet", cx, cy + 16, GREY);
 		int n = Giveaway.entrants.size(), min = Math.max(1, cfg.gaMin), bx = px + 28, bw = lw - 28;
 		text(c, "Teilnehmer", bx, y0 + 142, 0xFFDDDDEE);
 		String cnt = n + " / " + min;
@@ -77,15 +85,21 @@ public class GiveawayRunScreen extends BaseScreen {
 		c.getMatrices().popMatrix();
 		if (hit(x2 + 8, y0 + 4, 40, 40)) tooltipStack = prize;
 		text(c, "PREIS", x2 + 56, y0 + 11, th.accent());
-		textFit(c, (cfg.gaCount > 1 ? cfg.gaCount + "x " : "") + prize.getName().getString(), x2 + 56, y0 + 25, w2 - 66, 0xFFFFFFFF);
+		textFit(c, (cfg.gaCount > 1 ? cfg.gaCount + "x " : "") + prize.getName().getString(), x2 + 56, y0 + 25, w2 - 156, 0xFFFFFFFF);
+		btn(c, x2 + w2 - 94, y0 + 14, 84, 20, "Twitch-Glück", () -> client.setScreen(new TwitchScreen(this)));
 
 		// ---- Teilnehmer: zwei Spalten, neueste zuerst ----
 		int y1 = y0 + 56, h1 = h - 56;
 		Ui.card(c, x2, y1, w2, h1, 10, 0f);
 		boolean ok = Util.getMeasuringTimeMs() - copiedAt < 1600;
-		textFit(c, ok ? "Kopiert: " + copied : "Klick auf einen Namen kopiert ihn", x2 + 12, y1 + 9, w2 - 24, ok ? GREEN : GREY);
-		Ui.hline(c, x2 + 10, y1 + 21, w2 - 20, th.accent(), th.accent2(), 0x90);
-		List<String> names = Giveaway.entrants;
+		int bw0 = 92;
+		textFit(c, banned ? "Klick auf einen Namen entsperrt ihn" : ok ? "Kopiert: " + copied : "Klick = kopieren · Rechtsklick = Rolle · × = sperren", x2 + 12, y1 + 8, w2 - 30 - bw0, ok && !banned ? GREEN : GREY);
+		btn(c, x2 + w2 - bw0 - 8, y1 + 4, bw0, 15, banned ? "‹ Teilnehmer" : "Gesperrt: " + cfg.gaBanned.size(), () -> {
+			banned = !banned;
+			scroll = 0;
+		});
+		Ui.hline(c, x2 + 10, y1 + 22, w2 - 20, th.accent(), th.accent2(), 0x90);
+		List<String> names = banned ? cfg.gaBanned : Giveaway.entrants;
 		int cw = (w2 - 30) / 2, rh = 16, rows = Math.max(1, (h1 - 30) / rh);
 		scroll = Math.max(0, Math.min(scroll, (names.size() + 1) / 2 - rows));
 		for (int i = 0; i < rows * 2; i++) {
@@ -96,10 +110,28 @@ public class GiveawayRunScreen extends BaseScreen {
 			float k = hover(x, y, cw, rh - 1);
 			Ui.rrad(c, x, y, cw, rh - 1, 5, Ui.lerpA(0x18FFFFFF, Ui.alpha(th.accent(), 0x70), k));
 			Skins.head(c, nm, x + 3, y + 2, 11);
-			textFit(c, nm, x + 18, y + 4, cw - 22, 0xFFFFFFFF);
+			if (banned) {
+				textFit(c, k > 0.5f ? "Entsperren" : nm, x + 18, y + 4, cw - 22, k > 0.5f ? GREEN : 0xFFFF9A9A);
+				addSelf(x, y, cw, rh - 1, () -> Giveaway.unban(nm));
+				continue;
+			}
+			int role = net.henrysmod.Twitch.role(nm), lw2 = 0;
+			boolean again = Giveaway.recent(nm);
+			if (role >= 0 || again) {
+				String lk = (k <= 0.5f ? "" : again ? "gewonnen " : net.henrysmod.Twitch.ROLES[role] + " ") + net.henrysmod.Twitch.times(Giveaway.luck(nm));
+				lw2 = textRenderer.getWidth(tx(lk)) + 4;
+				text(c, lk, x + cw - 16 - lw2, y + 4, again ? 0xFFFF9A6A : net.henrysmod.Twitch.COLORS[role]);
+			}
+			textFit(c, nm, x + 18, y + 4, cw - 36 - lw2, role >= 0 ? Ui.lerp(net.henrysmod.Twitch.COLORS[role], 0xFFFFFFFF, 0.6f) : 0xFFFFFFFF);
+			addR(x, y, cw - 16, rh - 1, () -> net.henrysmod.Twitch.cycle(nm));
 			addSelf(x, y, cw, rh - 1, () -> copy(nm));
+			float q = hover(x + cw - 16, y, 16, rh - 1);
+			Ui.rrad(c, x + cw - 15, y + 1, 14, rh - 3, 4, Ui.lerpA(0x30FF5A5A, 0xFFD83A4A, q));
+			centered(c, "×", x + cw - 8, y + 4, 0xFFFFFFFF);
+			addSelf(x + cw - 16, y, 16, rh - 1, () -> Giveaway.ban(nm));
 		}
-		if (names.isEmpty()) {
+		if (names.isEmpty() && banned) centered(c, "Niemand ist gesperrt", x2 + w2 / 2, y1 + h1 / 2 - 2, 0xFFFFFFFF);
+		else if (names.isEmpty()) {
 			centered(c, "Noch niemand dabei", x2 + w2 / 2, y1 + h1 / 2 - 2, 0xFFFFFFFF);
 			centeredFit(c, "/pay " + client.getSession().getUsername() + " " + cfg.gaFee, x2 + w2 / 2, y1 + h1 / 2 + 12, w2 - 20, GREEN);
 		} else if ((names.size() + 1) / 2 > rows) {
@@ -108,15 +140,22 @@ public class GiveawayRunScreen extends BaseScreen {
 			Ui.rrad(c, x2 + w2 - 7, y1 + 26 + (th2 - bh) * scroll / (total - rows), 3, bh, 1, th.accent());
 		}
 
-		int by = py + ph - 42, bw3 = (pw - 28 - 16) / 3;
-		btn(c, px + 14, by, bw3, 24, "Fenster verschieben", () -> client.setScreen(new PositionScreen(this)));
-		if (on) {
-			boolean arm = Util.getMeasuringTimeMs() - armStop < 3000;
-			primary(c, px + 22 + bw3, by, bw3, 24, arm ? "Wirklich stoppen?" : "Giveaway stoppen", arm ? 0xFFD83A4A : 0xFF7A2430, () -> {
-				if (Util.getMeasuringTimeMs() - armStop < 3000) Giveaway.stop();
-				else armStop = Util.getMeasuringTimeMs();
-			});
-		} else btn(c, px + 22 + bw3, by, bw3, 24, "Neues Giveaway", () -> client.setScreen(new GiveawayScreen(null)));
-		btn(c, px + 30 + bw3 * 2, by, bw3, 24, "Schließen", () -> client.setScreen(null));
+		int by = py + ph - 42, x = px + 14;
+		if (!on) {
+			int b2 = (pw - 28 - 8) / 2;
+			primary(c, x, by, b2, 24, "Neues Giveaway", () -> client.setScreen(new GiveawayScreen(null)));
+			btn(c, x + b2 + 8, by, b2, 24, "Schließen", () -> client.setScreen(null));
+			return;
+		}
+		int bw5 = (pw - 28 - 32 - 24) / 5;
+		advert(c, x, by, bw5 + 24, 24, false);
+		primary(c, x + bw5 + 32, by, bw5, 24, pause ? "Fortsetzen" : "Pausieren", Giveaway::togglePause);
+		btn(c, x + bw5 * 2 + 40, by, bw5, 24, "Verschieben", () -> client.setScreen(new PositionScreen(this)));
+		boolean arm = Util.getMeasuringTimeMs() - armStop < 3000;
+		primary(c, x + bw5 * 3 + 48, by, bw5, 24, arm ? "Wirklich?" : "Stoppen", arm ? 0xFFD83A4A : 0xFF7A2430, () -> {
+			if (Util.getMeasuringTimeMs() - armStop < 3000) Giveaway.stop();
+			else armStop = Util.getMeasuringTimeMs();
+		});
+		btn(c, x + bw5 * 4 + 56, by, bw5, 24, "Schließen", () -> client.setScreen(null));
 	}
 }

@@ -92,6 +92,7 @@ public class AuctionScreen extends BaseScreen {
 			return;
 		}
 		btn(c, px + pw - 142, py + 8, 108, 17, "Server: " + Pay.server(), () -> go(() -> pick = true));
+		textFit(c, Pay.ign(), px + 80, py + 13, 84, 0xFFFFFFFF);
 		int tw = 0;
 		for (String t : TABS) tw += textRenderer.getWidth(tx(t)) + 20;
 		tabs(c, px + (pw - tw) / 2, py + 8, 17, TABS, tab, i -> go(() -> tab = i));
@@ -275,15 +276,16 @@ public class AuctionScreen extends BaseScreen {
 		payments(c, Auction.ranking(), x3, y0, px + pw - 12 - x3, h);
 
 		// Knöpfe unten
-		int by = py + ph - 45, bw = (pw - 32) / 2;
+		int by = py + ph - 45, bw = (pw - 32) / 2, b3 = (pw - 40) / 3;
 		if (done) {
 			primary(c, px + 12, by, bw, 24, "Neue Auktion", () -> go(Auction::reset));
 			if (lead != null) btn(c, px + 20 + bw, by, bw, 24, "Gewinner zeigen", () -> client.setScreen(new AuctionWinnerScreen(this, lead.name, lead.value(), st, Auction.ranking().size(), Auction.PAYMENTS.size())));
 			else btn(c, px + 20 + bw, by, bw, 24, "Statistik ansehen", () -> go(() -> tab = 1));
 		} else {
-			primary(c, px + 12, by, bw, 24, Auction.paused() ? "Fortsetzen" : "Pausieren", Auction::togglePause);
+			advert(c, px + 12, by, b3, 24, true);
+			primary(c, px + 20 + b3, by, b3, 24, Auction.paused() ? "Fortsetzen" : "Pausieren", Auction::togglePause);
 			boolean arm = Util.getMeasuringTimeMs() - armCancel < 3000;
-			primary(c, px + 20 + bw, by, bw, 24, arm ? "Wirklich abbrechen?" : "Abbrechen – kein Verkauf", arm ? 0xFFD83A4A : 0xFF7A2430, () -> {
+			primary(c, px + 28 + b3 * 2, by, b3, 24, arm ? "Wirklich abbrechen?" : "Abbrechen – kein Verkauf", arm ? 0xFFD83A4A : 0xFF7A2430, () -> {
 				if (Util.getMeasuringTimeMs() - armCancel < 3000) {
 					armCancel = 0;
 					go(Auction::cancel);
@@ -452,8 +454,9 @@ public class AuctionScreen extends BaseScreen {
 
 		panel(c, x2, y, w, 142, "Anzeige");
 		toggle(c, i2, y + 26, iw, 20, "Kleines Fenster im Spiel", cfg.auHud, () -> cfg.auHud = !cfg.auHud);
-		btn(c, i2, y + 52, iw, 20, "Kleines Fenster verschieben", () -> client.setScreen(new PositionScreen(this, true)));
-		btn(c, i2, y + 78, iw, 20, "Wieder oben rechts", () -> {
+		btn(c, i2, y + 52, hw, 20, "Verschieben", () -> client.setScreen(new PositionScreen(this, true)));
+		btn(c, i2, y + 78, iw, 20, "Werbung-Nachricht ändern ✎", () -> client.setScreen(new AdvertScreen(this, true)));
+		btn(c, i2 + hw + 6, y + 52, hw, 20, "Wieder oben rechts", () -> {
 			cfg.auX = -1;
 			cfg.auY = 6;
 		});

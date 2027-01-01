@@ -19,6 +19,10 @@ public class WinnerScreen extends BaseScreen {
 	private final List<String> cards = new ArrayList<>();
 	private final String winner;
 	private final int winIdx = N - 8, total;
+	/** Chance des Gewinners in Prozent. */
+	private final double chance;
+	/** Warum die Chance anders ist, schon beim Auslosen festgehalten. */
+	private final String why;
 	private final float stop;
 	private long start, copied;
 	private int lastIdx = -1;
@@ -29,11 +33,31 @@ public class WinnerScreen extends BaseScreen {
 		pw = 520;
 		ph = 306;
 		Random r = new Random();
-		winner = names.get(r.nextInt(names.size()));
+		// Twitch-Glück: wer 3x Glück hat, liegt dreimal im Topf
+		double sum = 0;
+		for (String n : names) sum += Giveaway.luck(n);
+		pot = sum;
+		winner = draw(names, r);
+		int role = net.henrysmod.Twitch.role(winner);
+		boolean again = Giveaway.recent(winner);
+		why = role < 0 && !again ? "" : " (" + (role < 0 ? "" : net.henrysmod.Twitch.ROLES[role] + " ") + (again ? "schon gewonnen " : "") + net.henrysmod.Twitch.times(Giveaway.luck(winner)) + ")";
+		chance = Giveaway.luck(winner) / sum * 100;
 		total = names.size();
 		stop = (r.nextFloat() - 0.5f) * CW * 0.6f;
-		for (int i = 0; i < N; i++) cards.add(names.get(r.nextInt(names.size())));
+		for (int i = 0; i < N; i++) cards.add(draw(names, r));
 		cards.set(winIdx, winner);
+	}
+
+	private final double pot;
+
+	public String winner() {
+		return winner;
+	}
+
+	private String draw(List<String> names, Random r) {
+		double t = r.nextDouble() * pot;
+		for (String n : names) if ((t -= Giveaway.luck(n)) < 0) return n;
+		return names.get(names.size() - 1);
 	}
 
 	@Override
@@ -138,7 +162,7 @@ public class WinnerScreen extends BaseScreen {
 			if (hit(x + 14, py + 129, 40, 40)) tooltipStack = prize;
 			text(c, "gewinnt", x + 66, py + 133, 0xFFA6A6B8);
 			textFit(c, (prize.getCount() > 1 ? prize.getCount() + "x " : "") + prize.getName().getString(), x + 66, py + 146, w - 76, 0xFFFFFFFF);
-			textFit(c, "Chance: 1 zu " + total, x + 66, py + 159, w - 76, 0xFF8C8CA0);
+			textFit(c, "Chance: " + String.format(java.util.Locale.GERMANY, "%.1f", chance) + " %" + why, x + 66, py + 159, w - 76, 0xFF8C8CA0);
 		}
 		boolean ok = Util.getMeasuringTimeMs() - copied < 1800;
 		primary(c, x, py + 194, w, 26, ok ? "Kopiert: /tpa " + winner : "Spielername kopieren", ok ? 0xFF2FA85A : Ui.lerp(cfg.accent(), 0xFF000000, 0.12f), () -> {

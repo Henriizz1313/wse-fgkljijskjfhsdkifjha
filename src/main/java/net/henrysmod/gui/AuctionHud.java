@@ -46,7 +46,7 @@ public final class AuctionHud {
 		} else for (Auction.Bidder b : Auction.ranking()) if (rows.size() < 3) rows.add(new Line(b.name, b.value()));
 		boolean led = preview || Auction.leader() != null;
 		boolean done = !preview && Auction.state() == Auction.State.DONE;
-		int h = 62 + Math.max(0, rows.size() - 1) * 12 + (rows.size() > 1 ? 5 : 0);
+		int h = 62 + Math.max(0, rows.size() - 1) * 12 + (rows.size() > 1 ? 5 : 0) + 12;
 		int sw = c.getScaledWindowWidth();
 		int x = cfg.auX < 0 ? sw - W - 6 : Math.max(0, Math.min(cfg.auX, sw - W));
 		int y = Math.max(0, Math.min(cfg.auY, c.getScaledWindowHeight() - h));
@@ -116,6 +116,7 @@ public final class AuctionHud {
 				c.drawTextWithShadow(tr, cut(tr, rows.get(i).name(), W - 42 - vw), x + 29, yy + 1, 0xFFBFC4D4);
 			}
 		}
+		c.drawCenteredTextWithShadow(tr, cut(tr, Pay.ign(), W - 12), x + W / 2, y + h - 12, 0xFFFFFFFF);
 	}
 
 	/** Gemeinsamer Kasten der kleinen Fenster im Spiel. */

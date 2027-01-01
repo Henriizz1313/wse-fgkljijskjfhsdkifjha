@@ -78,6 +78,12 @@ public final class Pay {
 		balance = -1;
 	}
 
+	/** „IGN: Name“, der erste Buchstabe groß: an diesen Namen wird bezahlt. */
+	public static String ign() {
+		String n = MinecraftClient.getInstance().getSession().getUsername();
+		return "IGN: " + (n.isEmpty() ? n : n.substring(0, 1).toUpperCase(Locale.ROOT) + n.substring(1));
+	}
+
 	/** Zahlung aus einer Chat-Zeile lesen oder null. */
 	public static In parse(String text, String regex) {
 		if (text == null) return null;

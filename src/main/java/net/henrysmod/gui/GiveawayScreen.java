@@ -54,6 +54,7 @@ public class GiveawayScreen extends BaseScreen {
 		}
 		header(c, "Giveaways");
 		btn(c, px + pw - 142, py + 8, 108, 17, "Server: " + Pay.server(), () -> choose(true));
+		if (!cfg.gaBanned.isEmpty()) btn(c, px + 78, py + 8, 84, 17, "Gesperrt: " + cfg.gaBanned.size(), () -> client.setScreen(new GiveawayRunScreen(true)));
 		double t = Util.getMeasuringTimeMs() / 1000.0;
 		if (cfg.gaItem.isEmpty()) {
 			empty(c, t);
@@ -80,25 +81,32 @@ public class GiveawayScreen extends BaseScreen {
 		text(c, fs, ix + iw - textRenderer.getWidth(fs), y0 + 94, 0xFFFFD24A);
 		fee.render(c, mx, my, delta);
 		toggle(c, ix, y0 + 134, iw, 20, "Name bei Klick kopieren", cfg.gaCopy, () -> cfg.gaCopy = !cfg.gaCopy);
-		int hw = (iw - 6) / 2;
+		int hw = (iw - 12 - 92) / 2;
 		toggle(c, ix, y0 + 160, iw, 20, "Kleines Fenster im Spiel", cfg.gaHud, () -> cfg.gaHud = !cfg.gaHud);
 		btn(c, ix, y0 + 186, hw, 20, "Verschieben", () -> client.setScreen(new PositionScreen(this)));
-		btn(c, ix + hw + 6, y0 + 186, hw, 20, "Auslosung testen", this::simulate);
+		btn(c, ix + hw + 6, y0 + 186, hw, 20, "Werbung ✎", () -> client.setScreen(new AdvertScreen(this, false)));
+		btn(c, ix + hw * 2 + 12, y0 + 186, 92, 20, "Auslosung testen", this::simulate);
 
 		int by = py + ph - 58;
 		if (Giveaway.active) {
-			primary(c, px + 14, by, 330, 28, "Zum laufenden Giveaway", () -> client.setScreen(new GiveawayRunScreen()));
-			primary(c, px + 352, by, pw - 366, 28, "Giveaway stoppen", 0xFF9A2A38, Giveaway::stop);
+			primary(c, px + 14, by, 222, 28, "Zum laufenden Giveaway", () -> client.setScreen(new GiveawayRunScreen()));
+			primary(c, px + 244, by, 140, 28, "Giveaway stoppen", 0xFF9A2A38, Giveaway::stop);
+			twitch(c, by);
 		} else if (net.henrysmod.Auction.live()) {
 			centered(c, "Erst die laufende Auktion beenden.", px + pw / 2, by + 9, 0xFFFFB060);
 		} else {
-			primary(c, px + 14, by, pw - 28, 28, "Giveaway starten", () -> {
+			twitch(c, by);
+			primary(c, px + 14, by, 370, 28, "Giveaway starten", () -> {
 				Config.save();
 				Giveaway.start();
 				client.setScreen(new GiveawayRunScreen());
 			});
 		}
 		centeredFit(c, Pay.server() + ": Zahlungen werden an \"" + Pay.example(Pay.index()) + "\" erkannt.", px + pw / 2, py + ph - 20, pw - 30, 0xFF80809A);
+	}
+
+	private void twitch(DrawContext c, int y) {
+		primary(c, px + 392, y, pw - 406, 28, "Twitch-Glück", 0xFF7A4AE0, () -> client.setScreen(new TwitchScreen(this)));
 	}
 
 	private void rays(DrawContext c, int x, int y, int w, int h, int cx, int cy, double t, int a) {
@@ -132,6 +140,7 @@ public class GiveawayScreen extends BaseScreen {
 		}
 		if (hit(cx - 38, cy - 38, 76, 76)) tooltipStack = prize;
 		addSelf(cx - 38, cy - 38, 76, 76, this::pick);
+		centeredFit(c, Pay.ign(), cx, y + 12, w - 20, 0xFFFFFFFF);
 		centered(c, "PREIS", cx, y + 128, cfg.accent());
 		String nm = prize.getName().getString();
 		bigCentered(c, nm, cx, y + 141, Math.min(1.3f, (w - 20f) / Math.max(1, textRenderer.getWidth(tx(nm)))), 0xFFFFFFFF);

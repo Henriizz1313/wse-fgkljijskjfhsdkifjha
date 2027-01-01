@@ -40,7 +40,7 @@ public final class GiveawayHud {
 			int from = Math.max(0, Giveaway.entrants.size() - 6);
 			names.addAll(Giveaway.entrants.subList(from, Giveaway.entrants.size()));
 		}
-		int w = 158, h = 58 + Math.max(1, names.size()) * 13 + 4;
+		int w = 158, h = 58 + Math.max(1, names.size()) * 13 + 16;
 		int x = Math.max(0, Math.min(cfg.gaX, c.getScaledWindowWidth() - w));
 		int y = Math.max(0, Math.min(cfg.gaY, c.getScaledWindowHeight() - h));
 		ROWS.clear();
@@ -49,9 +49,10 @@ public final class GiveawayHud {
 		rw = w;
 		rh = h;
 
+		boolean pause = !preview && Giveaway.paused();
 		AuctionHud.hudBox(c, x, y, w, h, th, th.accent());
 		Ui.gift(c, x + 5, y + 3);
-		c.drawTextWithShadow(tr, "Giveaway", x + 25, y + 7, 0xFFFFFFFF);
+		c.drawTextWithShadow(tr, pause ? "Pausiert" : "Giveaway", x + 25, y + 7, 0xFFFFFFFF);
 		ix = x + w - 22;
 		iy = y + 3;
 		ItemStack st = Giveaway.prize();
@@ -61,12 +62,12 @@ public final class GiveawayHud {
 		}
 		long ms = preview ? cfg.gaDuration * 700L : Giveaway.remainingMs(), s = ms / 1000;
 		int n = preview ? 3 : Giveaway.entrants.size(), min = Math.max(1, cfg.gaMin);
-		boolean hurry = !preview && s < 10;
+		boolean hurry = !preview && !pause && s < 10;
 		String time = s / 60 + ":" + String.format("%02d", s % 60);
 		c.getMatrices().pushMatrix();
 		c.getMatrices().translate(x + 7, y + 24);
 		c.getMatrices().scale(1.5f, 1.5f);
-		c.drawTextWithShadow(tr, time, 0, 0, hurry ? 0xFFFF6A6A : 0xFFFFFFFF);
+		c.drawTextWithShadow(tr, time, 0, 0, pause ? 0xFFFFB04A : hurry ? 0xFFFF6A6A : 0xFFFFFFFF);
 		c.getMatrices().popMatrix();
 		String fee = "ab " + cfg.gaFee, cnt = n + " / " + min;
 		c.drawTextWithShadow(tr, fee, x + w - 7 - tr.getWidth(fee), y + 22, 0xFFFFD24A);
@@ -83,6 +84,7 @@ public final class GiveawayHud {
 			ROWS.add(new Row(nm, x + 4, ry0 - 1, w - 8, 12));
 			ry0 += 13;
 		}
+		c.drawCenteredTextWithShadow(tr, net.henrysmod.Pay.ign(), x + w / 2, y + h - 12, 0xFFFFFFFF);
 	}
 
 	/** Name unter dem Mauszeiger (GUI-Koordinaten) oder null. */
