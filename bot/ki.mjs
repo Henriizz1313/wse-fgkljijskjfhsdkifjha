@@ -87,6 +87,7 @@ function links(text, known) {
 const facts = () => `# Henriizz Mod
 - Eigene Mod von Henriizz (Twitch: xHenriizz). Nur für Minecraft Java 1.21.11 mit Fabric und der Fabric API. Nicht für Bedrock, Handy, Konsole, Forge oder andere Versionen.
 - Man kann sie nicht kaufen. Man bekommt sie als Sub auf Twitch dazu. Sag nicht, dass sie kostenlos ist: Der Sub kostet Geld, den Preis zeigt Twitch an.
+- Läuft der Sub aus, darf man die Mod trotzdem behalten und weiter benutzen. Man muss den Sub dafür nicht verlängern. Zum Holen der Mod braucht man aber einen Sub.
 - So bekommt man sie: 1. Sub auf Twitch machen. 2. Auf dem Discord-Server in den Kanal „mod-holen“ gehen und auf „Mod holen“ drücken. 3. Die Zahl, die man bekommt, mit !link in den Twitch-Chat schreiben, zum Beispiel !link 123456. 4. Der Bot schickt eine private Nachricht. Dort auf „Key holen“ drücken, 3 kurze Fragen beantworten und man bekommt Key, Download und Anleitung.
 - Kommt keine private Nachricht: Rechtsklick auf den Server, Datenschutzeinstellungen, Direktnachrichten anmachen, dann noch mal „Mod holen“ drücken.
 - Key oder Download verloren: im Kanal „mod-holen“ noch mal auf „Mod holen“ drücken, dann kommt alles neu.
@@ -106,7 +107,7 @@ ${inhalt()}
 - Henriizz ist der Owner (Besitzer, Chef) von diesem Discord-Server und hat die Mod gemacht. Auf Twitch heißt Henriizz ${twitch()}.
 
 # Nicht bekannt (nie raten, sondern sagen, dass das Team oder Henriizz es weiß)
-- Ob man die Mod behält, wenn der Sub ausläuft. Wann der nächste Stream oder das nächste Update kommt. Persönliches über Henriizz.
+- Wann der nächste Stream oder das nächste Update kommt. Persönliches über Henriizz.
 
 # Links
 - Twitch von Henriizz: https://www.twitch.tv/${db.twitch.main?.login || db.twitch.channel || 'xhenriizz'}

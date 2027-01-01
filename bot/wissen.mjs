@@ -1,7 +1,7 @@
 // Gespräch aus der Anleitung, wenn Claude nicht eingerichtet ist oder gerade nicht geht.
 import { guide } from './guide.mjs';
 import { db } from './store.mjs';
-import { geht_nicht, norm } from './modfrage.mjs';
+import { BEHALTEN, geht_nicht, norm } from './modfrage.mjs';
 
 const plain = s => ' ' + s.toLowerCase().replace(/\b([01])\s*[-–/]\s*10\b/g, '$1 bis 10').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, ' ').trim().replace(/\b(twich|twitsch|twicht|twtich|twitc|twith|tiwtch)\b/g, 'twitch').replace(/\b(besitzer|inhaber|chef|eigentuemer|onwer|ower|owners|henr[iy]+z*|xhenr[iy]+z*|henry)\b/g, 'owner').replace(/\b(acc|account|konto|channel|chanel|kanals|profil|seite)\b/g, 'kanal').replace(/\b(discrod|dc)\b/g, 'discord') + ' ';
 const kanal = () => `**${db.set.discord.channels.get}**`;
@@ -40,6 +40,7 @@ const LIST = [
 	[/ (bewerb\w*|supporter werden|mod(erator)? werden|team werden) /, () => 'Schön, dass Sie mithelfen möchten! Wie alt sind Sie, wann sind Sie meistens online, welche Erfahrung haben Sie, und warum möchten Sie ins Team?', true],
 	[/ (partner\w*|kooperation|zusammenarbeit) /, () => 'Um welchen Server oder Kanal geht es, und wie stellen Sie sich die Partnerschaft vor? Schicken Sie bitte auch den Link dazu.', true],
 	[/ (melden|beleidig\w*|gemobbt|scam\w*|betrogen|abgezogen|entbann\w*|gebannt worden|beschwer\w*) /, () => 'Das tut mir leid. Wer war beteiligt, wann und wo ist es passiert, und haben Sie Screenshots davon?', true],
+	[BEHALTEN, () => 'Ja, die Mod dürfen Sie behalten und weiter benutzen, auch wenn Ihr Sub ausläuft. Verlängern müssen Sie den Sub dafür nicht.'],
 	[/ (keine|nicht|nie) (\w+ )*(nachricht|dm|pn) | (nachricht|dm|pn) (\w+ )*(nicht|keine|nie) /, () => `Dann sind wahrscheinlich Ihre Direktnachrichten aus. Rechtsklick auf den Server, **Datenschutzeinstellungen**, **Direktnachrichten** anmachen. Danach drücken Sie im Kanal ${kanal()} noch mal auf **Mod holen**. Kommt die Nachricht jetzt an?`],
 	[/ (key|download|datei) (\w+ )*(verloren|weg|vergessen|nochmal|noch mal|neu) | (verloren|vergessen) (\w+ )*(key|download|datei) /, () => `Drücken Sie im Kanal ${kanal()} noch mal auf **Mod holen**. Dann kommen Key, Download und Anleitung neu. Hat das geklappt?`],
 	[/ key (\w+ )*(nicht|falsch|ungueltig|fehler) | (ungueltig|falsch)\w* key /, () => 'Ein Key gilt nur für den Minecraft-Namen, den Sie angegeben haben, und er muss ganz kopiert sein: im Spiel auf **Einfügen**, dann auf **Aktivieren**. Was steht genau da, wenn Sie auf Aktivieren drücken, und mit welchem Minecraft-Namen spielen Sie?'],

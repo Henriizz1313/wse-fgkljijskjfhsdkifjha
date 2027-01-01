@@ -9,7 +9,10 @@ const GAME = /\b(gta\w*|skyrim|sims|fortnite|valorant|roblox|cs2?|ark|farming|ls
 const NAMES = 'sodium|iris|optifine|litematica|minimap|xaeros?|journeymap|freecam|replay|tweakeroo|feather|jei|rei|zoom|shader|voice ?chat|lithium|essential';
 const PLURAL = /\b(welche\w*|was fuer|drin\w*|benutz\w*|nutz\w*|spiel\w*|installiert|andere\w*|noch|hast du|liste|minecraft|alle\w*|laufen|im spiel|sonst)\b/;
 const SONST = new RegExp(`\\b(modpack|modliste|(andere\\w*|weitere\\w*) mods?|(${NAMES}) mod|welche[nm]? client)\\b`), MITANDEREN = new RegExp(`\\b(mit|neben|zusammen) (\\w+ )*(mods|${NAMES})\\b|\\b(${NAMES})\\b`);
+/** Darf man die Mod behalten, wenn der Sub ausläuft? */
+export const BEHALTEN = /^(?!.*\b((geht|funktioniert|klappt|startet|laeuft)( jetzt| mehr| gar| auch| ueberhaupt)* nicht|wie (kuendig\w*|verlaenger\w*|kann ich (\w+ )*(kuendigen|verlaengern))|inventa\w*|items?)\b)(?=.*\b(mod|modd|client|sub|abo|abonnement|henr\w*mod)\b).*\b(behalt\w*|behaelt\w*|fuer immer|dauerhaft|lebenslang|(muss|muessen|musst|brauch\w*) (\w+ )*(jeden|jedes|pro) (monat|mal)|(sub|abo|abonnement) (\w+ )*(auslaeuft|ausgelaufen|ablaeuft|abgelaufen|endet|vorbei|weg|kuendig\w*|verlaenger\w*|aufhoert|zu ende)|(auslaeuft|ablaeuft|endet|kuendig\w*|verlaenger\w*) (\w+ )*(sub|abo)|(kein|nicht mehr) sub mehr|nicht mehr (sub|abonnier\w*|subbe\w*)|weiter\w* (\w+ )*ohne sub|ohne sub (\w+ )*weiter\w*)\b/;
 const KIND = [
+	['behalten', BEHALTEN],
 	['rating', /\b(bewert\w*|rating|rate|[01] bis 10|eins bis zehn|wie viele? (punkte|sterne)|wie (gut|geil|toll|krass|cool) ist|(ist|findest|findet) (\w+ )*mod (\w+ )*(gut|geil|cool|toll|krass|nice|empfehl\w*)|empfiehlst|empfehlen)\b/],
 	['cheat', /\b(killaura|kill aura|xray|x ray|aimbot|autoclick\w*|auto clicker|triggerbot|fly|flug ?hack|reach)\b/],
 	['allowed', /\b(erlaubt|legal|cheat\w*|hack\w*|gebannt|allowed)\b/],
@@ -62,6 +65,7 @@ export function modText(k, text, H) {
 	if (k === 'module' && m) return `@{user} Ja, das ist in der Henriizz Mod drin! ${m.name}: ${kurz(m)}. Dazu kommen noch ${guide().modules.length - 1} andere Module. Als Sub bekommst du sie im Discord: {discord}`;
 	return H[k] || {
 		rating: '@{user} Von 1 bis 10? Ganz klar eine 10! Ist ja auch meine eigene Mod 😄 Mit {anzahl} Modulen: eigene Styles, Capes, 3D-Figuren, Emotes, Holo-TV und mehr. Hol sie dir als Sub und bewerte sie selbst: {discord}',
+		behalten: '@{user} Ja, die Henriizz Mod darfst du behalten, auch wenn dein Sub ausläuft! Einmal Sub machen, Mod und Key holen und weiterspielen: {discord}',
 		cheat: '@{user} Nein, so etwas ist in der Henriizz Mod nicht drin. Dafür {anzahl} Module für Aussehen, Effekte, Sounds, Auktionen, Giveaways und mehr.',
 		safe: '@{user} Die Henriizz Mod ist meine eigene Mod. Hol sie dir nur über meinen Discord, dann hast du die echte. Gib deinen Key nie weiter: {discord}',
 		update: '@{user} Ja, die Mod bekommt immer wieder Updates. Die lädt sie von selbst, du musst danach nur Minecraft neu starten.',
