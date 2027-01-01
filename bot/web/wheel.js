@@ -17,7 +17,7 @@ const Wheel = (() => {
 		if (!cv?.isConnected) return;
 		dpr = Math.min(2, devicePixelRatio || 1);
 		const w = Math.round(cv.clientWidth * dpr);
-		if (w && cv.width !== w) { cv.width = cv.height = img.width = img.height = w; R = w / 2 - 30 * dpr; dirty = true; }
+		if (w && (!R || cv.width !== w)) { cv.width = cv.height = img.width = img.height = w; R = w / 2 - 30 * dpr; dirty = true; }
 		const fw = Math.round(innerWidth * dpr), fh = Math.round(innerHeight * dpr);
 		if (fx.width !== fw || fx.height !== fh) { fx.width = fw; fx.height = fh; }
 		kick();
