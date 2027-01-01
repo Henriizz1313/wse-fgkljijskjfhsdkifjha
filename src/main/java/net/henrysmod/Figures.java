@@ -68,7 +68,7 @@ public final class Figures {
 	static {
 		add("krieger", "ritter", "Ritter", "samurai", "Samurai", "ninja", "Schattenninja", "soldat", "Elite-Soldat", "wikinger", "Wikinger", "spartaner", "Spartaner", "pirat", "Piratenkapitän", "gladiator", "Gladiator", "waldlaeufer", "Waldläufer", "revolverheld", "Revolverheld");
 		add("zukunft", "astronaut", "Astronaut", "android", "Android", "mech", "Kampfroboter", "hacker", "Neon-Hacker", "alien", "Alien", "cyborg", "Cyborg", "raumkommando", "Raumkommando", "plasma", "Plasmawesen", "cybersamurai", "Cyber-Samurai", "kristall", "Kristallwesen");
-		add("monster", "werwolf", "Werwolf", "skelett", "Skelett", "sensenmann", "Sensenmann", "daemon", "Lavadämon", "zombie", "Zombie", "vampir", "Vampirgraf", "mumie", "Mumie", "kuerbis", "Kürbisschreck", "golem", "Steingolem", "pestdoktor", "Pestdoktor");
+		add("monster", "werwolf", "Werwolf", "skelett", "Skelett", "sensenmann", "Sensenmann", "daemon", "Lavadämon", "zombie", "Zombie", "vampir", "Vampirgraf", "mumie", "Mumie", "kuerbis", "Kürbisschreck", "golem", "Steingolem", "pestdoktor", "Pestdoktor", "silbon", "El Silbón");
 		add("mythen", "drache", "Drachenkrieger", "pharao", "Schakalwächter", "eis", "Eiskönig", "engel", "Kriegsengel", "phoenix", "Phönix", "zauberer", "Erzmagier", "baum", "Waldwächter", "minotaurus", "Minotaurus");
 		add("tiere", "tiger", "Tigerkrieger", "hai", "Haimensch", "falke", "Falkenkrieger", "kobra", "Kobrapriester", "fuchs", "Fuchsgeist");
 		add("welt", "agent", "Geheimagent", "biker", "Motorradfahrer", "taucher", "Tiefseetaucher", "gorilla", "Silberrücken", "feuerwehr", "Feuerwehrmann", "boxer", "Boxer", "spezialeinheit", "Spezialeinheit");

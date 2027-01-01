@@ -18,6 +18,8 @@ public class GiveawayRunScreen extends BaseScreen {
 	private long copiedAt, armStop;
 	/** Liste der Gesperrten statt der Teilnehmer. */
 	private boolean banned;
+	/** Twitch-Name des Spielers unter der Maus. */
+	private String tip;
 
 	public GiveawayRunScreen() {
 		super("Giveaway", null);
@@ -46,17 +48,18 @@ public class GiveawayRunScreen extends BaseScreen {
 		header(c, Giveaway.active ? "Giveaway läuft" : "Giveaway");
 		textFit(c, net.henrysmod.Pay.ign(), px + 82, py + 13, 110, 0xFFFFFFFF);
 		Themes.Theme th = Themes.get(cfg.theme);
-		boolean on = Giveaway.active, pause = Giveaway.paused();
+		boolean on = Giveaway.active, pause = Giveaway.paused(), free = Giveaway.timeless();
+		int n = Giveaway.entrants.size(), min = Math.max(1, cfg.gaMin);
 		int y0 = py + 44, h = ph - 96, lw = 178;
 		// ---- Zeit ----
 		Ui.card(c, px + 14, y0, lw, h, 10, 0f);
 		int cx = px + 14 + lw / 2, cy = y0 + 72;
 		long ms = on ? Giveaway.remainingMs() : 0, sec = (long) Math.ceil(ms / 1000.0);
-		int col = !on ? GREY : pause ? 0xFFFFB04A : sec <= 10 ? 0xFFFF5A5A : th.accent();
-		AuctionHud.ring(c, cx, cy, 54, on ? Math.min(1f, ms / (cfg.gaDuration * 1000f)) : 0f, col);
-		bigCentered(c, on ? sec / 60 + ":" + String.format("%02d", sec % 60) : "Ende", cx, cy - 12, on ? 2.6f : 2f, Ui.lerp(col, 0xFFFFFFFF, 0.35f));
-		centered(c, pause ? "Pausiert" : on ? "Restzeit" : "Beendet", cx, cy + 16, GREY);
-		int n = Giveaway.entrants.size(), min = Math.max(1, cfg.gaMin), bx = px + 28, bw = lw - 28;
+		int col = !on ? GREY : pause ? 0xFFFFB04A : !free && sec <= 10 ? 0xFFFF5A5A : th.accent();
+		AuctionHud.ring(c, cx, cy, 54, !on ? 0f : free ? Math.min(1f, n / (float) min) : Math.min(1f, ms / (cfg.gaDuration * 1000f)), col);
+		bigCentered(c, on && free ? n + "/" + min : on ? sec / 60 + ":" + String.format("%02d", sec % 60) : "Ende", cx, cy - 12, on ? 2.6f : 2f, Ui.lerp(col, 0xFFFFFFFF, 0.35f));
+		centered(c, pause ? "Pausiert" : on && free ? "Ohne Timer" : on ? "Restzeit" : "Beendet", cx, cy + 16, GREY);
+		int bx = px + 28, bw = lw - 28;
 		text(c, "Teilnehmer", bx, y0 + 142, 0xFFDDDDEE);
 		String cnt = n + " / " + min;
 		text(c, cnt, bx + bw - textRenderer.getWidth(cnt), y0 + 142, n >= min ? GREEN : 0xFFFFFFFF);
@@ -68,9 +71,11 @@ public class GiveawayRunScreen extends BaseScreen {
 			Ui.rgrad(c, bx, y0 + 155, fw, 8, 4, Ui.lerp(fc, 0xFFFFFFFF, 0.35f), Ui.lerp(fc, 0xFF000000, 0.15f));
 		}
 		textFit(c, n >= min ? "Genug dabei, es wird ausgelost!" : "Noch " + (min - n) + " fehlen zum Auslosen", bx, y0 + 168, bw, n >= min ? GREEN : GREY);
-		text(c, "Gebühr", bx, y0 + 192, GREY);
+		if (on && free && n > 0) btn(c, bx, y0 + 180, bw, 16, "Jetzt schon auslosen", Giveaway::drawNow);
+		int fy = on && free ? 203 : 192;
+		text(c, "Gebühr", bx, y0 + fy, GREY);
 		String fee = net.henrysmod.Pay.show(Giveaway.active ? Giveaway.fee : net.henrysmod.Config.parseAmount(cfg.gaFee));
-		text(c, fee, bx + bw - textRenderer.getWidth(fee), y0 + 192, 0xFFFFD24A);
+		text(c, fee, bx + bw - textRenderer.getWidth(fee), y0 + fy, 0xFFFFD24A);
 
 		// ---- Preis ----
 		int x2 = px + 200, w2 = pw - 214;
@@ -93,12 +98,13 @@ public class GiveawayRunScreen extends BaseScreen {
 		Ui.card(c, x2, y1, w2, h1, 10, 0f);
 		boolean ok = Util.getMeasuringTimeMs() - copiedAt < 1600;
 		int bw0 = 92;
-		textFit(c, banned ? "Klick auf einen Namen entsperrt ihn" : ok ? "Kopiert: " + copied : "Klick = kopieren · Rechtsklick = Rolle · × = sperren", x2 + 12, y1 + 8, w2 - 30 - bw0, ok && !banned ? GREEN : GREY);
+		textFit(c, banned ? "Klick auf einen Namen entsperrt ihn" : ok ? "Kopiert: " + copied : tip != null ? tip : "Klick = kopieren · Rechtsklick = Rolle · × = sperren", x2 + 12, y1 + 8, w2 - 30 - bw0, ok && !banned ? GREEN : GREY);
 		btn(c, x2 + w2 - bw0 - 8, y1 + 4, bw0, 15, banned ? "‹ Teilnehmer" : "Gesperrt: " + cfg.gaBanned.size(), () -> {
 			banned = !banned;
 			scroll = 0;
 		});
 		Ui.hline(c, x2 + 10, y1 + 22, w2 - 20, th.accent(), th.accent2(), 0x90);
+		tip = null;
 		List<String> names = banned ? cfg.gaBanned : Giveaway.entrants;
 		int cw = (w2 - 30) / 2, rh = 16, rows = Math.max(1, (h1 - 30) / rh);
 		scroll = Math.max(0, Math.min(scroll, (names.size() + 1) / 2 - rows));
@@ -123,6 +129,10 @@ public class GiveawayRunScreen extends BaseScreen {
 				text(c, lk, x + cw - 16 - lw2, y + 4, again ? 0xFFFF9A6A : net.henrysmod.Twitch.COLORS[role]);
 			}
 			textFit(c, nm, x + 18, y + 4, cw - 36 - lw2, role >= 0 ? Ui.lerp(net.henrysmod.Twitch.COLORS[role], 0xFFFFFFFF, 0.6f) : 0xFFFFFFFF);
+			if (hit(x, y, cw - 16, rh - 1)) {
+				String v = net.henrysmod.Twitch.viewer(nm);
+				tip = cfg.gaRoles.containsKey(nm.toLowerCase(java.util.Locale.ROOT)) ? "Rolle von Hand gesetzt" : v == null ? null : "Twitch: " + v;
+			}
 			addR(x, y, cw - 16, rh - 1, () -> net.henrysmod.Twitch.cycle(nm));
 			addSelf(x, y, cw, rh - 1, () -> copy(nm));
 			float q = hover(x + cw - 16, y, 16, rh - 1);

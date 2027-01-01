@@ -336,6 +336,11 @@ public class Config {
 	public float[] gaLuck = {1.5f, 3f, 2f, 2f, 2f};
 	public Map<String, Twitch.Link> gaLinks = new java.util.LinkedHashMap<>();
 	public Map<String, Integer> gaRoles = new HashMap<>();
+	/** Gemerkte Rollen der Zuschauer und der Kanal, zu dem sie gehören. */
+	public Map<String, Twitch.Seen> gaSeen = new java.util.LinkedHashMap<>();
+	public String gaSeenIn = "";
+	/** Ohne Timer: ausgelost wird, sobald gaMin Leute mitmachen. */
+	public boolean gaNoTimer = false;
 	public String gaRegex = "Du hast \\$?(?<amount>[\\d.,]+\\s*[kKmMbB]?) von (?<name>\\w{3,16}) erhalten";
 
 	// Telefon
@@ -424,6 +429,8 @@ public class Config {
 		if (instance.gaLuck == null || instance.gaLuck.length != Twitch.ROLES.length) instance.gaLuck = new Config().gaLuck;
 		if (instance.gaWinners == null) instance.gaWinners = new ArrayList<>();
 		if (instance.gaLinks == null) instance.gaLinks = new java.util.LinkedHashMap<>();
+		if (instance.gaSeen == null) instance.gaSeen = new java.util.LinkedHashMap<>();
+		if (instance.gaSeenIn == null) instance.gaSeenIn = "";
 		if (instance.gaRoles == null) instance.gaRoles = new HashMap<>();
 		if (instance.gaBanned == null) instance.gaBanned = new ArrayList<>();
 		if (instance.gaRegex == null || instance.gaRegex.isEmpty() || instance.gaRegex.contains("hat dir|sent you")) instance.gaRegex = new Config().gaRegex;

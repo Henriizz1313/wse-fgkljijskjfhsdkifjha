@@ -65,16 +65,20 @@ public class GiveawayScreen extends BaseScreen {
 
 		int x = px + 222, w = pw - 236, ix = x + 16, iw = w - 32;
 		Ui.card(c, x, y0, w, ch, 10, 0f);
-		slider(c, "dur", ix, y0 + 12, iw, "Zeit zum Bezahlen", 10f, 900f, cfg.gaDuration,
-			v -> cfg.gaDuration = Math.round(v / 5f) * 5, v -> Math.round(v) / 60 + ":" + String.format("%02d", Math.round(v) % 60) + " min");
-		int[] quick = {60, 120, 300, 600};
-		String[] ql = {"1 min", "2 min", "5 min", "10 min"};
-		int qw = (iw - 18) / 4;
-		for (int i = 0; i < 4; i++) {
-			final int q = quick[i];
-			btn(c, ix + i * (qw + 6), y0 + 38, qw, 16, ql[i], () -> cfg.gaDuration = q);
+		if (cfg.gaNoTimer) people(c, ix, y0, iw);
+		else {
+			slider(c, "dur", ix, y0 + 12, iw, "Zeit zum Bezahlen", 10f, 900f, cfg.gaDuration,
+				v -> cfg.gaDuration = Math.round(v / 5f) * 5, v -> Math.round(v) / 60 + ":" + String.format("%02d", Math.round(v) % 60) + " min");
+			int[] quick = {60, 120, 300, 600};
+			String[] ql = {"1 min", "2 min", "5 min", "10 min"};
+			int qw = (iw - 24 - 66) / 4;
+			for (int i = 0; i < 4; i++) {
+				final int q = quick[i];
+				btn(c, ix + i * (qw + 6), y0 + 38, qw, 16, ql[i], () -> cfg.gaDuration = q);
+			}
+			btn(c, ix + iw - 66, y0 + 38, 66, 16, "Ohne Timer", () -> cfg.gaNoTimer = true);
+			slider(c, "min", ix, y0 + 64, iw, "So viele müssen mitmachen", 1f, 50f, cfg.gaMin, v -> cfg.gaMin = Math.round(v), v -> String.valueOf(Math.round(v)));
 		}
-		slider(c, "min", ix, y0 + 64, iw, "So viele müssen mitmachen", 1f, 50f, cfg.gaMin, v -> cfg.gaMin = Math.round(v), v -> String.valueOf(Math.round(v)));
 		text(c, "Gebühr zum Mitmachen", ix, y0 + 94, 0xFFDDDDEE);
 		double f = Config.parseAmount(cfg.gaFee);
 		String fs = Pay.show(f);
@@ -103,6 +107,20 @@ public class GiveawayScreen extends BaseScreen {
 			});
 		}
 		centeredFit(c, Pay.server() + ": Zahlungen werden an \"" + Pay.example(Pay.index()) + "\" erkannt.", px + pw / 2, py + ph - 20, pw - 30, 0xFF80809A);
+	}
+
+	/** Ohne Timer: nur die Zahl der Leute zählt. */
+	private void people(DrawContext c, int x, int y0, int w) {
+		slider(c, "min", x, y0 + 12, w, "Auslosen, sobald so viele mitmachen", 1f, 100f, cfg.gaMin, v -> cfg.gaMin = Math.round(v), v -> Math.round(v) + " Leute");
+		int[] quick = {5, 10, 20, 30, 50};
+		int qw = (w - 24) / 5;
+		for (int i = 0; i < 5; i++) {
+			final int q = quick[i];
+			if (cfg.gaMin == q) primary(c, x + i * (qw + 6), y0 + 38, qw, 16, String.valueOf(q), () -> cfg.gaMin = q);
+			else btn(c, x + i * (qw + 6), y0 + 38, qw, 16, String.valueOf(q), () -> cfg.gaMin = q);
+		}
+		textFit(c, "Kein Timer: Es läuft, bis genug da sind.", x, y0 + 69, w - 74, GREY);
+		btn(c, x + w - 66, y0 + 65, 66, 16, "Mit Timer", () -> cfg.gaNoTimer = false);
 	}
 
 	private void twitch(DrawContext c, int y) {

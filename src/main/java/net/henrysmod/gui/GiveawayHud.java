@@ -62,18 +62,18 @@ public final class GiveawayHud {
 		}
 		long ms = preview ? cfg.gaDuration * 700L : Giveaway.remainingMs(), s = ms / 1000;
 		int n = preview ? 3 : Giveaway.entrants.size(), min = Math.max(1, cfg.gaMin);
-		boolean hurry = !preview && !pause && s < 10;
-		String time = s / 60 + ":" + String.format("%02d", s % 60);
+		boolean free = Giveaway.timeless(), hurry = !free && !preview && !pause && s < 10;
+		String time = free ? n + " / " + min : s / 60 + ":" + String.format("%02d", s % 60);
 		c.getMatrices().pushMatrix();
 		c.getMatrices().translate(x + 7, y + 24);
 		c.getMatrices().scale(1.5f, 1.5f);
 		c.drawTextWithShadow(tr, time, 0, 0, pause ? 0xFFFFB04A : hurry ? 0xFFFF6A6A : 0xFFFFFFFF);
 		c.getMatrices().popMatrix();
-		String fee = "ab " + cfg.gaFee, cnt = n + " / " + min;
+		String fee = "ab " + cfg.gaFee, cnt = free ? "Leute" : n + " / " + min;
 		c.drawTextWithShadow(tr, fee, x + w - 7 - tr.getWidth(fee), y + 22, 0xFFFFD24A);
 		c.drawTextWithShadow(tr, cnt, x + w - 7 - tr.getWidth(cnt), y + 32, n >= min ? 0xFF7CF08C : 0xFFBFC4D4);
 		// Balken: Restzeit
-		int bw = w - 14, fill = Math.max(4, Math.round(bw * Math.min(1f, ms / (cfg.gaDuration * 1000f))));
+		int bw = w - 14, fill = Math.max(4, Math.round(bw * Math.min(1f, free ? n / (float) min : ms / (cfg.gaDuration * 1000f))));
 		Ui.rrad(c, x + 7, y + 44, bw, 4, 2, 0x38FFFFFF);
 		Ui.rgrad(c, x + 7, y + 44, fill, 4, 2, Ui.lerp(hurry ? 0xFFFF5555 : th.accent(), 0xFFFFFFFF, 0.3f), hurry ? 0xFFFF5555 : th.accent());
 		int ry0 = y + 54;

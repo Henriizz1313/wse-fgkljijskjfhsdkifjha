@@ -23,6 +23,7 @@ class Figs2 extends Body {
 		l.put("kuerbis", Figs2::kuerbis);
 		l.put("golem", Figs2::golem);
 		l.put("pestdoktor", Figs2::pestdoktor);
+		l.put("silbon", Figs2::silbon);
 		l.put("engel", Figs2::engel);
 		l.put("phoenix", Figs2::phoenix);
 		l.put("zauberer", Figs2::zauberer);
@@ -530,6 +531,66 @@ class Figs2 extends Body {
 		b.boot(dark, dark, 3, .55).bump(all(), 0, st);
 		Part h = skull(b, .15, 4, 24.8, 34, -4, 4.4);
 		h.add(.4, rock, box(0, 29.5, -.1, 2.2, 2.35, 2.2, .8), cap(0, 25, -.3, 0, 27.5, -.2, 1.9, 1.7)).add(.25, rock, box(0, 30.7, 2.0, 2.1, .5, .65, .3), box(0, 27.7, 1.7, 1.6, .7, .8, .4), cap(0, 30.2, 2.2, 0, 28.9, 2.6, .35, .5)).bump(all(), 0, (x, y, z) -> .3 * (fbm(x * 1.1, y * 1.1, z * 1.1) - .5) - .16 * step(.2, 0, cells(x * .5, y * .5 + 3, z * .5))).cut(.1, BLACK, mx(ell(1.0, 29.7, 2.4, .62, .4, .7))).add(.02, rune, mx(ell(1.0, 29.7, 1.85, .42, .25, .3))).cut(.06, BLACK, ell(0, 28.25, 2.6, 1.1, .1, .5)).paint(moss, and(above(30.9), gr));
+		return b;
+	}
+
+	/** El Silbón, der Pfeifer aus der Sage: lang und dürr, Strohhut, Poncho und ein Sack voller Knochen. */
+	static Body silbon() {
+		Body b = new Body();
+		b.fine = .85;
+		b.hat = .95;
+		b.top = 33.4;
+		Mat haut = m(0x94A39A, SKIN).tone((x, y, z) -> .78 + .5 * fbm(x * .9, y * .9, z * .9)), hemd = m(0xC2AE86, CLOTH).worn(.22, .5), hose = m(0x33485A, CLOTH).worn(.2, .6), poncho = m(0x2F6B62, CLOTH).worn(.16, .8), gelb = m(0xD9A640, CLOTH), rot = m(0xB8482E, CLOTH), seil = m(0x8A6A3C, CLOTH).tone((x, y, z) -> .8 + .25 * Math.sin((x + y + z) * 9)), sack = m(0x8C7A58, CLOTH).tone((x, y, z) -> .72 + .5 * fbm(x * .7, y * .7, z * .7) + .05 * Math.sin(x * 11) * Math.sin(y * 11)), kno = m(0xE4DCC2, BONE).tone((x, y, z) -> .78 + .35 * fbm(x, y, z)), nagel = m(0x2A2A26, BONE), glut = m(0xFFB43C, GLOW);
+		b.torso(hemd, -.22, .92).bump(below(23), 1, folds(.22, .6));
+		b.torso.paint(haut, above(26.3)).paint(m(0x5A4A32, CLOTH), and(front(1), wide(.10), between(17.5, 22)));
+		// Poncho: läuft vorne und hinten spitz zu
+		F spitz = (x, y, z) -> 19.6 + .95 * Math.abs(x) + .35 * noise(x * 2.2, 3, z) - y;
+		b.torso.layer(.52, .12, poncho, and(spitz, below(26.4))).bump(above(20), .6, drape(.20, .9));
+		b.torso.paint(gelb, skin((x, y, z) -> 20.9 + .95 * Math.abs(x) - y, .22)).paint(rot, skin((x, y, z) -> 21.9 + .95 * Math.abs(x) - y, .22));
+		b.torso.add(.15, poncho, torus('y', 0, 26.1, -.1, 1.45, .42));
+		b.torso.paint(hose, below(16.9));
+		b.torso.layer(.25, .08, seil, between(16.7, 17.3)).add(.08, seil, sph(1.2, 17, 2.3, .42), tube(.05, p(1.2, 17, 2.4, .2), p(1.5, 16, 2.75, .2), p(1.6, 15.1, 2.75, .24)), tube(.05, p(1.2, 17, 2.4, .2), p(.9, 16.1, 2.75, .2), p(.8, 15.5, 2.75, .24)));
+		// Sack voller Knochen auf dem Rücken
+		Part s = b.part(FigMesh.BODY, FigMesh.RIGID, .27, -5.2, 12, -9.6, 5.4, 30.6, 3.6);
+		s.add(1.2, sack, ell(.2, 17.4, -4.9, 3.5, 3.5, 2.9), ell(-.1, 20.6, -4.5, 2.9, 3.0, 2.4)).add(.8, sack, mx(ell(2.2, 16.2, -5, 1.6, 1.8, 1.7)), ell(1.0, 18.8, -6.4, 1.6, 1.5, 1.4), ell(-1.4, 17.2, -6.6, 1.3, 1.6, 1.2)).bump(below(23), 1, folds(.30, .6));
+		s.add(.25, sack, and(skin(any(0, cap(0, 22.5, -4.2, 0, 26, -4.1, 1.7, 2.5)), .22), between(22.4, 25.2))).add(.05, seil, torus('y', 0, 22.9, -4.2, 1.95, .26));
+		s.paint(poncho, and(box(1.9, 17.2, -7.6, 1.1, 1.0, 1.6, .1))).cut(.03, m(0x3A3020, CLOTH), and(skin(box(1.9, 17.2, -7.6, .95, .85, 3, .1), .05), (x, y, z) -> -Math.sin((x + y) * 9)));
+		double[][] k = {{-.9, 22, -4.4, -1.7, 28.6, -4.8, .34}, {.7, 22, -4.9, 1.9, 27.4, -6, .32}, {.3, 22, -3.4, .5, 27.0, -3.1, .26}, {-1, 22, -3.6, -2.4, 26.6, -3.0, .24}};
+		for (double[] q : k) s.add(.12, kno, cap(q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[6]), sph(q[3] - q[6] * .9, q[4] + .1, q[5], q[6] * 1.45), sph(q[3] + q[6] * .9, q[4] + .1, q[5], q[6] * 1.45));
+		s.add(.1, seil, tube(.1, p(1.6, 22.8, -3.2, .27), p(2.6, 26.6, -1.4, .27), p(2.4, 26.3, 1.7, .27), p(1.3, 23.6, 3.25, .27), p(-.4, 21.3, 2.95, .27), p(-2.2, 19, 2.6, .26), p(-3.5, 17.6, -.3, .26), p(-2.6, 17.2, -3.2, .26)));
+		// dürre Arme, das Hemd reicht nur bis zum Unterarm
+		b.arm(haut, -.36, .92).layer(.34, .08, hemd, (x, y, z) -> 17.2 + .9 * noise(x * 2.4, 1, z * 2.4) - y).bump(above(17), .8, folds(.18, .6));
+		b.arm.layer(.44, .1, poncho, above(23.4)).paint(gelb, between(23.5, 23.9)).paint(rot, between(24.5, 24.9));
+		Part n = b.hand = b.part(FigMesh.ARM, FigMesh.BEND, .15, 4.6, 8.6, -1.4, 7.4, 16.6, 3).mirror().thin().pivot(4.6, 24.6, 0).weight((x, y, z) -> 1);
+		n.add(.35, haut, ell(6.0, 14.1, .6, .40, .95, .80), cap(5.9, 16.2, .4, 6, 14.6, .55, .46, .42));
+		for (int i = 0; i < 4; i++) {
+			double z = -.05 + i * .46, l = i == 0 || i == 3 ? .85 : 1;
+			n.add(.12, haut, tube(.12, p(6.05, 13.4, z, .22), p(6.25, 13.4 - 1.5 * l, z - .02, .19), p(6.15, 13.4 - 2.8 * l, z, .18), p(5.85, 13.4 - 3.8 * l, z + .02, .12))).add(.03, nagel, cap(5.87, 13.4 - 3.7 * l, z, 5.68, 13.4 - 4.3 * l, z + .02, .13, .03));
+		}
+		n.add(.14, haut, tube(.12, p(5.85, 14.3, 1.3, .24), p(5.6, 13.2, 2.05, .19), p(5.55, 12.1, 2.2, .13)));
+		// zerrissene Hose, nackte Füße
+		b.leg(haut, -.42, .84).layer(.27, .08, hose, (x, y, z) -> 5.0 + 2.6 * noise(x * 1.9, 2, z * 1.9) - y).bump(above(5), .8, folds(.2, .55));
+		Part f = b.foot = b.part(FigMesh.LEG, FigMesh.BEND, .18, .4, -.8, -2.4, 4.2, 4.4, 4.4).mirror().pivot(2, 16.4, 0).weight((x, y, z) -> 1);
+		f.add(.7, haut, cap(2.18, 4.6, -.1, 2.2, 1.3, -.45, .44, .5), ell(2.2, .65, -.8, .62, .66, .72), cap(2.2, 1.1, -.2, 2.3, .45, 1.9, .52, .55));
+		for (int i = 0; i < 5; i++) f.add(.12, haut, ell(1.62 + i * .33, .36, 2.75 - i * i * .05, i == 0 ? .26 : .19, .26, .5)).paint(nagel, and(sph(1.62 + i * .33, .5, 3.2 - i * i * .05, .17)));
+		f.cut(.1, null, below(.03));
+		// hageres Gesicht, glühende Augen, gespitzte Lippen
+		Part h = b.face(haut, 0xFFB43C, null);
+		size(h, 6.2, 25.4, 36.6, -6.2, 6.4);
+		h.cut(.5, null, mx(ell(1.66, 28.3, 1.5, .62, 1.0, .9))).cut(.3, m(0x202A26, SKIN), mx(ell(.78, 29.72, 2.30, .56, .46, .42))).add(.03, glut, mx(sph(.76, 29.70, 1.84, .17)));
+		h.add(.25, haut, ell(0, 28.1, 2.15, .55, .42, .45)).add(.10, m(0x6E6A62, SKIN), torus('z', 0, 28.1, 2.62, .26, .14)).cut(.04, m(0x120C0C, SKIN), cyl('z', 0, 28.1, 2.7, .17, .5, .05));
+		Mat hr = m(0x1C1C1A, FUR);
+		h.add(.2, hr, and(skin(ell(0, 29.9, -.5, 2.0, 2.3, 2.2), .22), (x, y, z) -> z - .35, (x, y, z) -> 27.0 + 1.0 * noise(x * 3, 1, z * 3) - y)).bump(and(below(30.8), back(.3)), .2, (x, y, z) -> .07 * Math.sin(x * 9 + z * 7));
+		// zerfranster Strohhut
+		Mat stroh = m(0xC9A050, CLOTH).tone((x, y, z) -> .74 + .16 * Math.sin(Math.hypot(x, z) * 13 + y * 9) + .38 * fbm(Math.atan2(z, x) * 7, y * 1.2, Math.hypot(x, z) * .8));
+		h.add(.1, stroh, and(any(.5, ell(0, 31.8, -.2, 2.25, 2.7, 2.4)), above(30.9))).cut(.5, null, ell(.3, 35.0, 0, .9, 1.0, 1.7)).add(.12, stroh, (x, y, z) -> {
+			double r = Math.hypot(x, z + .2), q = Math.atan2(z, x), up = 31.05 - .030 * r * r + .22 * Math.sin(q * 3 + 1) * step(2, 5, r), rand = 5.0 + .55 * noise(Math.cos(q) * 9, Math.sin(q) * 9, 1) - .25 * Math.max(0, Math.sin(q * 19 + 3 * Math.sin(q * 5)));
+			return Math.max(Math.abs(y - up) * .8 - .14, r - rand) * .7;
+		}).layer(.12, .03, poncho, and(between(31.4, 32.1), (x, y, z) -> Math.hypot(x, z + .2) - 3));
+		// die gepfiffene Melodie
+		Mat ton = m(0x9CF0D0, GLOW);
+		double[][] v = {{3.4, 27.4, 3.9, .8}, {4.9, 28.9, 3.4, 1}, {-4.4, 28.2, 3.6, .85}};
+		for (double[] q : v) h.add(.02, ton, rot(ell(q[0], q[1], q[2], .36 * q[3], .26 * q[3], .2), q[0], q[1], q[2], 0, 0, 20), cap(q[0] + .3 * q[3], q[1], q[2], q[0] + .3 * q[3], q[1] + 1.35 * q[3], q[2], .075, .075), cap(q[0] + .3 * q[3], q[1] + 1.35 * q[3], q[2], q[0] + .85 * q[3], q[1] + .95 * q[3], q[2], .1, .06));
 		return b;
 	}
 

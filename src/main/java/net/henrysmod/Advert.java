@@ -42,12 +42,13 @@ public final class Advert {
 		String item = st.isEmpty() ? "?" : (st.getCount() > 1 ? st.getCount() + "x " : "") + st.getName().getString();
 		long ms = auction ? Auction.live() ? Auction.remainingMs() : c.auDuration * 1000L : Giveaway.active ? Giveaway.remainingMs() : c.gaDuration * 1000L;
 		long sec = (long) Math.ceil(ms / 1000.0);
+		int left = Math.max(0, c.gaMin - (Giveaway.active ? Giveaway.entrants.size() : 0));
 		Auction.Bidder b = auction ? Auction.leader() : null;
 		String s = raw(auction)
 			.replace("{name}", MinecraftClient.getInstance().getSession().getUsername())
 			.replace("{betrag}", c.gaFee)
 			.replace("{gebot}", b == null ? "noch keins" : Pay.show(b.value()))
-			.replace("{zeit}", sec < 60 ? sec + " s" : sec / 60 + ":" + String.format("%02d", sec % 60) + " min")
+			.replace("{zeit}", !auction && Giveaway.timeless() ? left == 1 ? "1 Platz" : left + " Plätze" : sec < 60 ? sec + " s" : sec / 60 + ":" + String.format("%02d", sec % 60) + " min")
 			.replace("{spieler}", String.valueOf(Giveaway.entrants.size()))
 			.replace("{item}", item);
 		s = s.replaceAll("§.?", "").replaceAll("\\p{Cntrl}", "").replaceAll("\\s+", " ").strip();

@@ -20,7 +20,7 @@ public final class Giveaway {
 	public static final List<String> entrants = new ArrayList<>();
 	/** Gesperrte, die bezahlt haben: beim Entsperren sind sie sofort wieder dabei. */
 	private static final List<String> out = new ArrayList<>();
-	private static boolean paused;
+	private static boolean paused, timeless, now;
 	private static long pauseLeft;
 	private static ItemStack live;
 
@@ -52,7 +52,10 @@ public final class Giveaway {
 		Config c = Config.get();
 		active = true;
 		paused = false;
+		now = false;
+		timeless = c.gaNoTimer;
 		entrants.clear();
+		Twitch.changed();
 		out.clear();
 		fee = Config.parseAmount(c.gaFee);
 		endMs = Util.getMeasuringTimeMs() + c.gaDuration * 1000L;
@@ -65,6 +68,16 @@ public final class Giveaway {
 
 	public static boolean paused() {
 		return active && paused;
+	}
+
+	/** Läuft ohne Timer, bis genug Leute mitmachen? */
+	public static boolean timeless() {
+		return active ? timeless : Config.get().gaNoTimer;
+	}
+
+	/** Sofort auslosen, auch wenn noch nicht genug dabei sind (nur ohne Timer). */
+	public static void drawNow() {
+		if (active && timeless && !entrants.isEmpty()) now = true;
 	}
 
 	/** Zeit anhalten oder weiterlaufen lassen; bezahlen geht auch in der Pause. */
@@ -98,6 +111,7 @@ public final class Giveaway {
 	public static void ban(String name) {
 		if (!banned(name)) Config.get().gaBanned.add(name);
 		if (entrants.removeIf(name::equalsIgnoreCase)) out.add(name);
+		Twitch.changed();
 		Config.save();
 	}
 
@@ -108,6 +122,7 @@ public final class Giveaway {
 			out.remove(n);
 			if (active && !has(entrants, n)) entrants.add(n);
 		}
+		Twitch.changed();
 		Config.save();
 	}
 
@@ -119,16 +134,20 @@ public final class Giveaway {
 	public static void onPayment(String name, double amount) {
 		if (!active || amount < fee) return;
 		List<String> to = banned(name) ? out : entrants;
-		if (!has(to, name)) to.add(name);
+		if (has(to, name)) return;
+		to.add(name);
+		Twitch.joined(name);
 	}
 
 	public static void tick() {
 		Twitch.tick();
-		if (active && !paused && Util.getMeasuringTimeMs() >= endMs) {
+		if (active && (now || !paused && (timeless ? entrants.size() >= Math.max(1, Config.get().gaMin) : Util.getMeasuringTimeMs() >= endMs))) {
+			boolean forced = now;
+			now = false;
 			active = false;
 			MinecraftClient mc = MinecraftClient.getInstance();
 			Config c = Config.get();
-			if (entrants.size() < c.gaMin) {
+			if (!forced && entrants.size() < c.gaMin) {
 				if (mc.player != null) mc.player.sendMessage(Text.literal("§e[Giveaway] §fZu wenige Teilnehmer (" + entrants.size() + "/" + c.gaMin + ")."), false);
 				return;
 			}
