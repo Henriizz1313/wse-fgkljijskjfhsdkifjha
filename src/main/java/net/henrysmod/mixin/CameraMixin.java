@@ -32,8 +32,9 @@ public abstract class CameraMixin {
 	private void henrys$phone(World world, Entity e, boolean third, boolean inverse, float td, CallbackInfo ci) {
 		double[] c = third ? PhoneCam.camera(td) : null;
 		if (c == null) {
-			float[] up = third ? net.henrysmod.Emotes.camera(e, pos, yaw, pitch, td) : null;
-			if (up != null) setRotation(up[0], up[1]);
+			double[] up = third ? net.henrysmod.Emotes.camera(e, pos, yaw, pitch, td) : null;
+			if (up != null) setRotation((float) up[0], (float) up[1]);
+			if (up != null && up.length > 2) setPos(up[2], up[3], up[4]);
 			return;
 		}
 		setRotation((float) c[3], (float) c[4]);

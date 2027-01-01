@@ -264,4 +264,80 @@ final class EmoteProps {
 
 	static final Model STEAM = new B().flat(-0.9f, -0.9f, -0.9f, 0.9f, 0.9f, 0.9f, 0xFFF2F2F6).flat(-1.3f, -0.5f, -0.5f, 1.3f, 0.5f, 0.5f, 0xFFE2E2EA).done();
 	static final Model STAR = new B().gl(-0.4f, -1.6f, -0.3f, 0.4f, 1.6f, 0.3f, 0xFFFFE066).gl(-1.6f, -0.4f, -0.3f, 1.6f, 0.4f, 0.3f, 0xFFFFE066).gl(-0.8f, -0.8f, -0.3f, 0.8f, 0.8f, 0.3f, 0xFFFFF2B0).done();
+
+	// ------------------------------------------------------------ Partner-Emotes
+
+	static final Model MUG = mug();
+
+	/** Glas Limo mit Henkel und Strohhalm; steht auf y 2, offen nach oben. */
+	private static Model mug() {
+		B b = new B();
+		disc(b, 'y', 0, 0, 0, 1.9f, -2.4f, 2, 0xFFFFA726, false);
+		disc(b, 'y', 0, 0, 0, 2, 1.6f, 2.2f, 0xFFD8EAF4, false);
+		disc(b, 'y', 0, 0, 0, 2, -3, -2.3f, 0xFFF6FBFF, false);
+		return b.flat(-0.3f, -1.9f, 1.9f, 0.3f, -1.4f, 3.3f, 0xFFD8EAF4).flat(-0.3f, 0.5f, 1.9f, 0.3f, 1, 3.3f, 0xFFD8EAF4).flat(-0.3f, -1.9f, 2.9f, 0.3f, 1, 3.4f, 0xFFD8EAF4).flat(0.5f, -6, -0.9f, 0.9f, -2.6f, -0.5f, 0xFFE8384F).done();
+	}
+
+	/** Stein, Papier, Schere. */
+	static final Model[] RPS = {
+		ball(new B(), 2.6f, 0.65f, (x, y, z) -> Math.sin(x * 3.1 + y * 1.7) * Math.cos(z * 2.3 - y) > 0.25 ? 0xFF7D8088 : 0xFF989CA6).done(),
+		new B().flat(-2.2f, -3, -0.15f, 2.2f, 3, 0.15f, 0xFFFAFAFC).flat(-1.6f, -2.2f, -0.22f, 1.6f, -1.9f, 0.22f, 0xFF7FA8E8).flat(-1.6f, -1.2f, -0.22f, 1.6f, -0.9f, 0.22f, 0xFF7FA8E8).flat(-1.6f, -0.2f, -0.22f, 1.6f, 0.1f, 0.22f, 0xFF7FA8E8).flat(-1.6f, 0.8f, -0.22f, 0.6f, 1.1f, 0.22f, 0xFF7FA8E8).done(),
+		scissors()};
+
+	private static Model scissors() {
+		B b = new B();
+		for (int s = -1; s <= 1; s += 2) {
+			for (int i = 0; i < 12; i++) {
+				float y = 0.4f - i * 0.32f, x = s * (i * 0.15f);
+				b.flat(x - 0.32f, y - 0.34f, s * 0.12f - 0.12f, x + 0.32f, y, s * 0.12f + 0.12f, 0xFFD5DAE4);
+			}
+			for (int i = 0; i < 14; i++) {
+				double a = i * Math.PI * 2 / 14;
+				float x = -s * 1.25f + (float) Math.cos(a) * 1.1f, y = 2 + (float) Math.sin(a) * 1.3f;
+				b.flat(x - 0.32f, y - 0.32f, -0.3f, x + 0.32f, y + 0.32f, 0.3f, 0xFFE8384F);
+			}
+		}
+		return disc(b, 'z', 0, 0.3f, 0, 0.35f, -0.35f, 0.35f, 0xFF7C828E, false).done();
+	}
+
+	static final Model ROPE = rope();
+
+	/** Seil entlang z, Mitte mit rotem Tuch. */
+	private static Model rope() {
+		B b = new B();
+		for (int i = 0; i < 44; i++) {
+			float z = -22 + i, d = i % 2 * 0.12f;
+			b.flat(-0.55f + d, -0.55f + d, z, 0.55f - d, 0.55f - d, z + 1, i % 2 == 0 ? 0xFFD9B77E : 0xFFB88F54);
+		}
+		return b.flat(-0.75f, -0.75f, -0.8f, 0.75f, 0.75f, 0.8f, 0xFFE8384F).flat(-0.15f, 0.6f, -0.7f, 0.15f, 3.6f, 0.7f, 0xFFE8384F).done();
+	}
+
+	static final Model GLOVE = new B().flat(-2.3f, -2, -2.5f, 2.3f, 2.2f, 2.5f, 0xFFD6263A).flat(-2, 2.2f, -2.2f, 2, 2.9f, 2.2f, 0xFFD6263A).flat(-2.6f, -1.4f, -2.1f, 2.6f, 1.8f, 2.1f, 0xFFD6263A).flat(-2.45f, -3, -2.45f, 2.45f, -2, 2.45f, 0xFFF4F4F6).done();
+
+	static final Model SWORD = sword();
+
+	/** Klinge zeigt nach vorne (-z), Griff in der Hand. */
+	private static Model sword() {
+		B b = new B();
+		b.flat(-0.4f, -0.4f, -1.6f, 0.4f, 0.4f, 2.2f, 0xFF4A2F1E).flat(-0.6f, -0.6f, 2.2f, 0.6f, 0.6f, 3.1f, 0xFFE2B13C).flat(-0.45f, -2.3f, -2.3f, 0.45f, 2.3f, -1.6f, 0xFFE2B13C);
+		b.flat(-0.18f, -0.95f, -15, 0.18f, 0.95f, -2.3f, 0xFFD9E0EA).flat(-0.24f, -0.25f, -14.4f, 0.24f, 0.25f, -2.3f, 0xFFA9B3C2);
+		for (int i = 0; i < 5; i++) b.flat(-0.16f, -0.95f + i * 0.19f, -15.4f - i * 0.4f, 0.16f, 0.95f - i * 0.19f, -15 - i * 0.4f, 0xFFD9E0EA);
+		return b.done();
+	}
+
+	static final Model TABLE = table();
+
+	private static Model table() {
+		B b = new B();
+		disc(b, 'y', 0, 0, 0, 7.5f, -14.2f, -13, 0xFF8A5A34, false);
+		disc(b, 'y', 0, 0, 0, 7.1f, -14.35f, -14.2f, 0xFFA87144, false);
+		disc(b, 'y', 0, 0, 0, 1.3f, -13, -0.8f, 0xFF3A3A44, false);
+		return disc(b, 'y', 0, 0, 0, 4, -0.8f, 0, 0xFF3A3A44, false).done();
+	}
+
+	/** Brett der Wippe entlang z mit Sitzen und Griffen; gedreht wird um die Mitte. */
+	static final Model PLANK = new B().flat(-1.8f, -0.5f, -28, 1.8f, 0.5f, 28, 0xFFE2A23C).flat(-1.85f, -0.55f, -2, 1.85f, 0.55f, 2, 0xFFC8432E).flat(-2.6f, -0.9f, -28.4f, 2.6f, -0.1f, -20.5f, 0xFF2F7FE0).flat(-2.6f, -0.9f, 20.5f, 2.6f, -0.1f, 28.4f, 0xFF2F7FE0)
+		.flat(-0.5f, -5, -16.5f, 0.5f, -0.5f, -15.5f, 0xFF50545E).flat(-4, -5.6f, -16.6f, 4, -4.6f, -15.4f, 0xFF2A2C34).flat(-0.5f, -5, 15.5f, 0.5f, -0.5f, 16.5f, 0xFF50545E).flat(-4, -5.6f, 15.4f, 4, -4.6f, 16.6f, 0xFF2A2C34).done();
+
+	static final Model STAND = new B().pair(2, -9.2f, -0.9f, 3, 0, 0.9f, 0xFF50545E, false).flat(-3, -9.7f, -0.6f, 3, -8.6f, 0.6f, 0xFF3A3D46).pair(1.7f, -0.9f, -4, 3.3f, 0, 4, 0xFF50545E, false).done();
 }

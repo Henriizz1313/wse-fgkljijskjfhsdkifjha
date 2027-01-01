@@ -30,10 +30,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-/** Modul Emotes: 50 eigene Bewegungen. Alles ist nur gezeichnet, dein Spieler bleibt für den Server einfach stehen. */
+/** Modul Emotes: 50 eigene Bewegungen und 20 zum Mitmachen für zwei (Duos). Alles ist nur gezeichnet, dein Spieler bleibt für den Server einfach stehen. */
 public final class Emotes {
 	public static final int MAX = 10;
-	public static final String[] CATS = {"Tänze", "Gesten", "Chillen", "Sport", "Spezial"};
+	public static final String[] CATS = {"Tänze", "Gesten", "Chillen", "Sport", "Spezial", "Zu zweit"};
 	/** Beim Laufen weitermachen: mit den Beinen des Emotes oder mit normal laufenden Beinen. */
 	private static final int STILL = 0, WALK = 1, FREE = 2;
 
@@ -46,7 +46,7 @@ public final class Emotes {
 
 	private static final Map<String, Emote> ALL = new LinkedHashMap<>();
 
-	private static void e(String id, String name, int cat, double len, int walk, int high, int view, Move m) {
+	static void e(String id, String name, int cat, double len, int walk, int high, int view, Move m) {
 		ALL.put(id, new Emote(id, name, cat, (float) len, walk, high, view, m));
 	}
 
@@ -65,6 +65,16 @@ public final class Emotes {
 		};
 	}
 
+	/** Ein Emote für zwei? */
+	public static boolean duo(Emote e) {
+		return e != null && Duos.of(e.id) != null;
+	}
+
+	/** Abstand der beiden in der Vorschau, in Blöcken. */
+	public static float gap(Emote e) {
+		return Duos.of(e.id).dist() * 0.9375f / 16;
+	}
+
 	public static Emote find(String id) {
 		return id == null ? null : ALL.get(id);
 	}
@@ -73,22 +83,22 @@ public final class Emotes {
 
 	private static final float PI = (float) Math.PI;
 
-	private static float s(double a) {
+	static float s(double a) {
 		return (float) Math.sin(a);
 	}
 
-	private static float c(double a) {
+	static float c(double a) {
 		return (float) Math.cos(a);
 	}
 
 	/** Weich von 0 nach 1 zwischen a und b. */
-	private static float k(double t, double a, double b) {
+	static float k(double t, double a, double b) {
 		float x = (float) Math.max(0, Math.min(1, (t - a) / (b - a)));
 		return x * x * (3 - 2 * x);
 	}
 
 	/** Weich rein ab a, weich raus bis b. */
-	private static float hold(double t, double a, double b, double fade) {
+	static float hold(double t, double a, double b, double fade) {
 		return k(t, a, a + fade) * (1 - k(t, b - fade, b));
 	}
 
@@ -97,12 +107,12 @@ public final class Emotes {
 	}
 
 	/** Knackiges Hin und Her: bleibt an den Enden kurz stehen. */
-	private static float snap(double a) {
+	static float snap(double a) {
 		return (float) Math.tanh(Math.sin(a) * 2.6) / 0.989f;
 	}
 
 	/** Folge von Haltungen {Neigung, innen, außen}, je Schlag eine, dazwischen schnell hinüber. */
-	private static float[] steps(float[][] l, double beat, double speed) {
+	static float[] steps(float[][] l, double beat, double speed) {
 		int n = (int) Math.floor(beat);
 		float[] a = l[Math.floorMod(n - 1, l.length)], b = l[Math.floorMod(n, l.length)];
 		float q = k(beat - n, 0, speed);
@@ -115,6 +125,7 @@ public final class Emotes {
 		chill();
 		sport();
 		special();
+		Duos.load();
 	}
 
 	// ------------------------------------------------------------ Tänze
@@ -529,6 +540,13 @@ public final class Emotes {
 		private double px, py, pz;
 		private EmotePose from;
 		private boolean menu, boom, launch;
+		/** Partner-Emote: mit wem (Name) und ob ich mitmache (second) oder angefangen habe; null = wartet noch. */
+		private String mate;
+		private boolean second, sure;
+		private int seed;
+		private float yaw0, heard;
+		/** Verschiebung in Blöcken, bis beide richtig zueinander stehen; nur gezeichnet. */
+		private double sx, sy, sz;
 
 		private Play(Emote e, long start) {
 			this.e = e;
@@ -542,14 +560,47 @@ public final class Emotes {
 		private EmotePose pose(long now) {
 			EmotePose p = new EmotePose();
 			float t = time(now);
+			if (mate != null) return duo(now, t);
 			if (menu && e.len > 0) t %= e.len + 0.5f;
-			e.move.at(p, e.len > 0 ? Math.min(t, e.len) : t);
+			e.move.at(p, length() > 0 ? Math.min(t, e.len) : t);
 			if (e.walk == FREE) for (float[] l : new float[][]{p.rl, p.ll}) java.util.Arrays.fill(l, 0);
 			if (menu) p.y = e.high > 20 && !e.id.equals("flip") && p.y > 2 ? 2 + 5 * (1 - (float) Math.exp(-(p.y - 2) / 60)) : p.y;
 			else if (p.y > 0) p.y *= cap;
 			if (end > 0) p.calm();
 			if (from != null) p = EmotePose.mix(from, p, k((now - start) / 1000.0, 0, 0.3));
 			return p;
+		}
+
+		/** Sekunden bis zum Ende, 0 = ohne Ende (auch beim Warten auf einen Partner). */
+		private float length() {
+			return Emotes.length(e, mate != null);
+		}
+
+		private EmotePose duo(long now, float t) {
+			EmotePose a = new EmotePose(), b = new EmotePose(), p = second ? b : a;
+			if (menu && e.len > 0) t = Duos.LEAD + (t - Duos.LEAD) % (e.len + 0.5f);
+			float u = Math.max(0, t - Duos.LEAD);
+			Duos.of(e.id).move().at(a, b, e.len > 0 ? Math.min(u, e.len) : u, seed);
+			if (t < Duos.LEAD) {
+				// erst aufeinander zu: der eine läuft her, der andere winkt ihn noch heran
+				EmotePose w = new EmotePose();
+				if (second) {
+					float g = k(t, 0, 0.1) * (1 - k(t, 0.55, 0.75)) * (float) Math.min(1, Math.hypot(sx, sz)), q = s(t * 13);
+					w.rleg(0.8 * q * g, 0, 0).lleg(-0.8 * q * g, 0, 0).r(-0.7 * q * g, 0, 0.05).l(0.7 * q * g, 0, 0.05).root(0, Math.abs(q) * g, 0);
+				} else e.move.at(w, t + 10);
+				p = EmotePose.mix(w, p, k(t, 0.45, Duos.LEAD));
+			}
+			if (end > 0) p.calm();
+			if (from != null) p = EmotePose.mix(from, p, k((now - start) / 1000.0, 0, 0.3));
+			return p;
+		}
+
+		private float yaw(long now) {
+			return mate == null ? yaw : yaw0 + MathHelper.wrapDegrees(yaw - yaw0) * k((now - start) / 1000.0, 0, 0.45);
+		}
+
+		private double shift(long now) {
+			return k((now - start) / 1000.0, 0.05, 0.7) * (end > 0 ? 1 - k((now - end) / 1000.0, 0, 0.35) : 1);
 		}
 
 		/** Wie stark das Emote die normale Haltung ersetzt. */
@@ -567,14 +618,25 @@ public final class Emotes {
 	private Emotes() {
 	}
 
-	private static long now() {
+	static long now() {
 		return Util.getMeasuringTimeMs();
 	}
 
 	/** Figur in einem Menü dieses Emote vormachen lassen. */
 	public static void preview(Object state, Emote e, double seconds) {
+		preview(state, e, seconds, false);
+	}
+
+	/** Bei Partner-Emotes: second = der Spieler, der mitmacht. */
+	public static void preview(Object state, Emote e, double seconds, boolean second) {
 		if (e == null) return;
-		Play p = new Play(e, now() - (long) (seconds * 1000));
+		boolean duo = duo(e);
+		Play p = new Play(e, now() - (long) ((seconds + (duo ? Duos.LEAD : 0)) * 1000));
+		if (duo) {
+			p.mate = "";
+			p.second = second;
+			p.seed = 1;
+		}
 		p.menu = true;
 		ON.put(state, p);
 	}
@@ -583,6 +645,112 @@ public final class Emotes {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		Play p = mc.player == null ? null : PLAYS.get(mc.player.getId());
 		return p == null || p.end > 0 ? "" : p.e.id;
+	}
+
+	static float length(Emote e, boolean joined) {
+		return e.len <= 0 || Duos.of(e.id) != null && !joined ? 0 : e.len + (joined ? Duos.LEAD : 0);
+	}
+
+	private static Play my() {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		Play p = mc.player == null ? null : PLAYS.get(mc.player.getId());
+		return p == null || p.end > 0 ? null : p;
+	}
+
+	/** Für die anderen: mit wem ich das Emote gerade mache ("" = mit keinem), ob ich mitmache, und der Zufall dazu. */
+	public static String with() {
+		Play p = my();
+		return p == null || p.mate == null ? "" : p.mate;
+	}
+
+	public static boolean joined() {
+		Play p = my();
+		return p != null && p.second;
+	}
+
+	public static int seed() {
+		Play p = my();
+		return p == null ? 0 : p.seed;
+	}
+
+	/** Warte ich gerade darauf, dass jemand mitmacht? */
+	public static Emote waiting() {
+		Play p = my();
+		return p != null && p.mate == null && duo(p.e) ? p.e : null;
+	}
+
+	static String name(AbstractClientPlayerEntity p) {
+		return p.getGameProfile().name();
+	}
+
+	private static AbstractClientPlayerEntity player(MinecraftClient mc, String name) {
+		for (AbstractClientPlayerEntity p : mc.world.getPlayers()) if (name(p).equalsIgnoreCase(name)) return p;
+		return null;
+	}
+
+	/** Wer in der Nähe gerade auf einen Partner wartet, am liebsten der, den ich anschaue. */
+	public static AbstractClientPlayerEntity inviter() {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		Play my = my();
+		if (mc.world == null || mc.player == null || !Config.on("emotes") || my != null && duo(my.e) || busy(mc.player)) return null;
+		AbstractClientPlayerEntity best = null;
+		double top = 0;
+		Vec3d look = mc.player.getRotationVec(1);
+		for (AbstractClientPlayerEntity p : mc.world.getPlayers()) {
+			Online.Emo o = p == mc.player ? null : Online.emote(p);
+			if (o == null || !o.with().isEmpty() || !duo(find(o.id())) || !near(mc.player, p) || !mc.player.canSee(p)) continue;
+			Vec3d d = p.getEntityPos().subtract(mc.player.getEntityPos());
+			double v = 2 + look.dotProduct(d.normalize()) - d.length() * 0.2;
+			if (best == null || v > top) {
+				best = p;
+				top = v;
+			}
+		}
+		return best;
+	}
+
+	static boolean near(Entity a, Entity b) {
+		return Math.hypot(a.getX() - b.getX(), a.getZ() - b.getZ()) < 4.5 && Math.abs(a.getY() - b.getY()) < 1.3;
+	}
+
+	private static boolean busy(AbstractClientPlayerEntity p) {
+		return p.isGliding() || p.isInSwimmingPose() || p.isSleeping() || p.hasVehicle() || !p.isAlive() || p.isSpectator();
+	}
+
+	/** Bei jemandem mitmachen. */
+	public static void join(AbstractClientPlayerEntity other) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		Online.Emo o = other == null ? null : Online.emote(other);
+		Emote e = o == null ? null : find(o.id());
+		if (!duo(e) || mc.player == null) return;
+		pair(mc.player, other, e, now(), true, (int) (Math.random() * 720));
+		view(mc);
+	}
+
+	/** Zwei Spieler zusammenbringen: me bekommt das Emote, der Platz richtet sich nach dem, der angefangen hat. */
+	private static Play pair(AbstractClientPlayerEntity me, AbstractClientPlayerEntity mate, Emote e, long start, boolean second, int seed) {
+		Play old = PLAYS.get(me.getId()), p = begin(me, e, start);
+		p.mate = name(mate);
+		p.second = second;
+		p.seed = seed;
+		p.heard = 0;
+		p.yaw0 = old != null && old.e.walk == STILL ? old.yaw(now()) : me.bodyYaw;
+		double dx = mate.getX() - me.getX(), dz = mate.getZ() - me.getZ(), d = Math.hypot(dx, dz);
+		if (d < 0.05) {
+			// ineinander: der Erste schaut, wohin er eben geschaut hat
+			double r = Math.toRadians(second ? mate.bodyYaw : me.bodyYaw);
+			dx = (second ? 1 : -1) * Math.sin(r);
+			dz = (second ? -1 : 1) * Math.cos(r);
+			d = 1;
+		}
+		p.yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+		if (second) {
+			double g = Duos.of(e.id).dist() * 0.9375 / 16;
+			p.sx = mate.getX() - dx / d * g - me.getX();
+			p.sy = mate.getY() - me.getY();
+			p.sz = mate.getZ() - dz / d * g - me.getZ();
+		}
+		return p;
 	}
 
 	/** Wie lange mein Emote schon läuft (ms). */
@@ -596,10 +764,15 @@ public final class Emotes {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (e == null || mc.player == null || !Config.on("emotes")) return;
 		if (mc.player.hasVehicle() || mc.player.isGliding() || mc.player.isSwimming() || mc.player.isSleeping() || mc.player.isSpectator()) return;
-		boolean running = PLAYS.containsKey(mc.player.getId()) && before != null;
 		begin(mc.player, e, now());
+		view(mc);
+		if (duo(e) && !Config.get().onlineCos) mc.player.sendMessage(net.minecraft.text.Text.literal(Lang.t("Damit jemand mitmachen kann, schalte bei den 3D-Modellen „Anderen zeigen“ ein")), true);
+	}
+
+	/** Kamera auf den Spieler drehen, solange das Emote läuft. */
+	private static void view(MinecraftClient mc) {
 		int cam = Config.get().emoCam;
-		if (cam < 2 && !running) {
+		if (cam < 2 && before == null) {
 			before = mc.options.getPerspective();
 			mineView = cam == 0 ? Perspective.THIRD_PERSON_FRONT : Perspective.THIRD_PERSON_BACK;
 			mc.options.setPerspective(mineView);
@@ -649,15 +822,23 @@ public final class Emotes {
 		long now = now();
 		boolean on = Config.on("emotes");
 		Play my = PLAYS.get(mc.player.getId());
-		if (my != null && my.end == 0 && (!on || ends(mc, my, now))) stop();
+		if (my != null && my.end == 0 && (!on || ends(mc, my, now) || lonely(mc, my, now))) stop();
+		if (my != null && my.end == 0 && my.mate == null && duo(my.e)) for (AbstractClientPlayerEntity p : mc.world.getPlayers()) {
+			// jemand macht bei mir mit
+			Online.Emo o = p == mc.player ? null : Online.emote(p);
+			if (o == null || !o.join() || !o.id().equals(my.e.id) || !o.with().equalsIgnoreCase(name(mc.player)) || !near(mc.player, p) || now - o.at() > 4000) continue;
+			pair(mc.player, p, my.e, o.at(), false, o.seed());
+			break;
+		}
 		for (AbstractClientPlayerEntity p : mc.world.getPlayers()) {
 			if (p == mc.player) continue;
 			Play l = PLAYS.get(p.getId());
 			Online.Emo o = on ? Online.emote(p) : null;
 			Emote e = o == null ? null : find(o.id());
-			if (e != null && e.len > 0 && now - o.at() > e.len * 1000) e = null;
-			boolean gone = p.isGliding() || p.isInSwimmingPose() || p.isSleeping() || p.hasVehicle() || !p.isAlive();
-			if (e == null || gone) {
+			if (e != null && duo(e) && duoTick(mc, p, l, e, o, now)) continue;
+			float len = e == null ? 0 : length(e, false);
+			if (len > 0 && now - o.at() > len * 1000) e = null;
+			if (e == null || busy(p)) {
 				if (l != null && l.end == 0) l.end = now;
 			} else if (l == null || l.start != o.at()) begin(p, e, o.at()).from = l == null ? null : PLAYS.get(p.getId()).from;
 			else if (l.end == 0 && e.walk == STILL && p.squaredDistanceTo(l.px, l.py, l.pz) > 4) l.end = now;
@@ -671,11 +852,45 @@ public final class Emotes {
 		for (var x : PLAYS.entrySet()) if (x.getValue().end == 0 && mc.world.getEntityById(x.getKey()) instanceof AbstractClientPlayerEntity p && !p.isInvisible()) effects(mc, p, x.getValue(), now);
 	}
 
+	/** Partner-Emote von anderen; false = er wartet noch, dann läuft es wie jedes andere. */
+	private static boolean duoTick(MinecraftClient mc, AbstractClientPlayerEntity p, Play l, Emote e, Online.Emo o, long now) {
+		Play my = my();
+		boolean mine = my != null && my.mate != null && my.mate.equalsIgnoreCase(name(p)) && my.e == e;
+		// ich mache bei ihm mit, seine Antwort ist nur noch unterwegs
+		String with = o.with().isEmpty() && mine && my.second && !my.sure ? name(mc.player) : o.with();
+		if (with.isEmpty()) return false;
+		AbstractClientPlayerEntity q = player(mc, with);
+		boolean second = q == mc.player && mine ? !my.second : o.join();
+		// alle richten sich nach der Uhr von dem, der dazugekommen ist
+		Online.Emo other = q == null || q == mc.player ? null : Online.emote(q);
+		long at = q == mc.player && mine ? my.start : second || other == null || !other.join() || !other.id().equals(e.id) ? o.at() : other.at();
+		if (q == null || busy(p) || !near(p, q) || now - at > 1000 * length(e, true) && e.len > 0) {
+			if (l != null && l.end == 0) l.end = now;
+			return true;
+		}
+		if (l != null && l.mate != null && l.e == e && l.second == second && l.mate.equalsIgnoreCase(with) && Math.abs(l.start - at) < 1500) return true;
+		pair(p, q, e, at, second, second ? o.seed() : q == mc.player && mine ? my.seed : other != null ? other.seed() : o.seed());
+		return true;
+	}
+
+	/** Ist mein Partner weg oder macht er etwas anderes? */
+	private static boolean lonely(MinecraftClient mc, Play p, long now) {
+		if (p.mate == null) return false;
+		AbstractClientPlayerEntity q = player(mc, p.mate);
+		if (q == null || q.isInvisible() || busy(q) || !near(mc.player, q)) return true;
+		Online.Emo o = Online.emote(q);
+		boolean with = o != null && o.id().equals(p.e.id) && o.with().equalsIgnoreCase(name(mc.player));
+		if (with) p.sure = true;
+		// am Ende hört jeder nach seiner eigenen Uhr auf
+		if (p.sure) return !with && (p.length() == 0 || now - p.start < p.length() * 1000 - 1500);
+		return now - p.start > 5000 || o != null && !o.with().isEmpty() && !with;
+	}
+
 	/** Mein Emote hört auf, sobald ich etwas anderes mache. */
 	private static boolean ends(MinecraftClient mc, Play p, long now) {
 		var pl = mc.player;
 		var o = mc.options;
-		if (p.e.len > 0 && now - p.start > p.e.len * 1000) return true;
+		if (p.length() > 0 && now - p.start > p.length() * 1000) return true;
 		if (pl.hurtTime > 0 || !pl.isAlive() || pl.hasVehicle() || pl.isGliding() || pl.isSwimming() || pl.isSleeping() || pl.isUsingItem() || pl.isSneaking() || pl.handSwinging) return true;
 		boolean go = o.forwardKey.isPressed() || o.backKey.isPressed() || o.leftKey.isPressed() || o.rightKey.isPressed();
 		if (mc.currentScreen == null && (o.jumpKey.isPressed() || o.attackKey.isPressed() || o.useKey.isPressed() || p.e.walk == STILL && go)) return true;
@@ -692,9 +907,15 @@ public final class Emotes {
 		ON.put(state, p);
 		float w = p.weight(now());
 		if (p.e.walk == STILL) {
-			float head = MathHelper.wrapDegrees(ps.bodyYaw + ps.relativeHeadYaw - p.yaw);
-			ps.bodyYaw = p.yaw + MathHelper.wrapDegrees(ps.bodyYaw - p.yaw) * (1 - w);
+			float yaw = p.yaw(now()), head = MathHelper.wrapDegrees(ps.bodyYaw + ps.relativeHeadYaw - yaw);
+			ps.bodyYaw = yaw + MathHelper.wrapDegrees(ps.bodyYaw - yaw) * (1 - w);
 			ps.relativeHeadYaw += (Math.max(-65, Math.min(65, head)) - ps.relativeHeadYaw) * w;
+			if (p.mate != null) {
+				double g = p.shift(now());
+				ps.x += p.sx * g;
+				ps.y += p.sy * g;
+				ps.z += p.sz * g;
+			}
 		}
 		if (p.e.walk != FREE) ps.limbSwingAmplitude *= 1 - w;
 	}
@@ -712,7 +933,7 @@ public final class Emotes {
 	/** Hoch oben fliegende Figuren dürfen nicht verschwinden, nur weil der echte Spieler nicht im Bild ist. */
 	public static boolean visible(Entity en) {
 		Play p = PLAYS.isEmpty() ? null : PLAYS.get(en.getId());
-		return p != null && p.e.high > 20;
+		return p != null && (p.e.high > 20 || p.mate != null);
 	}
 
 	/** Die ganze Figur verschieben und drehen; f = Größe der Figur. */
@@ -811,16 +1032,39 @@ public final class Emotes {
 
 	// ------------------------------------------------------------ Kamera
 
+	private static float camYaw, camPitch;
+	private static Play camFor;
+
+	/** Zu zweit schaut die Kamera von der Seite auf beide, mit der Maus drehbar: {Drehung, Neigung, x, y, z} oder null. */
+	private static double[] side(Entity e, Play p, Vec3d cam, float yaw, float pitch, float td) {
+		long now = now();
+		if (camFor != p) {
+			camFor = p;
+			camYaw = yaw;
+			camPitch = pitch;
+		}
+		float w = k((now - p.start) / 1000.0, 0, 0.7) * (p.end > 0 ? 1 - k((now - p.end) / 1000.0, 0, 0.3) : 1);
+		if (w <= 0) return null;
+		float turn = camYaw + MathHelper.wrapDegrees(p.yaw - 62 - camYaw) * w + MathHelper.wrapDegrees(yaw - camYaw), tilt = Math.max(-60, Math.min(80, camPitch + (14 - camPitch) * w + pitch - camPitch));
+		double g = Duos.of(p.e.id).dist() * 0.9375 / 16, a = Math.toRadians(p.yaw), far = 3.1 + g * 0.45;
+		Vec3d mid = e.getLerpedPos(td).add(p.sx - Math.sin(a) * g / 2, p.sy + 1.15, p.sz + Math.cos(a) * g / 2), d = Vec3d.fromPolar(tilt, turn).multiply(-1);
+		var hit = e.getEntityWorld().raycast(new RaycastContext(mid, mid.add(d.multiply(far + 0.2)), RaycastContext.ShapeType.VISUAL, RaycastContext.FluidHandling.NONE, e));
+		if (hit.getType() != HitResult.Type.MISS) far = Math.max(0.6, hit.getPos().distanceTo(mid) - 0.2);
+		Vec3d to = cam.lerp(mid.add(d.multiply(far)), w);
+		return new double[]{turn, tilt, to.x, to.y, to.z};
+	}
+
 	/** Blick der Kamera nach oben zur fliegenden Figur: {Drehung, Neigung} oder null. */
-	public static float[] camera(Entity e, Vec3d cam, float yaw, float pitch, float td) {
+	public static double[] camera(Entity e, Vec3d cam, float yaw, float pitch, float td) {
 		Play p = PLAYS.isEmpty() || e == null ? null : PLAYS.get(e.getId());
+		if (p != null && p.mate != null && Config.get().emoCam < 2) return side(e, p, cam, yaw, pitch, td);
 		if (p == null || p.e.high < 60) return null;
 		long now = now();
 		float y = p.pose(now).y * p.weight(now) * 0.9375f / 16, w = k(y, 0.6, 4);
 		if (w <= 0) return null;
 		Vec3d d = e.getLerpedPos(td).add(0, y + 1, 0).subtract(cam);
 		float ty = (float) Math.toDegrees(Math.atan2(-d.x, d.z)), tp = (float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z)));
-		return new float[]{yaw + MathHelper.wrapDegrees(ty - yaw) * w, pitch + (tp - pitch) * w};
+		return new double[]{yaw + MathHelper.wrapDegrees(ty - yaw) * w, pitch + (tp - pitch) * w};
 	}
 
 	// ------------------------------------------------------------ Teilchen und Töne
@@ -833,10 +1077,32 @@ public final class Emotes {
 		return (Math.random() * 2 - 1) * r;
 	}
 
+	private static void hits(MinecraftClient mc, Play p, float t, double x, double y, double z) {
+		Duos.Duo d = Duos.of(p.e.id);
+		float u = t - Duos.LEAD, old = p.heard;
+		p.heard = u;
+		if (u <= 0 || u - old > 0.5f) return;
+		double a = Math.toRadians(p.yaw), g = d.dist() * 0.9375 / 32, hx = x - Math.sin(a) * g, hz = z + Math.cos(a) * g, hy = y + 1.45;
+		for (Duos.Hit h : d.hits()) {
+			boolean now = h.every() > 0 ? u >= h.at() && Math.floor((u - h.at()) / h.every()) > Math.floor((old - h.at()) / h.every()) : old < h.at() && u >= h.at();
+			// beim Schwertkampf ist nach dem letzten Schlag Ruhe
+			if (!now || p.e.id.equals("swords") && u > 5.3) continue;
+			mc.world.playSoundClient(hx, hy, hz, h.sound(), SoundCategory.PLAYERS, 0.8f, h.pitch(), false);
+			if (h.spark()) for (int i = 0; i < 7; i++) puff(mc, ParticleTypes.CRIT, hx, hy, hz, rnd(0.4), rnd(0.3) + 0.1, rnd(0.4));
+		}
+		if (p.e.id.equals("hug") && u > 0.9 && u < 3.6 && now() / 50 % 9 == 0) puff(mc, ParticleTypes.HEART, hx + rnd(0.4), y + 2.1, hz + rnd(0.4), 0, 0.05, 0);
+		if ((p.e.id.equals("waltz") || p.e.id.equals("disco2") || p.e.id.equals("sync")) && now() / 50 % 8 == 0) puff(mc, ParticleTypes.NOTE, hx + rnd(0.8), y + 2.1 + rnd(0.2), hz + rnd(0.8), Math.random(), 0, 0);
+	}
+
 	private static void effects(MinecraftClient mc, AbstractClientPlayerEntity pl, Play p, long now) {
 		if (!Config.get().emoFx || pl.squaredDistanceTo(mc.player) > 64 * 64) return;
 		float t = p.time(now);
 		double x = pl.getX(), y = pl.getY(), z = pl.getZ(), h = pl.getHeight();
+		if (p.mate != null) {
+			// Töne nur einmal je Paar, beim Ersten
+			if (!p.second) hits(mc, p, t, x, y, z);
+			return;
+		}
 		switch (p.e.id) {
 			case "rocket" -> {
 				double f = y + p.pose(now).y * 0.9375 / 16;

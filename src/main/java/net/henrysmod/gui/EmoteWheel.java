@@ -135,6 +135,19 @@ public class EmoteWheel extends Screen {
 
 	/** Dein Spieler macht das Emote an dieser Stelle vor. */
 	static void show(DrawContext c, Emotes.Emote e, float x, float y, float half, float size, float yaw, double t) {
+		if (Emotes.duo(e)) {
+			// zwei Figuren nebeneinander, die sich anschauen; kleiner, wenn sie weit auseinander stehen
+			float gap = Emotes.gap(e), k = Math.min(0.92f, 1.9f / (gap + 0.75f)), turn = (float) Math.toRadians(yaw), dx = gap / 2 * size * k * (float) Math.sin(turn);
+			for (int i = 0; i < 2; i++) {
+				boolean second = i == 1;
+				float cx = x + (second ? -dx : dx);
+				StudioScreen.player(c, Math.round(cx - half), Math.round(y - half), Math.round(cx + half), Math.round(y + half), size * k, second ? yaw - 180 : yaw, 9, 1, st -> {
+					CosmeticFeature.PREVIEW.put(st, new Cosmetics.Profile());
+					Emotes.preview(st, e, t, second);
+				});
+			}
+			return;
+		}
 		float[] zoom = Emotes.zoom(e);
 		StudioScreen.player(c, Math.round(x - half), Math.round(y - half), Math.round(x + half), Math.round(y + half), size * zoom[0], yaw, 9, zoom[1], st -> {
 			CosmeticFeature.PREVIEW.put(st, new Cosmetics.Profile());

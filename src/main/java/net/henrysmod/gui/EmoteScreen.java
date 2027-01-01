@@ -25,7 +25,8 @@ public class EmoteScreen extends BaseScreen {
 	private final List<Live> live = new ArrayList<>();
 	private float scroll, anim;
 	private int clipY0, clipY1;
-	private boolean listen;
+	/** 1 = Taste fürs Rad, 2 = Taste zum Mitmachen wird gerade neu gewählt. */
+	private int listen;
 	private String big = "";
 	private final long born = Util.getMeasuringTimeMs();
 	private long fullMs = -10_000;
@@ -82,7 +83,7 @@ public class EmoteScreen extends BaseScreen {
 		if (max > 0) scrollbar(c, gx + gw + 6, gy, gh, anim, max);
 		side(c, px + pw - SIDE - 12, py + 38, SIDE, ph - 50, sel);
 		boolean full = Util.getMeasuringTimeMs() - fullMs < 3000;
-		textFit(c, full ? "Mehr als 10 passen nicht ins Rad. Nimm erst eins raus." : sel.isEmpty() ? "Klick die Emotes an, die in dein Rad sollen (bis zu 10)" : "Klick = ins Rad oder wieder raus", gx, py + ph - 17, gw, full ? 0xFFFF7A8A : 0xFF9999AA);
+		textFit(c, full ? "Mehr als 10 passen nicht ins Rad. Nimm erst eins raus." : sel.isEmpty() ? "Klick die Emotes an, die in dein Rad sollen (bis zu 10)" : cat == 5 ? "Anmachen, warten, ein anderer mit der Mod drückt die Mitmach-Taste" : "Klick = ins Rad oder wieder raus", gx, py + ph - 17, gw, full ? 0xFFFF7A8A : 0xFF9999AA);
 	}
 
 	private void card(DrawContext c, Emotes.Emote e, int x, int y, int top, int bottom, List<Emotes.Emote> sel) {
@@ -122,7 +123,9 @@ public class EmoteScreen extends BaseScreen {
 			addSelf(bx, by, cw, 13, () -> flip(s));
 		}
 		int by = ly + 92;
-		btn(c, x + 8, by, w - 16, 16, listen ? "Taste drücken …" : net.henrysmod.Lang.t("Taste") + ": " + HenrysMod.emoteKey.getBoundKeyLocalizedText().getString(), () -> listen = true);
+		int hw = (w - 20) / 2;
+		btn(c, x + 8, by, hw, 16, listen == 1 ? "Taste …" : net.henrysmod.Lang.t("Rad") + ": " + HenrysMod.emoteKey.getBoundKeyLocalizedText().getString(), () -> listen = 1);
+		btn(c, x + 12 + hw, by, hw, 16, listen == 2 ? "Taste …" : net.henrysmod.Lang.t("Mitmachen") + ": " + HenrysMod.joinKey.getBoundKeyLocalizedText().getString(), () -> listen = 2);
 		btn(c, x + 8, by + 19, w - 16, 16, new String[]{"Kamera: von vorne", "Kamera: von hinten", "Kamera: nicht ändern"}[Math.floorMod(cfg.emoCam, 3)], () -> {
 			cfg.emoCam = (cfg.emoCam + 1) % 3;
 			Config.save();
@@ -139,10 +142,11 @@ public class EmoteScreen extends BaseScreen {
 
 	@Override
 	public boolean keyPressed(KeyInput in) {
-		if (!listen) return super.keyPressed(in);
-		listen = false;
+		if (listen == 0) return super.keyPressed(in);
+		KeyBinding k = listen == 1 ? HenrysMod.emoteKey : HenrysMod.joinKey;
+		listen = 0;
 		if (in.key() == GLFW.GLFW_KEY_ESCAPE) return true;
-		HenrysMod.emoteKey.setBoundKey(InputUtil.fromKeyCode(in));
+		k.setBoundKey(InputUtil.fromKeyCode(in));
 		KeyBinding.updateKeysByCode();
 		client.options.write();
 		return true;

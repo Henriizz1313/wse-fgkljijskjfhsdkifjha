@@ -37,7 +37,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class HenrysMod implements ClientModInitializer {
-	public static KeyBinding openKey, trickKey, filterUp, filterDown, calcKey, boardKey, tvKey, holoKey, holoShowKey, holoPauseKey, holoScrollKey, holoLikeKey, holoAutoKey, holoFullKey, msgKey, emoteKey;
+	public static KeyBinding openKey, trickKey, filterUp, filterDown, calcKey, boardKey, tvKey, holoKey, holoShowKey, holoPauseKey, holoScrollKey, holoLikeKey, holoAutoKey, holoFullKey, msgKey, emoteKey, joinKey;
 
 	/** Alle Tasten von Holo-TV, die beim Spielen wirken. */
 	public static java.util.List<KeyBinding> holoKeys() {
@@ -106,6 +106,7 @@ public class HenrysMod implements ClientModInitializer {
 		holoFullKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.holo_full", GLFW.GLFW_KEY_UNKNOWN, cat));
 		msgKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.msg", GLFW.GLFW_KEY_J, cat));
 		emoteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.emote", GLFW.GLFW_KEY_B, cat));
+		joinKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.henrysmod.emote_join", GLFW.GLFW_KEY_N, cat));
 		ClientTickEvents.START_CLIENT_TICK.register(mc -> Holo.claimKeys());
 		net.fabricmc.fabric.api.resource.ResourceManagerHelper.get(net.minecraft.resource.ResourceType.CLIENT_RESOURCES).registerReloadListener(new net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener() {
 			@Override
@@ -167,6 +168,7 @@ public class HenrysMod implements ClientModInitializer {
 			}
 			net.henrysmod.gui.EmoteWheel.tick(mc);
 			Emotes.tick(mc);
+			net.henrysmod.gui.EmoteJoin.tick(mc);
 			Online.tick();
 			// Auren anderer Mod-Nutzer in der Nähe
 			if (Config.on("cosmetics") && mc.player != null && mc.world != null && mc.player.age % 2 == 0)
@@ -216,6 +218,7 @@ public class HenrysMod implements ClientModInitializer {
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "totem"), (ctx, tick) -> {
 			TotemAnim.render(ctx, ctx.getScaledWindowWidth(), ctx.getScaledWindowHeight());
 		});
+		HudElementRegistry.addLast(Identifier.of("henrysmod", "emotejoin"), (ctx, tick) -> net.henrysmod.gui.EmoteJoin.render(ctx));
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "giveaway"), (ctx, tick) -> {
 			if (MinecraftClient.getInstance().currentScreen instanceof PositionScreen) return;
 			GiveawayHud.render(ctx, false);

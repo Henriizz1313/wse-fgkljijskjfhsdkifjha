@@ -39,13 +39,17 @@ public final class Online {
 		/** Laufendes Emote und wie lange schon (ms). */
 		private String e;
 		private long t;
+		/** Partner-Emote: mit wem, ob als Zweiter, und der Zufall für Spiele. */
+		private String w;
+		private boolean j;
+		private int z;
 		/** Farbe vom Icon neben dem Namen, -1 = ausgeschaltet, null = ältere Mod; g = leuchtet. */
 		private Integer i;
 		private boolean g;
 	}
 
-	/** Emote von einem anderen Spieler; at = Beginn auf meiner Uhr. */
-	public record Emo(String id, long at) {}
+	/** Emote von einem anderen Spieler; at = Beginn auf meiner Uhr, with = Partner ("" = keiner), join = er hat mitgemacht. */
+	public record Emo(String id, long at, String with, boolean join, int seed) {}
 
 	private static final class Seen {
 		private final String topic;
@@ -194,15 +198,15 @@ public final class Online {
 
 	/** Eigene Cosmetics schicken: wenn jemand fragt oder wenn sich etwas ändert, während jemand zuschaut. */
 	private static void answer(Config cfg, long now) {
-		String emo = cfg.onlineCos && Config.on("emotes") ? Emotes.mine() : "";
+		String emo = cfg.onlineCos && Config.on("emotes") ? Emotes.mine() : "", with = emo.isEmpty() ? "" : Emotes.with(), key = emo + "/" + with;
 		// Emotes sollen sofort zu sehen sein
-		if (now - wantedMs > 120_000 || now - sentMs < (emo.equals(lastEmo) ? 1200 : 300)) return;
+		if (now - wantedMs > 120_000 || now - sentMs < (key.equals(lastEmo) ? 1200 : 300)) return;
 		long since = Emotes.since();
 		// ausgeschaltete Module sehen auch die anderen nicht
 		Cosmetics.Profile p = cfg.onlineCos && Config.on("cosmetics") ? Cosmetics.Profile.of(cfg) : new Cosmetics.Profile();
 		Look l = cfg.onlineCos ? Look.of(cfg, Config.on("shield"), Config.on("glowarmor")) : null;
 		boolean menu = cfg.onlineCos && now - menuMs < 300;
-		String f = cfg.onlineCos && Config.on("figures") && Figures.find(cfg.figure) != null ? cfg.figure : "", s = GSON.toJson(p) + GSON.toJson(l) + f + (menu ? "|h" : "") + (emo.isEmpty() ? "" : "|" + emo + (now - since) / 50) + (cfg.iconOn ? "|i" + cfg.iconColor + cfg.iconGlow : "");
+		String f = cfg.onlineCos && Config.on("figures") && Figures.find(cfg.figure) != null ? cfg.figure : "", s = GSON.toJson(p) + GSON.toJson(l) + f + (menu ? "|h" : "") + (emo.isEmpty() ? "" : "|" + key + (now - since) / 50) + (cfg.iconOn ? "|i" + cfg.iconColor + cfg.iconGlow : "");
 		if (!due && s.equals(last)) return;
 		// Schalter aus: höchstens einmal „nichts“ sagen, danach still sein
 		if (!share(cfg) && (last.isEmpty() || s.equals(last))) {
@@ -211,7 +215,7 @@ public final class Online {
 		}
 		due = false;
 		last = s;
-		lastEmo = emo;
+		lastEmo = key;
 		sentMs = now;
 		try {
 			Msg m = new Msg();
@@ -225,6 +229,11 @@ public final class Online {
 			if (!emo.isEmpty()) {
 				m.e = emo;
 				m.t = since;
+				if (!with.isEmpty()) {
+					m.w = with;
+					m.j = Emotes.joined();
+					m.z = Emotes.seed();
+				}
 			}
 			byte[] iv = new byte[12];
 			RANDOM.nextBytes(iv);
@@ -260,7 +269,8 @@ public final class Online {
 				else {
 					long at = now - Math.max(0, Math.min(3_600_000, m.t));
 					// dieselbe Nachricht noch einmal: nicht von vorne anfangen
-					if (s.emo == null || !s.emo.id.equals(m.e) || Math.abs(s.emo.at - at) > 1500) s.emo = new Emo(m.e, at);
+					String with = m.w != null && m.w.matches("\\w{1,16}") ? m.w : "";
+					if (s.emo == null || !s.emo.id.equals(m.e) || !s.emo.with.equals(with) || Math.abs(s.emo.at - at) > 1500) s.emo = new Emo(m.e, at, with, m.j, Math.floorMod(m.z, 720));
 				}
 				s.fig = Figures.find(m.m) == null ? "" : m.m;
 			} catch (Exception ignored) {

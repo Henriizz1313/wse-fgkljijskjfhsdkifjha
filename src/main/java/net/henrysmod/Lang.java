@@ -14,7 +14,36 @@ public final class Lang {
 	}
 
 	static {
-		a("50 Emotes, B gedrückt halten öffnet das Rad", "50 emotes, hold B to open the wheel", "50 emotes, maintiens B pour ouvrir la roue", "50 emotes, mantén B para abrir la rueda");
+		a("70 Emotes, 20 davon zu zweit. B gedrückt halten öffnet das Rad", "70 emotes, 20 of them for two. Hold B to open the wheel", "70 emotes, dont 20 à deux. Maintiens B pour ouvrir la roue", "70 emotes, 20 en pareja. Mantén B para abrir la rueda");
+		a("Zu zweit", "Partner", "À deux", "En pareja");
+		a("zum Mitmachen", "to join in", "pour participer", "para unirte");
+		a("Drücke", "Press", "Appuie sur", "Pulsa");
+		a("Warte auf einen Partner", "Waiting for a partner", "En attente d'un partenaire", "Esperando a un compañero");
+		a("mit", "with", "avec", "con");
+		a("wer die Mod hat, kann mitmachen", "anyone with the mod can join", "ceux qui ont le mod peuvent participer", "quien tenga el mod puede unirse");
+		a("Rad", "Wheel", "Roue", "Rueda");
+		a("Mitmachen", "Join", "Participer", "Unirse");
+		a("Taste …", "Key …", "Touche …", "Tecla …");
+		a("Anmachen, warten, ein anderer mit der Mod drückt die Mitmach-Taste", "Start it, wait, someone else with the mod presses the join key", "Lance-le, attends, un autre joueur avec le mod appuie sur la touche", "Actívalo, espera y otro jugador con el mod pulsa la tecla");
+		a("Damit jemand mitmachen kann, schalte bei den 3D-Modellen „Anderen zeigen“ ein", "Turn on “Show to others” in 3D models so someone can join", "Active « Montrer aux autres » dans les modèles 3D", "Activa «Mostrar a otros» en los modelos 3D");
+		a("Faust-Check", "Fist bump", "Check du poing", "Choque de puños");
+		a("Handschlag", "Handshake", "Poignée de main", "Apretón de manos");
+		a("Bro-Handschlag", "Bro handshake", "Check de potes", "Saludo de colegas");
+		a("Umarmung", "Hug", "Câlin", "Abrazo");
+		a("Anstoßen", "Cheers", "Trinquer", "Brindis");
+		a("Walzer", "Waltz", "Valse", "Vals");
+		a("Doppel-Tanz", "Double dance", "Danse à deux", "Baile doble");
+		a("Klatschspiel", "Patty cake", "Jeu de mains", "Juego de palmas");
+		a("Schere, Stein, Papier", "Rock paper scissors", "Pierre-feuille-ciseaux", "Piedra, papel o tijera");
+		a("Tauziehen", "Tug of war", "Tir à la corde", "Tira y afloja");
+		a("Boxkampf", "Boxing match", "Combat de boxe", "Combate de boxeo");
+		a("Schwertkampf", "Sword fight", "Combat à l'épée", "Duelo de espadas");
+		a("Armdrücken", "Arm wrestling", "Bras de fer", "Pulso");
+		a("Ball zuwerfen", "Play catch", "Passe de ballon", "Pasarse el balón");
+		a("Brust-Check", "Chest bump", "Choc de torses", "Choque de pecho");
+		a("Wippe", "Seesaw", "Balançoire", "Balancín");
+		a("Huckepack", "Piggyback", "Sur le dos", "A caballito");
+		a("In die Luft werfen", "Toss up", "Lancer en l'air", "Lanzar al aire");
 		a("Tänze", "Dances", "Danses", "Bailes");
 		a("Gesten", "Gestures", "Gestes", "Gestos");
 		a("Chillen", "Chill", "Détente", "Relax");
