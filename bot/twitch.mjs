@@ -158,7 +158,8 @@ async function pump() {
 	}
 	pumping = false;
 }
-const fill = (s, o) => String(s).replace(/\{(\w+)\}/g, (m, k) => ({ discord: db.discord.invite, ...o })[k] ?? m);
+// Ohne Einladung auf den Discord bleibt eine Nachricht mit {discord} weg, sonst stünde da eine Lücke
+const fill = (s, o) => /\{discord\}/.test(s) && !db.discord.invite ? '' : String(s).replace(/\{(\w+)\}/g, (m, k) => ({ discord: db.discord.invite, ...o })[k] ?? m);
 
 // ------------------------------------------------------------ Nachricht kommt rein
 let count = 0;
