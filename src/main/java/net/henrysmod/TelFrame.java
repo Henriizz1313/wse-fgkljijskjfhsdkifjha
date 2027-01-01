@@ -25,6 +25,17 @@ final class TelFrame {
 		i420((y, o) -> MemoryUtil.memByteBuffer(bgra + (long) y * pitch, w * 4).asIntBuffer().get(o, 0, w), w, h, out, at, tw, th);
 	}
 
+	/** Ausschnitt (x, y, w, h) aus einem RGBA-Bild mit der Zeilenlänge full. */
+	static void i420rgba(long px, int full, int x, int y, int w, int h, byte[] out, int at, int tw, int th) {
+		i420((r, o) -> {
+			MemoryUtil.memByteBuffer(px + ((long) (y + r) * full + x) * 4, w * 4).asIntBuffer().get(o, 0, w);
+			for (int i = 0; i < w; i++) {
+				int c = o[i];
+				o[i] = c & 0xFF00FF00 | c >> 16 & 255 | (c & 255) << 16;
+			}
+		}, w, h, out, at, tw, th);
+	}
+
 	static void i420(int[] rgb, int w, int h, byte[] out, int at, int tw, int th) {
 		i420((y, o) -> System.arraycopy(rgb, y * w, o, 0, w), w, h, out, at, tw, th);
 	}

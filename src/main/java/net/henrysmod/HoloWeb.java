@@ -73,15 +73,30 @@ public final class HoloWeb {
 		enter(e){if(h.fs===e)return;h.clear();h.fs=e;h.fill(e);if(window!==top)parent.postMessage('__holo_an','*');h.tell(e)},
 		exit(){const e=h.fs;if(!e)return;h.fs=null;h.clear();if(e.tagName==='IFRAME')e.contentWindow.postMessage('__holo_ende','*');if(window!==top)parent.postMessage('__holo_aus','*');h.tell(e)},
 		yt(){if(!/^(www\\.|m\\.)?youtube\\.com$/.test(location.hostname))return '';const v=location.pathname==='/watch'?new URLSearchParams(location.search).get('v'):(location.pathname.match(/^\\/(?:shorts|live)\\/([^/]+)/)||[])[1];return /^[\\w-]{11}$/.test(v||'')?v:''},
-		share(){const v=h.yt(),b=h.big();if(!v||!b)return '';const ad=!!document.querySelector('.ad-showing');if(!ad){h.sv=v;h.st=b.currentTime}
-		return [v,(ad?h.sv===v?h.st:0:b.currentTime).toFixed(2),ad||b.paused||b.readyState<3?1:0,b.playbackRate].join('|')},
+		spot(){const b=h.big();if(!b||b.readyState<2)return '';const W=innerWidth,H=innerHeight,r=b.getBoundingClientRect(),vw=b.videoWidth,vh=b.videoHeight;if(!vw||!vh)return '';
+		const k=Math.min(r.width/vw,r.height/vh),w=vw*k,g=vh*k,x=Math.max(0,r.left+(r.width-w)/2),y=Math.max(0,r.top+(r.height-g)/2),x1=Math.min(W,r.left+(r.width+w)/2),y1=Math.min(H,r.top+(r.height+g)/2);if((x1-x)*(y1-y)<W*H*.1)return '';
+		const yp=b.closest('.html5-video-player');let c=yp||b;if(!yp)for(let p=b.parentElement;p&&p!==document.body;p=p.parentElement){const q=p.getBoundingClientRect();if(q.width*q.height>r.width*r.height*1.3||p.querySelector('header,nav,ytd-masthead,[role=banner],[role=dialog]'))break;c=p}
+		for(let i=0;i<9;i++)for(let j=0;j<6;j++){const e=document.elementFromPoint(x+(x1-x)*(i+.5)/9,y+(y1-y)*(j+.5)/6);if(!e||!(c.contains(e)||e.contains(b)))return ''}
+		return [x/W,y/H,(x1-x)/W,(y1-y)/H].map(n=>n.toFixed(4)).join('|')},
+		share(){const v=h.yt(),b=h.big();if(!v||!b)return '';const ad=!!document.querySelector('.ad-showing');if(!ad){h.sv=v;h.st=b.currentTime}if(b.readyState>=3)h.sb=Date.now();
+		return [v,(ad?h.sv===v?h.st:0:b.currentTime).toFixed(2),ad||b.paused||b.readyState<3&&Date.now()-(h.sb||0)>2500?1:0,b.playbackRate,ad?1:0].join('|')},
 		follow(v,t,p,r){const show=e=>{let k=h.tg===e;for(let x=e;k&&x&&x!==document.documentElement;x=x.parentElement||x.getRootNode().host)k=x.getAttribute('data-holo')===(x===e?'v':'u');if(k)return;h.fs=null;h.clear();h.tg=e;if(e)h.fill(e);dispatchEvent(new Event('resize'))};
 		const q=document.querySelector('ytd-consent-bump-v2-lightbox tp-yt-paper-dialog');if(/^consent\\./.test(location.hostname)||q&&q.offsetHeight>0){show(null);return 'klick'}
-		if(h.yt()!==v)return 'laden';const b=h.big()||document.querySelector('video.html5-main-video'),e=document.querySelector('#movie_player .ytp-error');if(e&&e.offsetHeight>0)return 'fehler';if(!b)return 'warten';
-		const pl=b.closest('.html5-video-player'),ad=!!pl&&pl.classList.contains('ad-showing');show(ad?pl:b);
-		if(ad){if(b.paused&&!h.off)b.play();return 'werbung'}if(h.off)return 'ok';if(b.readyState<1)return 'warten';
-		if(isFinite(b.duration)){if(t>=b.duration-.3){if(!b.paused)b.pause();return 'ok'}const d=t-b.currentTime;if(Math.abs(d)>(p?.4:1.5)){b.currentTime=t;b.playbackRate=r}else b.playbackRate=!p&&Math.abs(d)>.25?r*(d>0?1.06:.94):r}
-		if(p&&!b.paused)b.pause();if(!p&&b.paused)b.play();return 'ok'},
+		if(h.yt()!==v)return document.readyState==='complete'?'falsch':'laden';const b=h.big()||document.querySelector('video.html5-main-video'),e=document.querySelector('#movie_player .ytp-error');if(e&&e.offsetHeight>0)return 'fehler';if(!b)return 'warten';
+		const pl=b.closest('.html5-video-player'),ad=!!pl&&pl.classList.contains('ad-showing');show(ad?pl:b);const n=Date.now();
+		if(h.fv!==v){h.fv=v;h.sa=h.bw=h.by=h.sc=0;h.lag=.6;h.base=null;h.first=true}
+		if(ad){h.sa=h.bw=h.by=0;if(b.paused&&!h.off)b.play();const k=[...pl.querySelectorAll('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern')].map(x=>x.getBoundingClientRect()).find(x=>x.width>4&&x.height>4);return 'werbung'+(k?'|'+((k.left+k.width/2)/innerWidth).toFixed(4)+'|'+((k.top+k.height/2)/innerHeight).toFixed(4):'')}
+		if(h.off)return 'ok';if(b.readyState<1)return 'warten';if(!isFinite(b.duration)){if(p&&!b.paused)b.pause();if(!p&&b.paused)b.play();return 'ok'}
+		if(t>=b.duration-.3){if(!b.paused)b.pause();return 'ok'}
+		const base=p?t:n/1000*r-t;if(h.base!==null&&(h.bp!==p||Math.abs(base-h.base)>2))h.sc=h.sa=0;h.base=base;h.bp=p;
+		if(p&&!b.paused)b.pause();if(!p&&b.paused)b.play();
+		const d=t-b.currentTime,A=Math.abs(d),speed=x=>{if(Math.abs(b.playbackRate-x)>.01)b.playbackRate=x},hop=()=>{h.sc++;h.first=false;h.sa=n;h.by=p?0:n;h.bw=0;h.seeks=(h.seeks||0)+1;speed(r);const z=Math.min(b.duration-.5,p?t:t+h.lag*r);if(pl&&pl.seekTo)pl.seekTo(z,true);else b.currentTime=z};
+		const z=p?t:t+.4*r,near=()=>{for(let i=0;i<b.buffered.length;i++)if(z>=b.buffered.start(i)&&z<b.buffered.end(i)-1)return true;return false},may=!h.sa||n-h.sa>Math.min(30000,4000*2**Math.max(0,h.sc-1));
+		if(b.seeking||b.readyState<3){h.bw=h.bw||n;if(may&&n-h.bw>1500&&A>1&&near())hop();return 'puffert'}
+		h.bw=0;if(h.by){h.lag=Math.max(.2,Math.min(6,h.lag*.4+(n-h.by)/1000*.6));h.by=0}
+		if(may&&A>1&&(p||A>3||h.first)&&(p||A>45||d<-3||near())){hop();return 'ok'}
+		if(p){h.cat=false;return 'ok'}h.first=false;if(d>3){h.cat=true;speed(d>6?2:1.5);return 'holt'}
+		if(A>.25)h.cat=true;else if(A<.08)h.cat=false;speed(h.cat?r*(1+Math.sign(d)*Math.min(.25,Math.max(.05,Math.round(A*3)/20))):r);return 'ok'},
 		id(){const b=h.big();return location.pathname+'|'+(b?b.currentSrc:'')},
 		typing(){const a=document.activeElement;return !!a&&(a.isContentEditable||/^(INPUT|TEXTAREA)$/.test(a.tagName))},
 		pre(){if(h.typing())document.activeElement.blur();if(h.fs||(h.marked||[]).length){h.f=true;h.full()}h.end=false;h.idle=0;return h.id()},
@@ -507,6 +522,7 @@ public final class HoloWeb {
 				var iw = st.mallocInt(1);
 				var ih = st.mallocInt(1);
 				ByteBuffer px = STBImage.stbi_load_from_memory(in, iw, ih, st.mallocInt(1), 4);
+				if (px != null) Together.frame(px, iw.get(0), ih.get(0));
 				if (px != null) free(READY.getAndSet(new Pic(px, iw.get(0), ih.get(0))));
 			}
 		} catch (Exception e) {
@@ -522,6 +538,8 @@ public final class HoloWeb {
 
 	/** Aktuelles Bild als Textur; null, solange noch nichts da ist. Hält die Seite wach, also nur aufrufen, wenn sie zu sehen ist. */
 	public static Identifier texture() {
+		Identifier o = Together.picture();
+		if (o != null) return o;
 		long now = Util.getMeasuringTimeMs();
 		seen = now;
 		Pic p = READY.getAndSet(null);
@@ -545,6 +563,7 @@ public final class HoloWeb {
 	}
 
 	public static float ratio() {
+		if (Together.picture() != null) return Together.ratio();
 		int[] s = size();
 		return s[0] / (float) s[1];
 	}
@@ -580,7 +599,14 @@ public final class HoloWeb {
 		return String.format(Locale.ROOT, "%.3f", Math.max(0, Math.min(1, Config.get().hoVolume)));
 	}
 
+	/** Prozess vom Browser, 0 = aus. */
+	static long pid() {
+		Process p = proc;
+		return p == null ? 0 : p.pid();
+	}
+
 	public static void applyVolume() {
+		Together.volume();
 		js("__holo.vol(" + volume() + ")");
 	}
 
@@ -856,6 +882,7 @@ public final class HoloWeb {
 
 	/** Spiel wird beendet. */
 	public static void shutdown() {
+		Together.shutdown();
 		Process p = state == State.LOGIN ? null : proc;
 		run++;
 		state = State.OFF;

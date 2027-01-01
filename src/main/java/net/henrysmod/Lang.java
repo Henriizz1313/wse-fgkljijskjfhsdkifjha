@@ -27,6 +27,13 @@ public final class Lang {
 		a("Der Browser ist nicht gestartet. Nimm am besten einen anderen.", "The browser did not start. Try another one.", "Le navigateur n'a pas démarré. Essaie-en un autre.", "El navegador no arrancó. Prueba otro.");
 		a("Einmal anmelden, dann bleibst du hier angemeldet.", "Sign in once and you stay signed in here.", "Connecte-toi une fois et tu le restes.", "Inicia sesión una vez y seguirás conectado.");
 		a("Passwörter und Lesezeichen kommen mit, wenn du im Fenster die Synchronisierung einschaltest.", "Passwords and bookmarks come along if you turn on sync in that window.", "Active la synchronisation dans la fenêtre pour tes mots de passe.", "Activa la sincronización en la ventana para tus contraseñas.");
+		a("Bei dir läuft kurz Werbung", "An ad is playing for you", "Une pub passe chez toi", "Te está saliendo un anuncio");
+		a("Werbung überspringen", "Skip ad", "Passer la pub", "Saltar anuncio");
+		a("Beim Besitzer läuft gerade Werbung", "The owner is seeing an ad", "Le propriétaire a une pub", "El dueño está viendo un anuncio");
+		a("Holt gerade auf", "Catching up", "Rattrape", "Alcanzando");
+		a("Live vom Besitzer", "Live from the owner", "En direct du propriétaire", "En directo del dueño");
+		a("Der Besitzer hat sein Hologramm gerade aus", "The owner has the hologram off", "Le propriétaire a éteint son hologramme", "El dueño tiene el holograma apagado");
+		a("Lädt kurz nach", "Buffering", "Chargement", "Cargando");
 		a("Zurück zum Anruf", "Back to the call", "Retour à l'appel", "Volver a la llamada");
 		a("Dazuholen", "Add", "Ajouter", "Añadir");
 		a("Im Anruf", "In call", "En appel", "En llamada");

@@ -13,12 +13,16 @@ import java.util.regex.Pattern;
  * Jede Einladung hat ein eigenes Geheimnis; nur wer es kennt, kann Nachrichten für dieses gemeinsame Gucken schreiben.
  */
 final class HoloCode {
-	static final int STATE = 1, JOIN = 2, NO = 3, LEAVE = 4, END = 5;
+	static final int STATE = 1, JOIN = 2, NO = 3, LEAVE = 4, END = 5, ROOM = 6;
 	static final Pattern TOKEN = Pattern.compile("hztv([01]):([a-z2-7]{8,90})");
 	private static final String ABC = "abcdefghijklmnopqrstuvwxyz234567";
 
 	/** Alles, was ein Zuschauer erfährt. */
-	record Data(int type, String v, double sec, boolean paused, double rate, boolean on, boolean fixed, double x, double y, double z, float size, int dim) {
+	record Data(int type, String v, double sec, boolean paused, double rate, boolean on, boolean fixed, double x, double y, double z, float size, int dim, boolean ad) {
+		Data(int type, String v, double sec, boolean paused, double rate, boolean on, boolean fixed, double x, double y, double z, float size, int dim) {
+			this(type, v, sec, paused, rate, on, fixed, x, y, z, size, dim, false);
+		}
+
 		static Data of(int type) {
 			return new Data(type, "", 0, true, 1, false, false, 0, 0, 0, 1.7f, 0);
 		}
@@ -84,7 +88,8 @@ final class HoloCode {
 
 	static String write(byte[] secret, int nonce, Data d) {
 		ByteBuffer o = ByteBuffer.allocate(40);
-		o.put((byte) (d.type | (d.paused ? 8 : 0) | (d.on ? 16 : 0) | (d.fixed ? 32 : 0) | (d.v.isEmpty() ? 0 : 64)));
+		o.put((byte) (d.type | (d.paused ? 8 : 0) | (d.on ? 16 : 0) | (d.fixed ? 32 : 0) | (d.v.isEmpty() ? 0 : 64) | (d.ad ? 128 : 0)));
+		if (d.type == ROOM) o.put(Base64.getUrlDecoder().decode(d.v)).put((byte) d.dim);
 		if (d.type == STATE) {
 			int t = (int) Math.max(0, Math.min(0xFFFFFF, Math.round(d.sec * 10)));
 			if (!d.v.isEmpty()) {
@@ -111,7 +116,12 @@ final class HoloCode {
 			if (!Arrays.equals(Arrays.copyOf(hash(secret, b[0], "m", p), 3), Arrays.copyOfRange(b, n + 1, n + 4))) return null;
 			ByteBuffer o = ByteBuffer.wrap(p);
 			int f = o.get(), type = f & 7;
-			if (type != STATE) return Data.of(type);
+			if (type == ROOM) {
+				byte[] seed = new byte[16];
+				o.get(seed);
+				return new Data(ROOM, Base64.getUrlEncoder().withoutPadding().encodeToString(seed), 0, false, 1, true, false, 0, 0, 0, 1.7f, o.get() & 255);
+			}
+			if (type != STATE) return new Data(type, "", 0, true, 1, false, false, 0, 0, 0, 1.7f, 0, (f & 128) != 0);
 			String v = "";
 			double sec = 0, rate = 1;
 			if ((f & 64) != 0) {
@@ -130,7 +140,7 @@ final class HoloCode {
 				y = o.getShort() / 10.0;
 				z = o.getInt() / 10.0;
 			}
-			return new Data(type, v, sec, (f & 8) != 0, rate, (f & 16) != 0, fixed, x, y, z, size, dim);
+			return new Data(type, v, sec, (f & 8) != 0, rate, (f & 16) != 0, fixed, x, y, z, size, dim, (f & 128) != 0);
 		} catch (Exception e) {
 			return null;
 		}

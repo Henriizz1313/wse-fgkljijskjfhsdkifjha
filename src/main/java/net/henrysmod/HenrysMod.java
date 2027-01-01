@@ -138,6 +138,7 @@ public class HenrysMod implements ClientModInitializer {
 			// ohne Hologramm öffnet die Taste nichts, damit sie beim Spielen nie stört
 			while (holoKey.wasPressed()) if (mc.currentScreen == null && Tel.state == Tel.State.INCOMING) Tel.accept();
 			else if (mc.currentScreen == null && !Together.inviter().isEmpty()) Together.accept();
+			else if (mc.currentScreen == null && Together.canSkip()) Together.skip();
 			else if (mc.currentScreen == null && Holo.shown && (Holo.tel || Config.on("holo"))) mc.setScreen(new net.henrysmod.gui.HoloScreen());
 			else if (mc.currentScreen == null && TelShare.live() && TelShare.view == TelShare.View.NONE) mc.setScreen(new net.henrysmod.gui.TelViewScreen(null));
 			while (holoShowKey.wasPressed()) if (mc.currentScreen == null && Config.on("holo")) Holo.show(!Holo.shown);

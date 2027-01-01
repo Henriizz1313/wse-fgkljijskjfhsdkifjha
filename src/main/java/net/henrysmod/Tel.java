@@ -61,7 +61,7 @@ public final class Tel {
 	public enum State {IDLE, CALLING, RINGING, INCOMING, CONNECTING, TALK}
 
 	private static final String[] MEET = {"wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"};
-	private static final String[] HOSTS = {"meet.ffmuc.net", "meet.systemli.org"};
+	static final String[] HOSTS = {"meet.ffmuc.net", "meet.systemli.org"};
 	private static final SecureRandom RANDOM = new SecureRandom();
 
 	private static Mqtt[] net;
