@@ -64,6 +64,12 @@ public final class Textures {
 		return out;
 	}
 
+	private static String[] both(String[] a, String[] b) {
+		String[] out = java.util.Arrays.copyOf(a, a.length + b.length);
+		System.arraycopy(b, 0, out, a.length, b.length);
+		return out;
+	}
+
 	private static final String[] TOOLS = {"diamond", "netherite", "iron", "golden", "stone", "wooden", "copper"};
 	private static final String[] ARMOR = {"diamond", "netherite", "iron", "golden", "chainmail", "leather", "copper"};
 
@@ -79,7 +85,7 @@ public final class Textures {
 		new Cat("Breeze Rod", "item/breeze_rod"),
 		new Cat("Sword", ex("item/%_sword", TOOLS)),
 		new Cat("Axe", ex("item/%_axe", TOOLS)),
-		new Cat("Spear", ex("item/%_spear", TOOLS)),
+		new Cat("Spear", both(ex("item/%_spear", TOOLS), ex("item/%_spear_in_hand", TOOLS))),
 		new Cat("Pickaxe", ex("item/%_pickaxe", TOOLS)),
 		new Cat("Shovel", ex("item/%_shovel", TOOLS)),
 		new Cat("Helmet", ex("item/%_helmet", ARMOR)),
@@ -227,6 +233,11 @@ public final class Textures {
 		// eingebaute Varianten (für jede Kategorie)
 		boolean totem = c.name().equals("Totem");
 		for (StyleData.Theme t : StyleData.THEMES) {
+			if (t.id().equals("formen")) {
+				// nur dort zeigen, wo es wirklich anders aussieht
+				if (StyleForm.covers(c.name())) for (StyleData.Look l : t.looks()) out.add(new Variant(StyleArt.PREFIX + l.id(), l.name(), t.name() + " " + t.tags()));
+				continue;
+			}
 			for (StyleData.Look l : t.looks()) out.add(new Variant(StyleArt.PREFIX + l.id(), l.name(), t.name() + " " + t.tags() + (totem ? " mütze hut" : "")));
 			if (totem) for (StyleData.Look l : t.looks()) out.add(new Variant(StyleArt.PREFIX + l.id() + StyleArt.EYES, l.name(), t.name() + " " + t.tags() + " nur augen"));
 		}

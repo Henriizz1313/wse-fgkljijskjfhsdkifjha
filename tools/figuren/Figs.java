@@ -30,6 +30,7 @@ final class Figs extends Body {
 		ALL.put("gorilla", Figs::gorilla);
 		ALL.put("eis", Figs::eis);
 		Figs2.load(ALL);
+		Figs3.load3(ALL);
 	}
 
 	// ------------------------------------------------------------ Astronaut

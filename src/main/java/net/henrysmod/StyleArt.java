@@ -113,7 +113,14 @@ public final class StyleArt {
 		if (van == null || l == null) return null;
 		int w = van.getWidth(), h = van.getHeight();
 		int[] p = van.getRGB(0, 0, w, h, null, 0, w);
-		int[] o = path.equals("item/totem_of_undying") ? totem(l, p, w, eyesOnly(pack)) : paint(l, p, w, h, path);
+		StyleForm.Canvas neu = StyleForm.has(l) ? StyleForm.fresh(l, path) : null;
+		if (neu != null) {
+			BufferedImage out = new BufferedImage(neu.w, neu.h, BufferedImage.TYPE_INT_ARGB);
+			out.setRGB(0, 0, neu.w, neu.h, neu.px, 0, neu.w);
+			return out;
+		}
+		int[] o = StyleForm.has(l) ? StyleForm.paint(l, p, w, h, path) : null;
+		if (o == null) o = path.equals("item/totem_of_undying") ? totem(l, p, w, eyesOnly(pack)) : paint(l, p, w, h, path);
 		BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
 		out.setRGB(0, 0, w, h, o, 0, w);
 		return out;

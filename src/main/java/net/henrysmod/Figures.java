@@ -14,7 +14,7 @@ public final class Figures {
 
 	public record Theme(String id, String name) {}
 
-	public static final Theme[] THEMES = {new Theme("krieger", "Krieger"), new Theme("zukunft", "Zukunft"), new Theme("monster", "Monster"), new Theme("mythen", "Mythen"), new Theme("tiere", "Tiere"), new Theme("welt", "Echte Welt")};
+	public static final Theme[] THEMES = {new Theme("krieger", "Krieger"), new Theme("zukunft", "Zukunft"), new Theme("monster", "Monster"), new Theme("mythen", "Mythen"), new Theme("tiere", "Tiere"), new Theme("welt", "Echte Welt"), new Theme("lustig", "Lustig")};
 
 	public static final class Figure {
 		public final String id, name, theme;
@@ -72,5 +72,7 @@ public final class Figures {
 		add("mythen", "drache", "Drachenkrieger", "pharao", "Schakalwächter", "eis", "Eiskönig", "engel", "Kriegsengel", "phoenix", "Phönix", "zauberer", "Erzmagier", "baum", "Waldwächter", "minotaurus", "Minotaurus");
 		add("tiere", "tiger", "Tigerkrieger", "hai", "Haimensch", "falke", "Falkenkrieger", "kobra", "Kobrapriester", "fuchs", "Fuchsgeist");
 		add("welt", "agent", "Geheimagent", "biker", "Motorradfahrer", "taucher", "Tiefseetaucher", "gorilla", "Silberrücken", "feuerwehr", "Feuerwehrmann", "boxer", "Boxer", "spezialeinheit", "Spezialeinheit");
+		add("lustig", "banane", "Banane", "ente", "Gummiente", "doener", "Döner", "hotdog", "Hotdog", "kaktus", "Kaktus Pedro", "klorolle", "Klorolle", "burger", "Burger-Koch", "dino", "Dino-Kostüm", "zwerg", "Gartenzwerg", "huhn", "Verrücktes Huhn");
+		add("lustig", "pommes", "Pommes", "donut", "Donut-Polizist", "schneemann", "Schneemann", "gummibaer", "Gummibär", "frosch", "Froschkönig", "ananas", "Ananas", "toast", "Toast", "avocado", "Avocado", "pinguin", "Pinguin", "einhorn", "Einhorn-Kostüm");
 	}
 }

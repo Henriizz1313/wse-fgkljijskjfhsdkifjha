@@ -4,7 +4,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /** Zweite Hälfte der Figuren. */
-final class Figs2 extends Body {
+class Figs2 extends Body {
 	static void load(Map<String, Supplier<Body>> l) {
 		l.put("wikinger", Figs2::wikinger);
 		l.put("spartaner", Figs2::spartaner);

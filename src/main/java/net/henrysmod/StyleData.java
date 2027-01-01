@@ -122,6 +122,40 @@ public final class StyleData {
 
 	/** Themen: Kopfzeile „# id|Name|Icon|Farbe|Suchwörter“, danach Name|Haupt|Zweite|Leucht|Mütze Detail. */
 	private static final String LOOKS = """
+		# formen|Verrückte Waffen|minecraft:firework_star|FF7AC8|formen anders lustig verrückt besonders neu
+		Zuckerstange|F6F4F8|DC2A38|3CB45C|santa belt
+		Bratpfanne|4A4E5C|8C919E|FFD23A|chef belt
+		Lebkuchen|B0703A|FFF0E0|F05A6A|cap buttons
+		Eiszapfen|8CD0F4|D4F4FF|FFFFFF|ice gem
+		Tannenbaum|2C8C3C|E23A3A|FFE04A|star buttons
+		Kürbis|F0801C|4C8A30|FFE03C|stem none
+		Knochen|EEE8D4|B8AE94|E03C3C|none none
+		Fledermaus|3A2C5C|7A60C0|F25A6E|cat none
+		Lutscher|F4509C|FFFFFF|6CD4F4|party scarf
+		Karotte|F0842A|4CA83C|FFC46A|sprout none
+		Flamme|E0401C|FC9A28|FFF0A0|flames none
+		Blitz|FFD830|3C4470|FFFFFF|mohawk star
+		Laserklinge|28304C|38E4F8|F43CA4|phones gem
+		Galaxie|2C1C64|8C44E0|FF9CE8|star star
+		Rose|3C8C3C|2C6030|F04868|flowers flower
+		Schwertfisch|3C8CD8|A8E0F8|F8E070|fin none
+		Bleistift|F8C42C|E09A1C|F08CB0|party none
+		Baguette|D8984A|B87430|F8E0A8|chef belt
+		Drache|B82C24|F0803C|FFE45C|horns none
+		Regenbogen|F05A5A|FFD84A|5AB4F0|bow scarf
+		Schleim|6CD04C|A8F080|E0FFD0|none none
+		Kristall|9C5CE0|D0A0FF|FFD8FF|ice gem
+		Eis am Stiel|6C3E22|F8A4C4|FFF0D8|cream buttons
+		Kaktus|4C9C44|78BC58|F4F0C0|sprout buttons
+		Goldschlüssel|F4C434|C88A1C|FFF8C4|crown gem
+		Pizza|F8C850|D43C2C|4C9C3C|chef belt
+		Honigbiene|F8C034|2C2420|FFFFFF|antenna scarf
+		Herzpfeil|F0508C|FFC4DC|FFFFFF|bow heart
+		Katana|B8C0CC|5C6478|FFFFFF|hood belt
+		Wassermelone|4CAC44|24702C|F04858|sprout buttons
+		Gitarre|C8642C|8C3A18|FFE0A0|phones none
+		Werkstatt|C0C6D0|6A7080|F89020|hood belt
+		Baseball|D8A060|A8703C|E03A3A|cap belt
 		# xmas|Weihnachten|minecraft:spruce_sapling|E8404E|weihnachten christmas xmas winter advent nikolaus
 		Weihnachtsmann|D42A34|F4F4FC|FFD84A|santa belt
 		Zuckerstange|F6F4F8|DC2A38|FF9AB4|bow scarf
