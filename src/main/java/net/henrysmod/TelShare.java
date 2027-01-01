@@ -45,7 +45,8 @@ public final class TelShare {
 	/** Teilen anfangen oder auf ein anderes Fenster wechseln. */
 	public static void start(Shot.Source s) {
 		if (Tel.state != Tel.State.TALK) return;
-		if (live()) {
+		// zu zweit dürfen beide gleichzeitig, in der Gruppe ist immer nur ein Bildschirm zu sehen
+		if (live() && Tel.multi()) {
 			Tel.say("Es teilt schon jemand seinen Bildschirm");
 			return;
 		}

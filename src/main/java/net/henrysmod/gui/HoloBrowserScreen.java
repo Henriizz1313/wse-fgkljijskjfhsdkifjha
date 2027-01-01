@@ -1,5 +1,6 @@
 package net.henrysmod.gui;
 
+import net.henrysmod.Browsers;
 import net.henrysmod.Config;
 import net.henrysmod.Holo;
 import net.henrysmod.HoloWeb;
@@ -16,7 +17,6 @@ import net.minecraft.util.Util;
 /** Holo-TV: der Browser im Menü. Oben die Adresse, in der Mitte die Seite, unten Pause, Lautstärke und Pop-out. */
 public class HoloBrowserScreen extends BaseScreen {
 	private static final String[][] SITES = {{"Twitch", "https://www.twitch.tv/directory/all", "9146FF"}, {"YouTube", "https://www.youtube.com/", "FF2D3D"}, {"TikTok", "https://www.tiktok.com/foryou", "25E0DC"}, {"Google", "https://www.google.com/", "4285F4"}};
-	private final boolean chrome = HoloWeb.chrome();
 	private boolean account;
 	private static final int VW = 640, VH = 360;
 	private boolean home, inPage;
@@ -112,7 +112,7 @@ public class HoloBrowserScreen extends BaseScreen {
 				c.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, id, picX, picY, 0f, 0f, picW, picH, picW, picH);
 				if (HoloWeb.robot()) {
 					Ui.rrad(c, x + 8, y + VH - 26, VW - 16, 18, 8, 0xE610121C);
-					centeredFit(c, "Google fragt, ob du ein Mensch bist: Häkchen anklicken. „Anmelden“ öffnet ein normales Chrome-Fenster.", cx, y + VH - 21, VW - 30, 0xFFFFD46B);
+					centeredFit(c, "Google fragt, ob du ein Mensch bist: Häkchen anklicken. „Anmelden“ öffnet ein normales Browser-Fenster.", cx, y + VH - 21, VW - 30, 0xFFFFD46B);
 				}
 				if ((mx != lastX || my != lastY) && (hit(picX, picY, picW, picH) || held >= 0)) send("mouseMoved", mx, my, 0, 0, 0);
 				lastX = mx;
@@ -121,15 +121,20 @@ public class HoloBrowserScreen extends BaseScreen {
 			case STARTING -> centered(c, Lang.t("Browser startet") + dots(), cx, cy - 4, 0xFFB8B8CC);
 			case LOGIN -> {
 				centered(c, "Das Anmelde-Fenster ist offen", cx, cy - 34, 0xFFFFFFFF);
-				centeredFit(c, account ? "Wechsle mit Alt+Tab dorthin und melde dich bei Google an. Fragt Chrome nach dem Konto: Ja." : "Wechsle mit Alt+Tab dorthin und melde dich an.", cx, cy - 14, VW - 40, 0xFFB8B8CC);
-				if (account) centeredFit(c, "Danach in den anderen Tabs bei Twitch und TikTok anmelden: Chrome füllt deine Passwörter ein.", cx, cy, VW - 40, 0xFFB8B8CC);
+				centeredFit(c, account && google() ? "Wechsle mit Alt+Tab dorthin und melde dich bei Google an. Fragt Chrome nach dem Konto: Ja." : "Wechsle mit Alt+Tab dorthin und melde dich an.", cx, cy - 14, VW - 40, 0xFFB8B8CC);
+				if (account) centeredFit(c, google() ? "Danach in den anderen Tabs bei Twitch und TikTok anmelden: Chrome füllt deine Passwörter ein." : "Passwörter und Lesezeichen kommen mit, wenn du im Fenster die Synchronisierung einschaltest.", cx, cy, VW - 40, 0xFFB8B8CC);
 				centeredFit(c, "Mach das Fenster danach zu, dann geht es hier angemeldet weiter.", cx, account ? cy + 14 : cy, VW - 40, 0xFFB8B8CC);
 			}
 			default -> {
 				centeredFit(c, HoloWeb.note.isEmpty() ? "Der Browser ist aus" : HoloWeb.note, cx, cy - 24, VW - 40, 0xFFFFC04A);
+				btn(c, cx - 75, cy + 26, 150, 18, "Browser aussuchen", () -> client.setScreen(new HoloPickScreen(this)));
 				primary(c, cx - 60, cy, 120, 20, "Neu starten", () -> HoloWeb.open(HoloWeb.url.isEmpty() ? cfg.hoUrl : HoloWeb.url));
 			}
 		}
+	}
+
+	private static boolean google() {
+		return Browsers.current().equals("chrome");
 	}
 
 	private static String dots() {
@@ -149,18 +154,20 @@ public class HoloBrowserScreen extends BaseScreen {
 			bigCentered(c, s[0], bx + w / 2, by + h / 2 - 6, 1.6f, 0xFFFFFFFF);
 			addSelf(bx, by, w, h, () -> go(s[1]));
 		}
-		if (chrome) {
-			centeredFit(c, cfg.hoMine ? "Weitere Seiten anmelden oder das Google-Konto ändern:" : "Einmal mit Google anmelden, dann holt Chrome deine Passwörter und Lesezeichen hierher.", x + VW / 2, y + VH - 48, VW - 40, 0xFFA0A0B4);
+		String id = Browsers.current();
+		if (!id.isEmpty()) {
+			boolean mine = Browsers.mine(id);
+			centeredFit(c, mine ? "Weitere Seiten anmelden oder das Google-Konto ändern:" : google() ? "Einmal mit Google anmelden, dann holt Chrome deine Passwörter und Lesezeichen hierher." : "Einmal anmelden, dann bleibst du hier angemeldet.", x + VW / 2, y + VH - 48, VW - 40, 0xFFA0A0B4);
 			Runnable r = () -> {
 				home = false;
 				account = true;
-				cfg.hoMine = true;
-				Config.save();
+				Browsers.setMine(id);
 				HoloWeb.account();
 			};
-			if (cfg.hoMine) btn(c, x + VW / 2 - 100, y + VH - 32, 200, 20, "Konten verwalten", r);
-			else primary(c, x + VW / 2 - 100, y + VH - 32, 200, 20, "Mein Chrome übernehmen", r);
+			if (mine) btn(c, x + VW / 2 - 205, y + VH - 32, 200, 20, "Konten verwalten", r);
+			else primary(c, x + VW / 2 - 205, y + VH - 32, 200, 20, Browsers.name(id) + " " + Lang.t("übernehmen"), r);
 		}
+		btn(c, id.isEmpty() ? x + VW / 2 - 100 : x + VW / 2 + 5, y + VH - 32, 200, 20, id.isEmpty() ? "Browser aussuchen" : Lang.t("Browser:") + " " + Browsers.name(id), () -> client.setScreen(new HoloPickScreen(this)));
 		int ly = y + 150;
 		if (!cfg.hoUrl.isEmpty()) {
 			primary(c, x + VW / 2 - 150, ly, 300, 20, Lang.t("Weiter gucken:") + " " + cut(host(cfg.hoUrl), 34), () -> {

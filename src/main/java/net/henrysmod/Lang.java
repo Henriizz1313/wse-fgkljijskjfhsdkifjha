@@ -14,6 +14,26 @@ public final class Lang {
 	}
 
 	static {
+		a("Browser aussuchen", "Choose browser", "Choisir le navigateur", "Elegir navegador");
+		a("Browser:", "Browser:", "Navigateur :", "Navegador:");
+		a("übernehmen", "take over", "reprendre", "usar");
+		a("Gerade:", "Now:", "Actuel :", "Ahora:");
+		a("Nimmt am liebsten Google Chrome", "Prefers Google Chrome", "Préfère Google Chrome", "Prefiere Google Chrome");
+		a("Nicht installiert", "Not installed", "Non installé", "No instalado");
+		a("Warte kurz, der Browser ist gerade beschäftigt", "Wait, the browser is busy", "Attends, le navigateur est occupé", "Espera, el navegador está ocupado");
+		a("Firefox geht leider nicht, er hat eine andere Technik.", "Firefox does not work, it uses different technology.", "Firefox ne marche pas, il utilise une autre technique.", "Firefox no funciona, usa otra tecnología.");
+		a("In jedem Browser meldest du dich einmal neu an.", "You sign in once per browser.", "Tu te connectes une fois par navigateur.", "Inicias sesión una vez por navegador.");
+		a("Kein passender Browser gefunden", "No suitable browser found", "Aucun navigateur compatible", "No hay navegador compatible");
+		a("Der Browser ist nicht gestartet. Nimm am besten einen anderen.", "The browser did not start. Try another one.", "Le navigateur n'a pas démarré. Essaie-en un autre.", "El navegador no arrancó. Prueba otro.");
+		a("Einmal anmelden, dann bleibst du hier angemeldet.", "Sign in once and you stay signed in here.", "Connecte-toi une fois et tu le restes.", "Inicia sesión una vez y seguirás conectado.");
+		a("Passwörter und Lesezeichen kommen mit, wenn du im Fenster die Synchronisierung einschaltest.", "Passwords and bookmarks come along if you turn on sync in that window.", "Active la synchronisation dans la fenêtre pour tes mots de passe.", "Activa la sincronización en la ventana para tus contraseñas.");
+		a("Zurück zum Anruf", "Back to the call", "Retour à l'appel", "Volver a la llamada");
+		a("Dazuholen", "Add", "Ajouter", "Añadir");
+		a("Im Anruf", "In call", "En appel", "En llamada");
+		a("Alle dazuholen", "Add all", "Tous les ajouter", "Añadir a todos");
+		a("Stream-Ton", "Stream sound", "Son du stream", "Sonido del stream");
+		a("Warte kurz, bis jemand abnimmt", "Wait until someone answers", "Attends que quelqu'un réponde", "Espera a que alguien conteste");
+		a("Ist schon im Anruf", "Already in the call", "Déjà dans l'appel", "Ya está en la llamada");
 		a("Linksklick beendet das Emote", "Left click ends the emote", "Clic gauche pour arrêter l'emote", "Clic izquierdo para terminar el emote");
 		a("Lauf mit, sonst bleibst du zurück", "Walk along or you will be left behind", "Suis-le, sinon tu restes en arrière", "Camina con él o te quedarás atrás");
 		a("70 Emotes, 20 davon zu zweit. B gedrückt halten öffnet das Rad", "70 emotes, 20 of them for two. Hold B to open the wheel", "70 emotes, dont 20 à deux. Maintiens B pour ouvrir la roue", "70 emotes, 20 en pareja. Mantén B para abrir la rueda");

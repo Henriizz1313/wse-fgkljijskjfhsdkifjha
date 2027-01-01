@@ -83,7 +83,8 @@ public class HoloSettingsScreen extends BaseScreen {
 			Config.save();
 		});
 		btn(c, x, sy + 220, w, 18, "Tasten aussuchen (Scrollen, Like, Vollbild …)", () -> client.setScreen(new HoloKeysScreen(this)));
-		btn(c, x, sy + 244, w, 18, HoloWeb.state == HoloWeb.State.OFF ? "Browser ist aus" : "Browser ganz beenden", () -> {
+		btn(c, x, sy + 244, sw, 18, net.henrysmod.Lang.t("Browser:") + " " + net.henrysmod.Browsers.name(net.henrysmod.Browsers.current()), () -> client.setScreen(new HoloPickScreen(this)));
+		btn(c, r, sy + 244, sw, 18, HoloWeb.state == HoloWeb.State.OFF ? "Browser ist aus" : "Browser ganz beenden", () -> {
 			Holo.show(false);
 			HoloWeb.stop();
 		});

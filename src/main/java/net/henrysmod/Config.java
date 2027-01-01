@@ -296,6 +296,9 @@ public class Config {
 	public int msgTone = 0, msgSide = 1;
 	public float msgVolume = 0.7f, msgTime = 7;
 	public String hoUrl = "";
+	/** Browser für Holo-TV (Kennung), leer = automatisch; in welchen außer Chrome das eigene Konto schon eingerichtet ist. */
+	public String hoBrowser = "";
+	public java.util.List<String> hoOwn = new java.util.ArrayList<>();
 	public List<String> hoFavs = new ArrayList<>();
 	public int hoFormat = 0, hoMode = 0, hoColor = 0x5CE1FF;
 	public float hoVolume = 0.6f, hoSize = 1.7f, hoDist = 1.5f, hoSide = 0, hoUp = 0.05f, hoAlpha = 1, hoX = 0.98f, hoY = 0.06f, hoWin = 0.32f;

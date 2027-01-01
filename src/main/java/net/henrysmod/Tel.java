@@ -669,6 +669,33 @@ public final class Tel {
 		}
 	}
 
+	/** Nummern ins laufende Gespräch holen, auch ohne Kontakt; true, wenn es bei jemandem klingelt. */
+	public static boolean invite(List<String> l) {
+		if (state != State.TALK) {
+			say("Warte kurz, bis jemand abnimmt");
+			return false;
+		}
+		boolean any = false;
+		for (String n : l) {
+			if (n.length() != 10 || !n.startsWith("555")) say("Eine Nummer hat 10 Ziffern und beginnt mit 555");
+			else if (n.equals(number)) say("Das ist deine eigene Nummer");
+			else if (people().stream().anyMatch(p -> p.number.equals(n))) {
+				if (!any) say("Ist schon im Anruf");
+			} else if (people().size() >= MAX - 1) {
+				say("Mehr als 8 Leute gehen nicht");
+				break;
+			} else try {
+				multi = true;
+				Link k = leg(n);
+				if (k.name.isEmpty()) k.name = pretty(n);
+				any = true;
+			} catch (Exception e) {
+				say("Anruf geht gerade nicht");
+			}
+		}
+		return any;
+	}
+
 	/** Alle anderen im Anruf, auch die, bei denen es noch klingelt. */
 	public static List<Person> people() {
 		List<Person> l = new ArrayList<>(people);
@@ -1072,12 +1099,13 @@ public final class Tel {
 			Ui.rrad(c, x, 22, shareW, 15, 7, 0xF0C4261D);
 			Ui.dot(c, x + 9, 29, 6, 0xFFFFFFFF);
 			c.drawTextWithShadow(tr, a, x + 16, 26, 0xFFFFFFFF);
-		} else if (TelShare.live() && TelShare.view == TelShare.View.NONE && !TelShare.closed && !(mc.currentScreen instanceof net.henrysmod.gui.TelViewScreen) && !(mc.currentScreen instanceof net.henrysmod.gui.TelLeaveScreen)) {
+		}
+		if (TelShare.live() && TelShare.view == TelShare.View.NONE && !TelShare.closed && !(mc.currentScreen instanceof net.henrysmod.gui.TelViewScreen) && !(mc.currentScreen instanceof net.henrysmod.gui.TelLeaveScreen)) {
 			Text a = Text.literal(TelShare.who + " ").append(tx("teilt den Bildschirm")).append("   [" + HenrysMod.holoKey.getBoundKeyLocalizedText().getString() + "] ").append(tx("Ansehen"));
 			lookW = tr.getWidth(a) + 16;
-			int x = (sw - lookW) / 2;
-			Ui.rrad(c, x, 22, lookW, 15, 7, 0xF0207A3C);
-			c.drawTextWithShadow(tr, a, x + 8, 26, 0xFFFFFFFF);
+			int x = (sw - lookW) / 2, y = lookY();
+			Ui.rrad(c, x, y, lookW, 15, 7, 0xF0207A3C);
+			c.drawTextWithShadow(tr, a, x + 8, y + 4, 0xFFFFFFFF);
 		}
 		// im Handy steht das schon auf dem Display
 		if (mc.currentScreen instanceof net.henrysmod.gui.TelViewScreen || mc.currentScreen instanceof net.henrysmod.gui.TelLeaveScreen || mc.currentScreen instanceof net.henrysmod.gui.TelPickScreen) return;
@@ -1090,13 +1118,22 @@ public final class Tel {
 		c.drawTextWithShadow(tr, t, x + 16, 9, 0xFFFFFFFF);
 	}
 
+	/** Teile ich selbst auch, steht der Hinweis auf den fremden Bildschirm eine Zeile tiefer. */
+	private static int lookY() {
+		return shareW > 0 ? 39 : 22;
+	}
+
 	public static boolean click(double mx, double my) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		double off = Math.abs(mx - mc.getWindow().getScaledWidth() / 2.0);
-		if (my >= 22 && my < 37 && (shareW > 0 && off < shareW / 2.0 || lookW > 0 && off < lookW / 2.0)) {
+		if (shareW > 0 && my >= 22 && my < 37 && off < shareW / 2.0) {
 			Ui.click();
-			if (shareW > 0) TelShare.stop();
-			else mc.setScreen(new net.henrysmod.gui.TelViewScreen(null));
+			TelShare.stop();
+			return true;
+		}
+		if (lookW > 0 && my >= lookY() && my < lookY() + 15 && off < lookW / 2.0) {
+			Ui.click();
+			mc.setScreen(new net.henrysmod.gui.TelViewScreen(null));
 			return true;
 		}
 		if (TelShare.click(mx, my)) return true;

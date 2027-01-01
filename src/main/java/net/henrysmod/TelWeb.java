@@ -109,7 +109,7 @@ final class TelWeb {
 	private static void ready(String h) throws Exception {
 		if (ws == null || proc == null || !alive()) {
 			kill();
-			String exe = HoloWeb.exe();
+			String exe = Browsers.auto();
 			if (exe == null) throw new IllegalStateException("Kein Chrome oder Edge gefunden");
 			Path dir = FabricLoader.getInstance().getConfigDir().resolve("henrysmod-browser").resolve("telefon").toAbsolutePath(), port = dir.resolve("DevToolsActivePort");
 			Files.createDirectories(dir);

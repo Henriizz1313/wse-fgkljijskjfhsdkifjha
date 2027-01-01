@@ -37,7 +37,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Holo-TV, der Browser dahinter: startet Google Chrome vom PC (ohne Chrome: Edge) unsichtbar mit eigenem Profil und steuert ihn über die
+ * Holo-TV, der Browser dahinter: startet den ausgesuchten Browser vom PC (von allein: Google Chrome) unsichtbar mit eigenem Profil und steuert ihn über die
  * eingebaute Entwickler-Schnittstelle (nur auf diesem PC erreichbar). Die Seite kommt als Bilder ins Spiel, der Ton direkt vom Browser.
  */
 public final class HoloWeb {
@@ -151,28 +151,25 @@ public final class HoloWeb {
 
 	/** Jeder Browser bekommt sein eigenes Profil, sie vertragen sich nicht im selben Ordner. */
 	private static Path profile(String exe) {
-		String n = exe.toLowerCase(Locale.ROOT);
-		return FabricLoader.getInstance().getConfigDir().resolve("henrysmod-browser").resolve(n.contains("edge") ? "edge" : n.contains("brave") ? "brave" : n.contains("chromium") ? "chromium" : "chrome").toAbsolutePath();
+		String id = Browsers.id(exe);
+		return FabricLoader.getInstance().getConfigDir().resolve("henrysmod-browser").resolve(id.isEmpty() ? "chrome" : id).toAbsolutePath();
 	}
 
-	/** Am liebsten Google Chrome; fehlt es, Edge (bei Windows immer dabei) oder ein anderer mit derselben Technik. */
-	static String exe() {
-		List<String> all = new ArrayList<>();
-		for (String env : new String[]{"ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"}) {
-			String d = System.getenv(env);
-			if (d != null) for (String s : new String[]{"\\Microsoft\\Edge\\Application\\msedge.exe", "\\Google\\Chrome\\Application\\chrome.exe", "\\BraveSoftware\\Brave-Browser\\Application\\brave.exe"}) all.add(d + s);
-		}
-		all.sort(java.util.Comparator.comparingInt(s -> s.contains("Chrome") ? 0 : s.contains("Edge") ? 1 : 2));
-		all.addAll(List.of("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge", "/usr/bin/google-chrome", "/usr/bin/microsoft-edge", "/usr/bin/chromium", "/usr/bin/chromium-browser"));
-		for (String s : all) if (Files.isRegularFile(Path.of(s))) return s;
-		return null;
+	/** Anderer Browser ausgesucht: den alten schließen; lief gerade etwas, geht es im neuen weiter. */
+	public static void changed() {
+		if (state == State.LOGIN || state == State.STARTING) return;
+		boolean on = state == State.ON && !Together.locked();
+		String u = url;
+		stop();
+		note = "";
+		if (on && !u.isEmpty()) start(u);
 	}
 
 	private static List<String> base(String exe) {
 		List<String> l = new ArrayList<>(List.of(exe, "--user-data-dir=" + profile(exe), "--no-first-run", "--no-default-browser-check", "--disable-background-mode", "--disk-cache-size=150000000"));
 		// Chrome darf abgleichen: so holt es nach der Anmeldung selbst Passwörter und Lesezeichen aus dem Google-Konto.
-		// Edge würde sich dagegen ungefragt mit dem Windows-Konto verbinden.
-		if (exe.toLowerCase(Locale.ROOT).contains("edge")) l.add("--disable-sync");
+		// Edge würde sich dagegen ungefragt mit dem Windows-Konto verbinden, darum dort nur, wenn der Spieler es übernehmen will.
+		if (Browsers.id(exe).equals("edge") && !Browsers.mine("edge")) l.add("--disable-sync");
 		return l;
 	}
 
@@ -201,7 +198,7 @@ public final class HoloWeb {
 				LOG.warn("Holo-TV: Browser startet nicht", e);
 				kill();
 				if (me == run) {
-					if (note.isEmpty()) note = "Der Browser ist nicht gestartet";
+					if (note.isEmpty()) note = "Der Browser ist nicht gestartet. Nimm am besten einen anderen.";
 					state = State.FAILED;
 				}
 			}
@@ -209,9 +206,9 @@ public final class HoloWeb {
 	}
 
 	private static void start(int me) throws Exception {
-		String exe = exe();
+		String exe = Browsers.chosen();
 		if (exe == null) {
-			note = "Kein Google Chrome gefunden";
+			note = "Kein passender Browser gefunden";
 			throw new IllegalStateException(note);
 		}
 		Path dir = profile(exe), port = dir.resolve("DevToolsActivePort");
@@ -223,6 +220,8 @@ public final class HoloWeb {
 			"--disable-features=CalculateNativeWinOcclusion,Translate,msImplicitSignin", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling"));
 		// für Testläufe ohne Ton
 		if (Boolean.getBoolean("henrysmod.stumm")) cmd.add("--mute-audio");
+		// falls einer „unsichtbar“ nicht kennt, liegt sein Fenster wenigstens außerhalb vom Bildschirm
+		if (!List.of("chrome", "edge", "brave", "chromium").contains(Browsers.id(exe))) cmd.add("--window-position=-32000,-32000");
 		cmd.add("about:blank");
 		Process p = new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
 		proc = p;
@@ -318,19 +317,13 @@ public final class HoloWeb {
 		window(url.isEmpty() ? "about:blank" : url);
 	}
 
-	/** Ist Google Chrome da (nur damit gibt es den Abgleich mit dem Google-Konto)? */
-	public static boolean chrome() {
-		String e = exe();
-		return e != null && e.toLowerCase(Locale.ROOT).contains("google");
-	}
-
-	/** Eigenes Chrome übernehmen: erst bei Google anmelden (Chrome fragt dann, ob es das Konto nutzen soll), daneben warten schon die Anmeldeseiten. */
+	/** Eigenen Browser übernehmen: erst bei Google anmelden (Chrome fragt dann, ob es das Konto nutzen soll), daneben warten schon die Anmeldeseiten. */
 	public static void account() {
 		window("https://accounts.google.com/", "https://www.twitch.tv/login", "https://www.tiktok.com/login");
 	}
 
 	private static void window(String... pages) {
-		String exe = exe();
+		String exe = Browsers.chosen();
 		if (exe == null || state == State.LOGIN || state == State.STARTING) return;
 		int me = ++run;
 		Process old = proc;
@@ -834,7 +827,9 @@ public final class HoloWeb {
 		if (state != State.ON) return;
 		long now = Util.getMeasuringTimeMs();
 		Process p = proc;
-		if (p != null && !p.isAlive()) {
+		WebSocket s = ws;
+		// manche Browser starten sich selbst neu und der erste Prozess endet: erst wenn auch die Verbindung weg ist, ist er wirklich aus
+		if (p != null && !p.isAlive() && (s == null || s.isInputClosed())) {
 			quit();
 			run++;
 			note = "Der Browser wurde beendet";

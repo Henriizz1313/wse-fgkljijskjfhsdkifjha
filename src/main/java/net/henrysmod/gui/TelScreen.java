@@ -35,7 +35,7 @@ public class TelScreen extends BaseScreen {
 	protected void setup() {
 		String a = name == null ? "" : name.getText(), b = num == null ? dial : num.getText();
 		name = num = null;
-		if (tab != 1 || Tel.state != Tel.State.IDLE) {
+		if (tab != 1 || calling()) {
 			setFocused(null);
 			return;
 		}
@@ -53,7 +53,57 @@ public class TelScreen extends BaseScreen {
 		name.setText(a);
 	}
 
-	private Tel.State shown = Tel.state;
+	/** Im Anruf auf „Zurück“ geklickt: Kontakte und Tasten zeigen, der Anruf läuft weiter. */
+	private boolean home;
+	private boolean shown = calling();
+
+	/** Ist gerade der Gesprächs-Bildschirm zu sehen? */
+	private boolean calling() {
+		return Tel.state == Tel.State.INCOMING || Tel.state != Tel.State.IDLE && !home;
+	}
+
+	private void back() {
+		if (!calling() || Tel.state == Tel.State.INCOMING) {
+			close();
+			return;
+		}
+		home = true;
+		tab = 1;
+		groups = false;
+		open = null;
+		pop = null;
+		scroll = 0;
+		if (cfg.phone) net.henrysmod.PhoneSound.back();
+	}
+
+	@Override
+	protected void navButtons(DrawContext c) {
+		btn(c, px + 10, py + 8, 20, 17, "‹", this::back);
+		btn(c, px + pw - 28, py + 8, 18, 17, "×", this::leave);
+	}
+
+	/** Anrufen; läuft schon ein Gespräch, wird die Nummer dazugeholt. */
+	private void ring(List<String> l) {
+		home = !Tel.invite(l);
+	}
+
+	private void ring(String n) {
+		if (Tel.state == Tel.State.IDLE) Tel.dial(n);
+		else ring(List.of(Tel.digits(n)));
+	}
+
+	private void ring(Tel.Group g) {
+		if (Tel.state == Tel.State.IDLE) Tel.dial(g);
+		else ring(g.numbers.stream().filter(n -> Tel.contact(n) != null).toList());
+	}
+
+	private static String verb(String n) {
+		return Tel.state != Tel.State.IDLE && Tel.people().stream().anyMatch(p -> p.number().equals(n)) ? "Im Anruf" : verb();
+	}
+
+	private static String verb() {
+		return Tel.state == Tel.State.IDLE ? "Anrufen" : "Dazuholen";
+	}
 
 	@Override
 	protected void onScroll(double amount) {
@@ -62,25 +112,34 @@ public class TelScreen extends BaseScreen {
 
 	@Override
 	protected void draw(DrawContext c, float delta) {
-		if ((shown == Tel.State.IDLE) != (Tel.state == Tel.State.IDLE)) {
-			shown = Tel.state;
+		if (Tel.state == Tel.State.IDLE) home = false;
+		if (shown != calling()) {
+			shown = calling();
 			clearAndInit();
 		}
-		shown = Tel.state;
 		header(c, "Telefon");
-		if (Tel.state != Tel.State.IDLE) {
+		if (calling()) {
 			call(c);
 			return;
 		}
 		int cx = px + pw / 2;
-		centered(c, "Deine Nummer", cx, py + 38, GREY);
-		bigCentered(c, Tel.pretty(Tel.number()), cx, py + 50, 1.5f, GREEN);
-		addSelf(px + 20, py + 36, pw - 40, 28, () -> {
-			client.keyboard.setClipboard(Tel.number());
-			copied = System.currentTimeMillis();
-		});
+		if (home) {
+			// der Anruf läuft weiter: grüner Balken führt zurück
+			int x = px + 14, w = pw - 28;
+			Ui.rrad(c, x, py + 33, w, 29, 9, Ui.lerp(GREEN, 0xFFFFFFFF, 0.18f * hover(x, py + 33, w, 29)));
+			centeredFit(c, Tel.name() + "  ·  " + Lang.t(Tel.info()), cx, py + 38, w - 12, 0xFFFFFFFF);
+			centeredFit(c, "Zurück zum Anruf", cx, py + 50, w - 12, 0xFFFFFFFF);
+			addSelf(x, py + 33, w, 29, () -> home = false);
+		} else {
+			centered(c, "Deine Nummer", cx, py + 38, GREY);
+			bigCentered(c, Tel.pretty(Tel.number()), cx, py + 50, 1.5f, GREEN);
+			addSelf(px + 20, py + 36, pw - 40, 28, () -> {
+				client.keyboard.setClipboard(Tel.number());
+				copied = System.currentTimeMillis();
+			});
+		}
 		String said = Tel.said();
-		centeredFit(c, !said.isEmpty() ? said : System.currentTimeMillis() - copied < 2000 ? "Kopiert" : Tel.online() ? "Klick kopiert deine Nummer" : "Verbinde mit dem Telefonnetz", cx, py + 66, pw - 24, said.isEmpty() ? 0xFF8C8CA2 : 0xFFFFD46B);
+		centeredFit(c, !said.isEmpty() ? said : System.currentTimeMillis() - copied < 2000 ? "Kopiert" : home ? "" : Tel.online() ? "Klick kopiert deine Nummer" : "Verbinde mit dem Telefonnetz", cx, py + 66, pw - 24, said.isEmpty() ? 0xFF8C8CA2 : 0xFFFFD46B);
 		tabPad = 9;
 		int tw = 0;
 		for (String t : TABS) tw += textRenderer.getWidth(tx(t)) + tabPad;
@@ -126,7 +185,7 @@ public class TelScreen extends BaseScreen {
 			addSelf(x, y, d, d, () -> press(ch));
 		}
 		int y = y0 + 4 * (d + 6) + 2;
-		primary(c, cx - 56, y, 112, 22, "Anrufen", GREEN, () -> Tel.dial(dial));
+		primary(c, cx - 56, y, 112, 22, verb(), GREEN, () -> ring(dial));
 		if (who.isEmpty() && dial.length() == 10) btn(c, cx - 56, y + 26, 112, 16, "Als Kontakt speichern", () -> {
 			tab = 1;
 			groups = false;
@@ -176,7 +235,7 @@ public class TelScreen extends BaseScreen {
 		scroll = Math.max(0, Math.min(max, scroll));
 		for (int i = 0; i < Math.min(5, l.size()); i++) {
 			Tel.Contact o = l.get(i + scroll);
-			row(c, py + 188 + i * 34, o.name, o.number, Tel.pretty(o.number), GREY, "Anrufen", () -> Tel.dial(o.number), "×", () -> {
+			row(c, py + 188 + i * 34, o.name, o.number, Tel.pretty(o.number), GREY, verb(o.number), () -> ring(o.number), "×", () -> {
 				cfg.telContacts.remove(o);
 				Config.save();
 			});
@@ -222,7 +281,7 @@ public class TelScreen extends BaseScreen {
 				scroll = 0;
 				clearAndInit();
 			});
-			primary(c, x + w - 54, y + 7, 48, 16, "Anrufen", GREEN, () -> Tel.dial(g));
+			primary(c, x + w - 54, y + 7, 48, 16, verb(), GREEN, () -> ring(g));
 		}
 		if (max > 0) scrollbar(c, px + pw - 9, py + 170, 166, scroll, max);
 	}
@@ -242,7 +301,7 @@ public class TelScreen extends BaseScreen {
 		scroll = Math.max(0, Math.min(max, scroll));
 		for (int i = 0; i < Math.min(5, l.size()); i++) {
 			Tel.Contact o = l.get(i + scroll);
-			row(c, py + 142 + i * 33, o.name, o.number, Tel.pretty(o.number), GREY, "Anrufen", () -> Tel.dial(o.number), "×", () -> {
+			row(c, py + 142 + i * 33, o.name, o.number, Tel.pretty(o.number), GREY, verb(o.number), () -> ring(o.number), "×", () -> {
 				g.numbers.remove(o.number);
 				Config.save();
 			});
@@ -252,7 +311,7 @@ public class TelScreen extends BaseScreen {
 			for (Tel.Contact k : a) if (g.numbers.size() < Tel.MAX - 1) g.numbers.add(k.number);
 			Config.save();
 		})));
-		primary(c, px + 20 + (pw - 34) / 2, py + 312, (pw - 34) / 2, 22, "Alle anrufen", GREEN, () -> Tel.dial(g));
+		primary(c, px + 20 + (pw - 34) / 2, py + 312, (pw - 34) / 2, 22, Tel.state == Tel.State.IDLE ? "Alle anrufen" : "Alle dazuholen", GREEN, () -> ring(g));
 	}
 
 	private void past(DrawContext c) {
@@ -264,7 +323,7 @@ public class TelScreen extends BaseScreen {
 			Tel.Past p = l.get(i + scroll);
 			boolean k = Tel.contact(p.number) != null, bl = cfg.telBlocked.contains(p.number);
 			String info = p.time + "  " + Lang.t(bl ? "blockiert" : p.missed ? "verpasst" : p.mine ? "angerufen" : "angenommen");
-			row(c, py + 102 + i * 34, k ? Tel.who(p.number) : "", p.number, info, p.missed ? 0xFFFF7A70 : GREY, "Anrufen", () -> Tel.dial(p.number), k ? "–" : bl ? "✔" : "+", () -> {
+			row(c, py + 102 + i * 34, k ? Tel.who(p.number) : "", p.number, info, p.missed ? 0xFFFF7A70 : GREY, verb(p.number), () -> ring(p.number), k ? "–" : bl ? "✔" : "+", () -> {
 				if (k) return;
 				if (bl) {
 					cfg.telBlocked.remove(p.number);
@@ -395,7 +454,14 @@ public class TelScreen extends BaseScreen {
 		if (talk) {
 			if (Tel.devices == null) btn(c, px + 14, py + 263, pw - 28, 17, "Kopfhörer wechseln", Tel::findDevices);
 			else device(c, py + 260, "Kopfhörer / Lautsprecher", false);
-			if (TelShare.sharing()) {
+			if (live && !Tel.multi()) {
+				// zu zweit können beide gleichzeitig teilen
+				toggle(c, px + 14, py + 293, half, 18, "Stream-Ton", cfg.telScreen, Tel::screenSound);
+				if (TelShare.sharing()) {
+					primary(c, px + 20 + half, py + 293, half, 18, "Teilen beenden", RED, TelShare::stop);
+					btn(c, cx - 56, py + ph - 61, 112, 16, Lang.t("Schärfe") + ": " + ShareScreen.sharpness(), () -> ShareScreen.next());
+				} else btn(c, px + 20 + half, py + 293, half, 18, "Bildschirm teilen", () -> client.setScreen(new ShareScreen(this)));
+			} else if (TelShare.sharing()) {
 				primary(c, px + 14, py + 293, half, 18, "Teilen beenden", RED, TelShare::stop);
 				btn(c, px + 20 + half, py + 293, half, 18, Lang.t("Schärfe") + ": " + ShareScreen.sharpness(), () -> ShareScreen.next());
 			} else if (live) toggle(c, px + 14, py + 293, pw - 28, 18, "Ton vom Bildschirm", cfg.telScreen, Tel::screenSound);
@@ -456,7 +522,7 @@ public class TelScreen extends BaseScreen {
 
 	@Override
 	public boolean charTyped(CharInput in) {
-		if (tab == 0 && Tel.state == Tel.State.IDLE && in.asString().matches("[0-9]")) {
+		if (tab == 0 && !calling() && in.asString().matches("[0-9]")) {
 			press(in.asString().charAt(0));
 			return true;
 		}
@@ -465,9 +531,9 @@ public class TelScreen extends BaseScreen {
 
 	@Override
 	public boolean keyPressed(KeyInput in) {
-		if (tab == 0 && Tel.state == Tel.State.IDLE) {
+		if (tab == 0 && !calling()) {
 			if (in.key() == 259) press('<');
-			else if (in.key() == 257 || in.key() == 335) Tel.dial(dial);
+			else if (in.key() == 257 || in.key() == 335) ring(dial);
 			else if (in.key() == 86 && (in.modifiers() & 2) != 0) {
 				String t = Tel.digits(client.keyboard.getClipboard());
 				if (t.length() == 10) dial = t;
