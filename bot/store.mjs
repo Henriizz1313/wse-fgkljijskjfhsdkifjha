@@ -1,0 +1,94 @@
+// Speichert alles vom Bot in keys/bot/daten.json. Der Ordner keys/ kommt nie ins Repo: hier stehen die Anmeldungen.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const HERE = path.dirname(fileURLToPath(import.meta.url));
+export const ROOT = process.env.BOT_ROOT || path.dirname(HERE);
+const DIR = path.join(ROOT, 'keys', 'bot'), FILE = path.join(DIR, 'daten.json');
+
+const DEFAULTS = {
+	twitch: { clientId: '', channel: '', main: null, bot: null },
+	discord: { token: '', guild: '', roleSub: '', roleMod: '', chMod: '', chGet: '', msgGet: '', msgTab: '', invite: '' },
+	people: {}, // Discord-ID -> wer das ist, Twitch, Minecraft-Name, Key
+	set: {
+		guard: {
+			on: true, vip: true, sub: false,
+			words: [
+				{ text: 'cheap viewers', whole: false, act: 'ban', secs: 600 },
+				{ text: 'best viewers', whole: false, act: 'ban', secs: 600 },
+				{ text: 'buy followers', whole: false, act: 'ban', secs: 600 },
+			],
+			links: { on: false, act: 'delete', secs: 60, allow: ['twitch.tv', 'youtube.com', 'youtu.be', 'discord.gg'] },
+			caps: { on: false, act: 'delete', secs: 60, max: 80 },
+			repeat: { on: false, act: 'timeout', secs: 60, max: 4 },
+			emotes: { on: false, act: 'delete', secs: 60, max: 12 },
+			long: { on: false, act: 'delete', secs: 60, max: 400 },
+			strikes: { on: false, max: 3 },
+			tell: false,
+		},
+		commands: [
+			{ name: '!discord', text: 'Komm auf unseren Discord: {discord}', cd: 15, role: 'alle' },
+			{ name: '!mod', text: '@{user} Die Henriizz Mod bekommst du als Sub: Geh auf den Discord in den Kanal mod-holen und drück den Knopf. {discord}', cd: 15, role: 'alle' },
+		],
+		timers: [],
+		events: {
+			sub: { on: true, text: 'Danke für den Sub, @{user}! Hol dir die Henriizz Mod auf dem Discord im Kanal mod-holen: {discord}' },
+			gift: { on: true, text: 'Danke @{user} für den verschenkten Sub an @{an}!' },
+			raid: { on: true, text: 'Willkommen an alle {zahl} Leute von @{user}!' },
+			linked: { on: true, text: '@{user} ist verbunden. Schau in deine Discord-Nachrichten!' },
+		},
+		giveaway: { word: '!giveaway', prize: '', secs: 120, min: 2, subOnly: false, recent: 3, luck: { follower: 1, sub: 2, vip: 2, mod: 1 }, banned: [], winners: [] },
+		discord: {
+			roles: { sub: 'Sub', mod: 'Early Access Mod' }, channels: { mod: 'mod', get: 'mod-holen' },
+			take: false,
+			hello: 'Danke für deinen Sub! Du bekommst jetzt die **Henriizz Mod**. Drück auf den Knopf und beantworte 3 kurze Fragen, dann schicke ich dir deinen Key, die Mod und die Anleitung.',
+			get: 'Du bist Sub auf Twitch? Dann bekommst du hier die **Henriizz Mod** mit deinem eigenen Key.\n\nDrück auf den Knopf. Du bekommst eine Zahl, die du einmal in den Twitch-Chat schreibst. So sieht der Bot, dass du es wirklich bist.',
+		},
+		game: { winner: true, start: true },
+	},
+};
+
+const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
+const merge = (d, o) => {
+	if (!isObj(d)) return o === undefined ? d : o;
+	const r = { ...d };
+	if (isObj(o)) for (const k of Object.keys(o)) r[k] = k in d ? merge(d[k], o[k]) : o[k];
+	return r;
+};
+
+let loaded;
+if (fs.existsSync(FILE)) loaded = JSON.parse(fs.readFileSync(FILE, 'utf8')); // kaputte Datei: lieber laut aufhören als überschreiben
+export const db = merge(structuredClone(DEFAULTS), loaded);
+
+export function flush() {
+	fs.mkdirSync(DIR, { recursive: true });
+	fs.writeFileSync(FILE + '.neu', JSON.stringify(db, null, 1));
+	fs.renameSync(FILE + '.neu', FILE);
+}
+let timer;
+export function save() {
+	clearTimeout(timer);
+	timer = setTimeout(flush, 200);
+}
+
+/** Ändert eine Einstellung. Nur vorhandene Felder mit passender Art. */
+export function setting(p, v) {
+	const parts = String(p).split('.');
+	let d = DEFAULTS.set, o = db.set;
+	for (let i = 0; i < parts.length; i++) {
+		if (!isObj(d) || !Object.hasOwn(d, parts[i])) throw Error('Diese Einstellung gibt es nicht');
+		if (i < parts.length - 1) { d = d[parts[i]]; o = o[parts[i]]; continue; }
+		const t = d[parts[i]];
+		if (Array.isArray(t) !== Array.isArray(v) || typeof t !== typeof v || isObj(t) || (typeof v === 'number' && !Number.isFinite(v))) throw Error('Das passt hier nicht');
+		o[parts[i]] = typeof v === 'string' ? v.slice(0, 1500) : v;
+	}
+	save();
+}
+
+export const log = []; // was der Bot gemacht hat, neueste zuletzt
+let n = Date.now();
+export function note(kind, text) {
+	log.push({ id: ++n, at: Date.now(), kind, text });
+	if (log.length > 200) log.shift();
+}

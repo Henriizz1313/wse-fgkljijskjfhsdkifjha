@@ -83,6 +83,13 @@ public class HoloScreen extends Screen {
 		Ui.rrad(c, x, y, w, h, 9, 0xEE10121C);
 	}
 
+	private static final String[] SPOTS = {"Vor mir", "Über mir", "Links", "Rechts", "Ecke"};
+
+	private void carry() {
+		close();
+		Holo.carry();
+	}
+
 	private void mode() {
 		Holo.mode((cfg.hoMode + 1) % Holo.MODES.length);
 		Config.save();
@@ -109,7 +116,7 @@ public class HoloScreen extends Screen {
 			guest(c);
 			return;
 		}
-		int w = 502, h = 68;
+		int w = 502, h = 89;
 		k = Math.min(1, (width - 8f) / w);
 		int x = Math.round((width / k - w) / 2), y = Math.round(height / k) - h - 6;
 		c.getMatrices().pushMatrix();
@@ -142,14 +149,29 @@ public class HoloScreen extends Screen {
 			Holo.show(false);
 			close();
 		});
-		String hint = HoloWeb.state == HoloWeb.State.FAILED && !HoloWeb.note.isEmpty() ? HoloWeb.note : moving ? "Mausrad = näher oder weiter weg" : "Rand ziehen = verschieben  ·  Ecke ziehen = Größe  ·  Esc = weiterspielen";
+		by += 21;
+		boolean fix = cfg.hoMode == Holo.FIXED;
+		knob(c, bx, by, 92, "Hinstellen", this::carry);
+		if (fix) knob(c, bx + 95, by, 92, "Zu mir drehen", () -> {
+			Holo.turnToMe();
+			Config.save();
+		});
+		int from = fix ? 190 : 95, pw = (494 - from - 12) / 5;
+		for (int i = 0; i < SPOTS.length; i++) {
+			int n = i;
+			knob(c, bx + from + i * (pw + 3), by, pw, SPOTS[i], () -> {
+				Holo.preset(n);
+				Config.save();
+			});
+		}
+		String hint = HoloWeb.state == HoloWeb.State.FAILED && !HoloWeb.note.isEmpty() ? HoloWeb.note : moving ? "Mausrad = näher oder weiter weg" : "Rechte Maustaste halten = verschieben  ·  Ecke ziehen = Größe  ·  Esc = weiterspielen";
 		c.drawCenteredTextWithShadow(textRenderer, BaseScreen.styled(Lang.t(hint), cfg.font), x + w / 2, y - 13, 0xFFFFFFFF);
 		c.getMatrices().popMatrix();
 	}
 
 	/** Bildschirmübertragung aus dem Anruf: nur ansehen, verschieben und schließen. */
 	private void tel(DrawContext c) {
-		int w = 424, h = 26;
+		int w = 519, h = 26;
 		k = Math.min(1, (width - 8f) / w);
 		int x = Math.round((width / k - w) / 2), y = Math.round(height / k) - h - 6;
 		c.getMatrices().pushMatrix();
@@ -167,7 +189,8 @@ public class HoloScreen extends Screen {
 			net.henrysmod.TelShare.close();
 			close();
 		});
-		c.drawCenteredTextWithShadow(textRenderer, BaseScreen.styled(net.henrysmod.TelShare.who + "  ·  " + Lang.t("Rand ziehen = verschieben, Ecke ziehen = Größe"), cfg.font), x + w / 2, y - 13, 0xFFFFFFFF);
+		knob(c, x + 423, y + 4, 92, "Hinstellen", this::carry);
+		c.drawCenteredTextWithShadow(textRenderer, BaseScreen.styled(net.henrysmod.TelShare.who + "  ·  " + Lang.t("Bild ziehen = verschieben, Ecke ziehen = Größe"), cfg.font), x + w / 2, y - 13, 0xFFFFFFFF);
 		c.getMatrices().popMatrix();
 	}
 
@@ -211,7 +234,8 @@ public class HoloScreen extends Screen {
 			Holo.sizeStart(click.x(), click.y());
 			return true;
 		}
-		if (p[1] < 0) {
+		// mit der rechten Maustaste überall auf dem Bild, bei der Übertragung auch mit der linken
+		if (p[1] < 0 || Holo.mine() && (click.button() == 1 || Holo.tel)) {
 			moving = true;
 			Holo.grab(click.x(), click.y());
 			return true;

@@ -1,0 +1,368 @@
+// Twitch: Anmeldung, Chat lesen und schreiben, Chat-Schutz, Befehle, Giveaways und Umfragen.
+import { db, save, note } from './store.mjs';
+
+const ID = process.env.BOT_TWITCH_ID || 'https://id.twitch.tv', API = process.env.BOT_TWITCH_API || 'https://api.twitch.tv/helix', IRC = process.env.BOT_TWITCH_IRC || 'wss://irc-ws.chat.twitch.tv:443';
+const MODS = 'chat:read chat:edit moderator:manage:banned_users moderator:manage:chat_messages';
+const SCOPES = { main: MODS + ' channel:read:subscriptions moderator:read:followers', bot: MODS };
+
+export const hooks = { code: async () => {}, sub: async () => {}, subs: async () => {} };
+export const chat = []; // letzte Nachrichten für die Website
+export const st = { irc: 'aus', note: '', login: {}, subs: -1, subsNote: '', channelId: '' };
+const S = () => db.set, T = () => db.twitch;
+export const channel = () => (T().main?.login || T().channel || '').toLowerCase();
+const actor = () => T().bot || T().main;
+const channelId = () => T().main?.id || st.channelId;
+let mid = Date.now();
+const show = m => { chat.push({ id: ++mid, at: Date.now(), ...m }); if (chat.length > 150) chat.shift(); };
+
+// ------------------------------------------------------------ Anmeldung (Zahl auf twitch.tv/activate)
+const form = o => ({ method: 'POST', body: new URLSearchParams(o) });
+export async function login(who) {
+	if (!SCOPES[who]) throw Error('Unbekanntes Konto');
+	if (!T().clientId) throw Error('Trag zuerst die Client-ID ein');
+	const r = await fetch(ID + '/oauth2/device', form({ client_id: T().clientId, scopes: SCOPES[who] })), j = await r.json().catch(() => ({}));
+	if (!r.ok) throw Error('Twitch nimmt die Client-ID nicht an' + (j.message ? ': ' + j.message : ''));
+	const me = st.login[who] = { code: j.user_code, url: j.verification_uri, until: Date.now() + j.expires_in * 1000 };
+	(async () => {
+		while (st.login[who] === me && Date.now() < me.until) {
+			await sleep((j.interval || 5) * 1000);
+			if (st.login[who] !== me) return;
+			try {
+				const q = await fetch(ID + '/oauth2/token', form({ client_id: T().clientId, scopes: SCOPES[who], device_code: j.device_code, grant_type: 'urn:ietf:params:oauth:grant-type:device_code' })), t = await q.json();
+				if (!q.ok) { if (/pending|slow/i.test(t.message || '')) continue; me.error = t.message || 'Hat nicht geklappt'; return; }
+				const v = await (await fetch(ID + '/oauth2/validate', { headers: { Authorization: 'OAuth ' + t.access_token } })).json();
+				T()[who] = { access: t.access_token, refresh: t.refresh_token, until: Date.now() + t.expires_in * 1000, id: v.user_id, login: v.login };
+				delete st.login[who];
+				save();
+				note('twitch', (who === 'bot' ? 'Bot-Konto' : 'Dein Konto') + ' angemeldet: ' + v.login);
+				connect();
+				checkSubs();
+				return;
+			} catch { /* kurz kein Internet: gleich noch mal */ }
+		}
+		if (st.login[who] === me) me.error = 'Die Zeit ist abgelaufen';
+	})();
+}
+export function logout(who) {
+	if (!SCOPES[who]) return;
+	T()[who] = null;
+	delete st.login[who];
+	save();
+	connect();
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const fresh = new WeakMap();
+function refresh(a) {
+	if (fresh.has(a)) return fresh.get(a);
+	const p = (async () => {
+		const r = await fetch(ID + '/oauth2/token', form({ client_id: T().clientId, grant_type: 'refresh_token', refresh_token: a.refresh })), t = await r.json().catch(() => ({}));
+		if (r.status === 400 || r.status === 401) { a.dead = true; save(); throw Error(a.login + ' muss sich bei Twitch neu anmelden'); }
+		if (!r.ok) throw Error('Twitch antwortet gerade nicht');
+		a.access = t.access_token; a.refresh = t.refresh_token || a.refresh; a.until = Date.now() + t.expires_in * 1000; delete a.dead;
+		save();
+	})().finally(() => fresh.delete(a));
+	fresh.set(a, p);
+	return p;
+}
+async function helix(a, method, path, body) {
+	if (!a) throw Error('Melde dich zuerst bei Twitch an');
+	if (a.until < Date.now() + 120000) await refresh(a);
+	for (let i = 0; ; i++) {
+		const r = await fetch(API + path, { method, headers: { 'Client-Id': T().clientId, Authorization: 'Bearer ' + a.access, ...(body && { 'Content-Type': 'application/json' }) }, body: body && JSON.stringify(body) });
+		if (r.status === 401 && i === 0) { await refresh(a); continue; }
+		const j = r.status === 204 ? {} : await r.json().catch(() => ({}));
+		if (!r.ok) throw Object.assign(Error(j.message || 'Twitch-Fehler ' + r.status), { status: r.status });
+		return j;
+	}
+}
+const q = o => '?' + new URLSearchParams(o);
+
+// ------------------------------------------------------------ Chat
+let ws, tries = 0, retry, alive = 0, members = '';
+export function connect() {
+	clearTimeout(retry);
+	if (ws) { const o = ws; ws = null; try { o.close(); } catch { } }
+	st.channelId = '';
+	const ch = channel();
+	if (!/^\w{2,25}$/.test(ch)) { st.irc = 'aus'; return; }
+	st.irc = 'verbindet';
+	const a = actor(), w = ws = new WebSocket(IRC);
+	w.onopen = async () => {
+		try { if (a && !a.dead && a.until < Date.now() + 120000) await refresh(a); } catch (e) { st.note = e.message; }
+		if (ws !== w) return;
+		const known = a && !a.dead;
+		w.send('CAP REQ :twitch.tv/tags twitch.tv/commands');
+		if (known) w.send('PASS oauth:' + a.access);
+		w.send('NICK ' + (known ? a.login : 'justinfan' + (10000 + Math.floor(Math.random() * 80000))));
+		w.send('JOIN #' + ch);
+		members = known ? a.login : '';
+		alive = Date.now();
+	};
+	w.onmessage = e => { alive = Date.now(); for (const l of String(e.data).split('\r\n')) if (l) try { line(l); } catch (x) { note('fehler', 'Chat: ' + x.message); } };
+	w.onclose = w.onerror = () => {
+		if (ws !== w) return;
+		ws = null; st.irc = 'getrennt';
+		retry = setTimeout(connect, Math.min(60000, 2000 * 2 ** tries++));
+	};
+}
+setInterval(() => {
+	if (!ws || ws.readyState !== 1) return;
+	if (Date.now() - alive > 400000) { const o = ws; ws = null; try { o.close(); } catch { } connect(); } else if (Date.now() - alive > 240000) ws.send('PING :bot');
+}, 30000).unref();
+
+function parse(l) {
+	const m = /^(?:@(\S+) )?(?::(\S+) )?(\S+)(?: ([^:]*?))?(?: ?:(.*))?$/.exec(l), tags = {};
+	for (const t of (m[1] || '').split(';')) { const i = t.indexOf('='); if (i > 0) tags[t.slice(0, i)] = t.slice(i + 1).replace(/\\(.)/g, (_, c) => ({ s: ' ', ':': ';', r: '', n: '' })[c] ?? c); }
+	return { tags, from: (m[2] || '').split('!')[0], cmd: m[3], text: m[5] ?? '' };
+}
+function line(l) {
+	const m = parse(l), t = m.tags;
+	if (m.cmd === 'PING') return ws.send('PONG :' + m.text);
+	if (m.cmd === 'RECONNECT') return ws.close();
+	if (m.cmd === 'ROOMSTATE') { if (t['room-id']) st.channelId = t['room-id']; st.irc = 'an'; st.note = members ? '' : 'Liest nur mit, bis du dich anmeldest'; tries = 0; return; }
+	if (m.cmd === 'NOTICE') {
+		if (/authentication failed|improperly/i.test(m.text)) { const a = actor(); if (a) a.until = 0; return ws.close(); }
+		if (t['msg-id']?.startsWith('msg_')) note('fehler', 'Twitch hat eine Nachricht vom Bot nicht angenommen: ' + m.text);
+		return;
+	}
+	if (m.cmd === 'USERNOTICE') return event(t, m.text);
+	if (m.cmd !== 'PRIVMSG') return;
+	let text = m.text;
+	if (text.startsWith('\x01ACTION ')) text = text.slice(8).replace(/\x01$/, '');
+	const u = { id: t['user-id'], login: m.from, name: t['display-name'] || m.from, msg: t.id, text, emotes: t.emotes || '', ...roles(t) };
+	message(u);
+}
+function roles(t) {
+	const b = (t.badges || '').split(',').map(x => x.split('/')[0]);
+	return { own: b.includes('broadcaster'), mod: b.includes('moderator') || b.includes('lead_moderator') || t.mod === '1', vip: b.includes('vip'), sub: b.includes('subscriber') || b.includes('founder') || t.subscriber === '1' };
+}
+
+// Twitch erlaubt nur wenige Nachrichten in 30 Sekunden, deshalb der Abstand
+const out = [];
+let pumping = false;
+export function say(text) {
+	text = String(text).replace(/[\r\n\0]+/g, ' ').trim().slice(0, 480);
+	if (!text || out.length > 20) return false;
+	if (!members) return false;
+	out.push(text);
+	if (!pumping) pump();
+	return true;
+}
+async function pump() {
+	pumping = true;
+	while (out.length) {
+		const t = out.shift();
+		if (ws?.readyState === 1) { ws.send(`PRIVMSG #${channel()} :${t}`); show({ name: members, text: t, me: true }); }
+		await sleep(1600);
+	}
+	pumping = false;
+}
+const fill = (s, o) => String(s).replace(/\{(\w+)\}/g, (m, k) => ({ discord: db.discord.invite, ...o })[k] ?? m);
+
+// ------------------------------------------------------------ Nachricht kommt rein
+let count = 0;
+const cool = new Map();
+function message(u) {
+	if (u.id === actor()?.id && !u.own) return;
+	const bad = u.own || u.mod || !S().guard.on ? null : judge(u);
+	show({ name: u.name, text: u.text, mod: u.mod, vip: u.vip, sub: u.sub, own: u.own, uid: u.id, bad: bad?.why });
+	if (bad) return punish(u, bad);
+	count++;
+	const w = u.text.trim().split(/\s+/), c = w[0].toLowerCase();
+	if (c === '!link') return hooks.code(u, w[1] || '').catch(e => note('fehler', e.message));
+	if (ga.on && c === S().giveaway.word.toLowerCase()) return enter(u);
+	if (poll.on && /^\d+$/.test(u.text.trim())) return vote(u);
+	const cmd = S().commands.find(x => x.name.toLowerCase() === c);
+	if (!cmd || !may(u, cmd.role) || (cool.get(cmd.name) || 0) > Date.now()) return;
+	cool.set(cmd.name, Date.now() + cmd.cd * 1000);
+	say(fill(cmd.text, { user: u.name }));
+}
+const may = (u, r) => u.own || u.mod || r === 'alle' || (r === 'sub' && (u.sub || u.vip)) || (r === 'vip' && u.vip);
+
+function event(t, text) {
+	const E = S().events, id = t['msg-id'], name = t['display-name'] || t.login;
+	if (id === 'sub' || id === 'resub' || id === 'giftpaidupgrade' || id === 'primepaidupgrade') {
+		note('sub', name + ' ist Sub');
+		if (E.sub.on) say(fill(E.sub.text, { user: name }));
+		hooks.sub(t['user-id'], t.login).catch(e => note('fehler', e.message));
+	} else if (id === 'subgift' || id === 'anonsubgift') {
+		const an = t['msg-param-recipient-display-name'] || t['msg-param-recipient-user-name'];
+		note('sub', `${name} schenkt ${an} einen Sub`);
+		if (E.gift.on) say(fill(E.gift.text, { user: name, an }));
+		hooks.sub(t['msg-param-recipient-id'], t['msg-param-recipient-user-name']).catch(e => note('fehler', e.message));
+	} else if (id === 'raid') {
+		note('raid', `Raid von ${name} mit ${t['msg-param-viewerCount']} Leuten`);
+		if (E.raid.on) say(fill(E.raid.text, { user: name, zahl: t['msg-param-viewerCount'] }));
+	}
+	if (text) show({ name, text, sub: true });
+}
+
+// ------------------------------------------------------------ Chat-Schutz
+const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's', '!': 'i' };
+const plain = s => s.normalize('NFKC').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u200b-\u200f\u{e0000}-\u{e007f}]/gu, '').replace(/ß/g, 'ss');
+const leet = s => s.replace(/[013457@$!]/g, c => LEET[c]);
+const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function hasWord(text, w) {
+	const a = plain(text), b = plain(w.text).trim();
+	if (!b) return false;
+	const re = new RegExp(w.whole ? `(?<![\\p{L}\\p{N}])${esc(b)}(?![\\p{L}\\p{N}])` : esc(b), 'u');
+	return re.test(a) || re.test(leet(a));
+}
+const last = new Map(), strikes = new Map();
+/** Prüft eine Nachricht; null = in Ordnung. Wird auch vom Probierfeld auf der Website benutzt. */
+export function judge(u, test) {
+	const g = S().guard;
+	// Gesperrte Wörter gelten für alle, der Rest nicht für VIPs und Subs, wenn du sie ausnimmst
+	for (const w of g.words) if (hasWord(u.text, w)) return { why: 'Wort: ' + w.text, act: w.act, secs: w.secs };
+	if ((g.vip && u.vip) || (g.sub && u.sub)) return null;
+	const is = (r, why) => ({ why, act: r.act, secs: r.secs });
+	if (g.links.on) for (const m of u.text.toLowerCase().matchAll(/(?:https?:\/\/)?((?:[a-z0-9-]+\.)+(?:[a-z]{2,24}))(?=[\/?:#\s]|[.,!)]|$)/g)) {
+		const known = m[0].startsWith('http') || m.input[m.index + m[0].length] === '/' || /\.(com|net|org|de|tv|gg|io|me|co|xyz|shop|store|info|link|app|dev|ru|eu|at|ch|be|to|ly|site|online|live|club|top|pro|biz|us|uk|fr|es|it|nl|pl)$/.test(m[1]);
+		if (known && !g.links.allow.some(d => { d = d.toLowerCase().trim(); return d && (m[1] === d || m[1].endsWith('.' + d)); })) return is(g.links, 'Link: ' + m[1]);
+	}
+	const letters = u.text.match(/\p{L}/gu) || [], up = letters.filter(c => c !== c.toLowerCase()).length;
+	if (g.caps.on && letters.length >= 10 && up * 100 / letters.length >= g.caps.max) return is(g.caps, 'Nur Großbuchstaben');
+	if (g.long.on && u.text.length > g.long.max) return is(g.long, 'Zu lang');
+	const em = (u.emotes ? u.emotes.split('/').reduce((n, e) => n + e.split(',').length, 0) : 0) + (u.text.match(/\p{Extended_Pictographic}/gu) || []).length;
+	if (g.emotes.on && em > g.emotes.max) return is(g.emotes, 'Zu viele Emotes');
+	if (g.repeat.on && !test) {
+		const k = plain(u.text).trim(), l = last.get(u.id), same = l && l.k === k && Date.now() - l.at < 60000 ? l.n + 1 : 1;
+		last.set(u.id, { k, n: same, at: Date.now() });
+		if (last.size > 2000) last.delete(last.keys().next().value);
+		if (same >= g.repeat.max) return is(g.repeat, 'Immer dasselbe');
+	}
+	return null;
+}
+async function punish(u, bad) {
+	const g = S().guard;
+	let { act, secs } = bad;
+	if (g.strikes.on && act !== 'ban') {
+		const n = (strikes.get(u.id) || 0) + 1;
+		strikes.set(u.id, n);
+		if (n >= g.strikes.max) { act = 'ban'; bad.why += `, ${n}. Mal`; strikes.delete(u.id); }
+	}
+	const what = { delete: 'Nachricht gelöscht', timeout: `Timeout ${secs} s`, ban: 'Gebannt' }[act];
+	try {
+		if (act === 'delete') await helix(actor(), 'DELETE', '/moderation/chat' + q({ broadcaster_id: channelId(), moderator_id: actor()?.id, message_id: u.msg }));
+		else await ban(u.id, act === 'ban' ? 0 : secs, bad.why);
+		note('schutz', `${u.name}: ${what} (${bad.why})`);
+		if (g.tell) say(`@${u.name} ${what}: ${bad.why.split(':')[0]}`);
+	} catch (e) {
+		note('fehler', `${u.name} (${bad.why}): ging nicht. ${explain(e)}`);
+	}
+}
+const explain = e => e.status === 403 ? 'Der Bot muss Moderator in deinem Kanal sein' : e.message;
+const ban = (id, secs, reason) => helix(actor(), 'POST', '/moderation/bans' + q({ broadcaster_id: channelId(), moderator_id: actor()?.id }), { data: { user_id: id, reason: String(reason).slice(0, 400), ...(secs > 0 && { duration: Math.min(1209600, Math.max(1, Math.round(secs))) }) } });
+
+/** Von Hand auf der Website: bannen, Timeout oder entbannen. */
+export async function hand(name, act, secs) {
+	name = String(name).replace(/^@/, '').trim().toLowerCase();
+	if (!/^\w{2,25}$/.test(name)) throw Error('Trag einen Twitch-Namen ein');
+	try {
+		const u = (await helix(actor(), 'GET', '/users' + q({ login: name }))).data?.[0];
+		if (!u) throw Error('Den Namen gibt es auf Twitch nicht');
+		if (act === 'frei') await helix(actor(), 'DELETE', '/moderation/bans' + q({ broadcaster_id: channelId(), moderator_id: actor().id, user_id: u.id }));
+		else await ban(u.id, act === 'ban' ? 0 : secs, 'Von Hand');
+		note('schutz', `${u.display_name}: ${act === 'frei' ? 'wieder frei' : act === 'ban' ? 'gebannt' : `Timeout ${secs} s`} (von dir)`);
+	} catch (e) { throw Error(explain(e)); }
+}
+
+// ------------------------------------------------------------ Nachrichten, die sich wiederholen
+const due = new Map();
+setInterval(() => {
+	for (const t of S().timers) {
+		const k = t.text, d = due.get(k) || { at: Date.now() + t.min * 60000, c: count };
+		if (!due.has(k)) due.set(k, d);
+		// Nur wenn im Chat was los ist, sonst schreibt der Bot allein vor sich hin
+		if (!t.on || Date.now() < d.at || count - d.c < t.lines) continue;
+		if (say(fill(t.text, {}))) due.set(k, { at: Date.now() + t.min * 60000, c: count });
+	}
+}, 5000).unref();
+
+// ------------------------------------------------------------ Giveaway im Twitch-Chat
+export const ga = { on: false, end: 0, list: [], winner: null, paused: 0 };
+export function gaStart() {
+	const g = S().giveaway;
+	if (!/^\S+$/.test(g.word)) throw Error('Trag ein Wort zum Mitmachen ein, ohne Leerzeichen');
+	if (!members) throw Error('Melde zuerst dein Twitch-Konto oder den Bot an');
+	Object.assign(ga, { on: true, list: [], winner: null, paused: 0, end: g.secs > 0 ? Date.now() + g.secs * 1000 : 0 });
+	say(`Giveaway${g.prize ? ': ' + g.prize : ''}! Schreib ${g.word} zum Mitmachen.` + (g.subOnly ? ' Nur für Subs.' : '') + (g.secs > 0 ? ` Zeit: ${g.secs} Sekunden.` : ` Es wird ausgelost, sobald ${g.min} Leute dabei sind.`));
+}
+export const gaStop = () => { ga.on = false; };
+export function gaPause() {
+	if (!ga.on || !ga.end && !ga.paused) return;
+	if (ga.paused) { ga.end = Date.now() + ga.paused; ga.paused = 0; } else { ga.paused = Math.max(1, ga.end - Date.now()); ga.end = 0; }
+}
+async function enter(u) {
+	const g = S().giveaway;
+	if (ga.list.some(x => x.id === u.id) || g.banned.some(b => b.toLowerCase() === u.login) || (g.subOnly && !u.sub)) return;
+	const e = { id: u.id, name: u.name, sub: u.sub, vip: u.vip, mod: u.mod, follower: false, out: false };
+	ga.list.push(e);
+	if (g.luck.follower !== 1 && T().main) try { e.follower = !!(await helix(T().main, 'GET', '/channels/followers' + q({ broadcaster_id: channelId(), user_id: u.id }))).data?.length; } catch { }
+}
+/** Chance einer Person: die beste Rolle zählt, letzte Gewinner haben nur die halbe. */
+export function weight(e) {
+	const g = S().giveaway, l = [];
+	for (const r of ['follower', 'sub', 'vip', 'mod']) if (e[r]) l.push(g.luck[r]);
+	return Math.max(0, (l.length ? Math.max(...l) : 1) * (g.recent > 0 && g.winners.slice(-g.recent).includes(e.name) ? 0.5 : 1));
+}
+export function gaDraw() {
+	const g = S().giveaway, l = ga.list.filter(e => !e.out && !g.banned.some(b => b.toLowerCase() === e.name.toLowerCase()));
+	ga.on = false;
+	const sum = l.reduce((n, e) => n + weight(e), 0);
+	if (!(sum > 0)) { ga.winner = null; throw Error('Keiner hat mitgemacht'); }
+	let r = Math.random() * sum, w = l[l.length - 1];
+	for (const e of l) if (weight(e) > 0 && (r -= weight(e)) < 0) { w = e; break; }
+	w.out = true;
+	ga.winner = w.name;
+	g.winners.push(w.name);
+	if (g.winners.length > 20) g.winners.shift();
+	save();
+	note('giveaway', w.name + ' hat gewonnen' + (g.prize ? ': ' + g.prize : ''));
+	say(`@${w.name} hat gewonnen${g.prize ? ': ' + g.prize : ''}! Glückwunsch!`);
+}
+
+// ------------------------------------------------------------ Umfrage: Zuschauer schreiben eine Zahl
+export const poll = { on: false, ask: '', opts: [], votes: new Map(), end: 0 };
+export function pollStart(ask, opts, secs) {
+	opts = (opts || []).map(o => String(o).trim()).filter(Boolean).slice(0, 8);
+	if (!String(ask || '').trim() || opts.length < 2) throw Error('Trag eine Frage und mindestens 2 Antworten ein');
+	if (!members) throw Error('Melde zuerst dein Twitch-Konto oder den Bot an');
+	Object.assign(poll, { on: true, ask: String(ask).trim().slice(0, 200), opts, votes: new Map(), end: Date.now() + Math.min(3600, Math.max(10, secs || 60)) * 1000 });
+	say(`Umfrage: ${poll.ask} ${opts.map((o, i) => `${i + 1} = ${o}`).join(' · ')} (schreib die Zahl)`);
+}
+const vote = u => { const n = +u.text.trim(); if (n >= 1 && n <= poll.opts.length) poll.votes.set(u.id, n - 1); };
+export const tally = () => poll.opts.map((_, i) => [...poll.votes.values()].filter(v => v === i).length);
+export function pollStop() {
+	if (!poll.on) return;
+	poll.on = false;
+	const t = tally(), m = Math.max(...t), win = poll.opts.filter((_, i) => t[i] === m);
+	say(m === 0 ? 'Umfrage vorbei, keiner hat abgestimmt.' : `Umfrage vorbei! ${win.length > 1 ? 'Gleichstand: ' : ''}${win.join(' und ')} (${m} von ${poll.votes.size} Stimmen)`);
+}
+setInterval(() => {
+	const g = S().giveaway;
+	if (ga.on && !ga.paused && (ga.end ? Date.now() >= ga.end : ga.list.length >= Math.max(1, g.min))) {
+		if (ga.end && ga.list.length < g.min) { ga.on = false; note('giveaway', `Zu wenige dabei (${ga.list.length} von ${g.min})`); say(`Zu wenige haben mitgemacht (${ga.list.length} von ${g.min}).`); } else try { gaDraw(); } catch (e) { note('giveaway', e.message); }
+	}
+	if (poll.on && Date.now() >= poll.end) pollStop();
+}, 500).unref();
+
+// ------------------------------------------------------------ Alle Subs holen (geht erst ab Twitch-Affiliate)
+export async function checkSubs() {
+	const a = T().main;
+	if (!a || a.dead) return;
+	try {
+		const ids = new Set();
+		for (let after = ''; ;) {
+			const j = await helix(a, 'GET', '/subscriptions' + q({ broadcaster_id: a.id, first: 100, ...(after && { after }) }));
+			for (const s of j.data || []) ids.add(s.user_id);
+			after = j.pagination?.cursor;
+			if (!after || !j.data?.length) break;
+		}
+		ids.delete(a.id);
+		st.subs = ids.size; st.subsNote = '';
+		await hooks.subs(ids, a.id);
+	} catch (e) { st.subs = -1; st.subsNote = e.status === 400 || e.status === 403 ? 'Twitch gibt die Sub-Liste erst ab Affiliate heraus. Im Chat erkennt der Bot Subs trotzdem.' : e.message; }
+}
+setInterval(checkSubs, 20 * 60000).unref();

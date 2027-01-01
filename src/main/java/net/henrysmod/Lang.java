@@ -218,7 +218,7 @@ public final class Lang {
 		a("Bild kommt", "Picture is loading", "Image en cours", "Cargando imagen");
 		a("Im Chat oder Inventar kannst du es", "In chat or inventory you can move it", "Dans le chat ou l'inventaire, déplace-le", "En el chat o inventario puedes moverlo");
 		a("mit der Maus verschieben.", "with your mouse.", "avec la souris.", "con el ratón.");
-		a("Rand ziehen = verschieben, Ecke ziehen = Größe", "Drag edge = move, drag corner = resize", "Bord = déplacer, coin = taille", "Borde = mover, esquina = tamaño");
+		a("Bild ziehen = verschieben, Ecke ziehen = Größe", "Drag picture = move, drag corner = resize", "Image = déplacer, coin = taille", "Imagen = mover, esquina = tamaño");
 		a("Du teilst gerade", "You are sharing", "Tu partages", "Estás compartiendo");
 		a("Stopp", "Stop", "Stop", "Parar");
 		a("teilt den Bildschirm", "is sharing the screen", "partage son écran", "comparte la pantalla");

@@ -1,0 +1,112 @@
+// Henriizz-Bot: Website auf http://localhost:8787, Twitch, Discord und die Verbindung zur Mod. Läuft nur auf diesem PC.
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { db, save, flush, setting, log, note, HERE } from './store.mjs';
+import * as tw from './twitch.mjs';
+import * as dc from './discord.mjs';
+import * as keys from './keys.mjs';
+
+const PORT = +(process.env.BOT_PORT || 8787), HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
+const LINK = process.env.BOT_LINK || path.join(os.homedir(), '.henriizz-bot.json'), GAME_KEY = crypto.randomBytes(24).toString('hex');
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png' };
+const WEB = Object.fromEntries(fs.readdirSync(path.join(HERE, 'web')).map(f => ['/' + f, path.join(HERE, 'web', f)]));
+
+// ------------------------------------------------------------ Mod im Spiel
+const game = { at: 0, state: null, todo: [] };
+const CMDS = ['ga_start', 'ga_pause', 'ga_draw', 'ga_stop', 'au_start', 'au_pause', 'au_stop'];
+const live = () => Date.now() - game.at < 6000;
+function play(s) {
+	const old = live() ? game.state : null, G = db.set.game;
+	game.at = Date.now(); game.state = s;
+	if (!old) note('spiel', 'Minecraft ist verbunden' + (s.name ? ': ' + s.name : ''));
+	if (old && G.start) {
+		if (s.giveaway.on && !old.giveaway.on) tw.say(`In Minecraft läuft jetzt ein Giveaway${s.giveaway.item ? ': ' + s.giveaway.item : ''}!`);
+		if (s.auction.on && !old.auction.on) tw.say(`In Minecraft läuft jetzt eine Auktion${s.auction.item ? ': ' + s.auction.item : ''}!`);
+	}
+	for (const n of s.news || []) {
+		const t = n.kind === 'auction' ? `${n.name} gewinnt die Auktion${n.prize ? ': ' + n.prize : ''}${n.sum ? ' für ' + n.sum : ''}!` : `${n.name} gewinnt das Giveaway in Minecraft${n.prize ? ': ' + n.prize : ''}!`;
+		note('spiel', t);
+		if (G.winner) tw.say(t);
+	}
+	return { do: game.todo.splice(0) };
+}
+
+// ------------------------------------------------------------ Website
+const acc = a => a && { login: a.login, dead: !!a.dead };
+/** Alles für die Website. Token und Anmeldungen sind nie dabei. */
+const state = () => ({
+	set: db.set, log: log.slice(-60), chat: tw.chat.slice(-80),
+	twitch: { ...tw.st, clientId: db.twitch.clientId, channel: tw.channel(), typed: db.twitch.channel, main: acc(db.twitch.main), bot: acc(db.twitch.bot), login: Object.fromEntries(Object.entries(tw.st.login).map(([k, v]) => [k, { code: v.code, url: v.url, error: v.error }])) },
+	discord: { ...dc.st, hasToken: !!db.discord.token, guild: db.discord.guild, invite: db.discord.invite, inviteUrl: dc.inviteUrl() },
+	ga: { on: tw.ga.on, paused: !!tw.ga.paused, left: tw.ga.paused || (tw.ga.end ? Math.max(0, tw.ga.end - Date.now()) : 0), winner: tw.ga.winner, list: tw.ga.list.map(e => ({ name: e.name, w: tw.weight(e), sub: e.sub, vip: e.vip, mod: e.mod, follower: e.follower })) },
+	poll: { on: tw.poll.on, ask: tw.poll.ask, opts: tw.poll.opts, count: tw.tally(), left: Math.max(0, tw.poll.end - Date.now()) },
+	keys: keys.list().reverse(), release: keys.release(),
+	people: Object.entries(db.people).map(([id, p]) => ({ id, name: p.name, twitch: p.twitch?.name, sub: p.sub, roles: p.roles, ign: p.ign, answers: p.answers })),
+	game: { on: live(), ...(live() && game.state) },
+});
+const DO = {
+	clientId(b) { const v = String(b.value).trim(); if (v && !/^[a-z0-9]{20,40}$/.test(v)) throw Error('Das sieht nicht wie eine Client-ID aus'); if (v !== db.twitch.clientId) { tw.logout('main'); tw.logout('bot'); } db.twitch.clientId = v; save(); },
+	channel(b) { const v = String(b.value).replace(/^.*twitch\.tv\//i, '').trim().toLowerCase(); if (v && !/^\w{2,25}$/.test(v)) throw Error('Das ist kein Twitch-Name'); db.twitch.channel = v; save(); tw.connect(); },
+	login: b => tw.login(b.who), logout: b => tw.logout(b.who),
+	say(b) { if (!tw.say(b.text)) throw Error('Geht erst, wenn du bei Twitch angemeldet bist'); },
+	hand: b => tw.hand(b.name, ['ban', 'frei'].includes(b.how) ? b.how : 'timeout', +b.secs || 600),
+	probe: b => ({ result: tw.judge({ text: String(b.text), emotes: '' }, true) }),
+	gaStart: () => tw.gaStart(), gaStop: () => tw.gaStop(), gaPause: () => tw.gaPause(), gaDraw: () => tw.gaDraw(),
+	pollStart: b => tw.pollStart(b.ask, b.opts, +b.secs), pollStop: () => tw.pollStop(),
+	discordToken: b => dc.setToken(b.value), guild: b => dc.pickGuild(String(b.id)), setup: () => dc.setup(), makePrivate: () => dc.makePrivate(), resend: b => dc.resend(String(b.id)),
+	async lock(b) { await dc.lock(String(b.name), !!b.on); dc.table().catch(e => note('fehler', e.message)); },
+	async keyNew(b) { const k = await keys.create(String(b.name).trim()); note('key', 'Key für ' + k.name + ' erstellt'); dc.table().catch(e => note('fehler', e.message)); return { key: k }; },
+	game(b) { if (!CMDS.includes(b.cmd)) throw Error('Kenne ich nicht'); if (!live()) throw Error('Minecraft ist nicht verbunden'); if (!game.state.world) throw Error('Geh in Minecraft zuerst in eine Welt oder auf einen Server'); game.todo.push(b.cmd); },
+};
+const num = (v, lo, hi, d) => Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d, str = (v, n = 450) => String(v ?? '').slice(0, n);
+const LISTS = {
+	'guard.words': x => ({ text: str(x.text, 200).trim(), whole: !!x.whole, act: ['delete', 'timeout', 'ban'].includes(x.act) ? x.act : 'delete', secs: num(x.secs, 1, 1209600, 600) }),
+	commands: x => ({ name: str(x.name, 30).trim().replace(/\s+/g, ''), text: str(x.text), cd: num(x.cd, 0, 3600, 10), role: ['alle', 'sub', 'vip', 'mod'].includes(x.role) ? x.role : 'alle' }),
+	timers: x => ({ text: str(x.text), min: num(x.min, 1, 1440, 15), lines: num(x.lines, 0, 1000, 5), on: !!x.on }),
+};
+
+async function body(q) {
+	let s = '';
+	for await (const c of q) if ((s += c).length > 300000) throw Error('Zu groß');
+	return s ? JSON.parse(s) : {};
+}
+const send = (r, code, o) => { r.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); r.end(JSON.stringify(o)); };
+const server = http.createServer(async (q, r) => {
+	try {
+		// Andere Websites im Browser dürfen hier nichts lesen oder ändern
+		if (!HOSTS.has(q.headers.host)) return send(r, 403, { error: 'nein' });
+		const p = q.url.split('?')[0];
+		if (p === '/game' && q.method === 'POST') return q.headers['x-bot-key'] === GAME_KEY ? send(r, 200, play(await body(q))) : send(r, 403, {});
+		if (q.method === 'GET') {
+			if (p === '/api/state') return send(r, 200, state());
+			const f = WEB[p === '/' ? '/index.html' : p];
+			if (!f) return send(r, 404, {});
+			r.writeHead(200, { 'Content-Type': TYPES[f.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'" });
+			return fs.createReadStream(f).pipe(r);
+		}
+		if (q.method !== 'POST' || q.headers['x-bot'] !== '1') return send(r, 403, {});
+		const b = await body(q);
+		if (p === '/api/set') {
+			const fix = LISTS[b.path];
+			setting(b.path, fix && Array.isArray(b.value) ? b.value.slice(0, 500).map(fix) : b.value);
+			return send(r, 200, {});
+		}
+		if (p === '/api/do' && Object.hasOwn(DO, b.act)) return send(r, 200, await DO[b.act](b) || {});
+		send(r, 404, { error: 'Kenne ich nicht' });
+	} catch (e) { send(r, 400, { error: e.message }); }
+});
+server.on('error', e => {
+	console.log(e.code === 'EADDRINUSE' ? 'Der Bot läuft schon. Öffne http://localhost:' + PORT : e.message);
+	process.exit(e.code === 'EADDRINUSE' ? 0 : 1);
+});
+server.listen(PORT, '127.0.0.1', () => {
+	fs.writeFileSync(LINK, JSON.stringify({ port: PORT, key: GAME_KEY }));
+	console.log(`Henriizz-Bot läuft. Website: http://localhost:${PORT}\nLass dieses Fenster offen, solange der Bot arbeiten soll.`);
+	note('start', 'Der Bot ist gestartet');
+	tw.connect(); tw.checkSubs(); dc.connect();
+});
+process.on('unhandledRejection', e => note('fehler', e?.message || String(e)));
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { flush(); process.exit(0); });

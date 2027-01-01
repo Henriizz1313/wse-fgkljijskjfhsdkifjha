@@ -136,7 +136,8 @@ public class HenrysMod implements ClientModInitializer {
 			while (boardKey.wasPressed()) if (mc.currentScreen == null && License.ok() && Config.on("board")) mc.setScreen(new net.henrysmod.gui.BoardScreen(null));
 			while (tvKey.wasPressed()) if (mc.currentScreen == null && License.ok() && Config.on("holo")) mc.setScreen(new net.henrysmod.gui.HoloBrowserScreen(null));
 			// ohne Hologramm öffnet die Taste nichts, damit sie beim Spielen nie stört
-			while (holoKey.wasPressed()) if (mc.currentScreen == null && Tel.state == Tel.State.INCOMING) Tel.accept();
+			while (holoKey.wasPressed()) if (Holo.carry) Holo.put(true);
+			else if (mc.currentScreen == null && Tel.state == Tel.State.INCOMING) Tel.accept();
 			else if (mc.currentScreen == null && !Together.inviter().isEmpty()) Together.accept();
 			else if (mc.currentScreen == null && Together.canSkip()) Together.skip();
 			else if (mc.currentScreen == null && Holo.shown && (Holo.tel || Config.on("holo"))) mc.setScreen(new net.henrysmod.gui.HoloScreen());
@@ -156,6 +157,7 @@ public class HenrysMod implements ClientModInitializer {
 			Cursors.tick(mc);
 			Giveaway.tick();
 			Auction.tick();
+			Bot.tick();
 			Fx.tick();
 			BlockBreak.tick(mc);
 			net.henrysmod.gui.TotemScreen.tick(mc);

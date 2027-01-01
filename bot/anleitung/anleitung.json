@@ -1,0 +1,482 @@
+{
+ "install": [
+  {
+   "title": "Fabric einrichten",
+   "text": "Die Mod läuft mit **Minecraft Java 1.21.11** und **Fabric**.\n\n**Normaler Launcher:** Lade den Fabric-Installer mit dem Knopf oben, öffne ihn, wähl 1.21.11 und drück auf Installieren.\n**One Client, Prism und andere:** Leg dort ein Profil mit 1.21.11 und Fabric an. Den Installer brauchst du dann nicht.",
+   "img": "i1.png"
+  },
+  {
+   "title": "Mods-Ordner öffnen",
+   "text": "**Normaler Launcher:** Drück **Windows + R**, tipp `%appdata%\\.minecraft` ein und drück Enter. Öffne dort den Ordner **mods**. Gibt es ihn nicht, leg ihn an.\n**Andere Launcher:** Beim Profil gibt es einen Knopf für den Ordner.",
+   "img": "i2.png"
+  },
+  {
+   "title": "Zwei Dateien hineinlegen",
+   "text": "Zieh die **Henriizz Mod** und die **Fabric API** in den Ordner mods. Nicht entpacken, einfach so reinlegen.",
+   "img": "i3.png"
+  },
+  {
+   "title": "Minecraft starten",
+   "text": "Wähl im Launcher das Profil mit **Fabric** und starte das Spiel. Geh in eine Welt oder auf einen Server.",
+   "img": "i4.png"
+  },
+  {
+   "title": "Key eingeben",
+   "text": "Kopier deinen Key aus dieser Nachricht. Drück im Spiel die **rechte Umschalttaste**, dann **Einfügen** und **Aktivieren**. Das machst du nur einmal.",
+   "img": "i5.jpg"
+  },
+  {
+   "title": "Fertig",
+   "text": "Mit der **rechten Umschalttaste** öffnest du ab jetzt das Menü. Der Schalter macht ein Modul an, **Einstellungen** öffnet es. Updates lädt die Mod selbst, du startest nur Minecraft neu.",
+   "img": "i6.jpg"
+  }
+ ],
+ "modules": [
+  {
+   "id": "textures",
+   "name": "Styles",
+   "info": "Neue Texturen für Crystals, Schwerter, Totems und mehr",
+   "steps": [
+    "Such oben in der kleinen Leiste das Item aus, zum Beispiel Schwert oder End Crystal.",
+    "Klick auf einen Style. Rechts siehst du ihn groß.",
+    "Drück unten rechts auf **Anwenden**.",
+    "**Selber pixeln** öffnet einen Editor für eigene Texturen."
+   ],
+   "img": "textures.jpg"
+  },
+  {
+   "id": "cosmetics",
+   "name": "Cosmetics",
+   "info": "Capes, Flügel, Hüte, Pets und Auren",
+   "steps": [
+    "Wähl links eine Kategorie, zum Beispiel Capes, Flügel oder Pets.",
+    "Klick auf ein Cosmetic, dann trägst du es. Noch mal klicken zieht es aus.",
+    "Mit der Maus auf der Figur ziehen dreht sie.",
+    "**Meine Cosmetics zeigen** und **Andere sehen**: So seht ihr euch gegenseitig, wenn beide die Mod haben."
+   ],
+   "img": "cosmetics.jpg"
+  },
+  {
+   "id": "figures",
+   "name": "3D-Modelle",
+   "info": "Werde zur 3D-Figur: Helden, Tiere, Roboter und eigene",
+   "steps": [
+    "Klick auf eine Figur, dann siehst du im Spiel so aus.",
+    "**Mein Skin** macht es wieder normal.",
+    "Eigene Modelle oder Skin-Bilder ziehst du einfach ins Fenster.",
+    "Mit **Anderen zeigen** sehen dich andere mit der Mod auch so."
+   ],
+   "img": "figures.jpg"
+  },
+  {
+   "id": "emotes",
+   "name": "Emotes",
+   "info": "70 Emotes, 20 davon zu zweit. B gedrückt halten öffnet das Rad",
+   "steps": [
+    "Klick auf Emotes, um sie ins Rad zu legen.",
+    "Halte im Spiel **B** gedrückt und such dir eins aus.",
+    "Mit dem Mausrad blätterst du zur nächsten Seite.",
+    "Bei Emotes zu zweit drückt der andere **N** zum Mitmachen. Ein Linksklick beendet das Emote."
+   ],
+   "img": "emotes.jpg"
+  },
+  {
+   "id": "auction",
+   "name": "Auktion",
+   "info": "Spieler bieten mit /pay, die höchste Summe gewinnt",
+   "steps": [
+    "Wähl zuerst deinen Server aus.",
+    "Leg das Item fest und stell die Zeit ein.",
+    "Starte die Auktion. Die Spieler bieten mit /pay an dich, die höchste Summe führt.",
+    "Am Ende schlägt der Auktions-Hammer und der Gewinner erscheint. Alles einstellbar unter **Einstellungen**."
+   ],
+   "img": "auction.jpg"
+  },
+  {
+   "id": "giveaway",
+   "name": "Giveaways",
+   "info": "Teilnehmer sammeln und den Gewinner auslosen",
+   "steps": [
+    "Wähl zuerst deinen Server aus.",
+    "Leg Preis, Teilnahme-Betrag und Zeit fest.",
+    "Starte das Giveaway. Wer den Betrag mit /pay schickt, macht mit.",
+    "Die Mod lost den Gewinner aus. Du kannst Leute sperren, pausieren und das Twitch-Glück einstellen."
+   ],
+   "img": "giveaway.jpg"
+  },
+  {
+   "id": "holo",
+   "name": "Holo-TV",
+   "info": "Twitch, YouTube und TikTok als Hologramm im Spiel",
+   "steps": [
+    "Öffne den Browser im Modul und such dir ein Video auf Twitch, YouTube oder TikTok aus.",
+    "Drück im Spiel **H**, um das Hologramm zu steuern.",
+    "Zum Verschieben hältst du die rechte Maustaste auf dem Bild. An den Ecken änderst du die Größe.",
+    "**Hinstellen**: Das Bild hängt an deinem Blick, ein Linksklick stellt es fest hin.",
+    "**Zusammen gucken** lädt andere mit der Mod ein."
+   ],
+   "img": "holo.jpg"
+  },
+  {
+   "id": "msg",
+   "name": "Nachrichten",
+   "info": "MSG-Nachrichten ploppen auf, mit Ton und kleinem Chat",
+   "steps": [
+    "Bekommst du im Spiel eine private Nachricht, ploppt sie am Rand auf.",
+    "Klick sie an oder drück **J**, um zu antworten.",
+    "Unter **Einstellungen** wählst du Ton, Lautstärke und die Seite."
+   ],
+   "img": "msg.jpg"
+  },
+  {
+   "id": "tel",
+   "name": "Telefon",
+   "info": "Eigene Nummer, andere Mod-Nutzer anrufen und reden",
+   "steps": [
+    "Oben steht deine Nummer. Ein Klick kopiert sie.",
+    "Tipp die Nummer von jemand anderem mit der Mod ein und drück **Anrufen**.",
+    "Unter **Kontakte** speicherst du Nummern.",
+    "Unter **Optionen** stellst du Mikrofon und Kopfhörer ein."
+   ],
+   "img": "tel.jpg"
+  },
+  {
+   "id": "cmds",
+   "name": "Commands",
+   "info": "Deine Befehle auf Knopfdruck",
+   "steps": [
+    "Drück auf **+ Befehl hinzufügen** und trag deinen Befehl ein.",
+    "Ein Klick auf das Dreieck schickt ihn ab.",
+    "Mit dem Stift änderst du ihn, mit dem x löschst du ihn."
+   ],
+   "img": "cmds.jpg"
+  },
+  {
+   "id": "calc",
+   "name": "Geld-Rechner",
+   "info": "Preise von /ah ausrechnen und bezahlen",
+   "steps": [
+    "Klick auf Items oder tipp sie ein, zum Beispiel „64 Obsidian“.",
+    "Die Menge änderst du mit − und +.",
+    "Unten steht die Summe. Mit einem Namen daneben kannst du sie direkt bezahlen."
+   ],
+   "img": "calc.jpg"
+  },
+  {
+   "id": "clean",
+   "name": "Clean Hit",
+   "info": "Sauberer Schlag nach vorne statt Schwung-Animation",
+   "steps": [
+    "Wähl eine Art zu schlagen, zum Beispiel Clean oder Stoß.",
+    "Mit den Reglern stellst du Weite und Dauer ein.",
+    "Teste es oben mit **Mit Effekt simulieren**."
+   ],
+   "img": "clean.jpg"
+  },
+  {
+   "id": "effects",
+   "name": "Effects",
+   "info": "24 Effekte für Schlag, Mace, Kill und Totem-Pop",
+   "steps": [
+    "Wähl oben: Schlag, Mace-Schlag, Kill oder Totem-Pop.",
+    "Klick auf einen Effekt, rechts läuft die Vorschau.",
+    "Größe, Tempo und Farbe stellst du rechts ein."
+   ],
+   "img": "effects.jpg"
+  },
+  {
+   "id": "lock",
+   "name": "Drop Protection",
+   "info": "Sperrt wichtige Items gegen Wegwerfen",
+   "steps": [
+    "Klick auf ein Item in deinem Inventar oder in der Liste. Dann ist es gesperrt.",
+    "Gesperrte Items kannst du nicht mehr aus Versehen wegwerfen.",
+    "Noch mal klicken entsperrt es wieder."
+   ],
+   "img": "lock.jpg"
+  },
+  {
+   "id": "loot",
+   "name": "Dropped Loot",
+   "info": "Items am Boden mit Glanz und Lichtstrahl",
+   "steps": [
+    "Wähl links, wie Items am Boden liegen, zum Beispiel schwebend.",
+    "Rechts stellst du Boden-Licht, Strahl, Teilchen und Farbe ein.",
+    "**Name und Anzahl** zeigt, was da liegt."
+   ],
+   "img": "loot.jpg"
+  },
+  {
+   "id": "pickup",
+   "name": "Pickup Animation",
+   "info": "Wie Items beim Aufheben zu dir fliegen",
+   "steps": [
+    "Geh mit der Maus über einen Namen, um die Animation zu sehen.",
+    "Ein Klick wählt sie aus.",
+    "Unten stellst du die Flugdauer und den Leucht-Schweif ein."
+   ],
+   "img": "pickup.jpg"
+  },
+  {
+   "id": "blockbreak",
+   "name": "Block Break",
+   "info": "Eigene Animation beim Abbauen",
+   "steps": [
+    "Klick links auf eine Animation.",
+    "Rechts siehst du sie an einem Block. Den Block für die Vorschau kannst du wechseln."
+   ],
+   "img": "blockbreak.jpg"
+  },
+  {
+   "id": "hand",
+   "name": "Handheld Size",
+   "info": "Größe der Items in deiner Hand",
+   "steps": [
+    "Stell links die Zweithand und rechts die Haupthand ein.",
+    "Unten gibt es fertige Größen von Klein bis Riesig."
+   ],
+   "img": "hand.jpg"
+  },
+  {
+   "id": "scale",
+   "name": "Dropped Item Scale",
+   "info": "Größe der Items am Boden",
+   "steps": [
+    "Such links ein Item aus.",
+    "Stell rechts seine Größe am Boden ein.",
+    "Mit **Alle anderen Items** änderst du den Rest zusammen."
+   ],
+   "img": "scale.jpg"
+  },
+  {
+   "id": "totem",
+   "name": "Totem Pop",
+   "info": "Animation, Größe und Leuchten beim Totem",
+   "steps": [
+    "Wähl rechts eine Animation.",
+    "Stell Größe, Dauer und Leuchten ein.",
+    "**Totem-Pop zeigen** spielt ihn zum Testen ab.",
+    "**Ohne Ton** macht nur deinen eigenen Pop stumm."
+   ],
+   "img": "totem.jpg"
+  },
+  {
+   "id": "invsave",
+   "name": "Inventory Save",
+   "info": "Inventar speichern und wieder ansehen",
+   "steps": [
+    "Gib einen Namen ein und drück auf **+ Speichern**.",
+    "Ein Klick links zeigt das gespeicherte Inventar.",
+    "**Fehlende Items markieren** zeigt dir, was dir noch fehlt."
+   ],
+   "img": "invsave.jpg"
+  },
+  {
+   "id": "invseeplus",
+   "name": "INVSEE+",
+   "info": "Info-Fenster über fremde Inventare",
+   "steps": [
+    "Schreib auf deinem Server /invsee und einen Namen in den Chat.",
+    "Das Fenster zeigt dann, was die Person dabei hat.",
+    "Im Modul wählst du, welche Items darin stehen. Oben am Fenster ziehen verschiebt es."
+   ],
+   "img": "invseeplus.jpg"
+  },
+  {
+   "id": "sound",
+   "name": "Sound Mixer",
+   "info": "Neue Sounds für Treffer, Kills und Klicks",
+   "steps": [
+    "Wähl links, welchen Ton du ändern willst, zum Beispiel Normaler Schlag.",
+    "Ein Klick rechts spielt den neuen Sound und wählt ihn aus.",
+    "Unten stellst du Lautstärke und Tonhöhe ein. Eigene Sounds ziehst du ins Fenster."
+   ],
+   "img": "sound.jpg"
+  },
+  {
+   "id": "board",
+   "name": "Soundboard",
+   "info": "Viele Sounds, jeder auf einer eigenen Taste",
+   "steps": [
+    "Such links eine Gruppe aus und klick auf einen Sound.",
+    "Mit **Taste setzen** legst du ihn auf eine Taste.",
+    "Eigene Sounds ziehst du einfach ins Fenster.",
+    "**Twitch-Sounds**: Zuschauer spielen Sounds mit einem Wort im Chat ab."
+   ],
+   "img": "board.jpg"
+  },
+  {
+   "id": "keys",
+   "name": "Creamy Keys",
+   "info": "Tastatur-Sounds, für jede Taste einzeln einstellbar",
+   "steps": [
+    "Wähl oben, für welche Tasten der Sound gelten soll.",
+    "Klick unten auf eine der 6 Tastaturen.",
+    "Rechts stellst du Lautstärke, Tonhöhe und Cremigkeit ein."
+   ],
+   "img": "keys.jpg"
+  },
+  {
+   "id": "crosshair",
+   "name": "Crosshair Studio",
+   "info": "Eigenes Crosshair und eigene Mauszeiger",
+   "steps": [
+    "Klick auf ein Crosshair.",
+    "Stell rechts Größe, Dicke und Abstand ein, unten die Farbe.",
+    "**Rot bei Spieler in Reichweite** zeigt dir, wann du treffen kannst.",
+    "Oben findest du auch eigene Mauszeiger."
+   ],
+   "img": "crosshair.jpg"
+  },
+  {
+   "id": "tricks",
+   "name": "Waffen-Tricks",
+   "info": "Auf Tastendruck wirbelt die Waffe in deiner Hand",
+   "steps": [
+    "Wähl unten einen Trick aus.",
+    "Drück im Spiel **R**, dann wirbelt deine Waffe.",
+    "Die Taste änderst du rechts."
+   ],
+   "img": "tricks.jpg"
+  },
+  {
+   "id": "elytra",
+   "name": "Elytra-Spuren",
+   "info": "Leuchtende Bänder an den Flügeln beim Gleiten",
+   "steps": [
+    "Klick unten auf eine Spur.",
+    "Stell Länge, Breite und Deckkraft ein.",
+    "Flieg mit der Elytra los. Mit **F5** siehst du deine Spur."
+   ],
+   "img": "elytra.jpg"
+  },
+  {
+   "id": "glowarmor",
+   "name": "Leuchtende Rüstung",
+   "info": "Deine Rüstung leuchtet in deiner Farbe",
+   "steps": [
+    "Klick auf eine Farbe.",
+    "Zieh im Spiel eine Rüstung an und drück **F5**.",
+    "**Pulsieren** lässt sie langsam heller und dunkler werden."
+   ],
+   "img": "glowarmor.jpg"
+  },
+  {
+   "id": "hitbox",
+   "name": "Hitbox-Farbe",
+   "info": "Farbe und Form der Hitboxen von F3+B",
+   "steps": [
+    "Wähl unten die Form der Hitbox.",
+    "Stell die Farbe ein und die Farbe, wenn du draufzielst.",
+    "Im Spiel schaltest du Hitboxen mit **F3 + B** ein, oder hier mit **Immer zeigen**."
+   ],
+   "img": "hitbox.jpg"
+  },
+  {
+   "id": "filter",
+   "name": "Farbfilter",
+   "info": "Farbstimmung fürs ganze Spiel, Stärke einstellbar",
+   "steps": [
+    "Klick auf einen Filter. Rechts siehst du vorher und nachher.",
+    "Mit den Reglern stellst du Stärke, Helligkeit und mehr ein.",
+    "Im Spiel machen **Bild auf** und **Bild ab** ihn stärker oder schwächer."
+   ],
+   "img": "filter.jpg"
+  },
+  {
+   "id": "weather",
+   "name": "Arena-Wetter",
+   "info": "Glut, Blüten oder Schnee schweben um dich herum",
+   "steps": [
+    "Klick auf ein Wetter, zum Beispiel Blüten oder Schnee.",
+    "Stell Menge, Größe und Tempo ein."
+   ],
+   "img": "weather.jpg"
+  },
+  {
+   "id": "afterimage",
+   "name": "Sprint-Nachbild",
+   "info": "Beim Rennen bleiben farbige Schatten von dir zurück",
+   "steps": [
+    "Klick unten auf eine Farbe.",
+    "Stell Länge und Abstand ein.",
+    "Drück **F5** und renn los. Die Schatten siehst nur du."
+   ],
+   "img": "afterimage.jpg"
+  },
+  {
+   "id": "shield",
+   "name": "Schild-Designs",
+   "info": "Eigene Motive auf deinem Schild, viele bewegt",
+   "steps": [
+    "Wähl oben eine Gruppe und klick auf ein Motiv.",
+    "Ein kleines Dreieck heißt: Das Motiv bewegt sich.",
+    "**Minecraft-Schild** macht es wieder normal."
+   ],
+   "img": "shield.jpg"
+  },
+  {
+   "id": "swap",
+   "name": "Wechsel-Animation",
+   "info": "Hotbar, Chat und Listen gleiten weich",
+   "steps": [
+    "Klick auf eine Animation und dreh am Mausrad, um sie zu testen.",
+    "Unten schaltest du sie für Hotbar, Chat und Listen an."
+   ],
+   "img": "swap.jpg"
+  },
+  {
+   "id": "loading",
+   "name": "Ladebildschirm",
+   "info": "Eigenes Bild und Animation beim Laden",
+   "steps": [
+    "Klick auf ein Bild für den Ladebildschirm.",
+    "Links wählst du Animation und Leiste.",
+    "Eigene Bilder ziehst du ins Fenster."
+   ],
+   "img": "loading.jpg"
+  },
+  {
+   "id": "menubg",
+   "name": "Backgrounds",
+   "info": "Bewegte Hintergründe für das Hauptmenü",
+   "steps": [
+    "Klick auf einen Hintergrund für das Hauptmenü.",
+    "Eigene Bilder ziehst du ins Fenster, oder du nimmst **Kopiertes Bild laden**."
+   ],
+   "img": "menubg.jpg"
+  },
+  {
+   "id": "sky",
+   "name": "Custom Sky",
+   "info": "Eigener Himmel im Spiel",
+   "steps": [
+    "Klick auf einen Himmel, er ist sofort da.",
+    "Eigene Bilder ziehst du ins Fenster.",
+    "**Minecraft (Standard)** macht ihn wieder normal."
+   ],
+   "img": "sky.jpg"
+  },
+  {
+   "id": "rounded",
+   "name": "Rounded UI",
+   "info": "Runde Knöpfe und Slots in ganz Minecraft",
+   "steps": [
+    "Schalte an, was rund sein soll: Hotbar, Knöpfe oder Regler.",
+    "Wie rund, stellst du mit **Rundung** ein."
+   ],
+   "img": "rounded.jpg"
+  },
+  {
+   "id": "font",
+   "name": "Schriftart",
+   "info": "Eigene Schrift im ganzen Spiel",
+   "steps": [
+    "Klick links auf eine Schrift. Rechts siehst du sie.",
+    "Drück auf **Anwenden**.",
+    "**Minecraft-Schrift** macht es wieder normal."
+   ],
+   "img": "font.jpg"
+  }
+ ]
+}

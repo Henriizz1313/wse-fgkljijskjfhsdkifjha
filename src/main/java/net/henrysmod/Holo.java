@@ -36,6 +36,14 @@ public final class Holo {
 	private static long last;
 	private static Vec3d pinned;
 	private static Object pinWorld;
+	/** Wohin das fest stehende Bild schaut (Winkel in der Waagerechten): es dreht sich nicht mit. */
+	private static float turn;
+	/** Das Hologramm hängt am Blick, bis man es mit einem Klick hinstellt. */
+	public static boolean carry;
+	private static float reach;
+	private static int oldMode;
+	private static Vec3d oldPin;
+	private static float oldTurn;
 	// Fenster in Bildschirm-Koordinaten
 	private static float wx, wy, ww, wh;
 
@@ -166,8 +174,8 @@ public final class Holo {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		long now = Util.getMeasuringTimeMs();
 		boolean fresh = now - sayMs < 1900 && !say.isEmpty();
-		if (!fresh && !scrolling()) return;
-		String t = fresh ? say : now - scrollMs < 4500 ? HoloWeb.feed() ? "Mausrad = nächstes Video  ·  Mausrad drücken = Like" : "Mausrad = Seite scrollen  ·  Mausrad drücken = Like" : "Scrollen an";
+		if (!fresh && !scrolling() && !carry) return;
+		String t = carry ? "Linksklick = hinstellen  ·  Mausrad = Abstand  ·  Rechtsklick = zurück" : fresh ? say : now - scrollMs < 4500 ? HoloWeb.feed() ? "Mausrad = nächstes Video  ·  Mausrad drücken = Like" : "Mausrad = Seite scrollen  ·  Mausrad drücken = Like" : "Scrollen an";
 		var txt = net.henrysmod.gui.BaseScreen.styled(Lang.t(t), Config.get().font);
 		int tw = mc.textRenderer.getWidth(txt) + 18, x = (c.getScaledWindowWidth() - tw) / 2, y = c.getScaledWindowHeight() - 88;
 		Ui.rrad(c, x - 1, y - 1, tw + 2, 18, 9, Ui.alpha(Config.get().hoColor, 0xB0));
@@ -189,6 +197,7 @@ public final class Holo {
 
 	/** Browser hat sich nach langer Pause selbst beendet: wieder anwerfen, sobald das Hologramm zu sehen ist. */
 	public static void tick() {
+		if (carry && (!active() || MinecraftClient.getInstance().currentScreen != null)) put(true);
 		keys();
 		if (active() && !tel && !Together.guest() && HoloWeb.state == HoloWeb.State.OFF && !Config.get().hoUrl.isEmpty()) HoloWeb.open(Config.get().hoUrl);
 	}
@@ -216,6 +225,42 @@ public final class Holo {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		pinned = mc.gameRenderer.getCamera().getCameraPos().add(mid.x, mid.y, mid.z);
 		pinWorld = mc.world;
+		turn = (float) Math.atan2(-mid.x, -mid.z);
+	}
+
+	/** Tragen: umsehen und laufen, das Bild bleibt vor dir, ein Klick stellt es hin. */
+	public static void carry() {
+		if (spot() != null || !shown) return;
+		Config c = Config.get();
+		oldMode = c.hoMode;
+		oldPin = pinned();
+		oldTurn = turn;
+		reach = oldMode == WINDOW || last == 0 ? 2.5f : clamp(mid.length(), 1, 8);
+		c.hoMode = FIXED;
+		carry = true;
+		last = 0;
+	}
+
+	/** Hinstellen, oder abbrechen und dahin zurück, wo es vorher war. */
+	public static void put(boolean here) {
+		if (!carry) return;
+		carry = false;
+		if (!here) {
+			Config.get().hoMode = oldMode;
+			pinned = oldPin;
+			turn = oldTurn;
+			last = 0;
+		} else say("Steht! Taste H öffnet die Steuerung");
+		Config.save();
+	}
+
+	public static void reach(double v) {
+		reach = clamp(reach * Math.pow(1.1, v), 0.8, 20);
+	}
+
+	/** Am festen Platz zu dir drehen. */
+	public static void turnToMe() {
+		if (pinned() != null) turn = (float) Math.atan2(-mid.x, -mid.z);
 	}
 
 	/** Lage aus Mitte und Blickpunkt: das Bild schaut immer genau dorthin. */
@@ -251,13 +296,19 @@ public final class Holo {
 			face(new Vector3f(0, mid.y, 0), new Vector3f(0, 1, 0));
 			return;
 		}
-		if (mode() == FIXED) {
-			if (pinned != null && pinWorld == mc.world) {
-				mid.set((float) (pinned.x - cp.x), (float) (pinned.y - cp.y), (float) (pinned.z - cp.z));
-				// dreht sich nur waagerecht zum Spieler, wie ein Fernseher auf einem Ständer
-				face(new Vector3f(0, mid.y, 0), new Vector3f(0, 1, 0));
-				return;
-			}
+		if (carry) {
+			mid.set(forward(yaw, pitch)).mul(reach);
+			face(new Vector3f(0, mid.y, 0), new Vector3f(0, 1, 0));
+			pin();
+			return;
+		}
+		if (mode() == FIXED && pinned != null && pinWorld == mc.world) {
+			mid.set((float) (pinned.x - cp.x), (float) (pinned.y - cp.y), (float) (pinned.z - cp.z));
+			// steht still wie ein Fernseher; von hinten ist das Bild auch zu sehen, und zwar richtig herum
+			Vector3f d = new Vector3f((float) Math.sin(turn), 0, (float) Math.cos(turn));
+			if (d.dot(mid) > 0) d.negate();
+			face(d.add(mid), new Vector3f(0, 1, 0));
+			return;
 		}
 		Vector3f f = forward(yaw, pitch), rt = f.cross(new Vector3f(0, 1, 0), new Vector3f());
 		// gerade nach oben oder unten gibt es kein „rechts“ aus der Blickrichtung
@@ -368,7 +419,7 @@ public final class Holo {
 
 	/** Breite der Ränder zum Anfassen. */
 	private static float side() {
-		return hh * BAR * 0.7f;
+		return hh * BAR * 1.1f;
 	}
 
 	public static void hud(DrawContext c) {
@@ -422,6 +473,11 @@ public final class Holo {
 		return new Vector3f((float) (ax[6] + ax[0] * x + ax[3] * y), (float) (ax[7] + ax[1] * x + ax[4] * y), (float) (ax[8] + ax[2] * x + ax[5] * y));
 	}
 
+	/** Darf ich es verschieben? Beim Zusammen-Gucken steht es beim Besitzer. */
+	public static boolean mine() {
+		return spot() == null;
+	}
+
 	/** Wie find; das Hologramm vom Besitzer kann ein Zuschauer nicht verschieben oder größer ziehen. */
 	public static float[] pick(double mx, double my) {
 		float[] p = find(mx, my);
@@ -432,9 +488,9 @@ public final class Holo {
 	private static float[] find(double mx, double my) {
 		if (!active()) return null;
 		if (mode() == WINDOW) {
-			if (Math.min(Math.abs(mx - wx), Math.abs(mx - wx - ww)) < 6 && Math.min(Math.abs(my - wy), Math.abs(my - wy - wh)) < 6) return new float[]{0, -2};
+			if (Math.min(Math.abs(mx - wx), Math.abs(mx - wx - ww)) < 9 && Math.min(Math.abs(my - wy), Math.abs(my - wy - wh)) < 9) return new float[]{0, -2};
 			boolean in = mx >= wx && mx < wx + ww && my >= wy && my < wy + wh;
-			if (!in && (mx >= wx && mx < wx + ww && my >= bar() && my < bar() + 9 || mx >= wx - 7 && mx < wx + ww + 7 && my >= wy && my < wy + wh + 7)) return new float[]{0, -1};
+			if (!in && (mx >= wx && mx < wx + ww && my >= bar() && my < bar() + 9 || mx >= wx - 11 && mx < wx + ww + 11 && my >= wy - 2 && my < wy + wh + 11)) return new float[]{0, -1};
 			return !in ? null : new float[]{(float) (mx - wx) / ww, (float) (my - wy) / wh};
 		}
 		Vector3f d = plane(mx, my);
@@ -490,6 +546,8 @@ public final class Holo {
 	}
 
 	private static double gx, gy;
+	/** Abstand beim Anfassen: bleibt beim Ziehen gleich, sonst rutscht das Bild immer näher. */
+	private static float glen;
 	private static final Vector3f gv = new Vector3f();
 
 	private static double[] offsets(double mx, double my) {
@@ -505,8 +563,10 @@ public final class Holo {
 		if (mode() == WINDOW) {
 			gx = mx - wx;
 			gy = my - wy;
-		} else if (mode() == FIXED) gv.set(ray(mx, my)).normalize().mul(mid.length()).sub(mid);
-		else {
+		} else if (mode() == FIXED) {
+			glen = mid.length();
+			gv.set(ray(mx, my)).normalize().mul(glen).sub(mid);
+		} else {
 			double[] o = offsets(mx, my);
 			gx = o[0] - cfg.hoSide;
 			gy = o[1] - cfg.hoUp;
@@ -521,14 +581,15 @@ public final class Holo {
 			cfg.hoX = clamp((mx - gx) / Math.max(1, sw - ww), 0, 1);
 			cfg.hoY = clamp((my - gy) / Math.max(1, sh - wh), 0, 1);
 		} else if (mode() == FIXED) {
-			float len = mid.length();
-			Vector3f v = ray(mx, my).normalize().mul(len).sub(gv);
+			Vector3f v = ray(mx, my).normalize().mul(glen).sub(gv).normalize().mul(glen);
+			if (v.distance(mid) < 1e-3f * glen) return;
 			pinned = mc.gameRenderer.getCamera().getCameraPos().add(v.x, v.y, v.z);
 			pinWorld = mc.world;
+			turn = (float) Math.atan2(-v.x, -v.z);
 		} else {
 			double[] o = offsets(mx, my);
-			cfg.hoSide = clamp(o[0] - gx, -4, 4);
-			cfg.hoUp = clamp(o[1] - gy, -2, 4);
+			cfg.hoSide = clamp(o[0] - gx, -8, 8);
+			cfg.hoUp = clamp(o[1] - gy, -6, 8);
 		}
 	}
 
@@ -551,6 +612,7 @@ public final class Holo {
 			if (pinned == null) return;
 			Vector3f v = new Vector3f(mid).mul(clamp(mid.length() * f, 0.6, 24) / Math.max(0.01f, mid.length()));
 			pinned = MinecraftClient.getInstance().gameRenderer.getCamera().getCameraPos().add(v.x, v.y, v.z);
+			mid.set(v);
 		} else cfg.hoDist = clamp(cfg.hoDist * f, 0.5, 8);
 	}
 

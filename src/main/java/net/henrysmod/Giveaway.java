@@ -155,6 +155,7 @@ public final class Giveaway {
 			c.gaWinners.add(w.winner());
 			while (c.gaWinners.size() > 20) c.gaWinners.remove(0);
 			Config.save();
+			Bot.winner("giveaway", w.winner(), prize().isEmpty() ? "" : prize().getCount() + "x " + prize().getName().getString(), 0);
 			mc.setScreen(w);
 		}
 	}

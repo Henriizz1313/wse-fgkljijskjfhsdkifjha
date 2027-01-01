@@ -47,10 +47,10 @@ public class HoloSettingsScreen extends BaseScreen {
 		} else {
 			slider(c, "size", x, sy, sw, "Größe", 0.4f, 8, cfg.hoSize, v -> cfg.hoSize = v, HoloSettingsScreen::blocks);
 			slider(c, "al", r, sy, sw, "Deckkraft", 0.2f, 1, cfg.hoAlpha, v -> cfg.hoAlpha = v, BaseScreen::pct);
-			if (cfg.hoMode == Holo.FIXED) textFit(c, "Zum Verschieben am Rand vom Bild anfassen.", x, sy + 34, w, 0xFFA0A0B4);
+			if (cfg.hoMode == Holo.FIXED) btn(c, x, sy + 30, w, 18, "Zu mir drehen", Holo::turnToMe);
 			else {
-				slider(c, "side", x, sy + 28, sw, "Links / Rechts", -4, 4, cfg.hoSide, v -> cfg.hoSide = v, HoloSettingsScreen::blocks);
-				slider(c, "up", r, sy + 28, sw, "Höhe", -2, 4, cfg.hoUp, v -> cfg.hoUp = v, HoloSettingsScreen::blocks);
+				slider(c, "side", x, sy + 28, sw, "Links / Rechts", -8, 8, cfg.hoSide, v -> cfg.hoSide = v, HoloSettingsScreen::blocks);
+				slider(c, "up", r, sy + 28, sw, "Höhe", -6, 8, cfg.hoUp, v -> cfg.hoUp = v, HoloSettingsScreen::blocks);
 			}
 		}
 		if (cfg.hoMode == Holo.NOSE || cfg.hoMode == Holo.FOLLOW) slider(c, "dist", x, sy + 56, sw, "Abstand", 0.5f, 8, cfg.hoDist, v -> cfg.hoDist = v, HoloSettingsScreen::blocks);

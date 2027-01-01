@@ -291,6 +291,7 @@ public final class Auction {
 		s.ms = System.currentTimeMillis();
 		for (Bidder b : ranking()) s.pays.put(b.name, b.sum);
 		c.auHistory.add(s);
+		Bot.winner("auction", s.winner, s.count + "x " + s.item, s.sum);
 		while (c.auHistory.size() > 300) c.auHistory.remove(0);
 		Config.save();
 	}
