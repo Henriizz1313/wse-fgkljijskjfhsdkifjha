@@ -30,18 +30,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-/** Modul Emotes: 50 eigene Bewegungen und 20 zum Mitmachen für zwei (Duos). Alles ist nur gezeichnet, dein Spieler bleibt für den Server einfach stehen. */
+/** Modul Emotes: 50 eigene Bewegungen und 20 zum Mitmachen für zwei (Duos). Alles ist nur gezeichnet, für den Server stehst oder läufst du ganz normal. Linksklick beendet ein Emote. */
 public final class Emotes {
 	public static final int MAX = 8, PAGES = 12;
 	public static final String[] CATS = {"Tänze", "Gesten", "Chillen", "Sport", "Spezial", "Zu zweit"};
-	/** Beim Laufen weitermachen: mit den Beinen des Emotes oder mit normal laufenden Beinen. */
+	/** Beine beim Laufen: laufen nur mit, wenn die Haltung im Stehen ist / immer die vom Emote / immer normal laufend. */
 	private static final int STILL = 0, WALK = 1, FREE = 2;
 
 	interface Move {
 		void at(EmotePose p, float t);
 	}
 
-	/** len = Dauer in Sekunden (0 = bis du dich bewegst), high = höchste Stelle in Pixeln, view = Drehung in der Vorschau. */
+	/** len = Dauer in Sekunden (0 = bis zum Linksklick), high = höchste Stelle in Pixeln, view = Drehung in der Vorschau. */
 	public record Emote(String id, String name, int cat, float len, int walk, float high, int view, Move move) {}
 
 	private static final Map<String, Emote> ALL = new LinkedHashMap<>();
@@ -547,6 +547,12 @@ public final class Emotes {
 		private float yaw0, heard;
 		/** Verschiebung in Blöcken, bis beide richtig zueinander stehen; nur gezeichnet. */
 		private double sx, sy, sz;
+		/** Wo der Mitmachende in der Welt gerade gezeichnet wird: immer beim Ersten. */
+		private double tx, ty, tz;
+		private boolean linked;
+		/** Seit wann gelaufen wird (0 = noch gar nicht), zuletzt gedreht, Schritt und wie stark die Beine mitlaufen. */
+		private long went, turned;
+		private float amp, phase, step;
 
 		private Play(Emote e, long start) {
 			this.e = e;
@@ -600,7 +606,13 @@ public final class Emotes {
 		}
 
 		private double shift(long now) {
+			// weit weg vom eigenen Platz nicht quer durch die Welt zurückrutschen
+			if (end > 0 && far()) return 0;
 			return k((now - start) / 1000.0, 0.05, 0.7) * (end > 0 ? 1 - k((now - end) / 1000.0, 0, 0.35) : 1);
+		}
+
+		private boolean far() {
+			return Math.hypot(sx, sz) > 4;
 		}
 
 		/** Wie stark das Emote die normale Haltung ersetzt. */
@@ -709,6 +721,11 @@ public final class Emotes {
 		return best;
 	}
 
+	/** Beim Laufen darf der Mitmachende ein Stück zurückbleiben, gezeichnet wird er trotzdem beim Ersten. */
+	private static boolean together(Entity a, Entity b) {
+		return a.squaredDistanceTo(b) < 32 * 32;
+	}
+
 	static boolean near(Entity a, Entity b) {
 		return Math.hypot(a.getX() - b.getX(), a.getZ() - b.getZ()) < 4.5 && Math.abs(a.getY() - b.getY()) < 1.3;
 	}
@@ -766,6 +783,7 @@ public final class Emotes {
 		if (mc.player.hasVehicle() || mc.player.isGliding() || mc.player.isSwimming() || mc.player.isSleeping() || mc.player.isSpectator()) return;
 		begin(mc.player, e, now());
 		view(mc);
+		if (length(e, false) == 0) mc.player.sendMessage(net.minecraft.text.Text.literal(Lang.t("Linksklick beendet das Emote")), true);
 		if (duo(e) && !Config.get().onlineCos) mc.player.sendMessage(net.minecraft.text.Text.literal(Lang.t("Damit jemand mitmachen kann, schalte bei den 3D-Modellen „Anderen zeigen“ ein")), true);
 	}
 
@@ -826,7 +844,7 @@ public final class Emotes {
 		if (my != null && my.end == 0 && my.mate == null && duo(my.e)) for (AbstractClientPlayerEntity p : mc.world.getPlayers()) {
 			// jemand macht bei mir mit
 			Online.Emo o = p == mc.player ? null : Online.emote(p);
-			if (o == null || !o.join() || !o.id().equals(my.e.id) || !o.with().equalsIgnoreCase(name(mc.player)) || !near(mc.player, p) || now - o.at() > 4000) continue;
+			if (o == null || !o.join() || !o.id().equals(my.e.id) || !o.with().equalsIgnoreCase(name(mc.player)) || Math.hypot(p.getX() - mc.player.getX(), p.getZ() - mc.player.getZ()) > 9 || now - o.at() > 4000) continue;
 			pair(mc.player, p, my.e, o.at(), false, o.seed());
 			break;
 		}
@@ -841,13 +859,14 @@ public final class Emotes {
 			if (e == null || busy(p)) {
 				if (l != null && l.end == 0) l.end = now;
 			} else if (l == null || l.start != o.at()) begin(p, e, o.at()).from = l == null ? null : PLAYS.get(p.getId()).from;
-			else if (l.end == 0 && e.walk == STILL && p.squaredDistanceTo(l.px, l.py, l.pz) > 4) l.end = now;
 		}
 		PLAYS.entrySet().removeIf(x -> {
 			Play p = x.getValue();
 			Entity en = mc.world.getEntityById(x.getKey());
 			return en == null || p.end > 0 && now - p.end > 320 && (x.getKey() == mc.player.getId() || !(en instanceof AbstractClientPlayerEntity q) || Online.emote(q) == null);
 		});
+		my = my();
+		if (my != null) walked(mc, my, now);
 		if (mc.isPaused()) return;
 		for (var x : PLAYS.entrySet()) if (x.getValue().end == 0 && mc.world.getEntityById(x.getKey()) instanceof AbstractClientPlayerEntity p && !p.isInvisible()) effects(mc, p, x.getValue(), now);
 	}
@@ -864,7 +883,8 @@ public final class Emotes {
 		// alle richten sich nach der Uhr von dem, der dazugekommen ist
 		Online.Emo other = q == null || q == mc.player ? null : Online.emote(q);
 		long at = q == mc.player && mine ? my.start : second || other == null || !other.join() || !other.id().equals(e.id) ? o.at() : other.at();
-		if (q == null || busy(p) || !near(p, q) || now - at > 1000 * length(e, true) && e.len > 0) {
+		// habe ich aufgehört, hört er bei mir sofort auf, auch wenn seine Nachricht noch unterwegs ist
+		if (q == null || q == mc.player && !mine || busy(p) || !together(p, q) || now - at > 1000 * length(e, true) && e.len > 0) {
 			if (l != null && l.end == 0) l.end = now;
 			return true;
 		}
@@ -877,7 +897,7 @@ public final class Emotes {
 	private static boolean lonely(MinecraftClient mc, Play p, long now) {
 		if (p.mate == null) return false;
 		AbstractClientPlayerEntity q = player(mc, p.mate);
-		if (q == null || q.isInvisible() || busy(q) || !near(mc.player, q)) return true;
+		if (q == null || q.isInvisible() || busy(q) || !together(mc.player, q)) return true;
 		Online.Emo o = Online.emote(q);
 		boolean with = o != null && o.id().equals(p.e.id) && o.with().equalsIgnoreCase(name(mc.player));
 		if (with) p.sure = true;
@@ -886,27 +906,82 @@ public final class Emotes {
 		return now - p.start > 5000 || o != null && !o.with().isEmpty() && !with;
 	}
 
-	/** Mein Emote hört auf, sobald ich etwas anderes mache. */
+	/** Mein Emote hört nur nach seiner Zeit, mit Linksklick oder dann auf, wenn die Haltung gar nicht mehr geht (Schwimmen, Reiten, Elytra, tot). */
 	private static boolean ends(MinecraftClient mc, Play p, long now) {
-		var pl = mc.player;
+		return p.length() > 0 && now - p.start > p.length() * 1000 || busy(mc.player) || mc.currentScreen == null && mc.options.attackKey.isPressed();
+	}
+
+	/** Linksklick im Spiel: Emote beenden. */
+	public static void click() {
+		if (my() != null) stop();
+	}
+
+	/** Ich laufe los: Ansicht von vorne nach hinten drehen; wer mitmacht und weit zurückbleibt, bekommt Bescheid. */
+	private static void walked(MinecraftClient mc, Play p, long now) {
 		var o = mc.options;
-		if (p.length() > 0 && now - p.start > p.length() * 1000) return true;
-		if (pl.hurtTime > 0 || !pl.isAlive() || pl.hasVehicle() || pl.isGliding() || pl.isSwimming() || pl.isSleeping() || pl.isUsingItem() || pl.isSneaking() || pl.handSwinging) return true;
-		boolean go = o.forwardKey.isPressed() || o.backKey.isPressed() || o.leftKey.isPressed() || o.rightKey.isPressed();
-		if (mc.currentScreen == null && (o.jumpKey.isPressed() || o.attackKey.isPressed() || o.useKey.isPressed() || p.e.walk == STILL && go)) return true;
-		return p.e.walk == STILL && pl.squaredDistanceTo(p.px, p.py, p.pz) > 4 || pl.isSprinting() && p.e.walk != WALK;
+		if (p.went == 0 && mc.currentScreen == null && (o.forwardKey.isPressed() || o.backKey.isPressed() || o.leftKey.isPressed() || o.rightKey.isPressed())) p.went = now;
+		if (p.went != 0 && before != null && mineView == Perspective.THIRD_PERSON_FRONT && o.getPerspective() == mineView) {
+			mineView = Perspective.THIRD_PERSON_BACK;
+			o.setPerspective(mineView);
+			if (camFor == p) {
+				camYaw += 180;
+				camPitch = -camPitch;
+			}
+		}
+		if (p.second && p.linked && Math.hypot(p.sx, p.sz) > 14) mc.player.sendMessage(net.minecraft.text.Text.literal(Lang.t("Lauf mit, sonst bleibst du zurück")), true);
+	}
+
+	/** Beim Laufen dreht sich der Körper weich in die Laufrichtung. */
+	private static void steer(Play p, AbstractClientPlayerEntity pl, float td, long now) {
+		float dt = Math.min(0.1f, (now - p.turned) / 1000f);
+		p.turned = now;
+		if (p.end > 0 || Math.hypot(pl.getX() - pl.lastX, pl.getZ() - pl.lastZ) < 0.02) return;
+		if (p.went == 0 && Math.hypot(pl.getX() - p.px, pl.getZ() - p.pz) > 0.3) p.went = now;
+		p.yaw += MathHelper.wrapDegrees(MathHelper.lerpAngleDegrees(td, pl.lastBodyYaw, pl.bodyYaw) - p.yaw) * (1 - (float) Math.exp(-dt * 9));
+	}
+
+	/** Ausrichten: wer angefangen hat, führt; wer mitmacht, hängt immer an ihm dran, auch beim Laufen und Springen. */
+	private static void place(Play p, AbstractClientPlayerEntity e, float td) {
+		long now = now();
+		if (p.mate == null || !p.second) {
+			steer(p, e, td, now);
+			return;
+		}
+		AbstractClientPlayerEntity q = player(MinecraftClient.getInstance(), p.mate);
+		Play l = q == null ? null : PLAYS.get(q.getId());
+		if (p.end == 0 && l != null && l.mate != null && !l.second && l.e == p.e) {
+			steer(l, q, td, now);
+			Vec3d at = q.getLerpedPos(td);
+			double a = Math.toRadians(l.yaw), g = Duos.of(p.e.id).dist() * 0.9375 / 16;
+			p.tx = at.x - Math.sin(a) * g;
+			p.ty = at.y;
+			p.tz = at.z + Math.cos(a) * g;
+			p.yaw = MathHelper.wrapDegrees(l.yaw + 180);
+			p.amp = q.limbAnimator.getAmplitude(td);
+			p.phase = q.limbAnimator.getAnimationProgress(td);
+			p.linked = true;
+			if (p.went == 0) p.went = l.went;
+		}
+		if (!p.linked) return;
+		Vec3d me = e.getLerpedPos(td);
+		p.sx = p.tx - me.x;
+		p.sy = p.ty - me.y;
+		p.sz = p.tz - me.z;
 	}
 
 	// ------------------------------------------------------------ Zeichnen
 
-	/** Spieler in der Welt: Emote an den Zeichen-Zustand hängen, Körper bleibt stehen, auch wenn du dich umschaust. */
-	public static void world(Entity en, Object state) {
+	/** Spieler in der Welt: Emote an den Zeichen-Zustand hängen; der Körper dreht sich nur beim Laufen, nicht beim Umschauen. */
+	public static void world(Entity en, Object state, float td) {
 		if (PLAYS.isEmpty() || !(state instanceof PlayerEntityRenderState ps) || en.isInvisible()) return;
 		Play p = PLAYS.get(en.getId());
 		if (p == null) return;
 		ON.put(state, p);
 		float w = p.weight(now());
+		p.amp = ps.limbSwingAmplitude;
+		p.phase = ps.limbSwingAnimationProgress;
 		if (p.e.walk == STILL) {
+			place(p, (AbstractClientPlayerEntity) en, td);
 			float yaw = p.yaw(now()), head = MathHelper.wrapDegrees(ps.bodyYaw + ps.relativeHeadYaw - yaw);
 			ps.bodyYaw = yaw + MathHelper.wrapDegrees(ps.bodyYaw - yaw) * (1 - w);
 			ps.relativeHeadYaw += (Math.max(-65, Math.min(65, head)) - ps.relativeHeadYaw) * w;
@@ -928,6 +1003,12 @@ public final class Emotes {
 	static String current(Object state) {
 		Play p = ON.get(state);
 		return p == null ? null : p.e.id;
+	}
+
+	/** Wie stark die Beine beim Emote gerade normal laufen, und wie schnell (0 bis 1). */
+	static float[] stride(Object state) {
+		Play p = ON.get(state);
+		return p == null || p.menu ? new float[2] : new float[]{p.step, Math.min(1, p.amp)};
 	}
 
 	/** Hoch oben fliegende Figuren dürfen nicht verschwinden, nur weil der echte Spieler nicht im Bild ist. */
@@ -1000,10 +1081,17 @@ public final class Emotes {
 		limb(m.leftArm, new Quaternionf(t).mul(local(o.la, false)), w);
 		origin(m.leftArm, new Vector3f(5, -10 - o.lau, -o.laf).rotate(t).add(hip), w);
 		if (p.e.walk == FREE) return;
-		limb(m.rightLeg, none.set(local(o.rl, true)), w);
-		origin(m.rightLeg, new Vector3f(-1.9f, 12 - o.rlu, -o.rlf), w);
-		limb(m.leftLeg, local(o.ll, false), w);
-		origin(m.leftLeg, new Vector3f(1.9f, 12 - o.llu, -o.llf), w);
+		// wer im Stehen tanzt oder winkt, läuft mit normalen Schritten; Sitzen, Liegen und Fliegen bleiben, wie sie sind
+		float g = p.step = p.menu || p.e.walk != STILL ? 0 : Math.min(1, p.amp * 2.5f) * upright(o), step = c(p.phase * 0.6662) * 1.4f * p.amp;
+		limb(m.rightLeg, none.set(local(o.rl, true)).slerp(new Quaternionf().rotationX(step), g), w);
+		origin(m.rightLeg, new Vector3f(-1.9f, 12 - o.rlu * (1 - g), -o.rlf * (1 - g)), w);
+		limb(m.leftLeg, local(o.ll, false).slerp(new Quaternionf().rotationX(-step), g), w);
+		origin(m.leftLeg, new Vector3f(1.9f, 12 - o.llu * (1 - g), -o.llf * (1 - g)), w);
+	}
+
+	/** 1 = steht auf den Beinen, 0 = sitzt, liegt, kniet oder fliegt. */
+	private static float upright(EmotePose o) {
+		return (1 - k(Math.max(Math.abs(o.rl[0]), Math.abs(o.ll[0])), 0.9, 1.2)) * (1 - k(-o.y, 2, 4)) * (1 - k(o.y, 6, 10)) * (1 - k(Math.hypot(o.rp, o.rr), 0.4, 0.8));
 	}
 
 	/** Was der Zeichner für die Gegenstände braucht. */
@@ -1043,9 +1131,15 @@ public final class Emotes {
 			camYaw = yaw;
 			camPitch = pitch;
 		}
+		place(p, (AbstractClientPlayerEntity) e, td);
+		if (p.end > 0 && p.far()) return null;
 		float w = k((now - p.start) / 1000.0, 0, 0.7) * (p.end > 0 ? 1 - k((now - p.end) / 1000.0, 0, 0.3) : 1);
 		if (w <= 0) return null;
 		float turn = camYaw + MathHelper.wrapDegrees(p.yaw - 62 - camYaw) * w + MathHelper.wrapDegrees(yaw - camYaw), tilt = Math.max(-60, Math.min(80, camPitch + (14 - camPitch) * w + pitch - camPitch));
+		// sobald gelaufen wird, geht die Kamera hinter euch, damit W auch nach vorne geht
+		float back = p.went == 0 ? 0 : k((now - p.went) / 1000.0, 0, 0.8);
+		turn += MathHelper.wrapDegrees(yaw - turn) * back;
+		tilt += (pitch - tilt) * back;
 		double g = Duos.of(p.e.id).dist() * 0.9375 / 16, a = Math.toRadians(p.yaw), far = 3.1 + g * 0.45;
 		Vec3d mid = e.getLerpedPos(td).add(p.sx - Math.sin(a) * g / 2, p.sy + 1.15, p.sz + Math.cos(a) * g / 2), d = Vec3d.fromPolar(tilt, turn).multiply(-1);
 		var hit = e.getEntityWorld().raycast(new RaycastContext(mid, mid.add(d.multiply(far + 0.2)), RaycastContext.ShapeType.VISUAL, RaycastContext.FluidHandling.NONE, e));

@@ -218,6 +218,11 @@ public class HenrysMod implements ClientModInitializer {
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "totem"), (ctx, tick) -> {
 			TotemAnim.render(ctx, ctx.getScaledWindowWidth(), ctx.getScaledWindowHeight());
 		});
+		// Linksklick beendet das Emote, auch ein ganz kurzer
+		net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback.EVENT.register((mc, p, clicks) -> {
+			if (clicks > 0) Emotes.click();
+			return false;
+		});
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "emotejoin"), (ctx, tick) -> net.henrysmod.gui.EmoteJoin.render(ctx));
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "giveaway"), (ctx, tick) -> {
 			if (MinecraftClient.getInstance().currentScreen instanceof PositionScreen) return;

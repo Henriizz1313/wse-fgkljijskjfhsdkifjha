@@ -188,11 +188,14 @@ public class FigureFeature extends FeatureRenderer {
 			b.joint[FigRig.RLEG].pitch *= .855f;
 			b.joint[FigRig.LLEG].pitch *= .855f;
 		}
-		float walk = b.emote ? 0 : Math.min(1, ps.limbSwingAmplitude);
+		float[] go = Emotes.stride(ps);
+		float walk = b.emote ? go[1] : Math.min(1, ps.limbSwingAmplitude);
 		if (b.ride) b.kr = b.kl = 1.25f;
 		if (b.emote && !(m.rightLeg.pitch < -1.1f && m.leftLeg.pitch < -1.1f)) {
-			b.kr = Math.max(0, -m.rightLeg.pitch - .25f) * .9f;
-			b.kl = Math.max(0, -m.leftLeg.pitch - .25f) * .9f;
+			b.kr = Math.max(0, -m.rightLeg.pitch - .25f) * .9f * (1 - go[0]);
+			b.kl = Math.max(0, -m.leftLeg.pitch - .25f) * .9f * (1 - go[0]);
+			b.joint[FigRig.RLEG].pitch *= 1 - .145f * go[0];
+			b.joint[FigRig.LLEG].pitch *= 1 - .145f * go[0];
 		}
 		// weit gehobene Arme (Bogen, Schild, Schlag) bleiben fast gestreckt
 		float bend = .16f;

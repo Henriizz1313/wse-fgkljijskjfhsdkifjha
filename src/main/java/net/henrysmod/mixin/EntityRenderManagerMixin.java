@@ -17,7 +17,7 @@ public class EntityRenderManagerMixin {
 	/** Emotes: nur Spieler in der Welt, nicht die Figuren in Menüs. */
 	@Inject(method = "getAndUpdateRenderState", at = @At("RETURN"))
 	private void henrys$emote(net.minecraft.entity.Entity e, float td, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<EntityRenderState> cir) {
-		net.henrysmod.Emotes.world(e, cir.getReturnValue());
+		net.henrysmod.Emotes.world(e, cir.getReturnValue(), td);
 	}
 
 	@Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)

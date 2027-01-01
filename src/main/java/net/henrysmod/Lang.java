@@ -14,6 +14,8 @@ public final class Lang {
 	}
 
 	static {
+		a("Linksklick beendet das Emote", "Left click ends the emote", "Clic gauche pour arrêter l'emote", "Clic izquierdo para terminar el emote");
+		a("Lauf mit, sonst bleibst du zurück", "Walk along or you will be left behind", "Suis-le, sinon tu restes en arrière", "Camina con él o te quedarás atrás");
 		a("70 Emotes, 20 davon zu zweit. B gedrückt halten öffnet das Rad", "70 emotes, 20 of them for two. Hold B to open the wheel", "70 emotes, dont 20 à deux. Maintiens B pour ouvrir la roue", "70 emotes, 20 en pareja. Mantén B para abrir la rueda");
 		a("Zu zweit", "Partner", "À deux", "En pareja");
 		a("zum Mitmachen", "to join in", "pour participer", "para unirte");
