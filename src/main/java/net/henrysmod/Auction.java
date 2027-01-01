@@ -63,6 +63,8 @@ public final class Auction {
 
 	public static final List<Payment> PAYMENTS = new ArrayList<>();
 	private static final Map<String, Bidder> BIDDERS = new LinkedHashMap<>();
+	/** Nummer der Runde, damit der Bot jede nur einmal meldet. */
+	static long run;
 	private static State state = State.NONE;
 	private static boolean paused, test, anti, showWinner;
 	private static long endMs, pauseLeft, totalMs, doneMs, extendMs, startMs;
@@ -132,6 +134,7 @@ public final class Auction {
 		BIDDERS.clear();
 		Skins.clear();
 		state = State.LIVE;
+		run = System.currentTimeMillis();
 		test = asTest;
 		paused = false;
 		anti = false;

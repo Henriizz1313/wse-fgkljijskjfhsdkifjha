@@ -18,15 +18,22 @@ const WEB = Object.fromEntries(fs.readdirSync(path.join(HERE, 'web')).map(f => [
 const game = { at: 0, state: null, todo: [] };
 const CMDS = ['ga_start', 'ga_pause', 'ga_draw', 'ga_stop', 'au_start', 'au_pause', 'au_stop'];
 const live = () => Date.now() - game.at < 6000;
+/** Nur das eigene Minecraft-Konto darf in den Stream-Chat melden. */
+const mine = s => { const o = db.set.game.owner.trim().toLowerCase(); return !o || String(s.name || '').toLowerCase() === o; };
+const told = new Set(); // Nummern von Runden und Gewinnern, die schon dran waren
+const once = k => { if (told.has(k)) return false; told.add(k); if (told.size > 500) told.delete(told.values().next().value); return true; };
 function play(s) {
-	const old = live() ? game.state : null, G = db.set.game;
+	const on = live(), old = game.state, G = db.set.game, me = mine(s);
 	game.at = Date.now(); game.state = s;
-	if (!old) note('spiel', 'Minecraft ist verbunden' + (s.name ? ': ' + s.name : ''));
-	if (old && G.start) {
-		if (s.giveaway.on && !old.giveaway.on) tw.say(`In Minecraft läuft jetzt ein Giveaway${s.giveaway.item ? ': ' + s.giveaway.item : ''}!`);
-		if (s.auction.on && !old.auction.on) tw.say(`In Minecraft läuft jetzt eine Auktion${s.auction.item ? ': ' + s.auction.item : ''}!`);
+	if (!on) note('spiel', 'Minecraft ist verbunden' + (s.name ? ': ' + s.name : ''));
+	for (const [k, t] of [['giveaway', 'ein Giveaway'], ['auction', 'eine Auktion']]) {
+		const a = s[k], b = old?.[k];
+		if (!a.on || a.test || (!a.run && b?.on)) continue;
+		// Lief die Runde schon, bevor der Bot an war, sagt er nichts mehr
+		if ((!a.run || once(k + a.run)) && old && me && G.start) tw.say(`In Minecraft läuft jetzt ${t}${a.item ? ': ' + a.item : ''}!`);
 	}
 	for (const n of s.news || []) {
+		if (!me || (n.id && !once('n' + n.id))) continue;
 		const t = n.kind === 'auction' ? `${n.name} gewinnt die Auktion${n.prize ? ': ' + n.prize : ''}${n.sum ? ' für ' + n.sum : ''}!` : `${n.name} gewinnt das Giveaway in Minecraft${n.prize ? ': ' + n.prize : ''}!`;
 		note('spiel', t);
 		if (G.winner) tw.say(t);
@@ -45,7 +52,7 @@ const state = () => ({
 	poll: { on: tw.poll.on, ask: tw.poll.ask, opts: tw.poll.opts, count: tw.tally(), left: Math.max(0, tw.poll.end - Date.now()) },
 	keys: keys.list().reverse(), release: keys.release(),
 	people: Object.entries(db.people).map(([id, p]) => ({ id, name: p.name, twitch: p.twitch?.name, sub: p.sub, roles: p.roles, ign: p.ign, answers: p.answers })),
-	game: { on: live(), ...(live() && game.state) },
+	game: { on: live(), ...(live() && { ...game.state, mine: mine(game.state) }) },
 });
 const DO = {
 	clientId(b) { const v = String(b.value).trim(); if (v && !/^[a-z0-9]{20,40}$/.test(v)) throw Error('Das sieht nicht wie eine Client-ID aus'); if (v !== db.twitch.clientId) { tw.logout('main'); tw.logout('bot'); } db.twitch.clientId = v; save(); },

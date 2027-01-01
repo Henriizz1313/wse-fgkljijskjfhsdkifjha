@@ -46,7 +46,7 @@ const DEFAULTS = {
 			hello: 'Danke für deinen Sub! Du bekommst jetzt die **Henriizz Mod**. Drück auf den Knopf und beantworte 3 kurze Fragen, dann schicke ich dir deinen Key, die Mod und die Anleitung.',
 			get: 'Du bist Sub auf Twitch? Dann bekommst du hier die **Henriizz Mod** mit deinem eigenen Key.\n\nDrück auf den Knopf. Du bekommst eine Zahl, die du einmal in den Twitch-Chat schreibst. So sieht der Bot, dass du es wirklich bist.',
 		},
-		game: { winner: true, start: true },
+		game: { winner: true, start: true, owner: 'Henriizz' },
 	},
 };
 

@@ -47,10 +47,14 @@ public final class Giveaway {
 		return d;
 	}
 
+	/** Nummer der Runde, damit der Bot jede nur einmal meldet. */
+	static long run;
+
 	public static void start() {
 		if (!Config.on("giveaway") || Auction.live()) return;
 		Config c = Config.get();
 		active = true;
+		run = System.currentTimeMillis();
 		paused = false;
 		now = false;
 		timeless = c.gaNoTimer;

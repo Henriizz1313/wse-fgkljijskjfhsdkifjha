@@ -24,7 +24,7 @@ public final class Bot {
 	private static final List<JsonObject> NEWS = new ArrayList<>();
 	private static HttpClient http;
 	private static String key = "";
-	private static int port;
+	private static int port, count;
 	private static long next;
 	private static boolean busy;
 
@@ -35,6 +35,7 @@ public final class Bot {
 	static void winner(String kind, String name, String prize, double sum) {
 		if (port == 0) return;
 		JsonObject o = new JsonObject();
+		o.addProperty("id", System.currentTimeMillis() + "-" + ++count);
 		o.addProperty("kind", kind);
 		o.addProperty("name", name);
 		o.addProperty("prize", prize);
@@ -93,12 +94,15 @@ public final class Bot {
 		o.addProperty("world", mc.world != null);
 		g.addProperty("module", Config.on("giveaway"));
 		g.addProperty("on", Giveaway.active);
+		g.addProperty("run", Giveaway.run);
 		g.addProperty("paused", Giveaway.paused());
 		g.addProperty("count", Giveaway.entrants.size());
 		g.addProperty("left", Giveaway.active && !Giveaway.timeless() ? Giveaway.remainingMs() : 0);
 		g.addProperty("item", Giveaway.prize().isEmpty() ? "" : Giveaway.prize().getCount() + "x " + Giveaway.prize().getName().getString());
 		a.addProperty("module", Config.on("auction"));
 		a.addProperty("on", Auction.live());
+		a.addProperty("run", Auction.run);
+		a.addProperty("test", Auction.test());
 		a.addProperty("paused", Auction.paused());
 		a.addProperty("left", Auction.remainingMs());
 		a.addProperty("item", Auction.item().isEmpty() ? "" : Auction.item().getCount() + "x " + Auction.item().getName().getString());

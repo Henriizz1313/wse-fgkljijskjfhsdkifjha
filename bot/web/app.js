@@ -295,7 +295,7 @@ const PAGES = {
 			h('div.two', null,
 				block('giveaway', 'Giveaway im Spiel', s => `${s.item || 'Noch kein Preis in der Mod ausgewählt'}${s.on ? ` · ${s.count} machen mit${s.left ? ' · noch ' + time(s.left) : ''}` : ''}`, 'ga'),
 				block('auction', 'Auktion im Spiel', s => `${s.item || 'Noch kein Item in der Mod ausgewählt'}${s.on ? ` · noch ${time(s.left)}` : ''}${s.leader ? ' · ' + s.leader : ''}`, 'au')),
-			card('In den Twitch-Chat schreiben', h('div.row', null, sw('Wenn es losgeht', 'game.start'), sw('Wer gewonnen hat', 'game.winner'))),
+			card('In den Twitch-Chat schreiben', h('p.soft', null, 'Gemeldet werden nur Giveaways und Auktionen von deinem eigenen Minecraft-Konto. Test-Auktionen nie.'), fillIn(h('div'), k => k ? [S.game.on, S.game.mine, S.game.name] : S.game.on && !S.game.mine ? h('p.warn', null, `Gerade spielt ${S.game.name}. Davon kommt nichts in deinen Chat.`) : null), text('Dein Minecraft-Name', 'game.owner', 'z. B. Henriizz'), h('div.row', null, sw('Wenn es losgeht', 'game.start'), sw('Wer gewonnen hat', 'game.winner'))),
 		];
 	}],
 	setup: ['Einrichtung', () => {
