@@ -142,7 +142,7 @@ class Body extends Sculpt {
 		F sheet = (x, y, z) -> {
 			double t = Math.max(0, (from - y) / len), hw = wide + 2.3 * t, c = z0 - .9 * Math.sqrt(t) - .5 * t + .09 * x * x * (1 - t) * .55 + (.12 + .5 * t) * Math.sin(x * (1.75 - .35 * t) + 1.2 * Math.sin(y * .25)) * .8;
 			double hem = from - len + .5 * Math.sin(x * 1.1) * .6;
-			return Math.max(Math.abs(z - c) - .36, Math.max(Math.abs(x) - hw, Math.max(hem - y, y - from))) * .72;
+			return Math.max(Math.abs(z - c) - .56, Math.max(Math.abs(x) - hw, Math.max(hem - y, y - from))) * .72;
 		};
 		p.add(0, m, sheet).paint(inside, (x, y, z) -> {
 			double t = Math.max(0, (from - y) / len), c = z0 - .9 * Math.sqrt(t) - .5 * t + .09 * x * x * (1 - t) * .55 + (.12 + .5 * t) * Math.sin(x * (1.75 - .35 * t) + 1.2 * Math.sin(y * .25)) * .8;
@@ -157,7 +157,7 @@ class Body extends Sculpt {
 		Part p = part(FigMesh.BODY, FigMesh.SKIRT, .36, -R, to - .6, -R, R, from + 1, R).pivot(0, from, 0).weight((x, y, z) -> step(from, from - 3.2, y));
 		F f = (x, y, z) -> {
 			double t = Math.max(0, from - y), a = Math.atan2(z, x), q = Math.hypot(x, z * 1.20), w = r + .3 + .38 * step(0, 1.6, t) + flare * t + fold * Math.min(1, t / 7) * Math.sin(a * waves + 1.5 * Math.sin(y * .22)) + fold * .5 * Math.min(1, t / 5) * Math.sin(a * (waves * 2 + 1) + 2);
-			double d = Math.max(Math.abs(q - w) * .80 - .32, Math.max(to - y, y - from));
+			double d = Math.max(Math.abs(q - w + .22) * .80 - .50, Math.max(to - y, y - from));
 			return open > 0 && z > 0 ? Math.max(d, open * (.4 + t * .18) - Math.abs(x)) : d;
 		};
 		p.add(0, m, f);

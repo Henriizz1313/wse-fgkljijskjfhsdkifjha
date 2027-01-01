@@ -28,7 +28,13 @@ public class Main {
 			Files.createDirectories(Path.of(a[0]));
 			Files.write(Path.of(a[0], ids.get(i) + ".fig"), b.toByteArray());
 			m = FigMesh.read(new ByteArrayInputStream(b.toByteArray()));
-			ImageIO.write(Preview.draw(m, 0, 192, 240, -28, 5, 0, m.top > 33.5 || ids.get(i).matches("ritter|samurai|daemon|drache|pharao|eis") ? .88 : .98, 17.2, true), "png", new File(a[0], ids.get(i) + ".png"));
+			// hohe Hüte und breite Flügel etwas kleiner zeigen
+			double high = 0, wide = 0;
+			for (FigMesh.Part p : m.lod[2]) for (int k = 0; k < p.pos.length; k += 3) {
+				high = Math.max(high, p.pos[k + 1]);
+				wide = Math.max(wide, Math.abs(p.pos[k]));
+			}
+			ImageIO.write(Preview.draw(m, 0, 192, 240, -28, 5, 0, Math.min(.98, Math.min(33.6 / (high + .8), 12.6 / (wide + .1))), Math.max(17.2, high / 2 + .3), true), "png", new File(a[0], ids.get(i) + ".png"));
 			int q = m.lod[0].stream().mapToInt(p -> p.quad.length / 4).sum(), q2 = m.lod[2].stream().mapToInt(p -> p.quad.length / 4).sum(), q1 = m.lod[1].stream().mapToInt(p -> p.quad.length / 4).sum();
 			System.out.println(ids.get(i) + " " + q + " / " + q1 + " / " + q2 + " Vierecke, " + b.size() / 1024 + " KB, " + (System.currentTimeMillis() - t) + " ms");
 			if (face) {
@@ -39,7 +45,7 @@ public class Main {
 				g.drawImage(Preview.draw(m, 0, w, h, -28, 6, 0, 1, 16.4), 0, i * h, null);
 				g.drawImage(Preview.draw(m, 0, w, h, 150, 6, 0, 1, 16.4), w, i * h, null);
 				g.drawImage(Preview.draw(m, 0, w, h, -62, 4, 1, 1, 16.4), 2 * w, i * h, null);
-				g.drawImage(Preview.draw(m, 1, w, h, -28, 6, 0, 1, 16.4), 3 * w, i * h, null);
+				g.drawImage(Preview.draw(m, 1, w, h, System.getProperty("lauf") != null ? 150 : -28, 6, System.getProperty("lauf") != null ? 2 : 0, 1, 16.4), 3 * w, i * h, null);
 			}
 			g.setColor(Color.WHITE);
 			g.drawString(ids.get(i), 6, i * h + 16);

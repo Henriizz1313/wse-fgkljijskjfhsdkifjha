@@ -128,6 +128,8 @@ public final class FigRig {
 	private static final class Buf {
 		float[] out = new float[0], face = new float[0];
 		int[] color = new int[0];
+		/** Blickrichtung wie bei skin und ob die Ansicht gespiegelt ist. */
+		float gui, turn;
 		long done;
 	}
 
@@ -144,6 +146,8 @@ public final class FigRig {
 		private final Matrix4f a, b, c;
 		private final float gui, up;
 		private final int tint;
+		/** Wie weit das linke Bein vor dem rechten steht, -1 bis 1 (nur für Röcke). */
+		private float stride;
 		private final AtomicBoolean begun = new AtomicBoolean();
 		private final CountDownLatch ready = new CountDownLatch(1);
 		private Buf buf;
@@ -161,7 +165,7 @@ public final class FigRig {
 		private void run() {
 			if (!begun.compareAndSet(false, true)) return;
 			try {
-				skin(buf, p, a, b, c, gui, up, tint);
+				skin(buf, p, a, b, c, gui, up, tint, stride);
 			} finally {
 				ready.countDown();
 			}
@@ -230,7 +234,16 @@ public final class FigRig {
 		float px = p.pivot[0], py = 24 - p.pivot[1], pz = -p.pivot[2];
 		switch (p.mode) {
 			case FigMesh.BEND -> m1 = p.bone == FigMesh.ARM ? b.fore[side] : b.shin[side];
-			case FigMesh.CAPE -> m1 = new Matrix4f(m0).translate(px, py, pz).rotateX(b.cape).translate(-px, -py, -pz);
+			case FigMesh.CAPE -> {
+				float lift = b.cape;
+				if (p.bone == FigMesh.BODY) {
+					// bei großen Schritten schiebt das hintere Bein den Umhang mit
+					Matrix4f in = new Matrix4f(m0).invert();
+					float back = Math.max(new Matrix4f(in).mul(b.leg[0]).transformPosition(new org.joml.Vector3f(-2, 22, 0)).z, in.mul(b.leg[1]).transformPosition(new org.joml.Vector3f(2, 22, 0)).z);
+					lift = Math.max(lift, .07f + Math.max(0, back) / 15);
+				}
+				m1 = new Matrix4f(m0).translate(px, py, pz).rotateX(lift).translate(-px, -py, -pz);
+			}
 			case FigMesh.TAIL -> m1 = new Matrix4f(m0).translate(px, py, pz).rotateY(b.tail).rotateX(b.tailUp).translate(-px, -py, -pz);
 			case FigMesh.WING -> m1 = new Matrix4f(m0).translate(px, py, pz).rotateY(side == 0 ? b.wing : -b.wing).translate(-px, -py, -pz);
 			case FigMesh.SKIRT -> {
@@ -240,7 +253,13 @@ public final class FigRig {
 			default -> {
 			}
 		}
-		return new Job(p, new Matrix4f(view).scale(1 / 16f).mul(m0), m1 == m0 ? null : new Matrix4f(view).scale(1 / 16f).mul(m1), m2 == null ? null : new Matrix4f(view).scale(1 / 16f).mul(m2), gui, up, tint);
+		Job j = new Job(p, new Matrix4f(view).scale(1 / 16f).mul(m0), m1 == m0 ? null : new Matrix4f(view).scale(1 / 16f).mul(m1), m2 == null ? null : new Matrix4f(view).scale(1 / 16f).mul(m2), gui, up, tint);
+		if (m2 != null) {
+			Matrix4f in = new Matrix4f(m0).invert();
+			float zr = new Matrix4f(in).mul(m1).transformPosition(new org.joml.Vector3f(-2, 22, 0)).z, zl = in.mul(m2).transformPosition(new org.joml.Vector3f(2, 22, 0)).z;
+			j.stride = Math.max(-1, Math.min(1, (zr - zl) / 5));
+		}
+		return j;
 	}
 
 	/** 0 = rechts, 1 = links. */
@@ -255,7 +274,7 @@ public final class FigRig {
 		return s;
 	}
 
-	private static void skin(Buf o, FigMesh.Part p, Matrix4f a, Matrix4f b, Matrix4f c, float gui, float up, int tint) {
+	private static void skin(Buf o, FigMesh.Part p, Matrix4f a, Matrix4f b, Matrix4f c, float gui, float up, int tint, float stride) {
 		int n = p.count();
 		if (o.face.length < n) {
 			o.out = new float[n * 3 + 1500];
@@ -265,6 +284,8 @@ public final class FigRig {
 		float[] out = o.out, face = o.face;
 		int[] color = o.color;
 		float il = (float) (1 / Math.sqrt(a.m00() * a.m00() + a.m01() * a.m01() + a.m02() * a.m02()));
+		o.gui = gui;
+		o.turn = a.determinant() < 0 ? -1 : 1;
 		int tr = tint >> 16 & 255, tg = tint >> 8 & 255, tb = tint & 255;
 		for (int i = 0; i < n; i++) {
 			float x = p.pos[i * 3], y = 24 - p.pos[i * 3 + 1], z = -p.pos[i * 3 + 2], nx = p.nrm[i * 3], ny = -p.nrm[i * 3 + 1], nz = -p.nrm[i * 3 + 2], w = b == null ? 0 : p.w[i];
@@ -274,7 +295,11 @@ public final class FigRig {
 				float k = 0;
 				if (c != null) {
 					float q = Math.max(0, Math.min(1, x / 5 + .5f));
-					k = w * q * q * (3 - 2 * q);
+					q = q * q * (3 - 2 * q);
+					// Stoff vorne hängt am vorderen Bein, hinten am hinteren
+					float s = Math.max(-1, Math.min(1, -z / 3)) * stride * .85f;
+					q += s > 0 ? (1 - q) * s : q * s;
+					k = w * q;
 					w -= k;
 				}
 				float q = 1 - w - k;
@@ -312,7 +337,7 @@ public final class FigRig {
 				vz = Z * l;
 			}
 			float f = face[i] = A * vx + B * vy + C * vz;
-			if (f < -.35f) continue;
+			if (f < -.35f && c == null) continue;
 			int q = FigShade.shade(p.col[i], p.mat[i], p.ao[i], A, B, C, vx, vy, vz, up);
 			if (tint != 0xFFFFFF) q = 0xFF000000 | (q >> 16 & 255) * tr / 255 << 16 | (q >> 8 & 255) * tg / 255 << 8 | (q & 255) * tb / 255;
 			color[i] = q;
@@ -323,15 +348,31 @@ public final class FigRig {
 	private static void emit(Buf o, FigMesh.Part p, Sink sink) {
 		float[] out = o.out, face = o.face, uv = p.uv();
 		int[] color = o.color;
+		boolean cloth = p.mode == FigMesh.SKIRT;
 		for (int q = 0; q < p.quad.length; q += 4) {
 			int a0 = p.quad[q], a1 = p.quad[q + 1], a2 = p.quad[q + 2], a3 = p.quad[q + 3];
-			// Rückseiten sieht man nie
-			if (face[a0] < -.02f && face[a1] < -.02f && face[a2] < -.02f && face[a3] < -.02f) continue;
-			if (Math.min(Math.min(face[a0], face[a1]), Math.min(face[a2], face[a3])) < -.35f && Math.max(Math.max(face[a0], face[a1]), Math.max(face[a2], face[a3])) < .1f) continue;
+			// Rückseiten sieht man nie; bei bewegtem Stoff zählt die echte Fläche, nicht die alte Richtung
+			if (cloth) {
+				if (!front(p, out, a0, a1, a2, a3, o.gui, o.turn)) continue;
+			} else if (face[a0] < -.02f && face[a1] < -.02f && face[a2] < -.02f && face[a3] < -.02f) continue;
+			else if (Math.min(Math.min(face[a0], face[a1]), Math.min(face[a2], face[a3])) < -.35f && Math.max(Math.max(face[a0], face[a1]), Math.max(face[a2], face[a3])) < .1f) continue;
 			for (int k = 0; k < 4; k++) {
 				int i = p.quad[q + k];
-				sink.vertex(out[i * 3], out[i * 3 + 1], out[i * 3 + 2], face[i] < -.35f ? color[a0] | 0xFF000000 : color[i], uv[(q + k) * 2], uv[(q + k) * 2 + 1], p.mat[i] == FigShade.GLOW);
+				sink.vertex(out[i * 3], out[i * 3 + 1], out[i * 3 + 2], !cloth && face[i] < -.35f ? color[a0] | 0xFF000000 : color[i], uv[(q + k) * 2], uv[(q + k) * 2 + 1], p.mat[i] == FigShade.GLOW);
 			}
 		}
+	}
+
+	/** Zeigt die verformte Fläche zum Betrachter? */
+	private static boolean front(FigMesh.Part p, float[] v, int a, int b, int c, int d, float gui, float turn) {
+		float side = across(p.pos, a * 3, b * 3, c * 3, d * 3, p.nrm[a * 3] + p.nrm[c * 3], p.nrm[a * 3 + 1] + p.nrm[c * 3 + 1], p.nrm[a * 3 + 2] + p.nrm[c * 3 + 2]) < 0 ? -turn : turn;
+		a *= 3;
+		return across(v, a, b * 3, c * 3, d * 3, gui == 0 ? -v[a] : 0, gui == 0 ? -v[a + 1] : 0, gui == 0 ? -v[a + 2] : gui) * side > 0;
+	}
+
+	/** Senkrechte der Fläche, malgenommen mit einer Richtung. */
+	private static float across(float[] v, int a, int b, int c, int d, float x, float y, float z) {
+		float ux = v[c] - v[a], uy = v[c + 1] - v[a + 1], uz = v[c + 2] - v[a + 2], wx = v[d] - v[b], wy = v[d + 1] - v[b + 1], wz = v[d + 2] - v[b + 2];
+		return (uy * wz - uz * wy) * x + (uz * wx - ux * wz) * y + (ux * wy - uy * wx) * z;
 	}
 }

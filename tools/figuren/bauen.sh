@@ -6,4 +6,4 @@ JOML=$(find ~/.gradle/caches/modules-2 -name "joml-1.10.8.jar" | head -1); JOML=
 mkdir -p build/figuren
 [ -n "$NURBILD" ] || "$JB/javac" -encoding UTF-8 -nowarn -d build/figuren -cp "$JOML" src/main/java/net/henrysmod/FigShade.java src/main/java/net/henrysmod/FigMesh.java src/main/java/net/henrysmod/FigRig.java tools/figuren/*.java || exit 1
 B="$1"; shift
-"$JB/java" -Dkopf=${KOPF:+true} -Djava.awt.headless=true -cp "build/figuren;$JOML" Main src/main/resources/assets/henrysmod/figuren "$B" "$@"
+"$JB/java" -Dkopf=${KOPF:+true} ${LAUF:+-Dlauf=1} -Djava.awt.headless=true -cp "build/figuren;$JOML" Main ${ZIEL:-src/main/resources/assets/henrysmod/figuren} "$B" "$@"

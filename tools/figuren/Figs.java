@@ -29,6 +29,7 @@ final class Figs extends Body {
 		ALL.put("taucher", Figs::taucher);
 		ALL.put("gorilla", Figs::gorilla);
 		ALL.put("eis", Figs::eis);
+		Figs2.load(ALL);
 	}
 
 	// ------------------------------------------------------------ Astronaut
@@ -134,7 +135,7 @@ final class Figs extends Body {
 	static final Mat BLACK = m(0x050507, RUBBER);
 
 	/** Zähne in einer Reihe: {x, y, z} der Mitte, Breite der Reihe. */
-	private static void teeth(Part h, Mat m, double y, double z, double wide, int n, double len, double bend) {
+	static void teeth(Part h, Mat m, double y, double z, double wide, int n, double len, double bend) {
 		for (int i = 0; i < n; i++) {
 			double x = -wide + 2 * wide * (i + .5) / n, zz = z - x * x * bend;
 			h.add(.02, m, cap(x, y, zz, x, y - len, zz + .03, wide / n * .85, .03));
@@ -386,7 +387,7 @@ final class Figs extends Body {
 	}
 
 	/** Fledermaus- oder Drachenflügel mit Fingern und gespannter Haut. */
-	private static void wings(Body b, Mat web, Mat bone, double span, double size) {
+	static void wings(Body b, Mat web, Mat bone, double span, double size) {
 		Part p = b.part(FigMesh.BODY, FigMesh.WING, .40, .6, 8, -6.2, span + 1.4, 36, -1.4).mirror().thin().pivot(1.3, 24, -2.3).weight((x, y, z) -> 1);
 		double[] a = {1.3, 24, -2.4}, e = {span * .46, 31.2, -4.2}, w = {span * .66, 33.6, -4.4};
 		double[][] tip = {{span, 25.5, -4.6}, {span * .9, 17, -4.9}, {span * .56, 11, -4.6}, {span * .24, 11.5, -3.6}};
@@ -480,7 +481,7 @@ final class Figs extends Body {
 	}
 
 	/** Totenkopf auf normaler Kopfhöhe. */
-	private static void skull(Part h, Mat bone, Mat old, Mat eye) {
+	static void skull(Part h, Mat bone, Mat old, Mat eye) {
 		h.add(.6, bone, ell(0, 30.25, -.3, 1.95, 1.95, 2.25)).add(.45, bone, ell(0, 29.1, 1.1, 1.3, 1.0, 1.0), mx(cap(.95, 29.25, 1.45, 1.65, 29.35, .2, .26, .2))).add(.25, bone, mx(cap(.25, 30.35, 1.95, 1.35, 30.45, 1.45, .27, .26)));
 		h.cut(.25, m(0x120C0A, RUBBER), mx(ell(.76, 29.72, 2.0, .53, .50, .95))).cut(.1, m(0x120C0A, RUBBER), and(mx(rot(ell(.17, 29.0, 2.1, .2, .42, .6), .1, 29, 2, 0, 0, -18))));
 		h.add(.02, eye, mx(sph(.74, 29.72, 1.35, .17)));
@@ -513,7 +514,7 @@ final class Figs extends Body {
 		return b;
 	}
 
-	private static void skelett2(Body b, Mat bone, Mat old) {
+	static void skelett2(Body b, Mat bone, Mat old) {
 		Part n = b.hand = b.part(FigMesh.ARM, FigMesh.BEND, .15, 4.9, 10.1, -.8, 7.1, 16.6, 2.9).mirror().thin().pivot(4.6, 24.6, 0).weight((x, y, z) -> 1);
 		n.add(.12, old, ell(6, 14.6, .6, .36, .42, .68), cap(5.8, 16.5, .2, 5.9, 15, .5, .34, .4));
 		for (int i = 0; i < 4; i++) {

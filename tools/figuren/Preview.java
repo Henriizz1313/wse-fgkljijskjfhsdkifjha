@@ -27,14 +27,12 @@ final class Preview {
 		FigRig.Bones b = new FigRig.Bones();
 		b.joint[FigRig.RARM].roll = .06f;
 		b.joint[FigRig.LARM].roll = -.06f;
-		if (pose == 1) {
-			float k = .7f;
+		if (pose > 0) {
+			float k = pose == 2 ? 1.25f : .7f;
 			b.joint[FigRig.RLEG].pitch = -.75f * k;
 			b.joint[FigRig.LLEG].pitch = .75f * k;
 			b.joint[FigRig.RARM].pitch = .7f * k;
 			b.joint[FigRig.LARM].pitch = -.7f * k;
-			b.kr = .25f;
-			b.kl = .55f;
 			b.er = b.el = .6f;
 			b.cape = .5f;
 			b.tail = .3f;
