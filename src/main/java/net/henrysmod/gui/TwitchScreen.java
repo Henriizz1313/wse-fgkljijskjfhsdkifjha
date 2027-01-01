@@ -115,21 +115,17 @@ public class TwitchScreen extends BaseScreen {
 		setFocused(null);
 	}
 
-	@Override
-	protected void draw(DrawContext c, float delta) {
-		header(c, "Twitch-Glück");
-		int y0 = py + 40, h = ph - 102, x = px + 28, w = 212;
-		Ui.card(c, px + 14, y0, 240, h, 10, 0f);
-		text(c, "Dein Twitch-Kanal", x, y0 + 9, 0xFFDDDDEE);
-		channel.render(c, mx, my, delta);
-		String nm = Twitch.name(cfg.gaTwitch);
+	/** Zeile unter dem Kanal: verbunden, falsch geschrieben, sucht noch ... */
+	static void status(BaseScreen s, DrawContext c, int x, int y, int w, boolean on) {
+		String nm = Twitch.name(s.cfg.gaTwitch);
 		int col = GREY;
 		String st;
-		if (cfg.gaTwitch.isBlank()) st = "Noch kein Kanal eingetragen";
+		if (s.cfg.gaTwitch.isBlank()) st = "Noch kein Kanal eingetragen";
 		else if (nm.isEmpty()) {
 			st = "Das ist kein Twitch-Name";
 			col = 0xFFFF6A6A;
-		} else if (client.world == null) st = "Verbindet sich, sobald du spielst";
+		} else if (!on) st = "Schalter unten ist aus";
+		else if (net.minecraft.client.MinecraftClient.getInstance().world == null) st = "Verbindet sich, sobald du spielst";
 		else switch (Twitch.state()) {
 			case ON -> {
 				st = "Verbunden mit " + nm;
@@ -144,8 +140,18 @@ public class TwitchScreen extends BaseScreen {
 				col = 0xFFFFB04A;
 			}
 		}
-		Ui.dot(c, x + 4, y0 + 53, 6, col);
-		textFit(c, st, x + 12, y0 + 49, w - 12, col);
+		Ui.dot(c, x + 4, y + 4, 6, col);
+		s.textFit(c, st, x + 12, y, w - 12, col);
+	}
+
+	@Override
+	protected void draw(DrawContext c, float delta) {
+		header(c, "Twitch-Glück");
+		int y0 = py + 40, h = ph - 102, x = px + 28, w = 212;
+		Ui.card(c, px + 14, y0, 240, h, 10, 0f);
+		text(c, "Dein Twitch-Kanal", x, y0 + 9, 0xFFDDDDEE);
+		channel.render(c, mx, my, delta);
+		status(this, c, x, y0 + 49, w, true);
 		Ui.hline(c, x, y0 + 66, w, cfg.accent(), cfg.accent(), 0x70);
 		if (chosen == null) people(c, x, y0 + 72, w);
 		else choose(c, x, y0 + 72, w);

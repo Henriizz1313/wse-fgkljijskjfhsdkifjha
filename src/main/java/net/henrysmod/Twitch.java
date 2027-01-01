@@ -247,6 +247,7 @@ public final class Twitch {
 		if (!m.find()) return;
 		String who = m.group(2).toLowerCase(Locale.ROOT);
 		note(who, badges(tag(s, "badges")) | (followersOnly ? FOLLOWER : 0));
+		TwitchSounds.chat(m.group(2), rolesOf(who), who.equals(channel), m.group(3));
 		Matcher n = NAME.matcher(m.group(3).replaceAll("[\\x{E0000}\\p{Cntrl}]", "").strip().replaceAll("^@", ""));
 		if (!n.find()) return;
 		String mc = n.group(1), key = mc.toLowerCase(Locale.ROOT);
@@ -330,7 +331,7 @@ public final class Twitch {
 	public static void tick() {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		long now = Util.getMeasuringTimeMs();
-		String want = mc.world != null && Config.on("giveaway") ? name(Config.get().gaTwitch) : "";
+		String want = mc.world != null && (Config.on("giveaway") || TwitchSounds.on()) ? name(Config.get().gaTwitch) : "";
 		if (!want.equals(wish)) {
 			wish = want;
 			wishAt = now;

@@ -200,6 +200,11 @@ public class Config {
 	public List<String> sbFavs = new ArrayList<>();
 	public float sbVolume = 0.8f;
 	public boolean sbSolo = true, sbMenus = false;
+	/** Twitch-Sounds: an, Einblendung, Lautstärke, Pause in Sekunden, wer darf (Bits wie Twitch.ROLES, dahinter „Alle“), Wörter. */
+	public boolean sbTwitch = false, sbTwShow = true;
+	public float sbTwVol = 0.8f, sbTwWait = 10;
+	public int sbTwRoles = 0b11110;
+	public List<TwitchSounds.Entry> sbTwList = TwitchSounds.defaults();
 	/** Geld-Rechner: gemerkte Preise, Einkaufsliste, Befehl für die Suche, welcher Preis gilt (0 = günstigster, 1 = mittlerer, 2 = Durchschnitt). */
 	public Map<String, Prices.Entry> gcPrices = new HashMap<>();
 	public List<Prices.Line> gcCart = new ArrayList<>();
@@ -376,6 +381,8 @@ public class Config {
 	public boolean auAntiReset = true;
 	/** Gewinner-Fenster am Ende einer Auktion. */
 	public boolean auWinner = true;
+	/** Vor dem Gewinner schlägt der Auktions-Hammer dreimal. */
+	public boolean auHammer = true;
 	public boolean auHud = true;
 	public boolean auSound = true;
 	/** Position des kleinen Fensters; -1 = oben rechts. */
@@ -442,6 +449,8 @@ public class Config {
 		if (instance.sbVol == null) instance.sbVol = new HashMap<>();
 		if (instance.sbPitch == null) instance.sbPitch = new HashMap<>();
 		if (instance.sbFavs == null) instance.sbFavs = new ArrayList<>();
+		if (instance.sbTwList == null) instance.sbTwList = TwitchSounds.defaults();
+		instance.sbTwList.removeIf(x -> x == null || x.word == null || x.key == null || x.key.length() < 2);
 		if (instance.gcPrices == null) instance.gcPrices = new HashMap<>();
 		instance.gcPrices.values().removeIf(java.util.Objects::isNull);
 		if (instance.gcCart == null) instance.gcCart = new ArrayList<>();

@@ -303,7 +303,7 @@ public final class Auction {
 		else if (mc.currentScreen == null || mc.currentScreen instanceof net.henrysmod.gui.AuctionScreen) {
 			showWinner = false;
 			Bidder w = leader();
-			if (w != null) mc.setScreen(new net.henrysmod.gui.AuctionWinnerScreen(mc.currentScreen, w.name, w.value(), item(), ranking().size(), PAYMENTS.size()));
+			if (w != null) mc.setScreen(new net.henrysmod.gui.AuctionWinnerScreen(mc.currentScreen, w.name, w.value(), item(), ranking().size(), PAYMENTS.size(), Config.get().auHammer));
 		}
 	}
 

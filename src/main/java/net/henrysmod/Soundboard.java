@@ -76,7 +76,7 @@ public final class Soundboard {
 
 	private static final Map<String, String> NAMES = new HashMap<>();
 	private static final Map<String, String> FILES = new ConcurrentHashMap<>();
-	private static final List<SoundInstance> PLAYING = new ArrayList<>();
+	private static final List<SoundInstance> PLAYING = new ArrayList<>(), TWITCH = new ArrayList<>();
 	/** Zuletzt gespielt, für die Anzeige im Menü. */
 	public static String last = "";
 	public static long lastMs;
@@ -127,12 +127,22 @@ public final class Soundboard {
 	}
 
 	public static void play(String key) {
-		var sm = MinecraftClient.getInstance().getSoundManager();
-		PLAYING.removeIf(i -> !sm.isPlaying(i));
-		if (Config.get().sbSolo) stop();
-		float loud = volume(key), vol = Math.min(1f, loud), pitch = pitch(key);
+		if (Config.get().sbSolo) stop(PLAYING);
 		last = key;
 		lastMs = Util.getMeasuringTimeMs();
+		start(key, volume(key), PLAYING);
+	}
+
+	/** Sound von einem Zuschauer: eigene Lautstärke, stoppt nur den vorigen Twitch-Sound. */
+	public static void twitch(String key, float loud) {
+		stop(TWITCH);
+		start(key, loud, TWITCH);
+	}
+
+	private static void start(String key, float loud, List<SoundInstance> list) {
+		var sm = MinecraftClient.getInstance().getSoundManager();
+		list.removeIf(i -> !sm.isPlaying(i));
+		float vol = Math.min(1f, loud), pitch = pitch(key);
 		if (vol < 0.005f) return;
 		SoundInstance inst;
 		if (key.startsWith("v:")) {
@@ -146,13 +156,18 @@ public final class Soundboard {
 		}
 		if (loud > 1f) BOOST.put(inst, loud);
 		SoundMixer.play(inst);
-		PLAYING.add(inst);
+		list.add(inst);
+	}
+
+	private static void stop(List<SoundInstance> list) {
+		var sm = MinecraftClient.getInstance().getSoundManager();
+		for (SoundInstance i : list) sm.stop(i);
+		list.clear();
 	}
 
 	public static void stop() {
-		var sm = MinecraftClient.getInstance().getSoundManager();
-		for (SoundInstance i : PLAYING) sm.stop(i);
-		PLAYING.clear();
+		stop(PLAYING);
+		stop(TWITCH);
 		last = "";
 	}
 

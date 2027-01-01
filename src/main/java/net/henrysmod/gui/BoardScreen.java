@@ -127,6 +127,7 @@ public class BoardScreen extends BaseScreen {
 		int rx = x + LW + 16, rw = px + pw - 14 - rx;
 		bigText(c, query.isBlank() ? title(board) : "Gefunden", rx + 2, y + 3);
 		field.render(c, mx, my, delta);
+		primary(c, px + pw - 272, y, 86, 17, "Twitch-Sounds", 0xFF7A4AE0, () -> client.setScreen(new TwitchSoundScreen(this)));
 		List<Soundboard.Snd> l = sounds();
 		int gy = y + 23, tw = (rw - 6 - (COLS - 1) * 5) / COLS;
 		anim = glide(anim, Math.min(scroll, max(l.size())));

@@ -15,15 +15,17 @@ public class AuctionWinnerScreen extends BaseScreen {
 	private final double sum;
 	private final ItemStack item;
 	private final int bidders, payments;
+	private final Gavel gavel;
 	private long start, copied;
 
-	public AuctionWinnerScreen(Screen parent, String name, double sum, ItemStack item, int bidders, int payments) {
+	public AuctionWinnerScreen(Screen parent, String name, double sum, ItemStack item, int bidders, int payments, boolean hammer) {
 		super("Gewinner", parent);
 		this.name = name;
 		this.sum = sum;
 		this.item = item.copy();
 		this.bidders = bidders;
 		this.payments = payments;
+		gavel = hammer ? new Gavel() : null;
 		pw = 470;
 		ph = 304;
 	}
@@ -37,6 +39,12 @@ public class AuctionWinnerScreen extends BaseScreen {
 		long now = Util.getMeasuringTimeMs();
 		if (start == 0) start = now;
 		float age = (now - start) / 1000f;
+		if (gavel != null && (age -= Gavel.TIME) < 0) {
+			header(c, "Auktion endet");
+			gavel.draw(c, textRenderer, px, py, pw, ph, age + Gavel.TIME, name, Pay.show(sum), item);
+			btn(c, px + pw - 104, py + ph - 30, 90, 18, "Überspringen", () -> start = Util.getMeasuringTimeMs() - (long) (Gavel.TIME * 1000));
+			return;
+		}
 		Themes.Theme th = Themes.get(cfg.theme);
 		header(c, "Auktion beendet");
 		int sx = px + 12, sy = py + 42, sw = 200, sh = ph - 54;
@@ -90,7 +98,8 @@ public class AuctionWinnerScreen extends BaseScreen {
 
 	@Override
 	protected void afterDraw(DrawContext c, int mouseX, int mouseY, float delta) {
-		float age = (Util.getMeasuringTimeMs() - start) / 1000f;
+		float age = (Util.getMeasuringTimeMs() - start) / 1000f - (gavel == null ? 0 : Gavel.TIME);
+		if (age < 0) return;
 		int sx = px + 14, sy = py + 44, sw = 196, sh = ph - 58, size = Math.round(84 * s);
 		// Mitte der Figur so, dass die Füße auf dem Podest stehen
 		int half = Math.round(size * 1.45f), mid = real(feet()) - Math.round(size * 0.93f);

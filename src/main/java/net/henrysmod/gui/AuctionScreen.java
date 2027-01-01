@@ -279,7 +279,7 @@ public class AuctionScreen extends BaseScreen {
 		int by = py + ph - 45, bw = (pw - 32) / 2, b3 = (pw - 40) / 3;
 		if (done) {
 			primary(c, px + 12, by, bw, 24, "Neue Auktion", () -> go(Auction::reset));
-			if (lead != null) btn(c, px + 20 + bw, by, bw, 24, "Gewinner zeigen", () -> client.setScreen(new AuctionWinnerScreen(this, lead.name, lead.value(), st, Auction.ranking().size(), Auction.PAYMENTS.size())));
+			if (lead != null) btn(c, px + 20 + bw, by, bw, 24, "Gewinner zeigen", () -> client.setScreen(new AuctionWinnerScreen(this, lead.name, lead.value(), st, Auction.ranking().size(), Auction.PAYMENTS.size(), false)));
 			else btn(c, px + 20 + bw, by, bw, 24, "Statistik ansehen", () -> go(() -> tab = 1));
 		} else {
 			advert(c, px + 12, by, b3, 24, true);
@@ -450,7 +450,12 @@ public class AuctionScreen extends BaseScreen {
 		int hw = (iw - 6) / 2;
 		choice(c, i1, y + 174, hw, "Summe pro Spieler", cfg.auSum, () -> cfg.auSum = true);
 		choice(c, i1 + hw + 6, y + 174, hw, "Höchste Zahlung", !cfg.auSum, () -> cfg.auSum = false);
-		toggle(c, i1, y + 200, iw, 20, "Gewinner-Fenster am Ende", cfg.auWinner, () -> cfg.auWinner = !cfg.auWinner);
+		toggle(c, i1, y + 200, hw, 20, "Gewinner-Fenster", cfg.auWinner, () -> cfg.auWinner = !cfg.auWinner);
+		toggle(c, i1 + hw + 6, y + 200, hw, 20, "Auktions-Hammer", cfg.auHammer && cfg.auWinner, () -> {
+			cfg.auHammer = !(cfg.auHammer && cfg.auWinner);
+			// der Hammer gehört zum Gewinner-Fenster
+			if (cfg.auHammer) cfg.auWinner = true;
+		});
 
 		panel(c, x2, y, w, 142, "Anzeige");
 		toggle(c, i2, y + 26, iw, 20, "Kleines Fenster im Spiel", cfg.auHud, () -> cfg.auHud = !cfg.auHud);
