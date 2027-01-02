@@ -113,6 +113,7 @@ ${inhalt()}
 - Twitch von Henriizz: https://www.twitch.tv/${db.twitch.main?.login || db.twitch.channel || 'xhenriizz'}
 - Discord: ${db.discord.invite || '(Rechtsklick auf den Server, Leute einladen)'}
 - Meldungen zu Streams und neuen Videos kommen auf dem Discord in die Kanäle für Twitch und YouTube. Die Regeln stehen im Kanal regeln.
+${db.set.server.voice.on ? '- Eigener Sprachkanal: im Discord in den Sprachkanal „Kanal erstellen“ gehen, dann macht der Bot einen eigenen Kanal. Den darf man mit Rechtsklick und „Kanal bearbeiten“ umbenennen. Ist er leer, verschwindet er.\n' : ''}${db.set.server.lfg.on ? '- Mitspieler suchen: im Discord im Kanal „mitspieler-suche“ auf „Mitspieler suchen“ drücken und Server und Anzahl eintragen. Andere drücken dann auf „Ich bin dabei“.\n' : ''}- Wurde ein Konto gehackt und hat deshalb einen Timeout: zuerst das Passwort ändern. Ob der Timeout aufgehoben wird, entscheidet Henriizz.
 
 # Minecraft 1.21 (das hat sich gegenüber früher geändert)
 - Diamanten sind am häufigsten ganz tief unten, am besten auf Höhe Y -59 graben. Höhe 11 oder 12 ist veraltet.

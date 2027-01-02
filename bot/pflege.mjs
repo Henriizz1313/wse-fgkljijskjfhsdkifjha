@@ -4,6 +4,7 @@ import { db, save, flush, note } from './store.mjs';
 import * as tw from './twitch.mjs';
 import * as ki from './ki.mjs';
 import * as keys from './keys.mjs';
+import * as extras from './extras.mjs';
 import { talkFromGuide, endState } from './wissen.mjs';
 import { api, answer, follow, original, post, btn, row, link, esc, boss, hooks, st as dc, P, POWER, BOT_SEE, PINK, VIOLET, GREEN } from './discord.mjs';
 
@@ -16,7 +17,7 @@ const fail = w => e => note('fehler', `${w}: ${e.message}`);
 const plain = s => s.normalize('NFKC').toLowerCase().replace(/[^a-zäöüß0-9]/g, '');
 
 // ------------------------------------------------------------ Kanäle und Rollen finden
-const CH = { give: ['giveaway', [0, 5]], welcome: ['willkommen', [0, 5]], ticket: ['ticket', [0]], twitch: ['twitch', [0, 5]], youtube: ['youtube', [0, 5]], open: ['offenetickets', [4]], closed: ['geschlossenetickets', [4]], log: ['ticketlogs', [0]], clip: ['clip', [0, 5]] };
+const CH = { give: ['giveaway', [0, 5]], welcome: ['willkommen', [0, 5]], ticket: ['ticket', [0]], twitch: ['twitch', [0, 5]], youtube: ['youtube', [0, 5]], open: ['offenetickets', [4]], closed: ['geschlossenetickets', [4]], log: ['ticketlogs', [0]], clip: ['clip', [0, 5]], voice: ['kanalerstellen', [2]], lfg: ['mitspielersuche', [0]] };
 const RO = { member: ['member', 'mitglied'], bots: ['bots'], pingTwitch: ['twitch', 'twitchping'], pingYoutube: ['youtube', 'youtubeping'], pingGive: ['giveawayping'] };
 let staff = [];
 export async function prepare() {
@@ -38,6 +39,7 @@ export async function prepare() {
 		V().clipMade = true;
 	} catch (e) { fail('Kanal für Clips')(e); }
 	staff = roles.filter(r => !r.managed && r.id !== g && BigInt(r.permissions) & POWER).map(r => r.id);
+	await extras.make(chs).catch(fail('Neue Kanäle'));
 	const me = await api('GET', `/guilds/${g}/members/${dc.userId}`), top = Math.max(0, ...roles.filter(r => me.roles.includes(r.id)).map(r => r.position));
 	safe.clear();
 	for (const k of ['member', 'bots']) {
@@ -323,7 +325,10 @@ function soon(ch, gerufen = false) {
 		try { await help(ch, gerufen); } catch (e) { fail('Ticket')(e); } finally { working.delete(ch); }
 	}, WAIT));
 }
+const team = roles => roles.some(r => staff.includes(r));
+hooks.event.MESSAGE_UPDATE = async m => { if (m.content) await extras.check(m, team); };
 hooks.event.MESSAGE_CREATE = async m => {
+	if (await extras.check(m, team)) return;
 	const t = V().tickets[m.channel_id]; // alles außerhalb von Tickets ist egal
 	if (!t || t.closed || m.author.bot) return;
 	if (m.author.id === t.user) return soon(m.channel_id);
@@ -395,7 +400,7 @@ async function callTeam(ch, why) {
 	await api('POST', `/channels/${ch}/messages`, { content: `${who.map(i => `<@${i}>`).join(' ')} ${why}`, allowed_mentions: { users: who } });
 	ticketLog('Team gerufen', t, ch, dc.userId, PINK);
 }
-hooks.event.CHANNEL_DELETE = async c => { if (V().tickets[c.id]) { delete V().tickets[c.id]; save(); } };
+hooks.event.CHANNEL_DELETE = async c => { extras.gone(c.id); if (V().tickets[c.id]) { delete V().tickets[c.id]; save(); } };
 
 // ------------------------------------------------------------ Live auf Twitch, neue Videos auf YouTube
 // Nur der Link, dann zeigt Discord den Clip gleich zum Abspielen
@@ -455,9 +460,9 @@ async function videos() {
 hooks.interact = async d => {
 	if (d.type === 2) return d.data.name === 'giveaway' && (S().on ? giveaway(d, 'gw', 'open') : answer(d, 4, { content: 'Das ist gerade ausgeschaltet.', flags: 64 })), true;
 	const [w, a, b] = (d.data?.custom_id || '').split(':');
-	if (!['gw', 'gwj', 'tk'].includes(w)) return false;
+	if (!['gw', 'gwj', 'tk', 'ms', 'sc'].includes(w)) return false;
 	if (!S().on) await answer(d, 4, { content: 'Das ist gerade ausgeschaltet.', flags: 64 });
-	else await (w === 'tk' ? ticket(d, a, b) : giveaway(d, w, a, b));
+	else await (w === 'ms' || w === 'sc' ? extras.interact(d, w, a, b) : w === 'tk' ? ticket(d, a, b) : giveaway(d, w, a, b));
 	return true;
 };
 hooks.ready = prepare;
@@ -469,8 +474,9 @@ const jobs = [
 	every(TICK * 12, 'Tickets', async () => { // gefragt, ob es zu kann, und einen Tag lang keine Antwort
 		for (const [ch, t] of Object.entries(V().tickets)) if (!t.closed && t.ask && !t.human && !t.called && Date.now() - t.ask > DAY) await closeTicket(ch, dc.userId);
 	}),
+	every(TICK * 6, 'Sprachkanäle und Suche', extras.tick),
 	every(TICK * 60, 'YouTube', async () => { if (S().youtube) await videos(); }),
 	every(TICK * 130, 'Zähler', census), // Discord erlaubt nur 2 neue Kanalnamen in 10 Minuten
 ];
 setInterval(() => { if (ready() && dc.state === 'an') jobs.forEach(j => j()); }, TICK).unref();
-export const info = () => ({ ...st, warn: [...st.warn, ...(S().on && S().ticket.on && S().ticket.ai && !ki.ready() ? ['In Tickets läuft gerade keine KI. Der Bot antwortet so lange nur aus der Mod-Anleitung.'] : [])], ch: V().ch, role: V().role, yt: V().yt.name, gives: running().map(g => ({ prize: g.prize, n: g.users.length, end: g.end })), tickets: Object.values(V().tickets).filter(t => !t.closed).length });
+export const info = () => ({ ...st, warn: [...st.warn, ...(S().on && S().ticket.on && S().ticket.ai && !ki.ready() ? ['In Tickets läuft gerade keine KI. Der Bot antwortet so lange nur aus der Mod-Anleitung.'] : [])], ch: V().ch, role: V().role, yt: V().yt.name, gives: running().map(g => ({ prize: g.prize, n: g.users.length, end: g.end })), tickets: Object.values(V().tickets).filter(t => !t.closed).length, cases: Object.keys(V().cases).length });

@@ -13,7 +13,7 @@ const DEFAULTS = {
 	web: { pw: null, sessions: {}, mods: [] }, // Passwort (nur als Fingerabdruck), angemeldete Browser, freigeschaltete Mods
 	igns: {}, // Twitch-ID -> Minecraft-Name aus dem letzten Giveaway
 	ki: { key: '', day: null }, // Claude-Schlüssel und Verbrauch von heute
-	server: { ch: { give: '', welcome: '', ticket: '', twitch: '', youtube: '', open: '', closed: '', log: '', clip: '' }, clipMade: false, role: { member: '', bots: '', pingTwitch: '', pingYoutube: '', pingGive: '' }, stats: {}, msgTicket: '', gives: [], tickets: {}, live: { id: '', ch: '', msg: '', end: 0 }, yt: { id: '', name: '', seen: [] } },
+	server: { ch: { give: '', welcome: '', ticket: '', twitch: '', youtube: '', open: '', closed: '', log: '', clip: '', voice: '', lfg: '' }, clipMade: false, made: { voice: false, lfg: false }, voice: {}, lfg: {}, msgLfg: '', cases: {}, role: { member: '', bots: '', pingTwitch: '', pingYoutube: '', pingGive: '' }, stats: {}, msgTicket: '', gives: [], tickets: {}, live: { id: '', ch: '', msg: '', end: 0 }, yt: { id: '', name: '', seen: [] } },
 	people: {}, // Discord-ID -> wer das ist, Twitch, Minecraft-Name, Key
 	set: {
 		guard: {
@@ -51,11 +51,12 @@ const DEFAULTS = {
 			get: 'Du bist Sub auf Twitch? Dann bekommst du hier die **Henriizz Mod** mit deinem eigenen Key.\n\nDrück auf den Knopf. Du bekommst eine Zahl, die du einmal in den Twitch-Chat schreibst. So sieht der Bot, dass du es wirklich bist.',
 		},
 		server: {
-			on: false, auto: true, stats: true, youtube: true, live: { on: true },
+			on: false, auto: true, stats: true, youtube: true, live: { on: true }, voice: { on: true }, lfg: { on: true }, guard: { on: true, hours: 24 },
 			welcome: { on: true, title: 'Willkommen, {name}!', text: 'Schön, dass du da bist. Du bist Mitglied Nummer **{zahl}**.' },
 			ticket: { on: true, ai: true, title: 'Brauchst du Hilfe?', text: 'Such dir unten aus, worum es geht. Dann öffnet sich ein Kanal, den nur du und das Team sehen.', topics: 'Frage, Problem mit der Mod, Gewinn abholen, Bewerbung, Partner, Sonstiges' },
 		},
 		ki: { model: 'claude-opus-5-6', max: 200, wissen: '', local: true, localModel: 'gemma4:e4b' },
+		shoutout: { on: true, min: 3 },
 		modhelp: {
 			hint: true, min: 30, text: 'Du willst die Henriizz Mod? Mach einen Sub, geh auf den Discord in den Kanal mod-holen und drück den Knopf. Dann bekommst du deinen Key, die Mod und eine Anleitung: {discord}',
 			on: true, cd: 20,

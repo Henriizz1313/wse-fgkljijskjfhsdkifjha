@@ -6,7 +6,7 @@ import { db, save, note } from './store.mjs';
 
 const ID = process.env.BOT_TWITCH_ID || 'https://id.twitch.tv', API = process.env.BOT_TWITCH_API || 'https://api.twitch.tv/helix', IRC = process.env.BOT_TWITCH_IRC || 'wss://irc-ws.chat.twitch.tv:443';
 const MODS = 'chat:read chat:edit moderator:manage:banned_users moderator:manage:chat_messages';
-const SCOPES = { main: MODS + ' channel:read:subscriptions moderator:read:followers clips:edit', bot: MODS };
+const SCOPES = { main: MODS + ' channel:read:subscriptions moderator:read:followers clips:edit moderator:manage:shoutouts', bot: MODS };
 
 export const hooks = { code: async () => {}, sub: async () => {}, subs: async () => {}, clip: async () => {} };
 export const chat = []; // letzte Nachrichten für die Website
@@ -34,7 +34,7 @@ export async function login(who) {
 				const q = await fetch(ID + '/oauth2/token', form({ client_id: T().clientId, scopes: SCOPES[who], device_code: j.device_code, grant_type: 'urn:ietf:params:oauth:grant-type:device_code' })), t = await q.json();
 				if (!q.ok) { if (/pending|slow/i.test(t.message || '')) continue; me.error = t.message || 'Hat nicht geklappt'; return; }
 				const v = await (await fetch(ID + '/oauth2/validate', { headers: { Authorization: 'OAuth ' + t.access_token } })).json();
-				T()[who] = { access: t.access_token, refresh: t.refresh_token, until: Date.now() + t.expires_in * 1000, id: v.user_id, login: v.login, clip: (v.scopes || []).includes('clips:edit') };
+				T()[who] = { access: t.access_token, refresh: t.refresh_token, until: Date.now() + t.expires_in * 1000, id: v.user_id, login: v.login, clip: (v.scopes || []).includes('clips:edit'), shout: (v.scopes || []).includes('moderator:manage:shoutouts') };
 				delete st.login[who];
 				save();
 				note('twitch', (who === 'bot' ? 'Bot-Konto' : 'Dein Konto') + ' angemeldet: ' + v.login);
@@ -283,6 +283,37 @@ async function clip(u, title) {
 	say(`@${u.name} Twitch hat den Clip nicht fertig bekommen. Probier es gleich noch mal.`);
 }
 
+// ------------------------------------------------------------ Shoutout nach einem Raid
+// Dasselbe wie /shoutout Name. Twitch erlaubt einen alle 2 Minuten und pro Person einen in der Stunde
+const SHOUT = +(process.env.BOT_SHOUT || 121000), shouted = new Map(), line2 = [];
+let shoutAt = 0, shouting = false;
+function shoutout(id, name) {
+	if (!id || id === T().main?.id || line2.some(x => x.id === id) || Date.now() - (shouted.get(id) || 0) < SHOUT * 30) return;
+	line2.push({ id, name, tries: 0 });
+	if (!shouting) shout();
+}
+async function shout() {
+	shouting = true;
+	while (line2.length) {
+		const x = line2[0], a = T().main;
+		await sleep(Math.max(0, shoutAt - Date.now()));
+		if (!a || a.dead || !a.shout) { line2.length = 0; note('fehler', 'Für den Shoutout musst du dich auf der Website bei Nachrichten einmal neu bei Twitch anmelden'); break; }
+		shoutAt = Date.now() + SHOUT;
+		try {
+			await helix(a, 'POST', '/chat/shoutouts' + q({ from_broadcaster_id: a.id, to_broadcaster_id: x.id, moderator_id: a.id }));
+			shouted.set(x.id, Date.now());
+			note('raid', 'Shoutout für ' + x.name);
+		} catch (e) {
+			if (e.status === 401 && /scope/i.test(e.message)) { a.shout = false; save(); }
+			if (e.status === 429 && ++x.tries < 4) continue; // zu schnell: in 2 Minuten noch mal
+			shoutAt = 0;
+			note('fehler', `Shoutout für ${x.name}: ${e.message}`);
+		}
+		line2.shift();
+	}
+	shouting = false;
+}
+
 const may = (u, r) => u.own || u.mod || r === 'alle' || (r === 'sub' && (u.sub || u.vip)) || (r === 'vip' && u.vip);
 
 function event(t, text) {
@@ -299,6 +330,7 @@ function event(t, text) {
 	} else if (id === 'raid') {
 		note('raid', `Raid von ${name} mit ${t['msg-param-viewerCount']} Leuten`);
 		if (E.raid.on) say(fill(E.raid.text, { user: name, zahl: t['msg-param-viewerCount'] }));
+		if (S().shoutout.on && +t['msg-param-viewerCount'] >= S().shoutout.min) shoutout(t['user-id'], name);
 	}
 	if (text) show({ name, text, sub: true });
 }

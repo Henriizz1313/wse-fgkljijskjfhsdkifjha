@@ -7,8 +7,8 @@ import * as tw from './twitch.mjs';
 import { guide, files } from './guide.mjs';
 
 const API = process.env.BOT_DISCORD_API || 'https://discord.com/api/v10', MOJANG = process.env.BOT_MOJANG || 'https://api.mojang.com';
-export const hooks = { event: {}, interact: async () => false, ready: async () => { } }; // pflege.mjs hängt sich hier ein
-export const P = { invite: 1n, channels: 1n << 4n, view: 1n << 10n, send: 1n << 11n, embed: 1n << 14n, attach: 1n << 15n, history: 1n << 16n, roles: 1n << 28n };
+export const hooks = { event: {}, interact: async () => false, ready: async () => { }, guild: () => { } }; // pflege.mjs hängt sich hier ein
+export const P = { invite: 1n, channels: 1n << 4n, view: 1n << 10n, send: 1n << 11n, embed: 1n << 14n, attach: 1n << 15n, history: 1n << 16n, connect: 1n << 20n, roles: 1n << 28n };
 // Verwalter: nur so kann der Bot auch private Kanäle umbauen und die Arbeit der anderen Bots übernehmen
 const PERMS = 1n << 3n;
 export const BOT_SEE = P.view | P.send | P.embed | P.attach | P.history;
@@ -93,7 +93,7 @@ function open(url) {
 				acked = false; send({ op: 1, d: seq });
 			}, m.d.heartbeat_interval);
 			if (session) send({ op: 6, d: { token: D().token, session_id: session, seq } });
-			else send({ op: 2, d: { token: D().token, intents: 1 | (st.members && 1 << 1) | (st.content && (1 << 9 | 1 << 15)), properties: { os: 'windows', browser: 'bot', device: 'bot' } } });
+			else send({ op: 2, d: { token: D().token, intents: 1 | 1 << 7 | (st.members && 1 << 1) | (st.content && (1 << 9 | 1 << 15)), properties: { os: 'windows', browser: 'bot', device: 'bot' } } });
 		} else if (m.op === 11) acked = true;
 		else if (m.op === 1) send({ op: 1, d: seq });
 		else if (m.op === 7) w.close(4000);
@@ -116,6 +116,7 @@ function dispatch(t, d) {
 		guilds.set(d.id, { id: d.id, name: d.name, owner: d.owner_id });
 		sync();
 		if (!D().guild && guilds.size === 1) { D().guild = d.id; save(); note('discord', 'Auf deinem Server: ' + d.name); }
+		hooks.guild(d);
 		if (D().guild === d.id) setup().catch(e => { st.warn = [e.message]; note('fehler', e.message); });
 	} else if (t === 'GUILD_DELETE' && !d.unavailable) {
 		guilds.delete(d.id); sync();
@@ -254,7 +255,7 @@ async function grant(id, again) {
 }
 const hello = () => ({ embeds: [{ title: 'Willkommen bei der Henriizz Mod', description: S().hello, color: PINK }], components: [row(btn('ask', 'Key holen', 3))] });
 const dms = new Map();
-async function dm(id, body, up) {
+export async function dm(id, body, up) {
 	if (!dms.has(id)) dms.set(id, (await api('POST', '/users/@me/channels', { recipient_id: id })).id);
 	return api('POST', `/channels/${dms.get(id)}/messages`, body, up);
 }
