@@ -248,6 +248,7 @@ public final class Twitch {
 		if (!m.find()) return;
 		String who = m.group(2).toLowerCase(Locale.ROOT);
 		note(who, badges(tag(s, "badges")) | (followersOnly ? FOLLOWER : 0));
+		SubAlarm.bits(who, k -> tag(s, k));
 		TwitchSounds.chat(m.group(2), rolesOf(who), who.equals(channel), m.group(3));
 		Matcher n = NAME.matcher(m.group(3).replaceAll("[\\x{E0000}\\p{Cntrl}]", "").strip().replaceAll("^@", ""));
 		if (!n.find()) return;

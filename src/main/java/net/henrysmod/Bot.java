@@ -40,6 +40,11 @@ public final class Bot {
 		return License.owner() && Config.on("stream");
 	}
 
+	/** Läuft der Bot auf diesem PC? */
+	public static boolean on() {
+		return port != 0;
+	}
+
 	/** Was gerade eingestellt ist, null ohne Bot. */
 	public static JsonObject stream() {
 		return port == 0 ? null : stream;
@@ -100,6 +105,7 @@ public final class Bot {
 			wish.forEach(w::add);
 			state.add("stream", w);
 		}
+		if (SubAlarm.wantsFollowers()) state.addProperty("folgt", true);
 		HttpRequest q = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/game")).timeout(Duration.ofSeconds(4))
 			.header("X-Bot-Key", key).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(state.toString())).build();
 		MinecraftClient mc = MinecraftClient.getInstance();
@@ -121,6 +127,7 @@ public final class Bot {
 					stream = a.getAsJsonObject("stream");
 					end = stream.get("left").isJsonNull() ? -1 : Util.getMeasuringTimeMs() + stream.get("left").getAsLong();
 				}
+				if (a.has("folgt")) SubAlarm.followers(a.getAsJsonArray("folgt"));
 				for (var c : a.getAsJsonArray("do")) run(c.getAsString());
 			} catch (Exception ignored) {
 			}

@@ -349,16 +349,21 @@ function newSub(more) {
 	recount = setTimeout(checkSubs, MIN / 2);
 }
 // ------------------------------------------------------------ letzter Sub, letzter Follower und alle Clips
-let folgt = { at: 0, name: '' }, clipList = { at: 0, l: [], p: null };
+let folgt = { at: 0, name: '', l: [] }, clipList = { at: 0, l: [], p: null };
 /** Wer zuletzt Sub oder Follower wurde. Subs merkt sich der Bot, Follower weiß Twitch. */
-export async function letzte() {
+async function holeFolger(alle) {
 	const a = T().main;
-	if (a && !a.dead && Date.now() - folgt.at > MIN / 3) {
+	if (a && !a.dead && Date.now() - folgt.at > alle) {
 		folgt.at = Date.now();
-		try { const f = (await helix(a, 'GET', '/channels/followers' + q({ broadcaster_id: a.id, first: 1 }))).data?.[0]; if (f?.user_name) { folgt.name = f.user_name; if (T().lastFollow !== f.user_name) { T().lastFollow = f.user_name; save(); } } } catch { }
+		try { const l = (await helix(a, 'GET', '/channels/followers' + q({ broadcaster_id: a.id, first: 20 }))).data || [], f = l[0]; folgt.l = l.filter(x => x.user_login).map(x => ({ n: x.user_name, l: x.user_login, t: Date.parse(x.followed_at) || 0 })); if (f?.user_name) { folgt.name = f.user_name; if (T().lastFollow !== f.user_name) { T().lastFollow = f.user_name; save(); } } } catch { }
 	}
+}
+export async function letzte() {
+	await holeFolger(MIN / 3);
 	return { sub: T().lastSub || '', follower: folgt.name || T().lastFollow || '' };
 }
+/** Die letzten 20 Follower für den Alarm in der Mod. */
+export async function folger() { await holeFolger(MIN / 6); return folgt.l; }
 export function lastSub(name) { T().lastSub = String(name).trim().replace(/^@/, '').slice(0, 25); save(); }
 /** Alle Clips vom eigenen Kanal. Twitch gibt 100 auf einmal. */
 export async function clips() {

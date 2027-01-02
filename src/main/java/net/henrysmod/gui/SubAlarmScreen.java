@@ -17,7 +17,10 @@ import java.util.Locale;
 /** Sub-Alarm: links Kanal und Einstellungen, rechts die große Vorschau und alle Designs zum Anklicken. */
 public class SubAlarmScreen extends BaseScreen {
 	private static final int GREY = 0xFFA6A6B8, COLS = 3, TH = 54, GAP = 5;
-	private static final String[] KINDS = {"Neuer Sub", "Wieder dabei", "Geschenkt", "5 Geschenke"};
+	private static final String[] KINDS = {"Neuer Sub", "Wieder dabei", "Geschenkt", "5 Geschenke"}, GROUPS = {"Subs", "Raids", "Bits", "Follower"};
+	private static final int[][] COUNTS = {{}, {42, 250, 5}, {1000, 100, 5000, 10000}, {1}};
+	/** Der offene Reiter: 0 Subs, 1 Raids, 2 Bits, 3 Follower. */
+	private static int group;
 	private TextFieldWidget channel, title, search;
 	private boolean pick, color;
 	private float scroll, glide;
@@ -26,9 +29,28 @@ public class SubAlarmScreen extends BaseScreen {
 	private List<Soundboard.Snd> all = List.of();
 
 	public SubAlarmScreen(Screen parent) {
-		super("Sub-Alarm", parent);
+		super("Alerts", parent);
 		pw = 600;
-		ph = 356;
+		ph = 378;
+	}
+
+	private SubAlarm.Extra ex() {
+		return SubAlarm.extra(group);
+	}
+
+	private String style() {
+		return group == 0 ? cfg.saStyle : ex().style;
+	}
+
+	private String sound() {
+		return group == 0 ? cfg.saSound : ex().sound;
+	}
+
+	private void group(int g) {
+		group = g;
+		kind = 0;
+		start = Util.getMeasuringTimeMs();
+		choose(false);
 	}
 
 	private int rx() {
@@ -47,10 +69,13 @@ public class SubAlarmScreen extends BaseScreen {
 		channel.setText(cfg.gaTwitch);
 		channel.setChangedListener(t -> cfg.gaTwitch = t);
 		channel.setFocused(false);
-		title = makeField(px + 24, py + 147, 190, 18, Lang.t("NEUER SUB!"));
+		title = makeField(px + 24, py + 147, 190, 18, Lang.t(group == 0 ? "NEUER SUB!" : group == 1 ? "RAID!" : group == 2 ? "BITS!" : "NEUER FOLLOWER!"));
 		title.setMaxLength(24);
-		title.setText(cfg.saTitle);
-		title.setChangedListener(t -> cfg.saTitle = t);
+		title.setText(group == 0 ? cfg.saTitle : ex().title);
+		title.setChangedListener(t -> {
+			if (group == 0) cfg.saTitle = t;
+			else ex().title = t;
+		});
 		title.setFocused(false);
 		if (pick) {
 			search = makeField(rx() + 12, py + 68, rw() - 24, 18, Lang.t("Sound suchen …"));
@@ -79,6 +104,7 @@ public class SubAlarmScreen extends BaseScreen {
 
 	private SubAlarm.Alert sample() {
 		SubAlarm.Alert s = SubAlarm.sample();
+		if (group > 0) return new SubAlarm.Alert(SubAlarm.GIFTS + group, s.name(), s.mc(), COUNTS[group][kind], "", 1, false);
 		return switch (kind) {
 			case 1 -> new SubAlarm.Alert(SubAlarm.AGAIN, s.name(), s.mc(), 12, "", 1, false);
 			case 2 -> new SubAlarm.Alert(SubAlarm.GIFT, s.name(), s.mc(), 1, "Luna", 1, false);
@@ -101,7 +127,7 @@ public class SubAlarmScreen extends BaseScreen {
 
 	@Override
 	protected void draw(DrawContext c, float delta) {
-		header(c, "Sub-Alarm");
+		header(c, "Alerts");
 		int y0 = py + 40, h = ph - 54;
 		settings(c, px + 24, y0, 190, h, delta);
 		Ui.card(c, rx(), y0, rw(), h, 10, 0f);
@@ -114,7 +140,7 @@ public class SubAlarmScreen extends BaseScreen {
 		text(c, "Dein Twitch-Kanal", x, y0 + 9, 0xFFDDDDEE);
 		channel.render(c, mx, my, delta);
 		TwitchScreen.status(this, c, x, y0 + 46, w, SubAlarm.on());
-		toggle(c, x, y0 + 60, w, 18, "Sub-Alarm", SubAlarm.on(), () -> {
+		toggle(c, x, y0 + 60, w, 18, "Alerts", SubAlarm.on(), () -> {
 			cfg.modules.put("subalarm", !SubAlarm.on());
 			Config.save();
 		});
@@ -135,28 +161,47 @@ public class SubAlarmScreen extends BaseScreen {
 		slider(c, "sas", x, y0 + 154, w, "Größe", 0.5f, 2f, cfg.saSize, v -> cfg.saSize = v, BaseScreen::pct);
 		slider(c, "sat", x, y0 + 176, w, "Wie lange", 3f, 15f, cfg.saTime, v -> cfg.saTime = Math.round(v * 2) / 2f, v -> String.valueOf(Math.round(v * 2) / 2f).replace(".0", "").replace('.', ',') + " s");
 		slider(c, "sav", x, y0 + 198, w, "Lautstärke", 0f, Soundboard.LOUD, cfg.saVol, v -> cfg.saVol = Math.abs(v - 1) < 0.05f ? 1f : v, BaseScreen::pct);
-		btn(c, x, y0 + 221, w, 17, "♪ " + Lang.t(Soundboard.name(cfg.saSound)) + " ✎", () -> choose(true));
+		btn(c, x, y0 + 221, w, 17, "♪ " + Lang.t(Soundboard.name(sound())) + " ✎", () -> choose(true));
 		int tw = (w - 5) / 2;
-		toggle(c, x, y0 + 242, tw, 17, "Verlängerte", cfg.saAgain, () -> cfg.saAgain = !cfg.saAgain);
-		toggle(c, x + tw + 5, y0 + 242, tw, 17, "Geschenkte", cfg.saGift, () -> cfg.saGift = !cfg.saGift);
+		if (group == 0) {
+			toggle(c, x, y0 + 242, tw, 17, "Verlängerte", cfg.saAgain, () -> cfg.saAgain = !cfg.saAgain);
+			toggle(c, x + tw + 5, y0 + 242, tw, 17, "Geschenkte", cfg.saGift, () -> cfg.saGift = !cfg.saGift);
+		} else toggle(c, x, y0 + 242, w, 17, GROUPS[group] + " zeigen", ex().on, () -> ex().on = !ex().on);
+		if (group == 1) slider(c, "sam1", x, y0 + 281, w, "Ab so vielen Leuten", 1f, 100f, ex().min, v -> ex().min = Math.round(v), v -> String.valueOf(Math.round(v)));
+		if (group == 2) slider(c, "sam2", x, y0 + 281, w, "Ab so vielen Bits", 1f, 500f, ex().min, v -> ex().min = Math.round(v), v -> String.valueOf(Math.round(v)));
 		toggle(c, x, y0 + 262, tw, 17, "Effekte", cfg.saFx, () -> cfg.saFx = !cfg.saFx);
 		toggle(c, x + tw + 5, y0 + 262, tw, 17, "Eigene Farbe", cfg.saOwn, () -> {
 			cfg.saOwn = !cfg.saOwn;
 			color = cfg.saOwn;
 		});
-		centeredFit(c, "Bei vielen Subs kommt einer nach dem anderen.", x + w / 2, y0 + h - 15, w, GREY);
+		boolean bot = net.henrysmod.Bot.on();
+		centeredFit(c, group == 3 ? bot ? "Der Bot läuft, Follower kommen an." : "Follower brauchen den Henriizz-Bot, er ist gerade aus." : "Kommt alles nacheinander, nichts geht verloren.", x + w / 2, y0 + h - 17, w, group == 3 ? bot ? 0xFF7CE8A0 : 0xFFFFB070 : GREY);
 	}
 
+	private void choice(DrawContext c, int x, int y, int w, int h, String label, boolean sel, Runnable r) {
+		Ui.card(c, x, y, w, h, 7, Math.max(sel ? 0.35f : 0, hover(x, y, w, h) * 0.6f));
+		if (sel) Ui.softOutline(c, x, y, w, h, Ui.alpha(cfg.accent(), 0xE0));
+		centeredFit(c, label, x + w / 2, y + (h - 8) / 2, w - 8, sel ? 0xFFFFFFFF : 0xFFA0A0B4);
+		addSelf(x, y, w, h, r);
+	}
 	private void designs(DrawContext c, int x, int y0, int w, int h) {
-		boolean rnd = cfg.saStyle.equals(SubAlarm.RANDOM);
+		int gw = (w - 15) / 4;
+		for (int i = 0; i < 4; i++) {
+			int g = i, gx = x + i * (gw + 5);
+			choice(c, gx, y0 + 6, gw, 17, GROUPS[i], group == i, () -> group(g));
+		}
+		y0 += 20;
+		h -= 20;
+		List<SubAlarmHud.Style> list = SubAlarmHud.list(group), mine = SubAlarmHud.own(group);
+		boolean rnd = style().equals(SubAlarm.RANDOM);
 		int ph0 = 116, py0 = y0 + 8;
 		float age = (Util.getMeasuringTimeMs() - start) / 1000f, time = 5.5f;
 		if (age > time + 0.5f) {
 			start = Util.getMeasuringTimeMs();
 			age = 0;
 		}
-		int turn = (int) (start / 1000 % SubAlarmHud.ALL.size());
-		var style = rnd ? SubAlarmHud.ALL.get(turn) : SubAlarmHud.of(cfg.saStyle);
+		int turn = (int) (start / 1000 % mine.size());
+		var style = rnd ? mine.get(turn) : SubAlarmHud.of(style());
 		Ui.rgrad(c, x, py0, w, ph0, 8, 0xFF3A4668, 0xFF1C2436);
 		c.enableScissor(x + 1, py0 + 1, x + w - 1, py0 + ph0 - 1);
 		float k = 0.7f;
@@ -164,8 +209,8 @@ public class SubAlarmScreen extends BaseScreen {
 		c.disableScissor();
 		// welche Art gerade zu sehen ist, und der echte Test im Spiel
 		int by = py0 + ph0 + 5;
-		btn(c, x, by, 96, 17, KINDS[kind], () -> {
-			kind = (kind + 1) % KINDS.length;
+		btn(c, x, by, 96, 17, group == 0 ? KINDS[kind] : group == 3 ? "Follower" : Lang.t(group == 1 ? "%s Leute" : "%s Bits").formatted(SubAlarmHud.dots(COUNTS[group][kind])), () -> {
+			kind = (kind + 1) % (group == 0 ? KINDS.length : COUNTS[group].length);
 			start = Util.getMeasuringTimeMs();
 		});
 		centeredFit(c, rnd ? "Jedes Mal ein anderes Design" : style.name(), x + w / 2, by + 5, w - 204, 0xFFFFFFFF);
@@ -186,16 +231,16 @@ public class SubAlarmScreen extends BaseScreen {
 			top += 19;
 			vh0 -= 19;
 		}
-		int n = SubAlarmHud.ALL.size() + 1, rows = (n + COLS - 1) / COLS, tw = (w - 8 - GAP * (COLS - 1)) / COLS, max = Math.max(0, rows * (TH + GAP) - GAP - vh0);
+		int n = list.size() + 1, rows = (n + COLS - 1) / COLS, tw = (w - 8 - GAP * (COLS - 1)) / COLS, max = Math.max(0, rows * (TH + GAP) - GAP - vh0);
 		scroll = Math.min(scroll, max);
 		glide = glide(glide, scroll);
-		SubAlarm.Alert s = SubAlarm.sample();
+		SubAlarm.Alert s = group == 0 ? SubAlarm.sample() : sample();
 		c.enableScissor(x, top, x + w, top + vh0);
 		for (int i = 0; i < n; i++) {
 			int tx = x + i % COLS * (tw + GAP), ty = top + i / COLS * (TH + GAP) - Math.round(glide);
 			if (ty + TH < top || ty > top + vh0) continue;
-			String name = i == 0 ? SubAlarm.RANDOM : SubAlarmHud.ALL.get(i - 1).name();
-			boolean sel = cfg.saStyle.equals(name), in = my >= top && my < top + vh0;
+			String name = i == 0 ? SubAlarm.RANDOM : list.get(i - 1).name();
+			boolean sel = style().equals(name), in = my >= top && my < top + vh0;
 			float hk = in ? hover(tx, ty, tw, TH) : 0;
 			Ui.rgrad(c, tx, ty, tw, TH, 7, Ui.lerp(0xFF2C3550, 0xFF4A5A88, hk), 0xFF161C2C);
 			if (i == 0) {
@@ -203,7 +248,7 @@ public class SubAlarmScreen extends BaseScreen {
 			} else {
 				c.enableScissor(tx + 1, Math.max(top, ty + 1), tx + tw - 1, Math.max(top, Math.min(top + vh0, ty + TH - 12)));
 				float ms = 0.31f, mh = TH - 13;
-				SubAlarmHud.draw(c, SubAlarmHud.ALL.get(i - 1), s, tx + tw / 2f, ty + 1 + mh / 2f, ms, tw / 2f / ms, mh / 2f / ms, 2f + Util.getMeasuringTimeMs() % 600000 / 1000f, 1e9f);
+				SubAlarmHud.draw(c, list.get(i - 1), s, tx + tw / 2f, ty + 1 + mh / 2f, ms, tw / 2f / ms, mh / 2f / ms, 2f + Util.getMeasuringTimeMs() % 600000 / 1000f, 1e9f);
 				c.disableScissor();
 			}
 			Ui.rgrad(c, tx, ty + TH - 12, tw, 12, 5, 0xE0101420, 0xF0101420);
@@ -211,7 +256,8 @@ public class SubAlarmScreen extends BaseScreen {
 			if (sel) Ui.softOutline(c, tx, ty, tw, TH, Ui.alpha(cfg.accent(), 0xFF));
 			int cy = Math.max(top, ty), ch = Math.min(top + vh0, ty + TH) - cy;
 			if (ch > 0) addSelf(tx, cy, tw, ch, () -> {
-				cfg.saStyle = name;
+				if (group == 0) cfg.saStyle = name;
+				else ex().style = name;
 				start = Util.getMeasuringTimeMs();
 				Config.save();
 			});
@@ -229,11 +275,12 @@ public class SubAlarmScreen extends BaseScreen {
 		for (int i = 0; i < rows && i + first < all.size(); i++) {
 			Soundboard.Snd s = all.get(i + first);
 			int y = top + i * 17;
-			boolean on = cfg.saSound.equals(s.key());
+			boolean on = sound().equals(s.key());
 			Ui.rrad(c, x, y, w - 8, 15, 5, Ui.lerpA(on ? Ui.alpha(cfg.accent(), 0x90) : 0x16FFFFFF, Ui.alpha(cfg.accent(), 0x70), hover(x, y, w - 8, 15)));
 			textFit(c, s.name(), x + 7, y + 4, w - 24, 0xFFFFFFFF);
 			addQuiet(x, y, w - 8, 15, () -> {
-				cfg.saSound = s.key();
+				if (group == 0) cfg.saSound = s.key();
+				else ex().sound = s.key();
 				Soundboard.twitch(s.key(), cfg.saVol);
 			});
 		}

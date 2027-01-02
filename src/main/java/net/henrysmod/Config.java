@@ -210,6 +210,8 @@ public class Config {
 	public int saPos = 0, saColor = 0x9B5CFF;
 	public float saSize = 1f, saTime = 6f, saVol = 0.8f;
 	public boolean saAgain = true, saGift = true, saFx = true, saOwn = false;
+	/** Dasselbe für Raids, Bits und Follower, jedes mit eigenem Design. */
+	public List<SubAlarm.Extra> saMore = SubAlarm.defaults();
 	/** Geld-Rechner: gemerkte Preise, Einkaufsliste, Befehl für die Suche, welcher Preis gilt (0 = günstigster, 1 = mittlerer, 2 = Durchschnitt). */
 	public Map<String, Prices.Entry> gcPrices = new HashMap<>();
 	public List<Prices.Line> gcCart = new ArrayList<>();
@@ -458,6 +460,7 @@ public class Config {
 		if (instance.saStyle == null) instance.saStyle = "Goldregen";
 		if (instance.saTitle == null) instance.saTitle = "";
 		if (instance.saSound == null) instance.saSound = SubAlarm.SOUND;
+		SubAlarm.repair(instance);
 		instance.sbTwList.removeIf(x -> x == null || x.word == null || x.key == null || x.key.length() < 2);
 		if (instance.gcPrices == null) instance.gcPrices = new HashMap<>();
 		instance.gcPrices.values().removeIf(java.util.Objects::isNull);

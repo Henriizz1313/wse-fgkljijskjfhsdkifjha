@@ -97,7 +97,7 @@ async function body(q) {
 	return s ? JSON.parse(s) : {};
 }
 /** Antwort an die Mod. Die Stream-Sachen bekommt nur der eigene Account. */
-const play2 = async (r, s) => { const o = play(s); send(r, 200, mine(s) && s.stream ? { ...o, stream: await szenen.info() } : o); };
+const play2 = async (r, s) => { const o = play(s); send(r, 200, mine(s) ? { ...o, ...(s.stream && { stream: await szenen.info() }), ...(s.folgt && { folgt: await tw.folger() }) } : o); };
 // Diese Seiten laufen in OBS und dürfen in der Website als Vorschau stehen. Das Pausen-Bild zeigt den Clip-Player von Twitch
 const OBS = new Set(['/start.html', '/pause.html', '/letzte.html']);
 const send = (r, code, o) => { r.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); r.end(JSON.stringify(o)); };
