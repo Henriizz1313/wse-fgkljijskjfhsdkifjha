@@ -83,7 +83,11 @@ const Stream = (() => {
 		holen();
 		let n = 0;
 		on(() => { if (++n % 3 === 0) holen(); const l = ende === null ? null : ende - Date.now(); stand.textContent = l === null ? 'Der Countdown steht.' : l > 0 ? 'Noch ' + time(l) : 'Der Countdown ist fertig.'; });
-		const pw = h('div'), pz = () => pw.replaceChildren(...[get('szenen.pause.was') === 'clips' && label('Reihenfolge', choose({ zufall: 'Gemischt', beliebt: 'Die beliebtesten zuerst', neu: 'Die neuesten zuerst' }, get('szenen.pause.folge'), v => set('szenen.pause.folge', v)))].filter(Boolean));
+		const pw = h('div'), pz = () => pw.replaceChildren(...[get('szenen.pause.was') === 'clips' && label('Reihenfolge', choose({ zufall: 'Gemischt', beliebt: 'Die beliebtesten zuerst', neu: 'Die neuesten zuerst' }, get('szenen.pause.folge'), v => set('szenen.pause.folge', v))), get('szenen.pause.was') === 'youtube' && h('div', null, label('YouTube-Link', yl), yh)].filter(Boolean));
+		const yh = h('p.soft.small', { role: 'status', style: 'margin:6px 0 0' });
+		const yt = async () => { const z = get('szenen.pause.yt'); yh.textContent = 'Kopier den Link von einem Video oder einer Playlist und füg ihn hier ein.'; if (z) try { const d = await (await fetch('/api/szene')).json(); yh.textContent = d.yt ? 'Der Link passt. Das Video läuft in Dauerschleife. Geht es mal nicht, laufen deine Clips.' : 'Das ist kein YouTube-Link. Kopier ihn am besten oben aus der Adresszeile.'; } catch { } };
+		const yl = h('input', { placeholder: 'https://www.youtube.com/watch?v=...', maxLength: 300, value: get('szenen.pause.yt'), spellcheck: false, oninput: e => { clearTimeout(yl.t); yl.t = setTimeout(() => set('szenen.pause.yt', e.target.value.trim()).then(yt), 400); } });
+		yt();
 		pz();
 		const ls = h('input', { placeholder: 'Name', maxLength: 25 });
 		return [
@@ -93,7 +97,7 @@ const Stream = (() => {
 				h('div.row', null, sw('Startet von selbst, wenn du die Szene öffnest', 'szenen.start.auto')), h('div.row', null, sw('Letzten Sub und Follower zeigen', 'szenen.start.letzte')),
 				h('div.row', { style: 'margin-top:12px' }, cd('los', 'Countdown starten'), cd('plus', '+1 Minute'), cd('stopp', 'Stopp')), stand)), h('h2', { style: 'margin-top:22px' }, 'Hintergrund'), wahl('szenen.start.bild', true)),
 			card('Pausen-Bild', h('div.two', null, vorschau('/pause.html'), h('div', null,
-				text('Überschrift', 'szenen.pause.titel'), label('Was soll laufen?', choose({ clips: 'Alle meine Twitch-Clips', eigene: 'Meine eigenen Bilder und Videos', bild: 'Nur das bewegte Bild' }, get('szenen.pause.was'), v => set('szenen.pause.was', v).then(pz))), pw,
+				text('Überschrift', 'szenen.pause.titel'), label('Was soll laufen?', choose({ clips: 'Alle meine Twitch-Clips', youtube: 'Ein YouTube-Video', eigene: 'Meine eigenen Bilder und Videos', bild: 'Nur das bewegte Bild' }, get('szenen.pause.was'), v => set('szenen.pause.was', v).then(pz))), pw,
 				h('div.row', null, sw('Mit Ton', 'szenen.pause.ton')), h('div.row', null, sw('Letzten Sub und Follower zeigen', 'szenen.pause.letzte')))), h('h2', { style: 'margin-top:22px' }, 'Hintergrund'), wahl('szenen.pause.bild', true)),
 			card('Eigene Bilder und Videos', h('p.soft', null, 'Die kannst du als Hintergrund nehmen oder in der Pause abspielen. Sie bleiben auf deinem PC.'), dateien()),
 			card('Letzter Sub und letzter Follower', h('p.soft', null, 'Der Follower kommt von Twitch. Subs merkt sich der Bot, sobald einer kommt. Den jetzigen kannst du eintragen.'),

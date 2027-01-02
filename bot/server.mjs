@@ -121,7 +121,7 @@ const server = http.createServer(async (q, r) => {
 			}
 			const f = WEB[p === '/' ? '/index.html' : p];
 			if (!f) return send(r, 404, {});
-			r.writeHead(200, { 'Content-Type': TYPES[f.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Frame-Options': OBS.has(p) ? 'SAMEORIGIN' : 'DENY', 'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'" + (p === '/pause.html' ? '; frame-src https://clips.twitch.tv' : '') });
+			r.writeHead(200, { 'Content-Type': TYPES[f.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Frame-Options': OBS.has(p) ? 'SAMEORIGIN' : 'DENY', 'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'" + (p === '/pause.html' ? '; script-src \'self\' https://www.youtube.com; frame-src https://clips.twitch.tv https://www.youtube.com' : '') });
 			return fs.createReadStream(f).pipe(r);
 		}
 		if (q.method !== 'POST' || q.headers['x-bot'] !== '1') return send(r, 403, {});

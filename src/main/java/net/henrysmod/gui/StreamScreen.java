@@ -25,9 +25,9 @@ public class StreamScreen extends BaseScreen {
 		new Bild("blueten", "Kirschblüten", 0xFFFFC4DE, 0xFFD6447F), new Bild("welt", "Block-Welt", 0xFFFFE3A8, 0xFFE0782A), new Bild("tiefsee", "Tiefsee", 0xFF8FF4FF, 0xFF0A86B8),
 		new Bild("gold", "Goldstaub", 0xFFFFE08A, 0xFFC98A1A), new Bild("schnee", "Winternacht", 0xFFCFE2FF, 0xFF4B74C9), new Bild("portal", "Portal", 0xFFE3B0FF, 0xFF8A1FE0)
 	};
-	private static final String[] WAS = {"clips", "eigene", "bild"}, WAS_NAME = {"Alle meine Twitch-Clips", "Meine eigenen Bilder und Videos", "Nur das bewegte Bild"};
+	private static final String[] WAS = {"clips", "youtube", "eigene", "bild"}, WAS_NAME = {"Alle meine Twitch-Clips", "Ein YouTube-Video", "Meine eigenen Bilder und Videos", "Nur das bewegte Bild"};
 	private static final String[] FOLGE = {"zufall", "beliebt", "neu"}, FOLGE_NAME = {"Gemischt", "Beliebteste", "Neueste"};
-	private TextFieldWidget title;
+	private TextFieldWidget title, link;
 	private int tab;
 	private float scroll, glide;
 	private boolean filled;
@@ -49,6 +49,16 @@ public class StreamScreen extends BaseScreen {
 
 	@Override
 	protected void setup() {
+		link = null;
+		if (tab == 1) {
+			link = makeField(px + 24, py + 206, 126, 17, "YouTube-Link");
+			link.setMaxLength(300);
+			JsonObject p = part("pause");
+			link.setText(p == null || !p.has("yt") ? "" : p.get("yt").getAsString());
+			link.setCursorToStart(false);
+			link.setChangedListener(t -> Bot.set("pause.yt", t.trim()));
+			link.setFocused(false);
+		}
 		title = makeField(px + 24, py + 92, 190, 18, "Überschrift");
 		title.setMaxLength(40);
 		JsonObject o = part(part());
@@ -116,7 +126,7 @@ public class StreamScreen extends BaseScreen {
 			text(c, "Überschrift", x, y0 + 39, 0xFFDDDDEE);
 			title.render(c, mx, my, delta);
 			if (tab == 0) start(c, s, o, x, y0, w);
-			else pause(c, s, o, x, y0, w);
+			else pause(c, s, o, x, y0, w, delta);
 			btn(c, x, y0 + h - 25, w, 17, "Tafeln und eigene Bilder ↗", () -> Util.getOperatingSystem().open(Bot.site() + "#stream"));
 		}
 		picker(c, s, o, px + 232, y0, pw - 246, h);
@@ -160,22 +170,41 @@ public class StreamScreen extends BaseScreen {
 		addSelf(x, y, w, h, r);
 	}
 
-	private void pause(DrawContext c, JsonObject s, JsonObject o, int x, int y0, int w) {
+	private void pause(DrawContext c, JsonObject s, JsonObject o, int x, int y0, int w, float delta) {
 		text(c, "Was soll laufen?", x, y0 + 80, 0xFFDDDDEE);
 		String was = o.get("was").getAsString(), folge = o.get("folge").getAsString();
-		for (int i = 0; i < 3; i++) {
+		for (int i = 0; i < 4; i++) {
 			String k = WAS[i];
-			choice(c, x, y0 + 92 + i * 20, w, 17, WAS_NAME[i], k.equals(was), () -> Bot.set("pause.was", k));
+			choice(c, x, y0 + 91 + i * 18, w, 16, WAS_NAME[i], k.equals(was), () -> Bot.set("pause.was", k));
 		}
 		if (was.equals("clips")) for (int i = 0; i < 3; i++) {
 			String k = FOLGE[i];
 			int bw = (w - 10) / 3;
-			choice(c, x + i * (bw + 5), y0 + 155, bw, 17, FOLGE_NAME[i], k.equals(folge), () -> Bot.set("pause.folge", k));
+			choice(c, x + i * (bw + 5), y0 + 166, bw, 17, FOLGE_NAME[i], k.equals(folge), () -> Bot.set("pause.folge", k));
 		}
-		if (was.equals("eigene")) centeredFit(c, s.getAsJsonArray("dateien").isEmpty() ? "Leg unten zuerst Bilder oder Videos ab" : s.getAsJsonArray("dateien").size() + " Dateien", x + w / 2, y0 + 159, w, GREY);
-		flag(c, o, "ton", "Mit Ton", x, y0 + 178, w);
-		flag(c, o, "letzte", "Letzter Sub und Follower", x, y0 + 200, w);
-		latest(c, s, x, y0, w);
+		if (was.equals("youtube") && link != null) {
+			link.render(c, mx, my, delta);
+			addSelf(x, y0 + 166, 126, 17, () -> {
+				setFocused(link);
+				link.setFocused(true);
+			});
+			btn(c, x + 131, y0 + 166, w - 131, 17, "Einfügen", () -> {
+				link.setText(client.keyboard.getClipboard().trim());
+				link.setCursorToStart(false);
+			});
+		}
+		if (was.equals("eigene")) centeredFit(c, s.getAsJsonArray("dateien").isEmpty() ? "Leg unten zuerst Bilder oder Videos ab" : s.getAsJsonArray("dateien").size() + " Dateien", x + w / 2, y0 + 171, w, GREY);
+		flag(c, o, "ton", "Mit Ton", x, y0 + 188, w);
+		flag(c, o, "letzte", "Letzter Sub und Follower", x, y0 + 209, w);
+		latest(c, s, x, y0 + 6, w);
+	}
+
+	private static String hint(JsonObject s, JsonObject o) {
+		return switch (o.get("was").getAsString()) {
+			case "clips" -> "Hier laufen deine Clips";
+			case "youtube" -> !o.has("yt") || o.get("yt").getAsString().isEmpty() ? "Füg links einen YouTube-Link ein" : s.has("yt") && s.get("yt").isJsonNull() ? "Das ist kein YouTube-Link" : "Hier läuft dein YouTube-Video";
+			default -> "Hier laufen deine Dateien";
+		};
 	}
 
 	private void picker(DrawContext c, JsonObject s, JsonObject o, int x, int y0, int w, int h) {
@@ -201,7 +230,7 @@ public class StreamScreen extends BaseScreen {
 			Ui.rrad(c, vx + 39, vy + 21, vw - 78, 69, 4, b.light);
 			Ui.rrad(c, vx + 40, vy + 22, vw - 80, 67, 3, 0xFF0A0E18);
 			bigCentered(c, "▶", vx + vw / 2, vy + 45, 2.4f, b.light);
-			centeredFit(c, o.get("was").getAsString().equals("clips") ? "Hier laufen deine Clips" : "Hier laufen deine Dateien", vx + vw / 2, vy + 96, vw - 20, 0xFFFFFFFF);
+			centeredFit(c, hint(s, o), vx + vw / 2, vy + 96, vw - 20, 0xFFFFFFFF);
 		} else bigCentered(c, t, vx + vw / 2, vy + 48, k, 0xFFFFFFFF);
 		int top = vy + vh + 8, vis = y0 + h - 8 - top;
 		List<String> ids = new ArrayList<>();

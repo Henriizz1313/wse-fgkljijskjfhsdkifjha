@@ -57,10 +57,22 @@ export function zeigen(name, q, r) {
 	return true;
 }
 
+/** Liest aus einem YouTube-Link Video, Playlist und Startzeit. null = kein brauchbarer Link. */
+export function youtube(link) {
+	let u; try { u = new URL(/^https?:\/\//i.test(link = String(link).trim()) ? link : 'https://' + link); } catch { return null; }
+	const host = u.hostname.toLowerCase().replace(/^(www|m|music)\./, ''), q = u.searchParams, p = u.pathname.split('/').filter(Boolean);
+	if (!['youtube.com', 'youtu.be', 'youtube-nocookie.com'].includes(host)) return null;
+	const roh = host === 'youtu.be' ? p[0] : q.get('v') || (['shorts', 'live', 'embed', 'v'].includes(p[0]) ? p[1] : ''), id = /^[\w-]{11}$/.test(roh || '') ? roh : '';
+	// Mixe (RD...) gehen im eingebetteten Player nicht, dann läuft nur das Video
+	const list = /^(PL|UU|OL|FL)[\w-]{8,60}$/.test(q.get('list') || '') ? q.get('list') : '';
+	const t = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(q.get('t') || q.get('start') || ''), ab = t ? (t[1] || 0) * 3600 + (t[2] || 0) * 60 + +(t[3] || 0) : 0;
+	return id || list ? { id, list, ab: Math.min(ab, 86400) } : null;
+}
+
 /** Für die Anzeigen in OBS und für die Mod. Nur Sachen, die auch im Stream zu sehen sind. */
 export async function info() {
 	const { start, pause, letzte } = S();
-	return { start, pause, letzteBild: letzte.bild, left: ende ? Math.max(0, ende - Date.now()) : null, letzte: await tw.letzte(), dateien: dateien() };
+	return { start, pause, yt: youtube(pause.yt), letzteBild: letzte.bild, left: ende ? Math.max(0, ende - Date.now()) : null, letzte: await tw.letzte(), dateien: dateien() };
 }
 /** Was die Mod ändern darf. */
 export function mod(l) {
@@ -72,6 +84,6 @@ export function mod(l) {
 function setzen(k, v) {
 	const [a, b] = k.split('.'), o = S()[a];
 	if (!Object.hasOwn(o, b) || typeof o[b] !== typeof v || (typeof v === 'number' && !Number.isFinite(v))) return;
-	o[b] = typeof v === 'string' ? v.slice(0, 120) : v;
+	o[b] = typeof v === 'string' ? v.slice(0, 300) : v;
 	save();
 }

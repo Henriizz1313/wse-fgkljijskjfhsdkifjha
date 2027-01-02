@@ -61,7 +61,7 @@ const DEFAULTS = {
 		subgoal: { goal: 10, text: 'SUBS' }, // Anzeige für OBS
 		szenen: { // Start- und Pausen-Bild für OBS
 			start: { bild: 'eis', titel: 'GLEICH GEHT ES LOS', min: 10, auto: true, ende: 'ES GEHT LOS', letzte: true },
-			pause: { bild: 'eis', titel: 'KURZE PAUSE', was: 'clips', folge: 'zufall', ton: true, letzte: true },
+			pause: { bild: 'eis', titel: 'KURZE PAUSE', was: 'clips', yt: '', folge: 'zufall', ton: true, letzte: true },
 			letzte: { bild: 'eis' },
 			tafeln: { bild: 'eis', mod: 'Die Henriizz Mod ist meine eigene Mod für Minecraft. Du bekommst sie als Sub: Geh auf den Discord in den Kanal mod-holen und drück den Knopf. {discord}', discord: 'Komm auf unseren Discord! Da gibt es Giveaways, Hilfe zur Mod und Leute zum Mitspielen. {discord}', ich: 'Ich bin Henriizz. Ich streame Minecraft und baue meine eigene Mod.', regeln: '1. Seid nett zueinander.\n2. Kein Spam und keine Werbung.\n3. Keine Beleidigungen.\n4. Hört auf die Mods.' },
 		},
