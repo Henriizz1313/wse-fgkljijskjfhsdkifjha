@@ -227,6 +227,7 @@ public class HenrysMod implements ClientModInitializer {
 			return false;
 		});
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "twitchsound"), (ctx, tick) -> net.henrysmod.gui.TwitchSoundHud.render(ctx));
+		HudElementRegistry.addLast(Identifier.of("henrysmod", "subalarm"), (ctx, tick) -> net.henrysmod.gui.SubAlarmHud.render(ctx));
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "emotejoin"), (ctx, tick) -> net.henrysmod.gui.EmoteJoin.render(ctx));
 		HudElementRegistry.addLast(Identifier.of("henrysmod", "giveaway"), (ctx, tick) -> {
 			if (MinecraftClient.getInstance().currentScreen instanceof PositionScreen) return;

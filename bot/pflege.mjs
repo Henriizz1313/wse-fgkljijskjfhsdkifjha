@@ -16,7 +16,7 @@ const fail = w => e => note('fehler', `${w}: ${e.message}`);
 const plain = s => s.normalize('NFKC').toLowerCase().replace(/[^a-zäöüß0-9]/g, '');
 
 // ------------------------------------------------------------ Kanäle und Rollen finden
-const CH = { give: ['giveaway', [0, 5]], welcome: ['willkommen', [0, 5]], ticket: ['ticket', [0]], twitch: ['twitch', [0, 5]], youtube: ['youtube', [0, 5]], open: ['offenetickets', [4]], closed: ['geschlossenetickets', [4]], log: ['ticketlogs', [0]] };
+const CH = { give: ['giveaway', [0, 5]], welcome: ['willkommen', [0, 5]], ticket: ['ticket', [0]], twitch: ['twitch', [0, 5]], youtube: ['youtube', [0, 5]], open: ['offenetickets', [4]], closed: ['geschlossenetickets', [4]], log: ['ticketlogs', [0]], clip: ['clip', [0, 5]] };
 const RO = { member: ['member', 'mitglied'], bots: ['bots'], pingTwitch: ['twitch', 'twitchping'], pingYoutube: ['youtube', 'youtubeping'], pingGive: ['giveawayping'] };
 let staff = [];
 export async function prepare() {
@@ -31,6 +31,12 @@ export async function prepare() {
 		if (roles.some(r => r.id === V().role[k])) continue;
 		V().role[k] = roles.find(r => !r.managed && r.id !== g && names.includes(plain(r.name)))?.id || '';
 	}
+	// Der Kanal für Clips wird einmal angelegt. Löscht ihn jemand, bleibt er weg
+	if (db.set.clip.on && db.set.clip.discord && !V().ch.clip && !V().clipMade) try {
+		const at = chs.find(c => c.id === V().ch.twitch)?.parent_id;
+		V().ch.clip = (await api('POST', `/guilds/${g}/channels`, { name: '🎬・clips', type: 0, topic: 'Clips aus dem Stream. Mach selbst einen mit !clip und einem Titel im Twitch-Chat', ...(at && { parent_id: at }), permission_overwrites: [{ id: g, type: 0, allow: '0', deny: String(P.send) }, { id: dc.userId, type: 1, allow: String(BOT_SEE), deny: '0' }] })).id;
+		V().clipMade = true;
+	} catch (e) { fail('Kanal für Clips')(e); }
 	staff = roles.filter(r => !r.managed && r.id !== g && BigInt(r.permissions) & POWER).map(r => r.id);
 	const me = await api('GET', `/guilds/${g}/members/${dc.userId}`), top = Math.max(0, ...roles.filter(r => me.roles.includes(r.id)).map(r => r.position));
 	safe.clear();
@@ -392,6 +398,11 @@ async function callTeam(ch, why) {
 hooks.event.CHANNEL_DELETE = async c => { if (V().tickets[c.id]) { delete V().tickets[c.id]; save(); } };
 
 // ------------------------------------------------------------ Live auf Twitch, neue Videos auf YouTube
+// Nur der Link, dann zeigt Discord den Clip gleich zum Abspielen
+tw.hooks.clip = async c => {
+	if (!ready() || !V().ch.clip) return;
+	await api('POST', `/channels/${V().ch.clip}/messages`, { content: `🎬 ${c.title ? `**${esc(c.title)}**\n` : ''}Clip von ${esc(c.name)}\n${c.url}`, allowed_mentions: { parse: [] } }).catch(fail('Clip im Discord'));
+};
 const pingRole = r => r ? { content: `<@&${r}>`, allowed_mentions: { roles: [r] } } : { allowed_mentions: { parse: [] } };
 async function live() {
 	const L = V().live, x = await tw.stream();

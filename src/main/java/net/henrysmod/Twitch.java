@@ -241,6 +241,7 @@ public final class Twitch {
 			String id = tag(s, "msg-id"), to = tag(s, "msg-param-recipient-user-name");
 			if (!tag(s, "login").isEmpty()) note(tag(s, "login"), badges(tag(s, "badges")) | (id.equals("sub") || id.equals("resub") ? SUB : 0));
 			if (!to.isEmpty()) note(to, rolesOf(to.toLowerCase(Locale.ROOT)) | SUB);
+			SubAlarm.notice(k -> tag(s, k));
 			return;
 		}
 		Matcher m = CHAT.matcher(s);
@@ -331,7 +332,7 @@ public final class Twitch {
 	public static void tick() {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		long now = Util.getMeasuringTimeMs();
-		String want = mc.world != null && (Config.on("giveaway") || TwitchSounds.on()) ? name(Config.get().gaTwitch) : "";
+		String want = mc.world != null && (Config.on("giveaway") || TwitchSounds.on() || SubAlarm.on()) ? name(Config.get().gaTwitch) : "";
 		if (!want.equals(wish)) {
 			wish = want;
 			wishAt = now;

@@ -13,7 +13,7 @@ const DEFAULTS = {
 	web: { pw: null, sessions: {}, mods: [] }, // Passwort (nur als Fingerabdruck), angemeldete Browser, freigeschaltete Mods
 	igns: {}, // Twitch-ID -> Minecraft-Name aus dem letzten Giveaway
 	ki: { key: '', day: null }, // Claude-Schlüssel und Verbrauch von heute
-	server: { ch: { give: '', welcome: '', ticket: '', twitch: '', youtube: '', open: '', closed: '', log: '' }, role: { member: '', bots: '', pingTwitch: '', pingYoutube: '', pingGive: '' }, stats: {}, msgTicket: '', gives: [], tickets: {}, live: { id: '', ch: '', msg: '', end: 0 }, yt: { id: '', name: '', seen: [] } },
+	server: { ch: { give: '', welcome: '', ticket: '', twitch: '', youtube: '', open: '', closed: '', log: '', clip: '' }, clipMade: false, role: { member: '', bots: '', pingTwitch: '', pingYoutube: '', pingGive: '' }, stats: {}, msgTicket: '', gives: [], tickets: {}, live: { id: '', ch: '', msg: '', end: 0 }, yt: { id: '', name: '', seen: [] } },
 	people: {}, // Discord-ID -> wer das ist, Twitch, Minecraft-Name, Key
 	set: {
 		guard: {
@@ -35,6 +35,7 @@ const DEFAULTS = {
 			{ name: '!discord', text: 'Komm auf unseren Discord: {discord}', cd: 15, role: 'alle' },
 			{ name: '!mod', text: '@{user} Die Henriizz Mod bekommst du als Sub: Geh auf den Discord in den Kanal mod-holen und drück den Knopf. {discord}', cd: 15, role: 'alle' },
 		],
+		clip: { on: true, role: 'alle', cd: 30, secs: 30, discord: true },
 		timers: [],
 		events: {
 			sub: { on: true, text: 'Danke für den Sub, @{user}! Hol dir die Henriizz Mod auf dem Discord im Kanal mod-holen: {discord}' },

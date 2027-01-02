@@ -306,6 +306,18 @@
    "img": "board.jpg"
   },
   {
+   "id": "subalarm",
+   "name": "Sub-Alarm",
+   "info": "Großer Alarm im Spiel, wenn jemand deinen Twitch-Kanal abonniert",
+   "steps": [
+    "Trag oben links deinen Twitch-Kanal ein. Ein Passwort braucht es nicht.",
+    "Klick rechts auf eins der 40 Designs, oder nimm **Zufall** für jedes Mal ein anderes.",
+    "Stell Überschrift, Stelle, Größe, Dauer und Sound ein. Mit **Eigene Farbe** färbst du jedes Design um.",
+    "Mit **Im Spiel testen** siehst du den Alarm gleich im Spiel."
+   ],
+   "img": "subalarm.jpg"
+  },
+  {
    "id": "keys",
    "name": "Creamy Keys",
    "info": "Tastatur-Sounds, für jede Taste einzeln einstellbar",

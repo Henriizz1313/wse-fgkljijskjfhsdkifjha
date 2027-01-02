@@ -222,12 +222,16 @@ const PAGES = {
 		const l = S.set.commands, save = r => set('commands', l).then(() => r && draw());
 		return [
 			...head('Befehle', 'Schreibt jemand so ein Wort in den Chat, antwortet der Bot.'),
+			card('Clips mit !clip', h('p.soft.small', null, 'Zuschauer schreiben !clip und dahinter einen Titel, zum Beispiel: !clip Bester Sprung. Der Titel ist freiwillig.'),
+				S.me.role === 'owner' && !(S.twitch.main?.clip && !S.twitch.main.dead) && h('div', { style: 'margin-bottom:14px' }, h('p.bad', null, 'Dafür fehlt noch eine Erlaubnis. Melde dein eigenes Twitch-Konto einmal neu an.'), fillIn(h('div'), () => { const l = S.twitch.login.main; return S.twitch.main?.clip && !S.twitch.main.dead ? h('p.good', null, 'Alles klar, Clips gehen jetzt.') : l && !l.error ? h('div.row', null, h('span.code', null, l.code), h('a.btn.main', { href: l.url, target: '_blank', rel: 'noreferrer' }, 'Twitch öffnen')) : h('div', null, l?.error && h('p.bad', null, l.error), button('Neu anmelden', () => act({ act: 'login', who: 'main' }, null, true), '.main')); })),
+				h('div.row', null, sw('!clip ist an', 'clip.on'), sw('Clip auch in den Discord', 'clip.discord')),
+				h('div.row', { style: 'margin-top:12px' }, h('span.soft.small', null, 'Wer darf'), choose(ROLES, get('clip.role'), v => set('clip.role', v), 'Wer darf clippen'), h('span.soft.small', null, 'Pause'), num('clip.cd', 5, 3600), h('span.soft.small', null, 'Sekunden, Länge'), num('clip.secs', 5, 60), h('span.soft.small', null, 'Sekunden'))),
 			card(null, l.map((c, i) => h('div.line', null,
 				h('input', { value: c.name, style: 'width:140px', ariaLabel: 'Befehl', onchange: e => { c.name = e.target.value.trim(); save(); } }),
 				h('input.grow', { value: c.text, style: 'flex:1;width:auto', ariaLabel: 'Antwort', onchange: e => { c.text = e.target.value; save(); } }),
 				choose(ROLES, c.role, v => { c.role = v; save(); }, 'Wer darf'), h('input', { type: 'number', min: 0, value: c.cd, title: 'Pause in Sekunden', onchange: e => { c.cd = +e.target.value; save(); } }), h('span.soft.small', null, 's Pause'), button('Löschen', () => { l.splice(i, 1); return save(true); }, '.mini'))),
 				h('div.row', { style: 'margin-top:12px' }, button('+ Neuer Befehl', () => { l.push({ name: '!neu', text: 'Hallo {user}!', cd: 10, role: 'alle' }); return save(true); }, '.main')),
-				h('p.soft.small', { style: 'margin:12px 0 0' }, '{user} wird zum Namen, {discord} zur Einladung auf deinen Discord. !link gehört dem Bot und !mc der Mod.')),
+				h('p.soft.small', { style: 'margin:12px 0 0' }, '{user} wird zum Namen, {discord} zur Einladung auf deinen Discord. !link und !clip gehören dem Bot und !mc der Mod.')),
 		];
 	}],
 	nachrichten: ['Nachrichten', () => {

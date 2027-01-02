@@ -6,9 +6,9 @@ import { db, save, note } from './store.mjs';
 
 const ID = process.env.BOT_TWITCH_ID || 'https://id.twitch.tv', API = process.env.BOT_TWITCH_API || 'https://api.twitch.tv/helix', IRC = process.env.BOT_TWITCH_IRC || 'wss://irc-ws.chat.twitch.tv:443';
 const MODS = 'chat:read chat:edit moderator:manage:banned_users moderator:manage:chat_messages';
-const SCOPES = { main: MODS + ' channel:read:subscriptions moderator:read:followers', bot: MODS };
+const SCOPES = { main: MODS + ' channel:read:subscriptions moderator:read:followers clips:edit', bot: MODS };
 
-export const hooks = { code: async () => {}, sub: async () => {}, subs: async () => {} };
+export const hooks = { code: async () => {}, sub: async () => {}, subs: async () => {}, clip: async () => {} };
 export const chat = []; // letzte Nachrichten für die Website
 export const st = { irc: 'aus', note: '', login: {}, subs: -1, subsNote: '', channelId: '' };
 const S = () => db.set, T = () => db.twitch;
@@ -34,7 +34,7 @@ export async function login(who) {
 				const q = await fetch(ID + '/oauth2/token', form({ client_id: T().clientId, scopes: SCOPES[who], device_code: j.device_code, grant_type: 'urn:ietf:params:oauth:grant-type:device_code' })), t = await q.json();
 				if (!q.ok) { if (/pending|slow/i.test(t.message || '')) continue; me.error = t.message || 'Hat nicht geklappt'; return; }
 				const v = await (await fetch(ID + '/oauth2/validate', { headers: { Authorization: 'OAuth ' + t.access_token } })).json();
-				T()[who] = { access: t.access_token, refresh: t.refresh_token, until: Date.now() + t.expires_in * 1000, id: v.user_id, login: v.login };
+				T()[who] = { access: t.access_token, refresh: t.refresh_token, until: Date.now() + t.expires_in * 1000, id: v.user_id, login: v.login, clip: (v.scopes || []).includes('clips:edit') };
 				delete st.login[who];
 				save();
 				note('twitch', (who === 'bot' ? 'Bot-Konto' : 'Dein Konto') + ' angemeldet: ' + v.login);
@@ -206,6 +206,7 @@ function message(u) {
 	count++;
 	const w = u.text.trim().split(/\s+/), c = w[0].toLowerCase();
 	if (c === '!link') return hooks.code(u, w[1] || '').catch(e => note('fehler', e.message));
+	if (c === '!clip' && S().clip.on) return clip(u, u.text.trim().slice(5)).catch(e => note('fehler', 'Clip: ' + e.message));
 	if (ga.on && c === S().giveaway.word.toLowerCase()) return enter(u, w[1] || '');
 	if (poll.on && /^\d+$/.test(u.text.trim())) return vote(u);
 	modQuestion(u, c).catch(e => note('fehler', 'Frage zur Mod: ' + e.message));
@@ -246,6 +247,41 @@ setInterval(async () => {
 	if (!H.hint || st.irc !== 'an' || Date.now() - hinted < Math.max(5, H.min) * MIN) return;
 	try { if (await stream() && Date.now() - hinted >= Math.max(5, H.min) * MIN && say(fill(H.text, {}))) hinted = Date.now(); } catch { }
 }, MIN / 2).unref();
+
+// ------------------------------------------------------------ !clip Titel
+let clipAt = 0;
+const WAIT = +(process.env.BOT_CLIP || 3000);
+async function clip(u, title) {
+	const C = S().clip, a = T().main, boss = u.own || u.mod;
+	if (!may(u, C.role) || (!boss && Date.now() < clipAt)) return;
+	if (!a || a.dead || !a.clip) { clipAt = Date.now() + 60000; note('fehler', 'Für !clip musst du dich auf der Website bei Befehle einmal neu bei Twitch anmelden'); return void say(`@${u.name} Clips gehen gerade noch nicht.`); }
+	clipAt = Date.now() + Math.max(5, C.cd) * 1000;
+	title = title.normalize('NFC').replace(/[\p{Cc}\u{e0000}-\u{e007f}]/gu, '').replace(/\s+/g, ' ').trim();
+	title = [...title].slice(0, 100).join('').trim();
+	let id;
+	try {
+		id = (await helix(a, 'POST', '/clips' + q({ broadcaster_id: a.id, duration: Math.min(60, Math.max(5, C.secs)), ...(title && { title }) }))).data?.[0]?.id;
+		if (!id) throw Error('Twitch hat keinen Clip geschickt');
+	} catch (e) {
+		if (e.status === 401 && /scope/i.test(e.message)) { a.clip = false; save(); }
+		const own = e.status === 404 ? 'Clips gehen nur, wenn der Stream läuft.' : e.status === 400 && /title|automod/i.test(e.message) ? 'Diesen Titel erlaubt Twitch nicht. Nimm bitte einen anderen.' : '';
+		if (own) clipAt = Date.now() + 5000; else note('fehler', 'Clip: ' + e.message);
+		return void say(`@${u.name} ${own || 'Der Clip hat leider nicht geklappt.'}`);
+	}
+	say(`@${u.name} Der Clip wird gemacht${title ? ': ' + title : ''} ...`);
+	// Twitch braucht ein paar Sekunden. Nach einer Minute ohne Clip hat es laut Twitch nicht geklappt
+	for (let i = 0, x; i < 21; i++) {
+		await sleep(WAIT);
+		try { x = (await helix(a, 'GET', '/clips' + q({ id }))).data?.[0]; } catch { }
+		if (!x) continue;
+		const c = { name: u.name, title: title || x.title || '', url: x.url };
+		note('clip', `Clip von ${u.name}${c.title ? ': ' + c.title : ''}`);
+		say(`@${u.name} Clip ist fertig: ${x.url}`);
+		if (C.discord) await hooks.clip(c);
+		return;
+	}
+	say(`@${u.name} Twitch hat den Clip nicht fertig bekommen. Probier es gleich noch mal.`);
+}
 
 const may = (u, r) => u.own || u.mod || r === 'alle' || (r === 'sub' && (u.sub || u.vip)) || (r === 'vip' && u.vip);
 

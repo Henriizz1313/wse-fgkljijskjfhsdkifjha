@@ -205,6 +205,11 @@ public class Config {
 	public float sbTwVol = 0.8f, sbTwWait = 10;
 	public int sbTwRoles = 0b11110;
 	public List<TwitchSounds.Entry> sbTwList = TwitchSounds.defaults();
+	/** Sub-Alarm: Design, Überschrift, Ton, Stelle (0 oben, 1 Mitte, 2 unten), Größe, Dauer, was gezeigt wird, eigene Farbe. */
+	public String saStyle = "Goldregen", saTitle = "", saSound = SubAlarm.SOUND;
+	public int saPos = 0, saColor = 0x9B5CFF;
+	public float saSize = 1f, saTime = 6f, saVol = 0.8f;
+	public boolean saAgain = true, saGift = true, saFx = true, saOwn = false;
 	/** Geld-Rechner: gemerkte Preise, Einkaufsliste, Befehl für die Suche, welcher Preis gilt (0 = günstigster, 1 = mittlerer, 2 = Durchschnitt). */
 	public Map<String, Prices.Entry> gcPrices = new HashMap<>();
 	public List<Prices.Line> gcCart = new ArrayList<>();
@@ -450,6 +455,9 @@ public class Config {
 		if (instance.sbPitch == null) instance.sbPitch = new HashMap<>();
 		if (instance.sbFavs == null) instance.sbFavs = new ArrayList<>();
 		if (instance.sbTwList == null) instance.sbTwList = TwitchSounds.defaults();
+		if (instance.saStyle == null) instance.saStyle = "Goldregen";
+		if (instance.saTitle == null) instance.saTitle = "";
+		if (instance.saSound == null) instance.saSound = SubAlarm.SOUND;
 		instance.sbTwList.removeIf(x -> x == null || x.word == null || x.key == null || x.key.length() < 2);
 		if (instance.gcPrices == null) instance.gcPrices = new HashMap<>();
 		instance.gcPrices.values().removeIf(java.util.Objects::isNull);

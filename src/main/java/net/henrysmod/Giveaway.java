@@ -145,6 +145,7 @@ public final class Giveaway {
 
 	public static void tick() {
 		Twitch.tick();
+		SubAlarm.tick();
 		if (active && (now || !paused && (timeless ? entrants.size() >= Math.max(1, Config.get().gaMin) : Util.getMeasuringTimeMs() >= endMs))) {
 			boolean forced = now;
 			now = false;

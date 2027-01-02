@@ -45,6 +45,7 @@ public class MenuScreen extends BaseScreen {
 		new Mod("invseeplus", "INVSEE+", "Info-Fenster über fremde Inventare", Items.SPYGLASS, 0, () -> new InvSeePlusScreen(null)),
 		new Mod("sound", "Sound Mixer", "Neue Sounds für Treffer, Kills und Klicks", Items.JUKEBOX, 0, () -> new SoundMixerScreen(null)),
 		new Mod("board", "Soundboard", "Viele Sounds, jeder auf einer eigenen Taste", Items.NOTE_BLOCK, 0, () -> new BoardScreen(null)),
+		new Mod("subalarm", "Sub-Alarm", "Großer Alarm im Spiel, wenn jemand deinen Twitch-Kanal abonniert", Items.BELL, 0, () -> new SubAlarmScreen(null)),
 		new Mod("keys", "Creamy Keys", "Tastatur-Sounds, für jede Taste einzeln einstellbar", null, 2, () -> new CreamyKeysScreen(null)),
 		new Mod("crosshair", "Crosshair Studio", "Eigenes Crosshair und eigene Mauszeiger", null, 3, () -> new CrosshairScreen(null)),
 		new Mod("tricks", "Waffen-Tricks", "Auf Tastendruck wirbelt die Waffe in deiner Hand", Items.NETHERITE_SWORD, 0, () -> new TricksScreen(null)),

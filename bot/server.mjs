@@ -45,7 +45,7 @@ function play(s) {
 }
 
 // ------------------------------------------------------------ Website
-const acc = a => a && { login: a.login, dead: !!a.dead };
+const acc = a => a && { login: a.login, dead: !!a.dead, clip: !!a.clip };
 /** Alles für die Website. Token und Anmeldungen sind nie dabei. */
 const state = () => ({
 	set: db.set, log: log.slice(-60), chat: tw.chat.slice(-80),
