@@ -482,7 +482,7 @@ async function showSkin(d) {
 	if (!s) return original(d, { content: `Einen Minecraft-Spieler **${esc(name)}** gibt es nicht.`, allowed_mentions: { parse: [] } });
 	const mc = link('https://namemc.com/profile/' + s.name, 'Auf NameMC ansehen');
 	if (s.none) return original(d, { content: `**${esc(s.name)}** hat keinen eigenen Skin.`, components: [row(mc)] });
-	return original(d, { embeds: [{ title: 'Skin von ' + esc(s.name), color: PINK, description: `Form: ${s.slim ? 'schmale Arme (Alex)' : 'breite Arme (Steve)'}\nDie Skin-Datei zum Herunterladen hängt an dieser Nachricht.`, image: { url: 'attachment://vorschau.png' } }], components: [row(mc)], allowed_mentions: { parse: [] } }, [{ name: 'vorschau.png', data: skin.figure(s) }, { name: s.name + '-skin.png', data: s.png }]);
+	return original(d, { embeds: [{ title: 'Skin von ' + esc(s.name), color: PINK, description: `Form: ${s.slim ? 'schmale Arme (Alex)' : 'breite Arme (Steve)'}\nMit dem Knopf lädst du die Skin-Datei direkt herunter.`, image: { url: 'attachment://vorschau.png' } }], components: [row(link('https://minotar.net/download/' + s.name, 'Skin herunterladen'), mc)], allowed_mentions: { parse: [] } }, [{ name: 'vorschau.png', data: skin.figure(s) }, { name: s.name + '-skin.png', data: s.png }]);
 }
 
 // ------------------------------------------------------------ Takt
