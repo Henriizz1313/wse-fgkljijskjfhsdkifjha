@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 export const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = process.env.BOT_ROOT || path.dirname(HERE);
-const DIR = path.join(ROOT, 'keys', 'bot'), FILE = path.join(DIR, 'daten.json');
+export const DIR = path.join(ROOT, 'keys', 'bot'), FILE = path.join(DIR, 'daten.json');
 
 const DEFAULTS = {
 	twitch: { clientId: '', channel: '', main: null, bot: null },
@@ -59,6 +59,12 @@ const DEFAULTS = {
 		ki: { model: 'claude-opus-5-6', max: 200, wissen: '', local: true, localModel: 'gemma4:e4b' },
 		shoutout: { on: true, min: 3 },
 		subgoal: { goal: 10, text: 'SUBS' }, // Anzeige für OBS
+		szenen: { // Start- und Pausen-Bild für OBS
+			start: { bild: 'eis', titel: 'GLEICH GEHT ES LOS', min: 10, auto: true, ende: 'ES GEHT LOS', letzte: true },
+			pause: { bild: 'eis', titel: 'KURZE PAUSE', was: 'clips', folge: 'zufall', ton: true, letzte: true },
+			letzte: { bild: 'eis' },
+			tafeln: { bild: 'eis', mod: 'Die Henriizz Mod ist meine eigene Mod für Minecraft. Du bekommst sie als Sub: Geh auf den Discord in den Kanal mod-holen und drück den Knopf. {discord}', discord: 'Komm auf unseren Discord! Da gibt es Giveaways, Hilfe zur Mod und Leute zum Mitspielen. {discord}', ich: 'Ich bin Henriizz. Ich streame Minecraft und baue meine eigene Mod.', regeln: '1. Seid nett zueinander.\n2. Kein Spam und keine Werbung.\n3. Keine Beleidigungen.\n4. Hört auf die Mods.' },
+		},
 		ads: { on: true, secs: 60, text: 'In {zeit} kommt Werbung ({dauer}). Bleib da, gleich geht es weiter!' },
 		modhelp: {
 			hint: true, min: 30, text: 'Du willst die Henriizz Mod? Mach einen Sub, geh auf den Discord in den Kanal mod-holen und drück den Knopf. Dann bekommst du deinen Key, die Mod und eine Anleitung: {discord}',

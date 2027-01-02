@@ -46,6 +46,7 @@ public class MenuScreen extends BaseScreen {
 		new Mod("sound", "Sound Mixer", "Neue Sounds für Treffer, Kills und Klicks", Items.JUKEBOX, 0, () -> new SoundMixerScreen(null)),
 		new Mod("board", "Soundboard", "Viele Sounds, jeder auf einer eigenen Taste", Items.NOTE_BLOCK, 0, () -> new BoardScreen(null)),
 		new Mod("subalarm", "Sub-Alarm", "Großer Alarm im Spiel, wenn jemand deinen Twitch-Kanal abonniert", Items.BELL, 0, () -> new SubAlarmScreen(null)),
+		new Mod("stream", "Stream", "Start-Bild und Pausen-Bild für deinen Stream aussuchen", Items.BLUE_ICE, 0, () -> new StreamScreen(null)),
 		new Mod("keys", "Creamy Keys", "Tastatur-Sounds, für jede Taste einzeln einstellbar", null, 2, () -> new CreamyKeysScreen(null)),
 		new Mod("crosshair", "Crosshair Studio", "Eigenes Crosshair und eigene Mauszeiger", null, 3, () -> new CrosshairScreen(null)),
 		new Mod("tricks", "Waffen-Tricks", "Auf Tastendruck wirbelt die Waffe in deiner Hand", Items.NETHERITE_SWORD, 0, () -> new TricksScreen(null)),
@@ -63,9 +64,11 @@ public class MenuScreen extends BaseScreen {
 		new Mod("rounded", "Rounded UI", "Runde Knöpfe und Slots in ganz Minecraft", Items.PAINTING, 0, () -> new RoundedScreen(null)),
 		new Mod("font", "Schriftart", "Eigene Schrift im ganzen Spiel", Items.WRITABLE_BOOK, 0, () -> new GameFontScreen(null))
 	});
-	/** Module, die dieser Account sehen darf: den Sub-Alarm hat nur der Besitzer. */
+	/** Module, die dieser Account sehen darf: Sub-Alarm und Stream hat nur der Besitzer. */
+	private static final java.util.Set<String> OWNER = java.util.Set.of("subalarm", "stream");
+
 	static List<Mod> mods() {
-		return net.henrysmod.License.owner() ? MODS : MODS.stream().filter(m -> !m.id().equals("subalarm")).toList();
+		return net.henrysmod.License.owner() ? MODS : MODS.stream().filter(m -> !OWNER.contains(m.id())).toList();
 	}
 
 	private final List<Mod> mods = mods();

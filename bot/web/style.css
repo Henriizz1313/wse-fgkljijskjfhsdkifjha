@@ -193,3 +193,16 @@ main.neu>.ga{animation:none}
 @media(min-width:561px) and (max-width:860px){#side{position:relative;top:0}nav{flex-wrap:wrap;overflow:visible}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(prefers-reduced-transparency:reduce){.glass{background:#21143d;backdrop-filter:none;-webkit-backdrop-filter:none}}
+
+/* Stream: Bilder aussuchen */
+.bilder{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.bildwahl{padding:0;overflow:hidden;border-radius:14px;display:block;position:relative;aspect-ratio:16/9;background:#0008;box-shadow:0 0 0 1px var(--hair)}
+.bildwahl>:first-child{width:100%;height:100%;object-fit:cover;display:block}
+.bildwahl span{position:absolute;left:0;right:0;bottom:0;padding:16px 10px 7px;background:linear-gradient(transparent,#000c);font-size:13px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.bildwahl[aria-pressed=true]{box-shadow:0 0 0 3px var(--pink),0 8px 24px -8px var(--pink)}
+.bildwahl:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.vorschau{aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#05080f;align-self:start}
+.vorschau iframe,.zeile iframe{width:100%;height:100%;border:0;display:block}
+.zeile{height:120px;border-radius:14px;overflow:hidden;background:var(--well);margin:14px 0}
+.ablage{border:2px dashed var(--hair);border-radius:16px;padding:22px;text-align:center;margin-bottom:12px}.ablage p{margin:0 auto 10px}.ablage.an{border-color:var(--pink);background:var(--well)}
+canvas.tafel{width:320px;max-width:100%;height:auto;display:block;margin-bottom:12px}

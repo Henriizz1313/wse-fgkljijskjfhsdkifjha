@@ -323,12 +323,14 @@ function event(t, text) {
 	if (id === 'sub' || id === 'resub' || id === 'giftpaidupgrade' || id === 'primepaidupgrade') {
 		note('sub', name + ' ist Sub');
 		newSub(id === 'sub');
+		if (id === 'sub') lastSub(name);
 		if (E.sub.on) say(fill(E.sub.text, { user: name }));
 		hooks.sub(t['user-id'], t.login).catch(e => note('fehler', e.message));
 	} else if (id === 'subgift' || id === 'anonsubgift') {
 		const an = t['msg-param-recipient-display-name'] || t['msg-param-recipient-user-name'];
 		note('sub', `${name} schenkt ${an} einen Sub`);
 		newSub(true);
+		lastSub(an);
 		if (E.gift.on) say(fill(E.gift.text, { user: name, an }));
 		hooks.sub(t['msg-param-recipient-id'], t['msg-param-recipient-user-name']).catch(e => note('fehler', e.message));
 	} else if (id === 'raid') {
@@ -346,6 +348,39 @@ function newSub(more) {
 	clearTimeout(recount);
 	recount = setTimeout(checkSubs, MIN / 2);
 }
+// ------------------------------------------------------------ letzter Sub, letzter Follower und alle Clips
+let folgt = { at: 0, name: '' }, clipList = { at: 0, l: [], p: null };
+/** Wer zuletzt Sub oder Follower wurde. Subs merkt sich der Bot, Follower weiß Twitch. */
+export async function letzte() {
+	const a = T().main;
+	if (a && !a.dead && Date.now() - folgt.at > MIN / 3) {
+		folgt.at = Date.now();
+		try { const f = (await helix(a, 'GET', '/channels/followers' + q({ broadcaster_id: a.id, first: 1 }))).data?.[0]; if (f?.user_name) { folgt.name = f.user_name; if (T().lastFollow !== f.user_name) { T().lastFollow = f.user_name; save(); } } } catch { }
+	}
+	return { sub: T().lastSub || '', follower: folgt.name || T().lastFollow || '' };
+}
+export function lastSub(name) { T().lastSub = String(name).trim().replace(/^@/, '').slice(0, 25); save(); }
+/** Alle Clips vom eigenen Kanal. Twitch gibt 100 auf einmal. */
+export async function clips() {
+	const a = T().main;
+	if (!a || a.dead) return [];
+	if (Date.now() - clipList.at < 10 * MIN) return clipList.l;
+	return clipList.p ||= (async () => {
+		const l = [];
+		try {
+			for (let after = '', i = 0; i < 10; i++) {
+				const j = await helix(a, 'GET', '/clips' + q({ broadcaster_id: a.id, first: 100, ...(after && { after }) }));
+				for (const c of j.data || []) l.push({ id: c.id, titel: c.title, von: c.creator_name, secs: c.duration, views: c.view_count, at: Date.parse(c.created_at) || 0 });
+				after = j.pagination?.cursor;
+				if (!after || !j.data?.length) break;
+			}
+			clipList.l = [...new Map(l.map(c => [c.id, c])).values()]; clipList.at = Date.now();
+		} catch (e) { note('fehler', 'Clips für das Pausen-Bild: ' + e.message); clipList.at = Date.now() - 9 * MIN; }
+		clipList.p = null;
+		return clipList.l;
+	})();
+}
+
 /** Für die Anzeige in OBS. */
 export const subGoal = () => ({ subs: T().subCount ?? null, goal: S().subgoal.goal, text: S().subgoal.text });
 

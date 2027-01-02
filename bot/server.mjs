@@ -12,6 +12,7 @@ import * as ki from './ki.mjs';
 import * as keys from './keys.mjs';
 import * as auth from './auth.mjs';
 import * as skin from './skin.mjs';
+import * as szenen from './szenen.mjs';
 
 const PORT = +(process.env.BOT_PORT || 8787), HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
 const LINK = process.env.BOT_LINK || path.join(os.homedir(), '.henriizz-bot.json'), GAME_KEY = crypto.randomBytes(24).toString('hex');
@@ -42,6 +43,7 @@ function play(s) {
 		note('spiel', t);
 		if (G.winner) tw.say(t);
 	}
+	if (me) szenen.mod(s.stream);
 	return { do: game.todo.splice(0) };
 }
 
@@ -56,11 +58,14 @@ const state = () => ({
 	poll: { on: tw.poll.on, ask: tw.poll.ask, opts: tw.poll.opts, count: tw.tally(), left: Math.max(0, tw.poll.end - Date.now()) },
 	bet: tw.betInfo(),
 	mods: db.web.mods, server: care.info(), ki: ki.info(),
+	dateien: szenen.dateien(),
 	keys: keys.list().reverse(), release: keys.release(),
 	people: Object.entries(db.people).map(([id, p]) => ({ id, name: p.name, twitch: p.twitch?.name, sub: p.sub, roles: p.roles, ign: p.ign, answers: p.answers })),
 	game: { on: live(), ...(live() && { ...game.state, mine: mine(game.state) }) },
 });
 const DO = {
+	countdown: b => { if (!['los', 'stopp', 'plus'].includes(b.how)) throw Error('Kenne ich nicht'); szenen.countdown[b.how](); },
+	letzterSub: b => tw.lastSub(b.name), dateiWeg: b => szenen.weg(String(b.name)),
 	modAdd: b => auth.addMod(b.name), modDrop: b => auth.dropMod(String(b.id)),
 	clientId(b) { const v = String(b.value).trim(); if (v && !/^[a-z0-9]{20,40}$/.test(v)) throw Error('Das sieht nicht wie eine Client-ID aus'); if (v !== db.twitch.clientId) { tw.logout('main'); tw.logout('bot'); } db.twitch.clientId = v; save(); },
 	channel(b) { const v = String(b.value).replace(/^.*twitch\.tv\//i, '').trim().toLowerCase(); if (v && !/^\w{2,25}$/.test(v)) throw Error('Das ist kein Twitch-Name'); db.twitch.channel = v; save(); tw.connect(); },
@@ -91,16 +96,23 @@ async function body(q) {
 	for await (const c of q) if ((s += c).length > 300000) throw Error('Zu groß');
 	return s ? JSON.parse(s) : {};
 }
+/** Antwort an die Mod. Die Stream-Sachen bekommt nur der eigene Account. */
+const play2 = async (r, s) => { const o = play(s); send(r, 200, mine(s) && s.stream ? { ...o, stream: await szenen.info() } : o); };
+// Diese Seiten laufen in OBS und dürfen in der Website als Vorschau stehen. Das Pausen-Bild zeigt den Clip-Player von Twitch
+const OBS = new Set(['/start.html', '/pause.html', '/letzte.html']);
 const send = (r, code, o) => { r.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); r.end(JSON.stringify(o)); };
 const server = http.createServer(async (q, r) => {
 	try {
 		// Andere Websites im Browser dürfen hier nichts lesen oder ändern
 		if (!HOSTS.has(q.headers.host)) return send(r, 403, { error: 'nein' });
 		const p = q.url.split('?')[0];
-		if (p === '/game' && q.method === 'POST') return q.headers['x-bot-key'] === GAME_KEY ? send(r, 200, play(await body(q))) : send(r, 403, {});
+		if (p === '/game' && q.method === 'POST') return q.headers['x-bot-key'] === GAME_KEY ? play2(r, await body(q)) : send(r, 403, {});
 		if (q.method === 'GET') {
 			if (p === '/api/state') { const me = auth.who(q); return me ? send(r, 200, { ...(me.role === 'owner' ? state() : auth.modView(state())), me }) : send(r, 401, auth.gate()); }
 			if (p === '/api/subziel') return send(r, 200, tw.subGoal()); // nur die zwei Zahlen, OBS ist nicht angemeldet
+			if (p === '/api/szene') return send(r, 200, await szenen.info());
+			if (p === '/api/clips') return send(r, 200, await tw.clips());
+			if (p.startsWith('/eigene/')) { let n = ''; try { n = decodeURIComponent(p.slice(8)); } catch { } if (!szenen.zeigen(n, q, r)) send(r, 404, {}); return; }
 			if (p.startsWith('/kopf/')) { // Gesicht vom Minecraft-Skin für die Giveaways
 				const s = auth.who(q) && await skin.load(p.slice(6)).catch(() => null);
 				if (!s?.img) return send(r, 404, {});
@@ -109,10 +121,12 @@ const server = http.createServer(async (q, r) => {
 			}
 			const f = WEB[p === '/' ? '/index.html' : p];
 			if (!f) return send(r, 404, {});
-			r.writeHead(200, { 'Content-Type': TYPES[f.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'" });
+			r.writeHead(200, { 'Content-Type': TYPES[f.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Frame-Options': OBS.has(p) ? 'SAMEORIGIN' : 'DENY', 'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'" + (p === '/pause.html' ? '; frame-src https://clips.twitch.tv' : '') });
 			return fs.createReadStream(f).pipe(r);
 		}
 		if (q.method !== 'POST' || q.headers['x-bot'] !== '1') return send(r, 403, {});
+		if (p === '/api/offen') { szenen.countdown.offen(); return send(r, 200, {}); } // OBS ist nicht angemeldet, darf aber nur das
+		if (p === '/api/datei') return auth.who(q)?.role === 'owner' ? send(r, 200, await szenen.hochladen(q, new URL(q.url, 'http://x').searchParams.get('name') || '')) : send(r, 403, { error: 'Das darf nur der Streamer' });
 		const b = await body(q);
 		if (p === '/api/login') {
 			if (!Object.hasOwn(auth.LOGIN, b.act)) return send(r, 404, { error: 'Kenne ich nicht' });

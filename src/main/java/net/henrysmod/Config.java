@@ -588,6 +588,7 @@ public class Config {
 	public static boolean on(String id) {
 		// entfernte Module
 		if (id.equals("tracker") || id.equals("invsee")) return false;
+		if (id.equals("stream") && !License.owner()) return false;
 		Config c = get();
 		Boolean b = c.modules.get(id);
 		return c.enabled && (b == null || b) && License.ok();

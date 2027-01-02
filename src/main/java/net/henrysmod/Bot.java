@@ -28,7 +28,46 @@ public final class Bot {
 	private static long next;
 	private static boolean busy;
 
+	// ---- Start- und Pausen-Bild, nur für den Besitzer
+	private static final List<JsonObject> WISH = new ArrayList<>();
+	private static JsonObject stream;
+	private static long end = -1;
+
 	private Bot() {
+	}
+
+	private static boolean streaming() {
+		return License.owner() && Config.on("stream");
+	}
+
+	/** Was gerade eingestellt ist, null ohne Bot. */
+	public static JsonObject stream() {
+		return port == 0 ? null : stream;
+	}
+
+	/** Restzeit vom Countdown: -1 = steht, 0 = fertig. */
+	public static long left() {
+		return end < 0 || port == 0 ? -1 : Math.max(0, end - Util.getMeasuringTimeMs());
+	}
+
+	public static String site() {
+		return "http://localhost:" + port + "/";
+	}
+
+	/** Ändert eine Einstellung wie „start.bild“ oder schickt los, plus und stopp. */
+	public static void set(String k, Object v) {
+		if (stream == null || !License.owner()) return;
+		JsonObject o = new JsonObject();
+		o.addProperty("k", k);
+		if (v instanceof Number n) o.addProperty("v", n);
+		else if (v instanceof Boolean b) o.addProperty("v", b);
+		else if (v != null) o.addProperty("v", v.toString());
+		// beim Ziehen und Tippen zählt nur der letzte Wert
+		if (v != null) WISH.removeIf(w -> w.get("k").getAsString().equals(k));
+		WISH.add(o);
+		int dot = k.indexOf('.');
+		if (dot > 0) stream.getAsJsonObject(k.substring(0, dot)).add(k.substring(dot + 1), o.get("v"));
+		next = Math.min(next, Util.getMeasuringTimeMs() + 200);
 	}
 
 	/** Ein Gewinner, damit der Bot ihn im Twitch-Chat nennen kann. */
@@ -54,9 +93,15 @@ public final class Bot {
 		}
 		if (!License.ok()) return;
 		busy = true;
-		List<JsonObject> sent = new ArrayList<>(NEWS);
+		List<JsonObject> sent = new ArrayList<>(NEWS), wish = new ArrayList<>(WISH);
+		JsonObject state = state(sent);
+		if (streaming()) {
+			com.google.gson.JsonArray w = new com.google.gson.JsonArray();
+			wish.forEach(w::add);
+			state.add("stream", w);
+		}
 		HttpRequest q = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/game")).timeout(Duration.ofSeconds(4))
-			.header("X-Bot-Key", key).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(state(sent).toString())).build();
+			.header("X-Bot-Key", key).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(state.toString())).build();
 		MinecraftClient mc = MinecraftClient.getInstance();
 		http.sendAsync(q, HttpResponse.BodyHandlers.ofString()).whenComplete((r, e) -> mc.execute(() -> {
 			busy = false;
@@ -67,8 +112,16 @@ public final class Bot {
 				return;
 			}
 			NEWS.removeAll(sent);
+			WISH.removeIf(w -> wish.stream().anyMatch(x -> x == w));
 			try {
-				for (var c : JsonParser.parseString(r.body()).getAsJsonObject().getAsJsonArray("do")) run(c.getAsString());
+				JsonObject a = JsonParser.parseString(r.body()).getAsJsonObject();
+				// während noch etwas wartet, bleibt stehen, was man gerade angeklickt hat
+				if (!a.has("stream")) stream = null;
+				else if (WISH.isEmpty()) {
+					stream = a.getAsJsonObject("stream");
+					end = stream.get("left").isJsonNull() ? -1 : Util.getMeasuringTimeMs() + stream.get("left").getAsLong();
+				}
+				for (var c : a.getAsJsonArray("do")) run(c.getAsString());
 			} catch (Exception ignored) {
 			}
 		}));

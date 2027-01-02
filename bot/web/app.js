@@ -89,6 +89,7 @@ const ICONS = {
 	start: 'M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1Z', schutz: 'M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6ZM9 12l2 2 4-4',
 	befehle: 'M5 7l5 5-5 5M12 18h7', nachrichten: 'M4 5h16v11H10l-5 4v-4H4ZM8 9h8M8 12h5',
 	giveaway: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9', umfrage: 'M5 20V11M12 20V4M19 20v-6', wette: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M14.500 9.500c-1-1.500-5-1.500-5 .5s5 1.500 5 4-4 2.500-5 .5M12 6.500v11',
+	stream: 'M3 6h12v12H3ZM15 10l6-3v10l-6-3',
 	discord: 'M8 7c3-1 5-1 8 0 2 3 3 6 3 9-1 1-2 2-4 2l-1-2h-4l-1 2c-2 0-3-1-4-2 0-3 1-6 3-9M9.500 12v.5M14.500 12v.5', keys: 'M8 12a4 4 0 1 0 0 .1M12 12h9M17 12v4M20 12v3',
 	zugang: 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5ZM12 15v2',
 	minecraft: 'M12 3l8 4.500v9L12 21l-8-4.500v-9ZM4 7.500l8 4.500 8-4.500M12 12v9', setup: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5',
@@ -313,6 +314,7 @@ const PAGES = {
 			card('Neue Wette', h('form', { onsubmit: e => { e.preventDefault(); act({ act: 'betStart', title: q.value, outs: o.value.split('\n'), secs: s.value }, 'Die Wette läuft!', true).then(j => { if (j) q.value = ''; }); } }, label('Frage (bis 45 Zeichen)', q), label('Antworten, eine pro Zeile (2 bis 10, je bis 25 Zeichen)', o), label('So lange kann man setzen, in Sekunden (30 bis 1800)', s), h('button.main', null, 'Wette starten'))),
 		];
 	}],
+	stream: ['Stream', () => Stream.seite()],
 	discord: ['Discord', () => {
 		const d = S.discord;
 		if (!d.hasToken || !d.guild) return [...head('Discord', 'Rollen, private Nachrichten und der Kanal mod.'), card('Noch nicht verbunden', h('p', null, 'Richte zuerst den Discord-Bot ein und lade ihn auf deinen Server ein.'), go('Zur Einrichtung', 'setup'))];
