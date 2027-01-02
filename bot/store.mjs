@@ -58,6 +58,7 @@ const DEFAULTS = {
 		},
 		ki: { model: 'claude-opus-5-6', max: 200, wissen: '', local: true, localModel: 'gemma4:e4b' },
 		shoutout: { on: true, min: 3 },
+		subgoal: { goal: 10, text: 'SUBS' }, // Anzeige für OBS
 		ads: { on: true, secs: 60, text: 'In {zeit} kommt Werbung ({dauer}). Bleib da, gleich geht es weiter!' },
 		modhelp: {
 			hint: true, min: 30, text: 'Du willst die Henriizz Mod? Mach einen Sub, geh auf den Discord in den Kanal mod-holen und drück den Knopf. Dann bekommst du deinen Key, die Mod und eine Anleitung: {discord}',

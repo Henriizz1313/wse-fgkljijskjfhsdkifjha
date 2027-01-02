@@ -322,11 +322,13 @@ function event(t, text) {
 	const E = S().events, id = t['msg-id'], name = t['display-name'] || t.login;
 	if (id === 'sub' || id === 'resub' || id === 'giftpaidupgrade' || id === 'primepaidupgrade') {
 		note('sub', name + ' ist Sub');
+		newSub(id === 'sub');
 		if (E.sub.on) say(fill(E.sub.text, { user: name }));
 		hooks.sub(t['user-id'], t.login).catch(e => note('fehler', e.message));
 	} else if (id === 'subgift' || id === 'anonsubgift') {
 		const an = t['msg-param-recipient-display-name'] || t['msg-param-recipient-user-name'];
 		note('sub', `${name} schenkt ${an} einen Sub`);
+		newSub(true);
 		if (E.gift.on) say(fill(E.gift.text, { user: name, an }));
 		hooks.sub(t['msg-param-recipient-id'], t['msg-param-recipient-user-name']).catch(e => note('fehler', e.message));
 	} else if (id === 'raid') {
@@ -336,6 +338,16 @@ function event(t, text) {
 	}
 	if (text) show({ name, text, sub: true });
 }
+
+/** Neuer Sub: sofort hochzählen, kurz darauf bei Twitch die genaue Zahl holen. */
+let recount = 0;
+function newSub(more) {
+	if (more && T().subCount >= 0) { T().subCount++; save(); }
+	clearTimeout(recount);
+	recount = setTimeout(checkSubs, MIN / 2);
+}
+/** Für die Anzeige in OBS. */
+export const subGoal = () => ({ subs: T().subCount ?? null, goal: S().subgoal.goal, text: S().subgoal.text });
 
 // ------------------------------------------------------------ Chat-Schutz
 const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's', '!': 'i' };
@@ -588,6 +600,7 @@ export async function checkSubs() {
 		}
 		ids.delete(a.id);
 		st.subs = ids.size; st.subsNote = '';
+		if (T().subCount !== ids.size) { T().subCount = ids.size; save(); }
 		await hooks.subs(ids, a.id);
 	} catch (e) { st.subs = -1; st.subsNote = e.status === 400 || e.status === 403 ? 'Twitch gibt die Sub-Liste erst ab Affiliate heraus. Im Chat erkennt der Bot Subs trotzdem.' : e.message; }
 }

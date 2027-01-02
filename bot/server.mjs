@@ -100,6 +100,7 @@ const server = http.createServer(async (q, r) => {
 		if (p === '/game' && q.method === 'POST') return q.headers['x-bot-key'] === GAME_KEY ? send(r, 200, play(await body(q))) : send(r, 403, {});
 		if (q.method === 'GET') {
 			if (p === '/api/state') { const me = auth.who(q); return me ? send(r, 200, { ...(me.role === 'owner' ? state() : auth.modView(state())), me }) : send(r, 401, auth.gate()); }
+			if (p === '/api/subziel') return send(r, 200, tw.subGoal()); // nur die zwei Zahlen, OBS ist nicht angemeldet
 			if (p.startsWith('/kopf/')) { // Gesicht vom Minecraft-Skin für die Giveaways
 				const s = auth.who(q) && await skin.load(p.slice(6)).catch(() => null);
 				if (!s?.img) return send(r, 404, {});
