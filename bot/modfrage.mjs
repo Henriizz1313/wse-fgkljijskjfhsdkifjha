@@ -12,6 +12,7 @@ const SONST = new RegExp(`\\b(modpack|modliste|(andere\\w*|weitere\\w*) mods?|($
 /** Darf man die Mod behalten, wenn der Sub ausläuft? */
 export const BEHALTEN = /^(?!.*\b((geht|funktioniert|klappt|startet|laeuft)( jetzt| mehr| gar| auch| ueberhaupt)* nicht|wie (kuendig\w*|verlaenger\w*|kann ich (\w+ )*(kuendigen|verlaengern))|inventa\w*|items?)\b)(?=.*\b(mod|modd|client|sub|abo|abonnement|henr\w*mod)\b).*\b(behalt\w*|behaelt\w*|fuer immer|dauerhaft|lebenslang|(muss|muessen|musst|brauch\w*) (\w+ )*(jeden|jedes|pro) (monat|mal)|(sub|abo|abonnement) (\w+ )*(auslaeuft|ausgelaufen|ablaeuft|abgelaufen|endet|vorbei|weg|kuendig\w*|verlaenger\w*|aufhoert|zu ende)|(auslaeuft|ablaeuft|endet|kuendig\w*|verlaenger\w*) (\w+ )*(sub|abo)|(kein|nicht mehr) sub mehr|nicht mehr (sub|abonnier\w*|subbe\w*)|weiter\w* (\w+ )*ohne sub|ohne sub (\w+ )*weiter\w*)\b/;
 const KIND = [
+	['handy', /\b(handy|phone) ?(mode|modus|menue|hintergrund)\b/],
 	['behalten', BEHALTEN],
 	['rating', /\b(bewert\w*|rating|rate|[01] bis 10|eins bis zehn|wie viele? (punkte|sterne)|wie (gut|geil|toll|krass|cool) ist|(ist|findest|findet) (\w+ )*mod (\w+ )*(gut|geil|cool|toll|krass|nice|empfehl\w*)|empfiehlst|empfehlen)\b/],
 	['cheat', /\b(killaura|kill aura|xray|x ray|aimbot|autoclick\w*|auto clicker|triggerbot|fly|flug ?hack|reach)\b/],
@@ -74,6 +75,7 @@ export function modText(k, text, H) {
 		server: '@{user} Ja, die Mod läuft bei dir im Spiel, damit geht sie im Einzelspieler und auch auf Servern. Ob sie dort erlaubt ist, steht in den Regeln vom Server.',
 		why: '@{user} Du hast alles in einer Mod: eigener Look mit Styles, Capes und 3D-Figuren, Emotes zu zweit, Holo-TV, Soundboard, Auktionen, Giveaways und Schutz gegen Wegwerfen. {anzahl} Module, und du schaltest nur an, was du willst. Als Sub ist sie dabei: {discord}',
 		install: '@{user} Du brauchst Minecraft Java 1.21.11 mit Fabric. Dann kommen die Henriizz Mod und die Fabric API in den Ordner mods, und im Spiel fügst du deinen Key ein. Die ganze Anleitung bekommst du mit dem Key auf dem Discord: {discord}',
+		handy: '@{user} Drück im Spiel die rechte Umschalttaste, dann oben links auf das Zahnrad und schalte dort den Handy-Modus ein. Dann ist das Menü der Mod ein Handy.',
 		menu: '@{user} Das Menü der Mod öffnest du im Spiel mit der rechten Umschalttaste. Dort schaltest du jedes Modul einzeln an oder aus.',
 		fps: '@{user} Du kannst jedes Modul einzeln an- und ausschalten. Wenn es bei dir ruckelt, lass einfach die Module mit vielen Effekten aus.',
 		compat: '@{user} Andere Fabric-Mods für 1.21.11 kannst du normalerweise einfach dazupacken. Gibt es doch mal Probleme, nimm die andere Mod wieder raus.',

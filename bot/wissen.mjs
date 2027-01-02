@@ -11,7 +11,8 @@ const twitchLink = () => `https://www.twitch.tv/${twitch()}`, ort = (k, sonst) =
 const ohneMod = r => new RegExp('^(?!.* (mod|key|client) ).*(' + r.source + ')');
 const MENU = 'Das Menü öffnen Sie im Spiel mit der **rechten Umschalttaste**. Der Schalter macht ein Modul an, **Einstellungen** öffnet es.';
 const holen = () => `Die Mod bekommen Sie als Sub auf Twitch:\n1. Machen Sie einen Sub.\n2. Gehen Sie hier auf dem Server in den Kanal ${kanal()} und drücken Sie auf **Mod holen**.\n3. Schreiben Sie die Zahl mit **!link** in den Twitch-Chat.\n4. Der Bot schickt Ihnen eine private Nachricht mit Key, Download und Anleitung.\n\nAn welcher Stelle sind Sie gerade?`;
-const install = () => 'So kommt die Mod ins Spiel:\n' + guide().install.map((s, i) => `**${i + 1}. ${s.title}**\n${s.text}`).join('\n') + '\n\nBei welchem Schritt hängt es, und welchen Launcher benutzen Sie?';
+const install = () => 'So kommt die Mod ins Spiel:\n' + guide().install.filter(s => !s.extra).map((s, i) => `**${i + 1}. ${s.title}**\n${s.text}`).join('\n') + '\n\nBei welchem Schritt hängt es, und welchen Launcher benutzen Sie?';
+const handy = () => guide().install.find(s => s.img === 'i7.png').text;
 const GRUPPEN = {
 	'Aussehen': ['Styles', 'Cosmetics', '3D-Modelle', 'Emotes', 'Leuchtende Rüstung', 'Schild-Designs', 'Elytra-Spuren', 'Waffen-Tricks', 'Sprint-Nachbild'],
 	'Kampf und Effekte': ['Effects', 'Clean Hit', 'Totem Pop', 'Hitbox-Farbe', 'Crosshair Studio', 'Handheld Size'],
@@ -34,6 +35,7 @@ export const VORTEILE = `- **Alles in einer Mod:** Styles, Cosmetics, Emotes, So
 const DANKE = / (danke\w*|dankeschoen|thx|klappt (jetzt|wieder|nun)|geht (jetzt|wieder)|geloest|hat geklappt|hat geholfen) /;
 // Von genau nach allgemein: die erste Zeile, die passt, zählt. true = das kann am Ende nur ein Mensch erledigen
 const LIST = [
+	[/ (handy|phone) ?(mode|modus|menue|hintergrund) | menue (\w+ )*(als|zum|wie ein) handy /, handy],
 	[DANKE, () => 'Sehr gern! Wenn alles passt, können Sie oben auf **Ticket schließen** drücken. Sonst fragen Sie einfach weiter.'],
 	[/ (gesperrt|falscher? name|namen? (geaendert|gewechselt|aendern|wechseln)|namenswechsel|umbenannt|neuer name) /, () => 'Ein Key gilt nur für einen Minecraft-Namen. Wie hieß Ihr Konto vorher, wie heißt es jetzt, und wann haben Sie den Key bekommen?', true],
 	[/ (gewinn (abholen|bekommen|erhalten)|gewonnen|mein(en)? gewinn|preis abholen) /, () => 'Herzlichen Glückwunsch! Was haben Sie gewonnen, wann war das, und wie heißen Sie in Minecraft?', true],

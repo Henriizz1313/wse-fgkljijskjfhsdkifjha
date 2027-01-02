@@ -29,6 +29,12 @@
    "title": "Fertig",
    "text": "Mit der **rechten Umschalttaste** öffnest du ab jetzt das Menü. Der Schalter macht ein Modul an, **Einstellungen** öffnet es. Updates lädt die Mod selbst, du startest nur Minecraft neu.",
    "img": "i6.jpg"
+  },
+  {
+   "title": "Handy-Modus einschalten",
+   "text": "Wenn du willst, wird dein Menü zu einem Handy und jedes Modul ist eine App.\n\n**1.** Öffne das Menü mit der **rechten Umschalttaste**.\n**2.** Klick oben links auf das **Zahnrad**. Das sind die Einstellungen.\n**3.** Schalte weiter unten **Handy-Modus** ein. Fertig!\n\nMit **Handy-Hintergrund** direkt darunter suchst du dir ein Bild aus. Wieder ausschalten: im Handy unten rechts auf **Einstellungen** und den Schalter ausmachen.",
+   "img": "i7.png",
+   "extra": true
   }
  ],
  "modules": [
