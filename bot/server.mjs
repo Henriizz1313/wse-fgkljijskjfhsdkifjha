@@ -11,6 +11,7 @@ import * as care from './pflege.mjs';
 import * as ki from './ki.mjs';
 import * as keys from './keys.mjs';
 import * as auth from './auth.mjs';
+import * as skin from './skin.mjs';
 
 const PORT = +(process.env.BOT_PORT || 8787), HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
 const LINK = process.env.BOT_LINK || path.join(os.homedir(), '.henriizz-bot.json'), GAME_KEY = crypto.randomBytes(24).toString('hex');
@@ -45,14 +46,15 @@ function play(s) {
 }
 
 // ------------------------------------------------------------ Website
-const acc = a => a && { login: a.login, dead: !!a.dead, clip: !!a.clip, shout: !!a.shout };
+const acc = a => a && { login: a.login, dead: !!a.dead, clip: !!a.clip, shout: !!a.shout, ads: !!a.ads, bet: !!a.bet };
 /** Alles für die Website. Token und Anmeldungen sind nie dabei. */
 const state = () => ({
 	set: db.set, log: log.slice(-60), chat: tw.chat.slice(-80),
 	twitch: { ...tw.st, on: !!(db.twitch.main || db.twitch.bot), clientId: db.twitch.clientId, channel: tw.channel(), typed: db.twitch.channel, main: acc(db.twitch.main), bot: acc(db.twitch.bot), login: Object.fromEntries(Object.entries(tw.st.login).map(([k, v]) => [k, { code: v.code, url: v.url, error: v.error }])) },
 	discord: { ...dc.st, hasToken: !!db.discord.token, guild: db.discord.guild, invite: db.discord.invite, inviteUrl: dc.inviteUrl(), vt: dc.vt() },
-	ga: { n: tw.ga.n, on: tw.ga.on, spin: tw.ga.spin && { n: tw.ga.spin.n, win: tw.ga.spin.win, left: Math.max(0, tw.ga.spin.end - Date.now()) }, paused: !!tw.ga.paused, left: tw.ga.paused || (tw.ga.end ? Math.max(0, tw.ga.end - Date.now()) : 0), winner: tw.ga.winner && { name: tw.ga.winner.name, ign: tw.ga.winner.ign }, list: tw.ga.list.map(e => ({ id: e.id, name: e.name, ign: e.ign, out: !tw.inGame(e), w: tw.weight(e), sub: e.sub, vip: e.vip, mod: e.mod, follower: e.follower })) },
+	ga: { n: tw.ga.n, on: tw.ga.on, spin: tw.ga.spin && { n: tw.ga.spin.n, mode: tw.ga.spin.mode, win: tw.ga.spin.win, left: Math.max(0, tw.ga.spin.end - Date.now()) }, paused: !!tw.ga.paused, left: tw.ga.paused || (tw.ga.end ? Math.max(0, tw.ga.end - Date.now()) : 0), winner: tw.ga.winner && { name: tw.ga.winner.name, ign: tw.ga.winner.ign }, list: tw.ga.list.map(e => ({ id: e.id, name: e.name, ign: e.ign, out: !tw.inGame(e), w: tw.weight(e), sub: e.sub, vip: e.vip, mod: e.mod, follower: e.follower })) },
 	poll: { on: tw.poll.on, ask: tw.poll.ask, opts: tw.poll.opts, count: tw.tally(), left: Math.max(0, tw.poll.end - Date.now()) },
+	bet: tw.betInfo(),
 	mods: db.web.mods, server: care.info(), ki: ki.info(),
 	keys: keys.list().reverse(), release: keys.release(),
 	people: Object.entries(db.people).map(([id, p]) => ({ id, name: p.name, twitch: p.twitch?.name, sub: p.sub, roles: p.roles, ign: p.ign, answers: p.answers })),
@@ -68,6 +70,7 @@ const DO = {
 	probe: b => ({ result: tw.judge({ text: String(b.text), emotes: '' }, true) }),
 	gaStart: () => tw.gaStart(), gaStop: () => tw.gaStop(), gaPause: () => tw.gaPause(), gaDraw: () => tw.gaDraw(),
 	pollStart: b => tw.pollStart(b.ask, b.opts, +b.secs), pollStop: () => tw.pollStop(),
+	betStart: b => tw.betStart(b.title, b.outs, +b.secs), betEnd: b => tw.betEnd(b.how, b.id),
 	kiKey: b => ki.setKey(b.value), kiProbe: async b => ({ result: await ki.ask([{ role: 'user', content: String(b.text).slice(0, 1000) }]) }),
 	seeMembers: () => dc.seeMembers(), youtube: b => care.youtube(b.value),
 	vt: b => dc.setVt(b.value),
@@ -97,6 +100,12 @@ const server = http.createServer(async (q, r) => {
 		if (p === '/game' && q.method === 'POST') return q.headers['x-bot-key'] === GAME_KEY ? send(r, 200, play(await body(q))) : send(r, 403, {});
 		if (q.method === 'GET') {
 			if (p === '/api/state') { const me = auth.who(q); return me ? send(r, 200, { ...(me.role === 'owner' ? state() : auth.modView(state())), me }) : send(r, 401, auth.gate()); }
+			if (p.startsWith('/kopf/')) { // Gesicht vom Minecraft-Skin für die Giveaways
+				const s = auth.who(q) && await skin.load(p.slice(6)).catch(() => null);
+				if (!s?.img) return send(r, 404, {});
+				r.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=600' });
+				return r.end(skin.face(s));
+			}
 			const f = WEB[p === '/' ? '/index.html' : p];
 			if (!f) return send(r, 404, {});
 			r.writeHead(200, { 'Content-Type': TYPES[f.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'" });

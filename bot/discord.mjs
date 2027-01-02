@@ -333,7 +333,7 @@ tw.hooks.subs = async (ids, own) => {
 // ------------------------------------------------------------ Knöpfe und Fragen
 export const answer = (d, type, data) => api('POST', `/interactions/${d.id}/${d.token}/callback`, { type, data });
 export const follow = (d, data, up) => api('POST', `/webhooks/${st.appId}/${d.token}`, data, up);
-export const original = (d, data) => api('PATCH', `/webhooks/${st.appId}/${d.token}/messages/@original`, data);
+export const original = (d, data, up) => api('PATCH', `/webhooks/${st.appId}/${d.token}/messages/@original`, data, up);
 const field = (custom_id, label, placeholder, max, min = 1) => row({ type: 4, custom_id, label, placeholder, style: 1, min_length: min, max_length: max, required: true });
 const busy = new Set();
 export const boss = d => d.guild_id === D().guild && d.member && (guilds.get(d.guild_id)?.owner === d.member.user.id || BigInt(d.member.permissions) & (1n << 3n | 1n << 5n));

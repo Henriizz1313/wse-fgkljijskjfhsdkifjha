@@ -5,6 +5,7 @@ import * as tw from './twitch.mjs';
 import * as ki from './ki.mjs';
 import * as keys from './keys.mjs';
 import * as extras from './extras.mjs';
+import * as skin from './skin.mjs';
 import { talkFromGuide, endState } from './wissen.mjs';
 import { api, answer, follow, original, post, btn, row, link, esc, boss, hooks, st as dc, P, POWER, BOT_SEE, PINK, VIOLET, GREEN } from './discord.mjs';
 
@@ -53,7 +54,7 @@ export async function prepare() {
 	if (!dc.members) warn.push('Der Bot darf noch nicht sehen, wer auf den Server kommt.');
 	if (S().ticket.on && S().ticket.ai && !dc.content) warn.push('Der Bot darf in Tickets noch nicht mitlesen.');
 	st.warn = warn;
-	await api('PUT', `/applications/${dc.appId}/guilds/${g}/commands`, [{ name: 'giveaway', description: 'Giveaway starten oder verwalten', type: 1, default_member_permissions: '32' }]);
+	await api('PUT', `/applications/${dc.appId}/guilds/${g}/commands`, [{ name: 'giveaway', description: 'Giveaway starten oder verwalten', type: 1, default_member_permissions: '32' }, ...(S().skin ? [{ name: 'skin', description: 'Zeigt den Minecraft-Skin von einem Spieler', type: 1, options: [{ type: 3, name: 'spieler', description: 'Name in Minecraft', required: true, min_length: 3, max_length: 16 }] }] : [])]);
 	if (S().ticket.on && V().ch.ticket) V().msgTicket = await post(V().ch.ticket, V().msgTicket, panel());
 	save();
 	await census();
@@ -277,6 +278,15 @@ async function ticket(d, arg, arg2) {
 	}
 	const t = V().tickets[d.channel_id];
 	if (!t) return no('Das Ticket kenne ich nicht mehr.');
+	if (arg === 'star') {
+		const n = Math.floor(+arg2);
+		if (t.user !== u.id) return no('Bewerten kann nur, wer das Ticket aufgemacht hat.');
+		if (t.stars || !(n >= 1 && n <= 5)) return no('Du hast schon bewertet, danke!');
+		t.stars = n; V().stars.n++; V().stars.sum += n; save();
+		note('discord', `${t.name} gibt dem Ticket ${n} von 5 Sternen`);
+		ticketLog('Ticket bewertet: ' + '⭐'.repeat(n), t, d.channel_id, u.id, 0xFFCF5A);
+		return answer(d, 7, { content: '', embeds: [{ title: '⭐'.repeat(n), description: 'Danke für deine Bewertung!', color: 0xFFCF5A }], components: [] });
+	}
 	if (!isStaff(d) && !(['close', 'team'].includes(arg) && t.user === u.id)) return no('Das darf nur das Team.');
 	if (arg === 'team') {
 		if (t.called) return no('Das Team weiß schon Bescheid. Es meldet sich hier.');
@@ -310,6 +320,7 @@ async function closeTicket(ch, by) {
 	if (V().ch.closed) await api('PATCH', `/channels/${ch}`, { parent_id: V().ch.closed }).catch(fail('Ticket'));
 	ticketLog('Ticket geschlossen', t, ch, by, GREY);
 	await api('POST', `/channels/${ch}/messages`, { embeds: [{ description: `Geschlossen von <@${by}>.`, color: GREY }], components: [row(btn('tk:open', 'Wieder öffnen'), btn('tk:del', 'Kanal löschen', 4))], allowed_mentions: { parse: [] } });
+	if (S().ticket.stars && !t.stars) await api('POST', `/channels/${ch}/messages`, { content: `<@${t.user}>`, embeds: [{ title: 'Wie war die Hilfe?', description: 'Gib uns 1 bis 5 Sterne. 5 ist am besten.', color: 0xFFCF5A }], components: [row(...[1, 2, 3, 4, 5].map(n => btn('tk:star:' + n, n + ' ⭐')))], allowed_mentions: { users: [t.user] } }).catch(fail('Ticket bewerten'));
 }
 
 // ------------------------------------------------------------ Der Bot beantwortet Tickets selbst
@@ -456,8 +467,27 @@ async function videos() {
 	}
 }
 
+// ------------------------------------------------------------ /skin Name
+const asked = new Map();
+async function showSkin(d) {
+	const u = d.member?.user || d.user, no = t => answer(d, 4, { content: t, flags: 64 }), name = String(d.data.options?.[0]?.value || '').trim();
+	if (!S().on || !S().skin) return no('Das ist gerade ausgeschaltet.');
+	if (!keys.NAME.test(name)) return no('Das ist kein Minecraft-Name. Erlaubt sind 3 bis 16 Buchstaben, Zahlen und _.');
+	if (Date.now() - (asked.get(u.id) || 0) < TICK) return no('Warte kurz, dann kannst du den nächsten Skin ansehen.');
+	if (asked.size > 500) asked.clear();
+	asked.set(u.id, Date.now());
+	await answer(d, 5);
+	let s;
+	try { s = await skin.load(name); } catch (e) { fail('Skin')(e); return original(d, { content: 'Den Skin bekomme ich gerade nicht. Versuch es gleich noch mal.' }); }
+	if (!s) return original(d, { content: `Einen Minecraft-Spieler **${esc(name)}** gibt es nicht.`, allowed_mentions: { parse: [] } });
+	const mc = link('https://namemc.com/profile/' + s.name, 'Auf NameMC ansehen');
+	if (s.none) return original(d, { content: `**${esc(s.name)}** hat keinen eigenen Skin.`, components: [row(mc)] });
+	return original(d, { embeds: [{ title: 'Skin von ' + esc(s.name), color: PINK, description: `Form: ${s.slim ? 'schmale Arme (Alex)' : 'breite Arme (Steve)'}\nDie Skin-Datei zum Herunterladen hängt an dieser Nachricht.`, image: { url: 'attachment://vorschau.png' } }], components: [row(mc)], allowed_mentions: { parse: [] } }, [{ name: 'vorschau.png', data: skin.figure(s) }, { name: s.name + '-skin.png', data: s.png }]);
+}
+
 // ------------------------------------------------------------ Takt
 hooks.interact = async d => {
+	if (d.type === 2 && d.data.name === 'skin') return await showSkin(d), true;
 	if (d.type === 2) return d.data.name === 'giveaway' && (S().on ? giveaway(d, 'gw', 'open') : answer(d, 4, { content: 'Das ist gerade ausgeschaltet.', flags: 64 })), true;
 	const [w, a, b] = (d.data?.custom_id || '').split(':');
 	if (!['gw', 'gwj', 'tk', 'ms', 'sc'].includes(w)) return false;
@@ -479,4 +509,4 @@ const jobs = [
 	every(TICK * 130, 'Zähler', census), // Discord erlaubt nur 2 neue Kanalnamen in 10 Minuten
 ];
 setInterval(() => { if (ready() && dc.state === 'an') jobs.forEach(j => j()); }, TICK).unref();
-export const info = () => ({ ...st, warn: [...st.warn, ...(S().on && S().ticket.on && S().ticket.ai && !ki.ready() ? ['In Tickets läuft gerade keine KI. Der Bot antwortet so lange nur aus der Mod-Anleitung.'] : [])], ch: V().ch, role: V().role, yt: V().yt.name, gives: running().map(g => ({ prize: g.prize, n: g.users.length, end: g.end })), tickets: Object.values(V().tickets).filter(t => !t.closed).length, cases: Object.keys(V().cases).length });
+export const info = () => ({ ...st, warn: [...st.warn, ...(S().on && S().ticket.on && S().ticket.ai && !ki.ready() ? ['In Tickets läuft gerade keine KI. Der Bot antwortet so lange nur aus der Mod-Anleitung.'] : [])], ch: V().ch, role: V().role, yt: V().yt.name, gives: running().map(g => ({ prize: g.prize, n: g.users.length, end: g.end })), tickets: Object.values(V().tickets).filter(t => !t.closed).length, cases: Object.keys(V().cases).length, stars: { n: V().stars.n, avg: V().stars.n ? V().stars.sum / V().stars.n : 0 } });

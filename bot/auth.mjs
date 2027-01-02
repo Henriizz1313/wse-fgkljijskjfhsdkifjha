@@ -111,10 +111,10 @@ export function dropMod(id) {
 export async function change(old, pw) { await check(old); await setPw(pw); note('zugang', 'Neues Passwort'); return open({ role: 'owner' }); }
 
 // ------------------------------------------------------------ Was Mods dürfen. Alles, was hier nicht steht, ist für sie gesperrt.
-export const MOD_DO = new Set(['say', 'hand', 'probe', 'gaStart', 'gaStop', 'gaPause', 'gaDraw', 'pollStart', 'pollStop']);
-export const modSet = p => /^(guard|events|giveaway|modhelp|clip|shoutout)\.[\w.]+$|^(commands|timers)$/.test(p);
-const KINDS = new Set(['schutz', 'giveaway', 'sub', 'raid', 'clip']);
+export const MOD_DO = new Set(['say', 'hand', 'probe', 'gaStart', 'gaStop', 'gaPause', 'gaDraw', 'pollStart', 'pollStop', 'betStart', 'betEnd']);
+export const modSet = p => /^(guard|events|giveaway|modhelp|clip|shoutout|ads)\.[\w.]+$|^(commands|timers)$/.test(p);
+const KINDS = new Set(['schutz', 'giveaway', 'wette', 'sub', 'raid', 'clip']);
 export const modView = s => {
-	const { guard, commands, timers, events, giveaway, modhelp, clip, shoutout } = s.set, { irc, channel, note, on } = s.twitch;
-	return { set: { guard, commands, timers, events, giveaway, modhelp, clip, shoutout }, log: s.log.filter(l => KINDS.has(l.kind)), chat: s.chat, twitch: { irc, channel, note, on }, ga: s.ga, poll: s.poll };
+	const { guard, commands, timers, events, giveaway, modhelp, clip, shoutout, ads } = s.set, { irc, channel, note, on } = s.twitch;
+	return { set: { guard, commands, timers, events, giveaway, modhelp, clip, shoutout, ads }, log: s.log.filter(l => KINDS.has(l.kind)), chat: s.chat, twitch: { irc, channel, note, on }, ga: s.ga, poll: s.poll, bet: s.bet };
 };

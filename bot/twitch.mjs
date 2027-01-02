@@ -6,11 +6,13 @@ import { db, save, note } from './store.mjs';
 
 const ID = process.env.BOT_TWITCH_ID || 'https://id.twitch.tv', API = process.env.BOT_TWITCH_API || 'https://api.twitch.tv/helix', IRC = process.env.BOT_TWITCH_IRC || 'wss://irc-ws.chat.twitch.tv:443';
 const MODS = 'chat:read chat:edit moderator:manage:banned_users moderator:manage:chat_messages';
-const SCOPES = { main: MODS + ' channel:read:subscriptions moderator:read:followers clips:edit moderator:manage:shoutouts', bot: MODS };
+const SCOPES = { main: MODS + ' channel:read:subscriptions moderator:read:followers clips:edit moderator:manage:shoutouts channel:read:ads channel:manage:predictions', bot: MODS };
+
+const NEEDS = { clip: 'clips:edit', shout: 'moderator:manage:shoutouts', ads: 'channel:read:ads', bet: 'channel:manage:predictions' }; // wofür man welche Erlaubnis braucht
 
 export const hooks = { code: async () => {}, sub: async () => {}, subs: async () => {}, clip: async () => {} };
 export const chat = []; // letzte Nachrichten für die Website
-export const st = { irc: 'aus', note: '', login: {}, subs: -1, subsNote: '', channelId: '' };
+export const st = { irc: 'aus', note: '', login: {}, subs: -1, subsNote: '', channelId: '', ad: null };
 const S = () => db.set, T = () => db.twitch;
 export const channel = () => (T().main?.login || T().channel || '').toLowerCase();
 const actor = () => T().bot || T().main;
@@ -34,7 +36,7 @@ export async function login(who) {
 				const q = await fetch(ID + '/oauth2/token', form({ client_id: T().clientId, scopes: SCOPES[who], device_code: j.device_code, grant_type: 'urn:ietf:params:oauth:grant-type:device_code' })), t = await q.json();
 				if (!q.ok) { if (/pending|slow/i.test(t.message || '')) continue; me.error = t.message || 'Hat nicht geklappt'; return; }
 				const v = await (await fetch(ID + '/oauth2/validate', { headers: { Authorization: 'OAuth ' + t.access_token } })).json();
-				T()[who] = { access: t.access_token, refresh: t.refresh_token, until: Date.now() + t.expires_in * 1000, id: v.user_id, login: v.login, clip: (v.scopes || []).includes('clips:edit'), shout: (v.scopes || []).includes('moderator:manage:shoutouts') };
+				T()[who] = { access: t.access_token, refresh: t.refresh_token, until: Date.now() + t.expires_in * 1000, id: v.user_id, login: v.login, ...Object.fromEntries(Object.entries(NEEDS).map(([k, s]) => [k, (v.scopes || []).includes(s)])) };
 				delete st.login[who];
 				save();
 				note('twitch', (who === 'bot' ? 'Bot-Konto' : 'Dein Konto') + ' angemeldet: ' + v.login);
@@ -423,11 +425,11 @@ export const ga = { n: 0, on: false, end: 0, list: [], winner: null, paused: 0, 
 const turning = () => ga.spin && !ga.spin.done;
 export function gaStart() {
 	const g = S().giveaway;
-	if (turning()) throw Error('Das Rad dreht sich noch');
+	if (turning()) throw Error('Die Ziehung läuft noch');
 	if (!/^\S+$/.test(g.word)) throw Error('Trag ein Wort zum Mitmachen ein, ohne Leerzeichen');
 	if (!members) throw Error('Melde zuerst dein Twitch-Konto oder den Bot an');
 	Object.assign(ga, { n: Date.now(), on: true, list: [], winner: null, paused: 0, spin: null, end: g.secs > 0 ? Date.now() + g.secs * 1000 : 0 });
-	say(`Giveaway${g.prize ? ': ' + g.prize : ''}! Schreib ${g.word} und deinen Minecraft-Namen, zum Beispiel: ${g.word} Steve` + (g.subOnly ? '. Nur für Subs' : '') + (g.secs > 0 ? `. Zeit: ${g.secs} Sekunden` : g.auto ? `. Das Rad dreht sich, sobald ${g.min} Leute dabei sind` : ''));
+	say(`Giveaway${g.prize ? ': ' + g.prize : ''}! Schreib ${g.word} und deinen Minecraft-Namen, zum Beispiel: ${g.word} Steve` + (g.subOnly ? '. Nur für Subs' : '') + (g.secs > 0 ? `. Zeit: ${g.secs} Sekunden` : g.auto ? `. Es geht los, sobald ${g.min} Leute dabei sind` : ''));
 }
 /** Bricht ab oder räumt das Rad leer. */
 export const gaStop = () => { if (!turning()) Object.assign(ga, { n: Date.now(), on: false, list: [], winner: null, spin: null }); };
@@ -461,7 +463,7 @@ export function weight(e) {
 export const inGame = e => !e.out && !S().giveaway.banned.some(b => b.toLowerCase() === e.name.toLowerCase());
 /** Der Gewinner steht sofort fest. Gesagt wird er erst, wenn das Rad auf der Website steht. */
 export function gaDraw() {
-	if (turning()) throw Error('Das Rad dreht sich schon');
+	if (turning()) throw Error('Die Ziehung läuft schon');
 	const l = ga.list.filter(inGame);
 	ga.on = false;
 	const sum = l.reduce((n, e) => n + weight(e), 0);
@@ -470,8 +472,9 @@ export function gaDraw() {
 	for (const e of l) if (weight(e) > 0 && (r -= weight(e)) < 0) { w = e; break; }
 	w.out = true;
 	ga.winner = null;
-	const s = ga.spin = { n: Date.now(), win: w.id, end: Date.now() + SPIN, done: false };
-	setTimeout(() => { s.done = true; if (ga.spin === s) won(w); }, SPIN);
+	// Rennen und Ausscheiden brauchen etwas länger, sonst sieht man nichts
+	const mode = S().giveaway.mode, ms = SPIN * ({ rennen: 1.4, letzter: 1.5 }[mode] || 1), s = ga.spin = { n: Date.now(), mode, win: w.id, end: Date.now() + ms, done: false };
+	setTimeout(() => { s.done = true; if (ga.spin === s) won(w); }, ms);
 }
 function won(w) {
 	const g = S().giveaway, as = w.ign && w.ign.toLowerCase() !== w.name.toLowerCase() ? ` (Minecraft: ${w.ign})` : '';
@@ -482,6 +485,69 @@ function won(w) {
 	note('giveaway', w.name + as + ' hat gewonnen' + (g.prize ? ': ' + g.prize : ''));
 	say(`@${w.name}${as} hat gewonnen${g.prize ? ': ' + g.prize : ''}! Glückwunsch!`);
 }
+
+// ------------------------------------------------------------ Warnung vor Werbung
+const warned = new Set();
+const inWords = s => s >= 90 ? Math.round(s / 60) + ' Minuten' : s >= 55 && s <= 65 ? '1 Minute' : s + ' Sekunden';
+/** Wann kommt die nächste Werbung? null = keine geplant oder nicht live. */
+async function nextAd() {
+	const a = T().main;
+	if (!a || a.dead || !a.ads) return st.ad = null;
+	try {
+		const x = (await helix(a, 'GET', '/channels/ads' + q({ broadcaster_id: a.id }))).data?.[0], at = typeof x?.next_ad_at === 'string' && /\D/.test(x.next_ad_at) ? Date.parse(x.next_ad_at) : (+x?.next_ad_at || 0) * 1000;
+		return st.ad = at > Date.now() ? { at, secs: x.duration } : null;
+	} catch (e) { if (e.status === 401 && /scope/i.test(e.message)) { a.ads = false; save(); } return st.ad = null; }
+}
+let adTimer = 0;
+setInterval(async () => {
+	const x = await nextAd(), A = S().ads, left = x && x.at - Date.now() - A.secs * 1000;
+	if (!x || adTimer || left > MIN * .6) return;
+	adTimer = setTimeout(async () => {
+		try {
+			const y = await nextAd(); // vielleicht hast du sie inzwischen verschoben
+			if (!y || !S().ads.on || y.at - Date.now() > A.secs * 1000 + MIN / 12 || [...warned].some(t => Math.abs(t - y.at) < 5000)) return;
+			warned.add(y.at); if (warned.size > 50) warned.delete(warned.values().next().value);
+			if (say(fill(A.text, { zeit: inWords(Math.max(1, Math.round((y.at - Date.now()) / 1000))), dauer: inWords(y.secs) }))) note('twitch', 'Vor der Werbung gewarnt');
+		} finally { adTimer = 0; }
+	}, Math.max(0, left));
+}, MIN / 2).unref();
+
+// ------------------------------------------------------------ Wetten mit Kanalpunkten (Vorhersagen von Twitch)
+let bet = null, betAt = 0;
+const betOn = () => bet && (bet.status === 'ACTIVE' || bet.status === 'LOCKED');
+const betAcc = () => { const a = T().main; if (!a || a.dead || !a.bet) throw Error('Dafür fehlt noch eine Erlaubnis von Twitch. Melde dein Konto auf der Seite Wetten neu an'); return a; };
+async function betCall(method, path, body) {
+	const a = betAcc();
+	try { return bet = (await helix(a, method, '/predictions' + path, body)).data?.[0] || null; } catch (e) {
+		if (e.status === 401 && /scope/i.test(e.message)) { a.bet = false; save(); betAcc(); }
+		throw Error(/channel points/i.test(e.message) ? 'Wetten gehen erst, wenn dein Kanal Kanalpunkte hat (ab Affiliate)' : /already has/i.test(e.message) ? 'Es läuft schon eine Wette' : /automod/i.test(e.message) ? 'Diesen Text erlaubt Twitch nicht' : 'Twitch: ' + e.message);
+	}
+}
+export async function betStart(title, outs, secs) {
+	title = String(title || '').trim(); outs = (Array.isArray(outs) ? outs : []).map(o => String(o).trim()).filter(Boolean);
+	if (!title || title.length > 45) throw Error('Die Frage darf höchstens 45 Zeichen haben');
+	if (outs.length < 2 || outs.length > 10 || outs.some(o => o.length > 25)) throw Error('Trag 2 bis 10 Antworten ein, jede mit höchstens 25 Zeichen');
+	if (betOn()) throw Error('Es läuft schon eine Wette');
+	await betCall('POST', '', { broadcaster_id: betAcc().id, title, outcomes: outs.map(title => ({ title })), prediction_window: Math.round(Math.min(1800, Math.max(30, secs || 120))) });
+	note('wette', 'Wette gestartet: ' + title);
+}
+export async function betEnd(how, id) {
+	if (!betOn()) throw Error('Gerade läuft keine Wette');
+	const o = bet.outcomes.find(o => o.id === id);
+	if (!['LOCKED', 'CANCELED', 'RESOLVED'].includes(how) || (how === 'RESOLVED' && !o)) throw Error('Wähl aus, was gewonnen hat');
+	const title = bet.title;
+	await betCall('PATCH', '', { broadcaster_id: betAcc().id, id: bet.id, status: how, ...(o && how === 'RESOLVED' && { winning_outcome_id: id }) });
+	note('wette', `${title}: ${how === 'LOCKED' ? 'keiner kann mehr setzen' : how === 'CANCELED' ? 'abgebrochen' : o.title + ' hat gewonnen'}`);
+}
+export const betInfo = () => bet && { id: bet.id, title: bet.title, state: bet.status, win: bet.winning_outcome_id || '', left: bet.status === 'ACTIVE' ? Math.max(0, Date.parse(bet.created_at) + bet.prediction_window * 1000 - Date.now()) : 0, outs: bet.outcomes.map(o => ({ id: o.id, title: o.title, users: o.users || 0, points: o.channel_points || 0 })) };
+// Läuft eine, alle paar Sekunden nachsehen, sonst nur jede Minute (vielleicht wurde sie direkt auf Twitch gestartet)
+setInterval(() => {
+	const a = T().main;
+	if (!a || a.dead || !a.bet || Date.now() - betAt < (betOn() ? MIN / 20 : MIN)) return;
+	betAt = Date.now();
+	const was = bet;
+	helix(a, 'GET', '/predictions' + q({ broadcaster_id: a.id, first: 1 })).then(j => { const n = j.data?.[0]; if (bet === was && n && (n.status === 'ACTIVE' || n.status === 'LOCKED' || n.id === bet?.id)) bet = n; }).catch(() => { });
+}, MIN / 60).unref();
 
 // ------------------------------------------------------------ Umfrage: Zuschauer schreiben eine Zahl
 export const poll = { on: false, ask: '', opts: [], votes: new Map(), end: 0 };
@@ -503,7 +569,7 @@ export function pollStop() {
 setInterval(() => {
 	const g = S().giveaway;
 	if (ga.on && !ga.paused && (ga.end ? Date.now() >= ga.end : g.auto && ga.list.length >= Math.max(1, g.min))) {
-		if (!g.auto && ga.list.length) { ga.on = false; note('giveaway', 'Die Zeit ist um, du kannst das Rad drehen'); say('Die Zeit ist um! Gleich dreht sich das Rad.'); } else if (ga.end && ga.list.length < g.min) { ga.on = false; note('giveaway', `Zu wenige dabei (${ga.list.length} von ${g.min})`); say(`Zu wenige haben mitgemacht (${ga.list.length} von ${g.min}).`); } else try { gaDraw(); } catch (e) { note('giveaway', e.message); }
+		if (!g.auto && ga.list.length) { ga.on = false; note('giveaway', 'Die Zeit ist um, du kannst jetzt ziehen'); say('Die Zeit ist um! Gleich wird gezogen.'); } else if (ga.end && ga.list.length < g.min) { ga.on = false; note('giveaway', `Zu wenige dabei (${ga.list.length} von ${g.min})`); say(`Zu wenige haben mitgemacht (${ga.list.length} von ${g.min}).`); } else try { gaDraw(); } catch (e) { note('giveaway', e.message); }
 	}
 	if (poll.on && Date.now() >= poll.end) pollStop();
 }, 500).unref();

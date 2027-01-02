@@ -13,7 +13,7 @@ const DEFAULTS = {
 	web: { pw: null, sessions: {}, mods: [] }, // Passwort (nur als Fingerabdruck), angemeldete Browser, freigeschaltete Mods
 	igns: {}, // Twitch-ID -> Minecraft-Name aus dem letzten Giveaway
 	ki: { key: '', day: null }, // Claude-Schlüssel und Verbrauch von heute
-	server: { ch: { give: '', welcome: '', ticket: '', twitch: '', youtube: '', open: '', closed: '', log: '', clip: '', voice: '', lfg: '' }, clipMade: false, made: { voice: false, lfg: false }, voice: {}, lfg: {}, msgLfg: '', cases: {}, role: { member: '', bots: '', pingTwitch: '', pingYoutube: '', pingGive: '' }, stats: {}, msgTicket: '', gives: [], tickets: {}, live: { id: '', ch: '', msg: '', end: 0 }, yt: { id: '', name: '', seen: [] } },
+	server: { ch: { give: '', welcome: '', ticket: '', twitch: '', youtube: '', open: '', closed: '', log: '', clip: '', voice: '', lfg: '' }, clipMade: false, made: { voice: false, lfg: false }, voice: {}, lfg: {}, msgLfg: '', cases: {}, stars: { n: 0, sum: 0 }, role: { member: '', bots: '', pingTwitch: '', pingYoutube: '', pingGive: '' }, stats: {}, msgTicket: '', gives: [], tickets: {}, live: { id: '', ch: '', msg: '', end: 0 }, yt: { id: '', name: '', seen: [] } },
 	people: {}, // Discord-ID -> wer das ist, Twitch, Minecraft-Name, Key
 	set: {
 		guard: {
@@ -43,7 +43,7 @@ const DEFAULTS = {
 			raid: { on: true, text: 'Willkommen an alle {zahl} Leute von @{user}!' },
 			linked: { on: true, text: '@{user} ist verbunden. Schau in deine Discord-Nachrichten!' },
 		},
-		giveaway: { word: '!giveaway', prize: '', secs: 120, min: 2, auto: false, subOnly: false, recent: 3, luck: { follower: 1, sub: 2, vip: 2, mod: 1 }, banned: [], winners: [] },
+		giveaway: { mode: 'rad', farben: 'bunt', word: '!giveaway', prize: '', secs: 120, min: 2, auto: false, subOnly: false, recent: 3, luck: { follower: 1, sub: 2, vip: 2, mod: 1 }, banned: [], winners: [] },
 		discord: {
 			roles: { sub: 'Sub', mod: 'Early Access Mod' }, channels: { mod: 'mod', get: 'mod-holen' },
 			take: false,
@@ -53,10 +53,12 @@ const DEFAULTS = {
 		server: {
 			on: false, auto: true, stats: true, youtube: true, live: { on: true }, voice: { on: true }, lfg: { on: true }, guard: { on: true, hours: 24 },
 			welcome: { on: true, title: 'Willkommen, {name}!', text: 'Schön, dass du da bist. Du bist Mitglied Nummer **{zahl}**.' },
-			ticket: { on: true, ai: true, title: 'Brauchst du Hilfe?', text: 'Such dir unten aus, worum es geht. Dann öffnet sich ein Kanal, den nur du und das Team sehen.', topics: 'Frage, Problem mit der Mod, Gewinn abholen, Bewerbung, Partner, Sonstiges' },
+			skin: true,
+			ticket: { on: true, ai: true, stars: true, title: 'Brauchst du Hilfe?', text: 'Such dir unten aus, worum es geht. Dann öffnet sich ein Kanal, den nur du und das Team sehen.', topics: 'Frage, Problem mit der Mod, Gewinn abholen, Bewerbung, Partner, Sonstiges' },
 		},
 		ki: { model: 'claude-opus-5-6', max: 200, wissen: '', local: true, localModel: 'gemma4:e4b' },
 		shoutout: { on: true, min: 3 },
+		ads: { on: true, secs: 60, text: 'In {zeit} kommt Werbung ({dauer}). Bleib da, gleich geht es weiter!' },
 		modhelp: {
 			hint: true, min: 30, text: 'Du willst die Henriizz Mod? Mach einen Sub, geh auf den Discord in den Kanal mod-holen und drück den Knopf. Dann bekommst du deinen Key, die Mod und eine Anleitung: {discord}',
 			on: true, cd: 20,
