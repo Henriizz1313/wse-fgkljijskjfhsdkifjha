@@ -63,7 +63,12 @@ public class MenuScreen extends BaseScreen {
 		new Mod("rounded", "Rounded UI", "Runde Knöpfe und Slots in ganz Minecraft", Items.PAINTING, 0, () -> new RoundedScreen(null)),
 		new Mod("font", "Schriftart", "Eigene Schrift im ganzen Spiel", Items.WRITABLE_BOOK, 0, () -> new GameFontScreen(null))
 	});
-	private final List<Mod> mods = MODS;
+	/** Module, die dieser Account sehen darf: den Sub-Alarm hat nur der Besitzer. */
+	static List<Mod> mods() {
+		return net.henrysmod.License.owner() ? MODS : MODS.stream().filter(m -> !m.id().equals("subalarm")).toList();
+	}
+
+	private final List<Mod> mods = mods();
 	private static final int COLS = 3, VIS = 2, CW = 176, CH = 108, GAP = 10;
 	/** Bleibt gemerkt, damit du nach „Zurück“ an derselben Stelle bist. */
 	private static int row;

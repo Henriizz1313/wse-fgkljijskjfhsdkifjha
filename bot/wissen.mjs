@@ -16,7 +16,7 @@ const handy = () => guide().install.find(s => s.img === 'i7.png').text;
 const GRUPPEN = {
 	'Aussehen': ['Styles', 'Cosmetics', '3D-Modelle', 'Emotes', 'Leuchtende Rüstung', 'Schild-Designs', 'Elytra-Spuren', 'Waffen-Tricks', 'Sprint-Nachbild'],
 	'Kampf und Effekte': ['Effects', 'Clean Hit', 'Totem Pop', 'Hitbox-Farbe', 'Crosshair Studio', 'Handheld Size'],
-	'Handel und Events': ['Auktion', 'Giveaways', 'Geld-Rechner', 'Commands', 'Sub-Alarm'],
+	'Handel und Events': ['Auktion', 'Giveaways', 'Geld-Rechner', 'Commands'],
 	'Mit anderen': ['Telefon', 'Nachrichten', 'Holo-TV'],
 	'Items und Inventar': ['Drop Protection', 'Inventory Save', 'INVSEE+', 'Dropped Loot', 'Pickup Animation', 'Dropped Item Scale', 'Block Break'],
 	'Sounds': ['Sound Mixer', 'Soundboard', 'Creamy Keys'],

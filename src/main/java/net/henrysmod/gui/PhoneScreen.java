@@ -103,7 +103,7 @@ public class PhoneScreen extends BaseScreen {
 	private static MenuScreen.Mod mod(String id) {
 		if (id.equals(PHOTOS.id())) return PHOTOS;
 		if (id.equals(WALL.id())) return WALL;
-		for (MenuScreen.Mod m : MenuScreen.MODS) if (m.id().equals(id)) return m;
+		for (MenuScreen.Mod m : MenuScreen.mods()) if (m.id().equals(id)) return m;
 		return null;
 	}
 
@@ -115,7 +115,7 @@ public class PhoneScreen extends BaseScreen {
 
 	/** Freie Apps in deiner Reihenfolge, neue hinten. */
 	private List<MenuScreen.Mod> loose() {
-		List<MenuScreen.Mod> l = new ArrayList<>(MenuScreen.MODS);
+		List<MenuScreen.Mod> l = new ArrayList<>(MenuScreen.mods());
 		l.add(PHOTOS);
 		l.add(WALL);
 		l.removeIf(m -> DOCK.contains(m) || cfg.folders.stream().anyMatch(f -> f.mods.contains(m.id())));
@@ -131,8 +131,8 @@ public class PhoneScreen extends BaseScreen {
 			String q = MenuScreen.plain(query);
 			List<Object> l = new ArrayList<>();
 			for (MenuScreen.Mod m : List.of(PHOTOS, WALL)) if (MenuScreen.plain(m.name()).contains(q)) l.add(m);
-			for (MenuScreen.Mod m : MenuScreen.MODS) if (MenuScreen.plain(m.name() + "\n" + Lang.t(m.name())).contains(q)) l.add(m);
-			for (MenuScreen.Mod m : MenuScreen.MODS) if (!l.contains(m) && MenuScreen.plain(m.info() + "\n" + Lang.t(m.info())).contains(q)) l.add(m);
+			for (MenuScreen.Mod m : MenuScreen.mods()) if (MenuScreen.plain(m.name() + "\n" + Lang.t(m.name())).contains(q)) l.add(m);
+			for (MenuScreen.Mod m : MenuScreen.mods()) if (!l.contains(m) && MenuScreen.plain(m.info() + "\n" + Lang.t(m.info())).contains(q)) l.add(m);
 			return l;
 		}
 		List<Object> l = new ArrayList<>(cfg.folders);

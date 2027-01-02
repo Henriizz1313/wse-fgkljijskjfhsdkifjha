@@ -41,6 +41,11 @@ public final class License {
 		return cacheOk;
 	}
 
+	/** Ist das der Account vom Besitzer der Mod, mit gültigem Key? */
+	public static boolean owner() {
+		return accountName().equalsIgnoreCase("Henriizz") && ok();
+	}
+
 	public static boolean blocked(String key) {
 		return Blocked.has(accountName(), key);
 	}

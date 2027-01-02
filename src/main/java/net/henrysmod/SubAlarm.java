@@ -28,7 +28,7 @@ public final class SubAlarm {
 	}
 
 	public static boolean on() {
-		return Config.on("subalarm");
+		return License.owner() && Config.on("subalarm"); // gibt es nur für den Besitzer
 	}
 
 	public static Alert now() {
